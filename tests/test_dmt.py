@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -283,6 +284,260 @@ class DmtRegressionTests(unittest.TestCase):
                         "docs/dev/tickets", "docs/handoff"):
                 self.assertTrue((root / rel).is_dir(), rel)
             self.assertFalse((root / "research").exists())
+
+    # ---- 2026-11-17 新增：审计发现项的回归锁 ----
+
+    def test_every_script_on_disk_is_registered_in_contract(self):
+        """磁盘上的每个脚本都必须登记进契约分层 —— 漂移会让 check-dmt.sh 自身变红。
+
+        这条是「契约与磁盘不许漂移」的硬锁：新增脚本忘了登记 ⇒ 直接失败，
+        而不是像 2026-11-17 那样让漂移进 master、把 7 个回归测试带红。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "dmt-dir/dmt_contract.yaml").read_text(encoding="utf-8")
+        )
+        registered = set(contract.get("core_scripts") or [])
+        registered |= set(contract.get("optional_scripts") or [])
+        on_disk = {p.name for p in (REPO / "dmt-dir/scripts").glob("*.sh")}
+        self.assertEqual(
+            on_disk - registered, set(),
+            "未登记进契约的脚本：%s" % sorted(on_disk - registered),
+        )
+
+    def test_gate_reports_inconclusive_when_nothing_actually_ran(self):
+        """工具全缺 ⇒ 静态门必须报 INCONCLUSIVE（退出码 4），不得给空门 PASS。
+
+        审计发现：此前三段全 SKIP 却输出 GATE PASS，等于「没跑过」被当成「跑过了」。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            # 干净的 PATH：确保 mypy/ruff/pytest 都找不到（未安装或被 PATH 屏蔽）。
+            env = {"PATH": "/usr/bin:/bin"}
+            result = run("bash", GATE, "--root", root, env=env)
+            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+            self.assertIn("GATE INCONCLUSIVE", result.stdout)
+            self.assertNotIn("GATE PASS", result.stdout)
+
+    def test_gate_strict_turns_skip_into_failure(self):
+        """--strict：SKIP（该跑却没跑成）算失败 —— 缺证据不能当通过。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            env = {"PATH": "/usr/bin:/bin"}
+            result = run("bash", GATE, "--root", root, "--strict", env=env)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("GATE FAIL", result.stdout)
+
+    def test_gate_probe_and_execution_use_same_interpreter(self):
+        """探测与执行必须一致：`pytest` 二进制存在但 python3 无该模块时不得假 FAIL。
+
+        审计发现：原先探测 `pytest` 二进制、执行 `python3 -m pytest` ——
+        二者指向不同解释器时会报 "No module named pytest" 假失败。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            bindir = root / "bin"
+            bindir.mkdir()
+            # 伪造一个 pytest 二进制，但它不是当前 python3 的模块 —— 正是原先假 FAIL 的场景。
+            (bindir / "pytest").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            (bindir / "pytest").chmod(0o755)
+            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+            result = run("bash", GATE, "--root", root, env=env)
+            self.assertNotIn("No module named pytest", result.stdout + result.stderr)
+            self.assertNotIn("FAIL test", result.stdout)
+
+    def test_gate_finds_baseline_in_copy_install_from_worktree_root(self):
+        """copy 模式安装 + worktree 根 ⇒ 基线必须被找到（曾静默 SKIP 掉 ⇒ 空门给绿）。
+
+        基线目录在 <install-root>/.codebuddy/skills/dmt-reviewer/references，
+        而评审的 --root 指向 worktree（不含技能目录）—— 两者不一致。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "copy-proj"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            run("git", "init", "-q", ".", cwd=target)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=target)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", target)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            wt = target / ".worktrees/089.01"
+            (wt / "a.py").write_text("x=1\n", encoding="utf-8")
+            result = run("bash", target / "dmt-dir/scripts/review-gate.sh",
+                         "--root", wt)
+            self.assertIn("PASS baseline", result.stdout,
+                          "基线未找到：" + result.stdout + result.stderr)
+
+    def test_dmt_paths_resolves_scripts_dir_inside_worktree(self):
+        """worktree 内必须能解析出 dmt 脚本目录（相对路径 dmt-dir/ 在此必然失效）。
+
+        审计发现：所有角色 SKILL.md 让子代理跑相对路径 `dmt-dir/scripts/*.sh`，
+        而 DE 的工作目录是独立 checkout，里面没有 dmt-dir/ ⇒ 开工第一条命令就失败。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            # worktree.sh 必须把脚本目录的绝对路径交给派发者。
+            self.assertIn("DMT_SCRIPTS=", added.stdout)
+            wt = root / ".worktrees/089.01"
+            paths = run("bash", REPO / "dmt-dir/scripts/dmt-paths.sh", cwd=wt)
+            self.assertEqual(paths.returncode, 0, paths.stdout + paths.stderr)
+            self.assertIn("DMT_SCRIPTS=", paths.stdout)
+            scripts = next(l.split("=", 1)[1] for l in paths.stdout.splitlines()
+                           if l.startswith("DMT_SCRIPTS="))
+            self.assertTrue(Path(scripts).is_dir(), scripts)
+            # 从 worktree 里用解析出的绝对路径必须真的能跑起两轴探测。
+            for probe in ("harness-detect.sh", "runtime-detect.sh"):
+                r = run("bash", str(Path(scripts) / probe), cwd=wt)
+                self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
+
+    def test_role_skills_do_not_use_unresolvable_relative_script_path(self):
+        """worktree 内的角色不得再用裸相对路径调脚本 —— 那必然失效。
+
+        审计发现：所有角色 SKILL.md 让子代理跑相对路径 `dmt-dir/scripts/*.sh`，
+        而 DE 的工作目录是独立 checkout，里面没有 dmt-dir/ ⇒ 开工第一条命令就失败。
+
+        判据只针对**在 worktree 内工作**的角色（de / reviewer）：它们的 CWD 不含 dmt-dir/。
+        dmt-dm / dmt-dir 等在项目根工作的角色，相对路径可用，不在此断言范围内。
+        """
+        worktree_roles = ("dmt-de", "dmt-reviewer")
+        for role in worktree_roles:
+            path = REPO / role / "SKILL.md"
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(
+                text, r"bash\s+dmt-dir/scripts/",
+                "%s 仍用裸相对路径调脚本" % path,
+            )
+        # 所有角色都必须说明绝对路径从哪来。
+        for path in sorted(REPO.glob("dmt-*/SKILL.md")):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("DMT_SCRIPTS", text, "%s 未说明绝对路径来源" % path)
+
+    def test_a6f_requires_declaration_not_mention(self):
+        """A6f 必须按「必用声明行」判定，不能被任意提及（含否定句）顶替。
+
+        审计发现：原先 `name not in text` 是裸子串匹配 —— 写「本角色不需要
+        code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
+        """
+        import re
+        import shutil
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "dmt-dir/dmt_contract.yaml").read_text(encoding="utf-8")
+        )
+        role_skills = contract["third_party_skills"]["role_skills"]
+        target = REPO / "dmt-de/SKILL.md"
+        backup = target.read_text(encoding="utf-8")
+        try:
+            # 把必用声明里的 implement / code-review 去掉（保留别处提及）。
+            stripped = backup.replace(
+                "- 必用 `tdd` / `implement` / `code-review`",
+                "- 必用 `tdd`",
+            ).replace(
+                "`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用",
+                "转发链随角色约定",
+            )
+            self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
+            target.write_text(stripped, encoding="utf-8")
+            result = run("bash", CHECK, REPO, env={"DMT_SKILLS_DIR": str(REPO)})
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("必用声明行缺", result.stderr)
+        finally:
+            target.write_text(backup, encoding="utf-8")
+        # 复原后必须恢复绿灯
+        again = run("bash", CHECK, REPO, env={"DMT_SKILLS_DIR": str(REPO)})
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+
+    def test_a6i_does_not_rely_on_fixed_chinese_sentences(self):
+        """A6i 的断言不得用固定中文句子 —— 换个说法就假 FAIL 是坏门禁。
+
+        判据：
+        ① 契约里声明了 flow_keywords（职责关键词集合）与 artifact_owners（产物唯一写者）；
+        ② 机检脚本的**可执行代码**里不再有旧的整句断言（注释里提及「原先用过什么」
+            是允许的 —— 那是在解释改动，不是在断言）。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "dmt-dir/dmt_contract.yaml").read_text(encoding="utf-8")
+        )
+        flow = contract["workflow_contract"]
+        self.assertIn("flow_keywords", flow)
+        self.assertIn("artifact_owners", flow)
+        self.assertTrue(flow["artifact_owners"], "artifact_owners 不得为空")
+        # 剥掉注释行与行内注释后再查「是否仍在断言这些整句」。
+        code_lines = []
+        for line in (REPO / "dmt-dir/scripts/check-dmt.sh").read_text(
+            encoding="utf-8"
+        ).splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            code_lines.append(line.split("  #")[0])
+        code = "\n".join(code_lines)
+        for phrase in ("不撰写最终调研报告", "起草 PRD", "已批准的 PRD",
+                       "DE 不自建 worktree"):
+            self.assertNotIn(
+                phrase, code,
+                "A6i 仍在用固定中文句子做断言：%s" % phrase,
+            )
+        # 关键词集合必须真的被用到（否则等于把断言删了）。
+        self.assertIn("flow_keywords", code)
+        self.assertIn("artifact_owners", code)
+
+    def test_harness_auto_mode_requires_explicit_authorization(self):
+        """自动档必须显式登记授权与范围 —— 不能把危险档默认成合规项。
+
+        审计发现：机检原先硬性要求每条 start_cmd 都带自动档参数，
+        而 team/11-security.md 说自动档以用户授权为前提 —— 两者自相矛盾且无人校验。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "dmt-dir/dmt_contract.yaml").read_text(encoding="utf-8")
+        )
+        auth = contract.get("harness_authorizations") or {}
+        matrix = yaml.safe_load(
+            (REPO / "dmt-dir/harness_matrix.yaml").read_text(encoding="utf-8")
+        )
+        for name, spec in (matrix.get("harnesses") or {}).items():
+            cmd = spec.get("start_cmd") or ""
+            auto = bool(re.search(
+                r"(^|[ ;])(--dangerously-skip-permissions|"
+                r"--dangerously-bypass-approvals-and-sandbox|--yolo|--auto|"
+                r"--approve|--permission-mode[ =]auto)( |;|$)", cmd))
+            entry = auth.get(name) or {}
+            self.assertTrue(
+                entry.get("auto_mode_authorized") is True,
+                "%s 用自动档但未登记 auto_mode_authorized" % name,
+            )
+            self.assertTrue(
+                (entry.get("scope") or "").strip(),
+                "%s 未登记授权范围 scope" % name,
+            )
+
+    def test_ci_runs_structure_check_and_tests(self):
+        """必须有 CI 强制跑自检与回归测试 —— 否则契约漂移会再次进 master。
+
+        审计发现：仓库把 check-dmt.sh + unittest 当作质量体系，却没有任何 CI 强制，
+        于是「4 个脚本未登记」这类漂移直接进了 master。
+        """
+        ci = REPO / ".gitlab-ci.yml"
+        self.assertTrue(ci.is_file(), "缺 .gitlab-ci.yml")
+        text = ci.read_text(encoding="utf-8")
+        self.assertIn("check-dmt.sh", text)
+        self.assertIn("unittest discover", text)
+
+    def test_pre_commit_ip_regex_has_word_boundary(self):
+        """内网地址正则必须带词边界 —— 否则 1.10.1.2 这类普通内容被误拦。"""
+        hook = (REPO / "dmt-dir/hooks/pre-commit").read_text(encoding="utf-8")
+        self.assertIn("IP_RE", hook)
+        self.assertIn("[^0-9.]", hook)
 
     def test_research_to_spec_workflow_contract(self):
         import yaml

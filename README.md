@@ -50,6 +50,18 @@ DMT_SKILLS_DIR="$PWD" bash dmt-dir/scripts/check-dmt.sh "$PWD"  # 维护本仓
 
 默认只输出失败和摘要。结构事实由 `dmt_contract.yaml` 与 `harness_matrix.yaml` 驱动；不使用固定中文句子替代行为验证。
 
+本仓用 `.gitlab-ci.yml` 强制跑这两条命令（`check-dmt.sh` 与 `tests/test_dmt.py`）——
+契约与磁盘漂移（新增脚本未登记）曾直接进 master，把仓库自检带红，故设门禁。
+
+## 静态门与路径
+
+- `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。
+  **INCONCLUSIVE 表示一段可执行检查都没真跑过**（工具全缺、语言未识别），
+  不得据此判 PASS；项目要求四段都要有证据时加 `--strict`（SKIP 一律算失败）。
+- 脚本一律用**绝对路径**调用：`worktree.sh add` 输出 `DMT_SCRIPTS=`，
+  或用 `bash <脚本目录>/dmt-paths.sh` 现取 `DMT_ROOT` / `DMT_SCRIPTS` / `DMT_SKILLS`。
+  worktree 是独立 checkout，里面没有 `dmt-dir/`，相对路径必然失效。
+
 ## 可选运行配置
 
 `.env.example` 提供本地适配器配置示例，`.env` 不提交。`publish.sh` 默认只推 `origin`，可用 `--remotes` 或 `DMT_PUSH_REMOTES` 显式选择其他 remote；发布频率和授权遵循项目策略。
@@ -63,6 +75,9 @@ Codex 默认保持受限沙箱。任何危险权限都需要用户显式选择�
 - 修改公开技能、脚本接口、契约、矩阵或链接后运行结构检查和相关测试。
 - 回归测试：`python3 -m unittest discover -s tests -v`。
 - 刷新评审规范基线：`bash scripts/fetch-style-baselines.sh`（五语言原文，带来源/日期/许可证），`--check` 只校验。
+- 新增脚本必须登记进契约 `core_scripts` / `optional_scripts`，否则机检 A4 判 FAIL（CI 会拦）。
+- 自动启动档必须登记进契约 `harness_authorizations`（`auto_mode_authorized` + `scope`），
+  否则机检 A5 判 FAIL —— 危险档不能默认成合规项。
 - CHANGELOG 仅用于维护，不属于运行时阅读清单。
 
 ## 许可证

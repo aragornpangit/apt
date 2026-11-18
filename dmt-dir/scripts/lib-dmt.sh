@@ -4,7 +4,8 @@
 # 目的：同一判据只有一份实现 —— 复制粘贴出来的副本已经分叉过（dry-run 守卫、fail-closed 修复各漏一处）。
 
 # 本库所在目录（source 时解析一次；用于拼「同目录脚本」的绝对路径，免受调用方后续 cd 影响）
-DMT_SCRIPTS_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+DMT_SCRIPTS_DIR_REAL="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+DMT_SCRIPTS_DIR="$DMT_SCRIPTS_DIR_REAL"
 
 # 载入 .env（内网端点等环境私有配置；不覆盖已存在的环境变量）
 # 查找顺序：$DMT_ENV_FILE → <项目根>/.env → <技能仓根>/.env
@@ -39,6 +40,30 @@ dmt_root() {
   else
     git rev-parse --show-toplevel 2>/dev/null || pwd
   fi
+}
+
+# dmt 脚本目录的绝对路径 —— 任意 CWD 都能解析，包括 worktree 内。
+#
+# 为什么需要（2026-11-17 修）：角色技能原先让子代理跑相对路径 `dmt-dir/scripts/*.sh`，
+# 但 DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 dmt-dir/）
+# ⇒ 每个角色开工第一条命令就「没有那个文件或目录」，随后按纪律回报「环境探测失败」。
+#
+# 解析顺序：
+#   ① $DMT_SCRIPTS_OVERRIDE（显式覆盖）
+#   ② <主工作树根>/dmt-dir/scripts —— 安装器把脚本铺在项目根的 dmt-dir/ 下；
+#      主工作树根 = git common dir 的父目录，在 worktree 里也指回主树
+#   ③ 本库自身所在目录（技能仓内直接跑脚本时的兜底）
+dmt_scripts_dir() {
+  local root cand
+  if [ -n "${DMT_SCRIPTS_OVERRIDE:-}" ]; then
+    printf '%s' "$DMT_SCRIPTS_OVERRIDE"; return 0
+  fi
+  root="$(dmt_root 2>/dev/null || true)"
+  if [ -n "$root" ]; then
+    cand="$root/dmt-dir/scripts"
+    [ -d "$cand" ] && { printf '%s' "$(cd -P "$cand" && pwd -P)"; return 0; }
+  fi
+  printf '%s' "$DMT_SCRIPTS_DIR_REAL"
 }
 
 # 角色解析：参数（空或 "-"）⇒ $DMT_ROLE ⇒ $DMT_PANE_ROLE ⇒ herdr pane label

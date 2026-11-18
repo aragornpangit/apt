@@ -16,7 +16,8 @@
 #   台账         = <主工作树>/.dmt/worktrees.tsv（ticket / branch / path / base / created）
 #   .worktrees/ 与 .dmt/ 写入 <git-common-dir>/info/exclude，保持 git status 干净（不改 .gitignore）
 #
-# add 成功输出两行机读字段：WORKTREE=<绝对路径>、BRANCH=<分支名>，供派发 prompt 直接引用。
+# add 成功输出三行机读字段：WORKTREE=<绝对路径>、BRANCH=<分支名>、DMT_SCRIPTS=<脚本目录绝对路径>，
+# 供派发 prompt 直接引用（DMT_SCRIPTS 让子代理在 worktree 里能跑绝对路径的脚本）。
 # remove 默认保留分支（评审要基于该分支的 commit），--delete-branch 才删。
 set -eu
 
@@ -91,6 +92,10 @@ case "$CMD" in
     printf '%s\t%s\t%s\t%s\t%s\n' "$TICKET" "$BRANCH" "$WT" "$BASE" "$(date +%Y-%m-%dT%H:%M:%S)" >>"$LEDGER"
     echo "WORKTREE=$WT"
     echo "BRANCH=$BRANCH"
+    # dmt 脚本目录的绝对路径（2026-11-17 修）：worktree 是独立 checkout，里面没有 dmt-dir/，
+    # 子代理在 worktree 里跑相对路径 `dmt-dir/scripts/*.sh` 会「没有那个文件或目录」。
+    # 把绝对路径交给派发者写进 prompt，DE / reviewer 才能真的跑起两轴探测与静态门。
+    echo "DMT_SCRIPTS=$(dmt_scripts_dir)"
     ;;
   list)
     if [ ! -f "$LEDGER" ]; then echo "（无台账：$LEDGER）"; exit 0; fi

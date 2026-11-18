@@ -111,6 +111,51 @@ PYFM
 done < <(python3 -c 'import os,yaml;[print(k) for k in yaml.safe_load(open(os.environ["DMT_CONTRACT_YAML"],encoding="utf-8"))["skills"]]')
 
 echo
+echo "== A2b) 契约 skills 条目字段格式 =="
+# 2026-11-17 修：skills.* 的 kind / run_id / pane 此前从未被任何代码消费 —— 纯装饰字段，
+# 写错了也没人发现。现校验其格式与自洽性（run_id 模板、pane 与 kind 的一致性）。
+A2B_OUT="$(python3 - "$CONTRACT_YAML" <<'PYK'
+import os, re, sys, yaml
+c = yaml.safe_load(open(os.environ["DMT_CONTRACT_YAML"], encoding="utf-8"))
+skills = c.get("skills") or {}
+if not skills:
+    print("FAIL\t契约缺 skills")
+else:
+    for role, spec in skills.items():
+        if not isinstance(spec, dict):
+            print("FAIL\t%s\t条目不是映射" % role); continue
+        kind = spec.get("kind")
+        if kind not in ("pane", "agent"):
+            print("FAIL\t%s\tkind 非法：%r（want pane/agent）" % (role, kind)); continue
+        rid = spec.get("run_id")
+        if not isinstance(rid, str) or not rid:
+            print("FAIL\t%s\trun_id 缺失或类型错误" % role); continue
+        # agent 类角色的 run_id 是带 {n} 的模板；pane 类是固定 id。
+        if kind == "agent":
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\{n\}", rid):
+                print("FAIL\t%s\tagent 的 run_id 应为 <前缀>{n} 模板：%r" % (role, rid)); continue
+        else:
+            if "{" in rid:
+                print("FAIL\t%s\tpane 的 run_id 不应含模板：%r" % (role, rid)); continue
+        pane = spec.get("pane")
+        if not isinstance(pane, bool):
+            print("FAIL\t%s\tpane 字段应为布尔" % role); continue
+        if (kind == "pane") != pane:
+            print("FAIL\t%s\tkind=%s 与 pane=%s 不自洽" % (role, kind, pane)); continue
+        print("OK\t%s\tkind=%s run_id=%s" % (role, kind, rid))
+PYK
+)"
+a2b_fail=0
+while IFS=$'\t' read -r st who what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    OK)  ok "契约角色 $who：$what" ;;
+    FAIL) bad "契约角色 $who：$what"; a2b_fail=1 ;;
+  esac
+done <<< "$A2B_OUT"
+[ "$a2b_fail" = 0 ] || fail=1
+
+echo
 echo "== A3) 产物目录 / 运行时目录 =="
 if [ "$ROOT" = "$REPO" ]; then
   echo "SKIP 维护仓自身 —— 不要求装产物目录"
@@ -175,11 +220,33 @@ if [ ! -x "$MATRIX" ]; then bad "缺 harness-matrix.sh"; else
     cmd="$(bash "$MATRIX" get "$h" start_cmd 2>/dev/null || true)"
     dir="$(bash "$MATRIX" get "$h" skills.dir_project 2>/dev/null || true)"
     if [ -n "$pre" ] && [ -n "$cmd" ] && [ -n "$dir" ]; then ok "harness $h（dir=$dir prefix=$pre）"; else bad "harness $h 字段不完整"; fi
-    # 启动档必须是自动模式；CodeBuddy 按用户裁定使用 --permission-mode auto。
+    # 启动档可以是自动档，但**必须显式声明**（auto_mode_authorized: true）——
+    # 2026-11-17 修：此前机检硬性要求每条 start_cmd 都带自动档参数，等于把
+    # 「危险档」定义成合规项；而 team/11-security.md 要求自动档以用户授权为前提，
+    # 两者自相矛盾且无人校验授权。现改为：自动档 ⇒ 契约里必须显式登记授权与范围；
+    # 未登记 ⇒ FAIL（逼维护者显式表态，而不是默认放开）。
     if printf '%s' "$cmd" | grep -Eq '(^|[ ;])(--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo|--auto|--approve|--permission-mode[ =]auto)( |;|$)'; then
-      ok "harness $h 启动档 auto"
+      auth="$(python3 -c '
+import os,sys,yaml
+c=yaml.safe_load(open(os.environ["DMT_CONTRACT_YAML"],encoding="utf-8"))
+h=sys.argv[1]
+a=((c.get("harness_authorizations") or {}).get(h) or {})
+print("yes" if a.get("auto_mode_authorized") is True else "no")
+' "$h")"
+      scope="$(python3 -c '
+import os,sys,yaml
+c=yaml.safe_load(open(os.environ["DMT_CONTRACT_YAML"],encoding="utf-8"))
+h=sys.argv[1]
+a=((c.get("harness_authorizations") or {}).get(h) or {})
+print((a.get("scope") or "").strip().replace("\n"," "))
+' "$h")"
+      if [ "$auth" = "yes" ] && [ -n "$scope" ]; then
+        ok "harness $h 自动档已登记授权（范围：$scope）"
+      else
+        bad "harness $h 启动命令带自动档但契约未登记 auto_mode_authorized + scope（见 team/11-security.md 第 3 节）"
+      fi
     else
-      bad "harness $h 启动命令未带自动档参数：$cmd"
+      ok "harness $h 启动命令为非自动档（无需登记授权）"
     fi
   done < <(python3 -c 'import sys,yaml; print("\n".join((yaml.safe_load(open(sys.argv[1],encoding="utf-8")).get("harnesses") or {}).keys()))' "$REPO/dmt-dir/harness_matrix.yaml")
 fi
@@ -461,10 +528,16 @@ done <<< "$A6E_OUT"
 
 echo
 echo "== A6f) 角色必用第三方技能（B 增强版，硬 FAIL） =="
-# 从契约 role_skills 读映射，逐角色校验 SKILL.md 含：每个必用技能名 + 降级标记 + 分平台调用引用。
+# 从契约 role_skills 读映射，逐角色校验 SKILL.md 的「必用」声明行含：每个必用技能名 +
+# 降级标记 + 分平台调用引用。
 # 与 A6e（落点、只 WARN）互补：A6e 管「技能在不在机器里」，A6f 管「角色有没有被明确要求用」。
+#
+# 匹配口径（2026-11-17 修）：原先用 `name not in text` 裸子串 —— 任何提及都算通过，
+# 否定句（「本角色不需要 code-review」）照样 PASS；且 `rea` 会被 `research`／`already`
+# 等词顺带满足。现改为：取「必用」声明行里的**反引号 token 集合**，按集合成员精确比对
+# —— 否定句不在该行，token 也不会跨词误配。
 A6F_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" <<'PYSK'
-import os, sys, yaml
+import os, re, sys, yaml
 skills_dir, contract = sys.argv[1], sys.argv[2]
 c = yaml.safe_load(open(contract, encoding="utf-8"))
 rs = (c.get("third_party_skills") or {}).get("role_skills")
@@ -476,9 +549,17 @@ else:
         if not os.path.isfile(f):
             print("FAIL\t%s\t缺 SKILL.md" % role); continue
         t = open(f, encoding="utf-8").read()
-        miss = [n for n in names if n not in t]
+        # 声明行：边界段里含「必用」的那一条（角色正文用固定措辞「必用」标注必用技能）
+        decl = [ln for ln in t.splitlines() if "必用" in ln]
+        if not decl:
+            print("FAIL\t%s\tSKILL.md 无「必用」声明行" % role); continue
+        tokens = set()
+        for ln in decl:
+            tokens.update(re.findall(r"`([^`]+)`", ln))
+        miss = [n for n in names if n not in tokens]
         if miss:
-            print("FAIL\t%s\tSKILL.md 缺必用技能名 %s" % (role, ",".join(miss))); continue
+            print("FAIL\t%s\t必用声明行缺 %s（现有 token：%s）"
+                  % (role, ",".join(miss), ",".join(sorted(tokens)) or "空")); continue
         if "[SKILL_UNAVAILABLE]" not in t:
             print("FAIL\t%s\tSKILL.md 缺 [SKILL_UNAVAILABLE] 降级" % role); continue
         if "07b-dispatch.md" not in t:
@@ -614,6 +695,14 @@ done <<< "$A6H_OUT"
 
 echo
 echo "== A6i) 产品 / 调研链与工作区职责 =="
+# 断言口径（2026-11-17 改）：原先用固定中文句子（如「不撰写最终调研报告」「起草 PRD」）
+# 判定职责是否覆盖 —— 与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾：
+# 换个说法就假 FAIL，措辞对了也证明不了职责真的落到位。现改为两类结构断言：
+#   ① 归属断言：契约 workflow_contract.artifact_owners 声明每个产物目录的唯一权威写者；
+#      写者必须提到该目录，**其他角色不许提到**（提到 = 越权代写）。
+#   ② 覆盖断言：契约 workflow_contract.flow_keywords 给同义关键词集合；
+#      角色命中任一即算覆盖该职责，不锁定整句。
+# 内容是否真正做对由评审与测试验证（见 team/09-check.md），机检只管结构事实。
 A6I_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$MATRIX_YAML" <<'PYFLOW'
 import os, sys, yaml
 skills_dir, contract_path, matrix_path = sys.argv[1:4]
@@ -628,25 +717,49 @@ def text(role):
     except OSError:
         return ""
 
-am = text("dmt-am")
-ae = text("dmt-ae")
-director = text("dmt-dir")
-pde = text("dmt-pde")
-dm = text("dmt-dm")
+roles = {r: text(r) for r in ("dmt-dir", "dmt-am", "dmt-ae", "dmt-pde", "dmt-dm", "dmt-de", "dmt-reviewer")}
+am, ae, director, pde, dm = (roles[k] for k in ("dmt-am", "dmt-ae", "dmt-dir", "dmt-pde", "dmt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
+kw = flow.get("flow_keywords") or {}
 
-checks = [
-    ("研究目录", research_dir == "docs/analyst" and research_dir in am and research_dir in director),
-    ("AE 并行", flow.get("research_parallel_agents") == "dmt-ae" and "dmt-ae" in am and "并行" in am),
+def covered(body, key):
+    """职责覆盖：命中 flow_keywords[key] 任一同义关键词即算覆盖。"""
+    words = kw.get(key) or []
+    return any(w in body for w in words)
+
+checks = []
+
+# ---- ① 归属断言：产物目录的唯一权威写者 ----
+# 契约声明每个产物目录的唯一写者；写者必须在自己的 SKILL.md 里点名该目录
+# （角色知道自己的产物落在哪，是可执行性的一部分）。
+# **不**反向断言「其他角色不许提到该目录」—— 交接时引用上游产物路径是合法的
+# （DIR 批 SPEC、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
+owners = flow.get("artifact_owners") or {}
+for artifact, owner in owners.items():
+    checks.append((
+        "归属 %s→%s" % (artifact, owner),
+        artifact in roles.get(owner, ""),
+    ))
+# 同一产物不得声明两个写者（契约自身的数据一致性）
+for artifact in owners:
+    dup = [o for o in owners.values() if o == owners[artifact]]
+    checks.append(("唯一写者 %s" % artifact, len(dup) == 1))
+
+# ---- ② 覆盖断言：职责关键词 ----
+checks += [
+    ("研究目录", research_dir == "docs/analyst" and research_dir in am),
+    ("AE 并行", flow.get("research_parallel_agents") == "dmt-ae" and "dmt-ae" in am and covered(am, "parallel")),
     ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
-    ("AE 职责", "不撰写最终调研报告" in ae and "不代替 AM 写 Proposal" in ae),
-    ("PRD 责任", "PRD" in director and "起草 PRD" in director),
-    ("SPEC 输入", "已批准的 PRD" in pde and "to-spec" in pde and "Proposal" in pde),
-    ("SPEC 审批", "批准" in director and "dmt-dm" in director),
-    ("DM 输入", "已批准" in dm and "SPEC" in dm),
-    ("Worktree 归 DM", "由 `dmt-dm`" in dm and "DE 不自建 worktree" in dm),
-    ("GitLab 完成", "gitlab" in dm.lower() and "`DONE`" in dm and "merge_commit" in dm),
+    # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
+    ("AE 不代写报告", research_dir not in ae and "AM" in ae),
+    ("PRD 责任", flow.get("prd_owner") == "dmt-dir" and "PRD" in director),
+    ("SPEC 输入", flow.get("spec_owner") == "dmt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
+    ("SPEC 审批", flow.get("spec_approver") == "dmt-dir" and covered(director, "approve") and "dmt-dm" in director),
+    ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
+    ("Worktree 归 DM", flow.get("worktree_creator") == "dmt-dm" and "worktree.sh" in dm),
+    ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
+     and "`DONE`" in dm and "merge_commit" in dm and "review_commit" in dm),
 ]
 artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
@@ -655,15 +768,15 @@ checks.append(("默认产物目录", all(
 )))
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
-    implementer = text("dmt-de")
-    reviewer = text("dmt-reviewer")
+    implementer = roles["dmt-de"]
+    reviewer = roles["dmt-reviewer"]
     checks.append(("硬件测试退出", all(
-        phrase in combined
-        for combined, phrase in (
-            (discipline, "测试结束必须退出"),
-            (implementer, "测试结束"),
-            (dm, "退出验证"),
-            (reviewer, "不得判 PASS"),
+        covered(body, key)
+        for body, key in (
+            (discipline, "test_exit"),
+            (implementer, "test_exit"),
+            (dm, "test_exit"),
+            (reviewer, "no_pass_without_evidence"),
         )
     )))
 

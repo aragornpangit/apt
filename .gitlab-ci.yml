@@ -1,0 +1,41 @@
+# dmt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
+#
+# 为什么需要（2026-11-17）：本仓的质量体系是 check-dmt.sh + tests/test_dmt.py，
+# 但此前没有任何 CI 强制它们跑过 —— 契约与磁盘漂移（新脚本未登记）就是这样直接进了 master，
+# 导致仓库自检 exit=1、16 个回归测试里 7 个失败。
+#
+# 两条流水线：
+#   check   —— 结构与行为自检（契约 / 矩阵 / 脚本分层 / 链接 / 流程口径）
+#   test    —— 回归测试（真实 worktree 增删、静态门退出码、安装与检查闭环）
+#
+# 与 pre-commit hook 的分工：pre-commit 拦「误提交内网地址 / 凭证」，只查暂存内容；
+# CI 跑全量自检与测试，两道门互补。
+
+stages:
+  - verify
+
+default:
+  image: python:3.11-slim
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git >/dev/null
+    - pip install --quiet PyYAML
+  interruptible: true
+
+# 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
+check:
+  stage: verify
+  script:
+    - bash dmt-dir/scripts/check-dmt.sh --verbose .
+  rules:
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# 回归测试：覆盖 worktree 增删、静态门真退出码、link/copy 安装与检查闭环。
+# git 仓库是必需的（worktree 用例要 git init + commit）。
+test:
+  stage: verify
+  script:
+    - python3 -m unittest discover -s tests -v
+  rules:
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

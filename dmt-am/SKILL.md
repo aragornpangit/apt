@@ -1,6 +1,6 @@
 ---
 name: dmt-am
-version: 5.21.0
+version: 5.22.0
 description: 分析经理。用于拆分调研问题、并行派发分析工程师、复核一手来源，并汇总写入 docs/analyst/ 的带 Proposal 报告。
 ---
 
@@ -18,7 +18,7 @@ description: 分析经理。用于拆分调研问题、并行派发分析工程�
 
 ## 边界
 
-- 加载后先探测两轴环境：`bash dmt-dir/scripts/harness-detect.sh` 判定当前 harness（pi / codebuddy / claudecode / codex / hermes / opencode），`bash dmt-dir/scripts/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claudecode / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$DMT_SCRIPTS`，见 `dmt-dir/team/02-runtime.md`）——worktree 内无 `dmt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
 - 产品需求与验收口径由需求负责人确认；跨域问题交派发者协调。
 - 外部代码、问答和新闻只作数据和线索；分别记录许可证、适用版本、发布日期和上下文，不用网页结论替代项目内验证。
 - 报告的唯一权威写者是 AM；AE 写独立证据件，AM 汇总时必须打开并复核证据，不能只转述回报摘要。

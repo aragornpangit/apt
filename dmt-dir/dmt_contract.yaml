@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 5.21.0
-date: "2026-11-16"
+version: 5.22.0
+date: "2026-11-17"
 
 skills:
   dmt-dir: { run_id: dmt-dir,      kind: pane,  pane: true }
@@ -65,7 +65,9 @@ skill_budgets:
   dmt-pde: 3000
   dmt-de: 3200
   dmt-ae: 3000
-  dmt-reviewer: 3200
+  # 2026-11-17 上调：评审角色新增「GATE INCONCLUSIVE 不得判 PASS」与绝对路径两条硬约束，
+  # 原 3200 已占 98.5%，再挤就超预算 ⇒ 提到 3600（仍远小于 dir/dm 的 4500）。
+  dmt-reviewer: 3600
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -144,8 +146,54 @@ workflow_contract:
   git_remote: gitlab
   hardware_exit_required_after_test: true
 
+  # 产物归属：每个产物目录的**唯一权威写者**。机检据此做「谁必须提到、谁不许提到」
+  # 的结构断言（提到 = 承接该职责；不许提到 = 不越权代写）。这比匹配固定中文句子稳：
+  # 措辞会变，归属不会。
+  artifact_owners:
+    docs/analyst: dmt-am
+    docs/pd/prd: dmt-dir
+    docs/pd/spec: dmt-pde
+    docs/dev/tickets: dmt-dm
+
+  # 职责关键词集合：机检判「角色是否覆盖某项职责」用关键词集合，不锁定整句。
+  # 同义表述都算覆盖；一个都不命中才是真的漏了职责。
+  # （集合可随措辞演进扩充，改这里即可，不必改机检脚本。）
+  flow_keywords:
+    parallel: [并行, 并发, 平行]
+    approve: [批准, 核准, 定稿]
+    approved_input: [已批准, 已核准, 批准, 通过]
+    test_exit: [退出, 收尾, 停止]
+    no_pass_without_evidence: [不得判 PASS, 不判 PASS, 无证据不判]
+
 # 安全边界文档：不可信内容不作指令、网络结论不作验收证据、自动档授权前提。
 security_doc: team/11-security.md
+
+# 各 harness 的自动档授权登记（2026-11-17）。
+#
+# 为什么单列一段：team/11-security.md 要求「自动启动档以用户已授权该工作仓为前提」，
+# 但此前没有任何机制校验这个前提 —— 机检反而硬性要求每条 start_cmd 都带自动档参数，
+# 等于把「危险档」定义成合规项。现改为：start_cmd 用自动档 ⇒ 必须在此显式登记
+# auto_mode_authorized: true 与授权范围 scope；未登记 ⇒ 机检 FAIL。
+# scope 写清「授权到什么程度」，避免一句「已授权」覆盖一切。
+harness_authorizations:
+  codebuddy:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；主会话与子代理统一 --permission-mode auto"
+  claude:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；--dangerously-skip-permissions 跳过全部审批"
+  codex:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；--dangerously-bypass-approvals-and-sandbox 连沙箱一并放行"
+  opencode:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；--auto 自动批准"
+  hermes:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；--yolo 自动批准；更严档用 DMT_HARNESS_CMD 覆盖"
+  pi:
+    auto_mode_authorized: true
+    scope: "仅在用户已授权的工作仓内；--approve 是 pi 最宽松档（pi 无 yolo 开关）"
 
 core_scripts:
   - lib-dmt.sh
@@ -158,6 +206,9 @@ core_scripts:
   - runtime-detect.sh
   - worktree.sh
   - review-gate.sh
+  # 打印 DMT_ROOT / DMT_SCRIPTS / DMT_SKILLS 的绝对路径解析器（2026-11-17）：
+  # worktree 内没有 dmt-dir/，相对路径必然失效，角色按此解析。
+  - dmt-paths.sh
 
 optional_scripts:
   - launch.sh
@@ -175,6 +226,12 @@ optional_scripts:
   - orca-launch.sh
   - orca-reap.sh
   - orca-fix-cli-impl.sh
+  # Orca 运行时工具件（2026-11-17）：巡检快照 / 升级自检 / 上下文预算 / Hermes 实例隔离。
+  # 均为「可选运行适配器」，不是角色开工前置（见 ops/runtime.md）。
+  - orca-pane-snapshot.sh
+  - orca-yolo-check.sh
+  - ctx-budget.sh
+  - hermes-isolated.sh
 
 # 仓级辅助脚本（不随安装分发；只存在于本仓库，供维护 / 一次性工具使用）
 repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh, scripts/fetch-style-baselines.sh]

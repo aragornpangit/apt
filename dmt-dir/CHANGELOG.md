@@ -1,6 +1,62 @@
 # dmt 团队契约 · 变更记录
 
-> 当前版本 `5.21.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `5.22.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 5.22.0 · 2026-11-17
+
+本版修的是「质量门禁自身失效」这一类问题：上一版把纸面规则换成可执行物是对的，但门禁本身有几处
+会给出假绿灯，且门禁没有被任何 CI 强制执行 —— 于是契约漂移直接进了 master。
+
+- **修契约漂移进 master**：`e2191c8` 新增的 `ctx-budget.sh` / `hermes-isolated.sh` /
+  `orca-pane-snapshot.sh` / `orca-yolo-check.sh` 未登记进契约 `optional_scripts`，
+  A4 检查判 FAIL ⇒ 仓库自检 `exit=1`、16 个回归测试里 7 个失败。已补登记。
+  这类漂移由 CI 拦（见下），不再靠人自觉。
+- **新增 CI**：`.gitlab-ci.yml` 两条流水线强制跑 `check-dmt.sh --verbose` 与
+  `python3 -m unittest discover -s tests`。此前仓库把这两个命令当质量体系，
+  却没有任何 CI 强制 —— 门禁形同自设。
+- **修静态门空门给绿**（`review-gate.sh`）：此前「工具没装 ⇒ 三段全 SKIP ⇒ GATE PASS」，
+  评审读到 PASS 就当静态门过了 —— 但一段检查都没跑过。现在：
+  - 零段可执行检查真跑过 ⇒ `GATE INCONCLUSIVE`（退出码 **4**），**不得据此判 PASS**；
+  - 新增 `--strict`：SKIP（该跑却没跑成）一律算失败，供「四段都要有证据」的项目用；
+  - 新增 `N/A` 状态：语言本就不适用（如 JS 无独立类型检查）不算证据缺口；
+  - `--json` 增加 `ran` / `skipped` / `na` 计数。
+  退出码：0=PASS、1=FAIL、2=用法错、3=缺依赖、4=INCONCLUSIVE。
+- **修基线在 copy 模式 + worktree 根下静默丢失**：`review-gate.sh` 的基线探测原先只有
+  单一猜测路径。copy 安装时基线落在 `<install-root>/.codebuddy/skills/dmt-reviewer/references`，
+  而评审的 `--root` 指向 worktree（不含技能目录）⇒ 基线被 SKIP 掉，配合上一条就是「空门给绿」。
+  现按「根 × 相对路径」矩阵探测（含 git common dir 回主工作树），并支持 `--baseline-dir` /
+  `DMT_BASELINE_DIR` 显式覆盖。
+- **修静态门探测与执行不是同一个东西**：原先探测 `pytest` 二进制、执行 `python3 -m pytest`
+  —— 二者可指向不同解释器，出现「探测说有、执行报 No module named pytest」的假 FAIL。
+  现改为：模块可导入则 `python3 -m pytest`，否则回退 `pytest` 二进制。
+- **修角色在 worktree 内跑不起脚本**：所有角色 SKILL.md 让人跑相对路径
+  `dmt-dir/scripts/harness-detect.sh`，但 DE 的工作目录是独立 checkout，里面没有 `dmt-dir/`
+  ⇒ 每个角色开工第一条命令就失败，随后按纪律汇报「环境探测失败」。现：
+  - 新增 `dmt-paths.sh`：任意 CWD 输出 `DMT_ROOT` / `DMT_SCRIPTS` / `DMT_SKILLS`；
+  - `worktree.sh add` 多输出 `DMT_SCRIPTS=`，DM 把它写进派发 prompt；
+  - `lib-dmt.sh` 新增 `dmt_scripts_dir()`；七份角色 SKILL.md 改用绝对路径口径。
+- **修 A6f 用裸子串判定必用技能**：原先 `name not in text` —— 写「本角色不需要 code-review」
+  照样 PASS；且 `rea` 会被 `research` 顺带满足。现按「必用声明行」的反引号 token 集合精确比对，
+  否定句与跨词误配都不再顶替。
+- **修 A6i 用固定中文句子做断言**：与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾
+  （换个说法就假 FAIL）。现改为两类结构断言：契约 `artifact_owners` 声明产物目录的唯一权威写者
+  （写者必须点名该目录），契约 `flow_keywords` 给同义关键词集合判职责覆盖。
+  顺带让四个角色在自己的 SKILL.md 里点名产物目录（`docs/pd/prd`、`docs/pd/spec`、
+  `docs/dev/tickets`、`docs/analyst`）。
+- **修自动档授权无人校验**：机检原先硬性要求每条 `start_cmd` 都带自动档参数（把危险档默认成
+  合规项），而 `team/11-security.md` 说自动档以用户授权为前提 —— 两者自相矛盾。
+  现新增契约 `harness_authorizations`，逐 harness 登记 `auto_mode_authorized` 与授权范围 `scope`；
+  A5 校验「用自动档 ⇒ 必须已登记」，未登记即 FAIL。
+- **修契约 `skills.*` 字段是纯装饰**：`kind` / `run_id` / `pane` 从未被任何代码消费，写错也没人发现。
+  新增 A2b 校验其格式与自洽性（agent 的 `run_id` 须为 `<前缀>{n}` 模板、`pane` 与 `kind` 须一致）。
+- **修 pre-commit 内网地址正则误伤**：原正则无词边界，`1.10.1.2`、`110.1.2.3` 这类普通内容
+  会被判成内网地址。现要求 IP 前后不再接数字或点。
+- **调 dmt-reviewer 技能预算** 3200 → 3600（原值已占 98.5%，加「INCONCLUSIVE 不得判 PASS」
+  与绝对路径两条硬约束后必然超预算）。
+- 新增回归测试 9 条，覆盖：脚本登记完整性、INCONCLUSIVE 语义、`--strict`、
+  探测/执行一致性、copy 模式基线解析、worktree 内路径解析、角色不用裸相对路径、
+  A6f 声明行判定、A6i 不依赖固定句子、自动档授权登记、CI 存在性、pre-commit 正则词边界。
+- 版本号升至 `5.22.0`。
 
 ## 5.21.0 · 2026-11-16
 
