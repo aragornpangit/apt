@@ -3,6 +3,7 @@
 1. 产物位置由任务或项目约定；只写明确分配的路径，不擅自创建平行目录。
 2. 需求、调研、实现、评审和运行时消息可有不同负责人，但同一产物只设一个权威写者。
 3. 实现者和评审者默认通过回报交付证据；需要落盘时写入任务指定位置。
+   测试线的写权与提交权分开：`tests/e2e/` 归 `dmt-tm` 写，但提交仍由 `dmt-dm` 做、评审仍由 `dmt-reviewer` 做。
 4. 临时文件、运行时通道和本地凭证不得混入正式交付物或提交。
 
 没有既有约定时，可采用以下可选布局：
@@ -14,7 +15,12 @@ docs/dev/tickets/  开发工单
 docs/analyst/      调研报告、Proposal 与证据索引（AM 写入）
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
-docs/handoff/      交接与验收结论
+docs/handoff/      交接与验收结论（共享：交接方写，不设唯一写者）
+docs/test/plan/    测试计划（TM 写入）
+docs/test/case/    测试用例（TM 写入，一条用例一个文件）
+docs/test/report/  测试报告与隔离清单（TM 写入）
+tests/e2e/         端到端用例代码（TM 写入，DM 提交、reviewer 评审）
+artifacts/test/    执行证据：日志/截图/trace（不入库，报告只链路径）
 inbox/<role>/      启用收件箱适配器后的运行时消息
 ```
 

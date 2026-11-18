@@ -15,14 +15,15 @@ mkdir -p "$ROOT"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
-mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff} \
-         "$ROOT"/inbox/{dmt-dir,dmt-dm,dmt-am} "$ROOT"/locks
+mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff,test/{plan,case,report}} \
+         "$ROOT"/tests/e2e \
+         "$ROOT"/inbox/{dmt-dir,dmt-dm,dmt-am,dmt-tm} "$ROOT"/locks
 
 # 装到项目自己的技能目录，避免不同项目之间角色版本漂移；已有技能由安装器幂等刷新。
 bash "$SCRIPT_DIR/install-skills.sh" "$ROOT" --no-artifact-check >/dev/null
 
 # __pycache__/ 与 *.pyc：2026-11-05 实测——子代理的 python 探针会在目标项目留下 .pyc（不在交付物内）
-for line in 'inbox/*/' 'locks/' '.codebuddy/' '__pycache__/' '*.pyc'; do
+for line in 'inbox/*/' 'locks/' '.codebuddy/' '__pycache__/' '*.pyc' 'artifacts/test/'; do
   grep -qxF "$line" "$ROOT/.gitignore" 2>/dev/null || echo "$line" >> "$ROOT/.gitignore"
 done
 

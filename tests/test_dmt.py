@@ -68,8 +68,14 @@ class DmtRegressionTests(unittest.TestCase):
         self.assertGreater(len(result.stdout.splitlines()), 10)
 
     def test_skill_entries_are_small_and_have_no_forced_startup(self):
-        entries = sorted(REPO.glob("dmt-*/SKILL.md"))
-        self.assertEqual(len(entries), 7)
+        # 角色清单从契约读，不 glob 磁盘：磁盘上未登记的 WIP 技能目录（如尚未纳入契约的
+        # 新角色）会把这个断言变成“谁先建目录谁弄红 CI”，而登记与否由契约 A2 管。
+        import yaml
+        declared = yaml.safe_load(
+            (REPO / "dmt-dir/dmt_contract.yaml").read_text()
+        )["skills"]
+        entries = sorted(REPO / role / "SKILL.md" for role in declared)
+        self.assertEqual(len(entries), len(declared))
         self.assertLessEqual(sum(len(p.read_text().splitlines()) for p in entries), 260)
         self.assertLessEqual(len((REPO / "dmt-dir/SKILL.md").read_text().splitlines()), 32)
         for path in entries:
@@ -161,6 +167,18 @@ class DmtRegressionTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertTrue(result.stdout.strip().startswith(expected + "-"))
                     self.assertEqual((box / ".seq").read_text().strip(), str(int(expected)))
+
+    def test_message_direction_allows_dir_to_tm(self):
+        """测试线挂 DIR：DIR→TM 合法；DM/TM 横向直连仍拒绝。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
+            ok = run("bash", SEND, "dmt-tm", "dmt-dir", "dispatch", body, "--check-dir", cwd=root)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertEqual(ok.stdout.strip(), "OK")
+            bad = run("bash", SEND, "dmt-tm", "dmt-dm", "cross", body, "--check-dir", cwd=root)
+            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
     def _runtime_detect(self, env):
         return subprocess.run(
@@ -556,6 +574,16 @@ class DmtRegressionTests(unittest.TestCase):
         self.assertIn("docs/analyst/", am)
         self.assertIn("Proposal", am)
         self.assertIn("dmt-ae", am)
+        # 调研渠道（2026-11-18）：渠道清单是契约数据，AM 正文必须逐 channel 覆盖。
+        chans = flow.get("research_channels") or []
+        self.assertGreaterEqual(len(chans), 6, "调研渠道清单过少")
+        self.assertTrue(flow.get("research_channels_required"))
+        for ch in chans:
+            self.assertIn(ch["token"], am, f"AM 缺渠道 {ch['name']}")
+            self.assertIn(ch["grade"], {"primary", "secondary", "lead", "index"})
+        for tier in flow["flow_keywords"]["reuse_tiers"]:
+            self.assertIn(tier, am, f"AM 缺可复用分档 {tier}")
+        self.assertIn("脱敏", am)
         for role, phrase in (
             ("dmt-dir", "亲自起草 PRD"),
             ("dmt-pde", "已批准的 PRD"),
@@ -569,6 +597,99 @@ class DmtRegressionTests(unittest.TestCase):
             "测试结束必须退出",
             (REPO / "dmt-dir/team/07-discipline.md").read_text(),
         )
+
+    def test_test_line_is_registered_across_contract_and_installers(self):
+        """测试线（dmt-tm / dmt-te）必须是登记过的角色，不能只是目录里躺着的草稿。"""
+        import yaml
+        contract = yaml.safe_load((REPO / "dmt-dir/dmt_contract.yaml").read_text())
+        for role in ("dmt-tm", "dmt-te"):
+            self.assertIn(role, contract["skills"])
+            self.assertIn(f"{role}/SKILL.md", contract["version_sources"])
+            self.assertIn(role, contract["skill_budgets"])
+            self.assertIn(role, contract["third_party_skills"]["role_skills"])
+            text = (REPO / role / "SKILL.md").read_text()
+            self.assertLessEqual(len(text.encode()), contract["skill_budgets"][role], role)
+            self.assertIn("不判 PASS", text)
+        install = (REPO / "dmt-dir/scripts/install-skills.sh").read_text()
+        self.assertIn("dmt-tm dmt-te", install)
+
+        # TM 要派多个 TE、跨 T1/T2 持续协调：必须是 pane，不能是 subagent。
+        self.assertEqual(contract["skills"]["dmt-tm"]["kind"], "pane")
+        self.assertTrue(contract["skills"]["dmt-tm"]["pane"])
+        self.assertEqual(contract["skills"]["dmt-te"]["kind"], "agent")
+        self.assertFalse((REPO / "dmt-dir/harness/pi-agents/dmt-tm.md").exists())
+
+        tc = contract["workflow_contract"]["test_contract"]
+        self.assertEqual(tc["design_owner"], "dmt-tm")
+        self.assertEqual(tc["exec_owner"], "dmt-te")
+        self.assertEqual(tc["gate"]["judge"], "dmt-dir")
+        self.assertEqual(tc["gate"]["e2e_release_gate"], "advisory")
+        self.assertIn(tc["gate"]["e2e_release_gate"], tc["gate"]["allowed"])
+        self.assertEqual(tc["dirs"], {
+            "plan": "docs/test/plan",
+            "case": "docs/test/case",
+            "report": "docs/test/report",
+        })
+        self.assertEqual(tc["code_dir"], "tests/e2e")
+        self.assertIn("artifacts/test", tc["evidence_dir"])
+        self.assertIn("ac", tc["naming"]["prd_acceptance_kind"])
+        matrix = yaml.safe_load((REPO / "dmt-dir/harness_matrix.yaml").read_text())
+        for path in list(tc["dirs"].values()) + [tc["code_dir"]]:
+            self.assertIn(path, matrix["artifact_dirs"], path)
+
+        naming = (REPO / "dmt-dir/team/04-naming.md").read_text()
+        for token in ("{seq}.tp{NN}", "{seq}.tc{NN}", "{seq}.tr{NN}", "{seq}.ac{NN}"):
+            self.assertIn(token, naming)
+        self.assertIn("保留字集合只此五个", naming)
+
+        tpl = (REPO / "dmt-dir/harness/pi-agents/dmt-te.md").read_text()
+        self.assertIn("inheritSkills: false", tpl)
+        self.assertIn("\nskills: dmt-te\n", tpl)
+
+    def test_a6k_flags_test_artifact_drift(self):
+        """A6k 只断言结构事实：文件名、用例闭环、报告写实跑 ref、用例代码含用例 id。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            skills = self.install(target)
+            env = {"DMT_SKILLS_DIR": str(skills), "DMT_CHECK_ARTIFACTS": "1"}
+            for d in ("docs/test/plan", "docs/test/case", "docs/test/report", "tests/e2e"):
+                self.assertTrue((target / d).is_dir(), d)
+
+            plan = target / "docs/test/plan/089.tp01-e2e-checkout-260118-1100-V1.md"
+            case = target / "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
+            (target / "docs/pd/spec/089-spec-checkout-260118-1100-V1.md").write_text("# 089 spec\n")
+            case.write_text("# 089.tc01\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("用例引用闭环", result.stdout + result.stderr)
+
+            plan.write_text("# 089.tp01\n覆盖 089.tc01\n")
+            report = target / "docs/test/report/089.tr01-e2e-checkout-260118-1100-V1.md"
+            report.write_text("# 089.tr01\n覆盖 089.tc01\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertIn("报告实跑 ref", result.stdout + result.stderr)
+            self.assertNotEqual(result.returncode, 0)
+
+            report.write_text("# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n")
+            (target / "docs/test/plan/bad-name.md").write_text("# x\n")
+            (target / "tests/e2e/checkout.spec.ts").write_text("// no id\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("bad-name.md", result.stdout + result.stderr)
+            self.assertIn("checkout.spec.ts", result.stdout + result.stderr)
+
+            (target / "docs/test/plan/bad-name.md").unlink()
+            (target / "tests/e2e/checkout.spec.ts").unlink()
+            (target / "tests/e2e/test_089.tc01_checkout.py").write_text("# ok\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assert_pass(result)
+
+            # 中文 slug 不应被文件名正则误杀。
+            (target / "docs/test/plan/089.tp02-cross-ticket-支付对账-260118-1100-V1.md").write_text(
+                "# 089.tp02\n覆盖 089.tc01\n"
+            )
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assert_pass(result)
 
     def test_worktree_add_remove_roundtrip(self):
         """实施单元拿到独立 worktree + 分支；主工作树保持干净；分支默认保留。"""

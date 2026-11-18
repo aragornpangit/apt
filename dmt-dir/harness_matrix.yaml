@@ -178,3 +178,8 @@ artifact_dirs:
   - docs/dev/tickets
   - docs/analyst
   - docs/handoff
+  # 测试线（2026-11-18）：计划/用例/报告三目录 + 用例代码目录。
+  - docs/test/plan
+  - docs/test/case
+  - docs/test/report
+  - tests/e2e

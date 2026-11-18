@@ -20,9 +20,25 @@
 
 派发 `dmt-dir` / `dmt-dm` / `dmt-am` 三个派发者角色时，prompt 另附 10 个技能的上游来源：契约 `third_party_skills.source_url` 只登记 `.env` 变量占位符 `${DMT_MATTPOCOCK_SOURCE_URL}`（内网地址不入库），派发前用 `dmt_load_env`（`lib-dmt.sh`）从 `.env` 展开为实际 URL 再写入 prompt，让角色及其子代理上下文一并带上；该 URL 只作来源登记，不作为加载或 fetch 地址（落点仍以已解锁副本为准）。`dmt-dir`（grill-me / grill-with-docs）、`dmt-dm`（to-tickets）按点名表点名；`dmt-am` 无点名项，仅带来源链接，供向下游 `dmt-ae` 派发时透传。
 
-调研线派发必须写清来源分工与汇合规则：AM 按来源或问题拆成多个独立 AE 单元并并行派发，每单元写允许来源、时间/版本限制、证据产物和回报格式；AE 只向 AM 回报，报告唯一写者是 AM，最终报告必须落盘 `docs/analyst/` 并包含 Proposal。
+调研线派发必须写清来源分工与汇合规则：派 `dmt-am` 时附 **需求摘要**（目标 / 用户场景 / 约束 / 范围外 / 已知竞品）、允许来源、时间与版本窗口、检索词脱敏要求；AM 据此建检索矩阵，按契约 `research_channels` 逐渠道扫描（GitHub / Stack Overflow / Reddit / Medium / Hacker News / X（Twitter）/ Facebook / Google），每渠道留下检索式、命中数与阻挡原因，命中分「现成可用 / 接近可借鉴 / 仅思路」三档，再按来源或问题拆成多个独立 AE 单元并行派发，每单元写检索式、允许来源、时间/版本限制、证据产物和回报格式；AE 只向 AM 回报，报告唯一写者是 AM，最终报告必须落盘 `docs/analyst/` 并包含 Proposal。
 
 产品线派发必须保持上游链：DIR 根据用户需求与调研报告（含 Proposal）起草 PRD，PDE 只据已批准 PRD 用 `to-spec` 起草 SPEC，必须记录 Proposal 采纳或拒绝理由。DIR 审核批准 SPEC 后才把路径和版本交 DM；DM 不越过 SPEC 直接解释用户需求。
+
+测试线派发必须同时给两层派生源与一个集成点：
+
+```text
+角色与技能：dmt-tm（无点名项；派 dmt-te 时透传执行纪律）
+单元：<跨域域 / E2E 层级>；SPEC 号与版本；PRD 验收项 {seq}.ac{NN} 列表
+输入：已批准 SPEC 路径、PRD 路径、代码仓位置；执行阶段另附 dmt-dm 给出的集成 ref
+边界：只写 docs/test/** 与 tests/e2e/**；不改产品代码、不改判据、不 merge/push
+产物：docs/test/plan/{seq}.tp{NN}-{tier}-…、docs/test/case/{seq}.tc{NN}-…、docs/test/report/{seq}.tr{NN}-{tier}-…
+判据：每条用例能回指 SPEC 判据或 {seq}.ac{NN}；无回溯的用例不得入场
+验证：实跑 ref（SHA）+ 命令 + 退出码 + 日志路径；环境起不来写 [UNK]，不得当通过
+回报：报告路径 + 三行结论 + 缺口票号与判据 ID；只报派发者
+约束：e2e_release_gate 默认 advisory（未覆盖项交 DIR 签收）；重跑 3 次才算真失败
+```
+
+派 `dmt-te` 的单元额外写清：测试域、用例 ID 列表、集成 ref、环境启动命令、资源配额（库 schema / 端口段 / 临时目录）与日志落点；未隔离就串行，不允许并发抢同一资源。
 
 独立评审额外写明（由 `dmt-dm` 派未参与该 ticket 实现的临时子代理承担，**加载 `dmt-reviewer` 技能**、以 ticket 为单位审查）：
 
@@ -39,5 +55,5 @@
 - 无法命名子代理时，可在 prompt 中明确角色并给出技能文件路径。
 - pi 使用已安装的 `pi-agents/` 角色定义；未安装时用 `delegate` + 技能绝对路径回退，二者都不是全局唯一方式。
 - 平台不支持子代理时报告能力缺口，在当前上下文完成可独立处理的部分，不伪造派发。
-- 子代理加载 `dmt-reviewer` 的方式按 harness：cbc 用子代理 invoke；claudecode / codex 在 prompt 给出 `dmt-reviewer/SKILL.md` 绝对路径由子代理 `read`（codex 的 `dmt_skill_ref()` 对 `dmt-*` 返回裸名）；opencode 用单独一条纯 `@dmt-reviewer` 消息（带其他文本会 `skills=[]`，见 [`../harness/opencode.md`](../harness/opencode.md)）；pi 用 `pi-agents/dmt-reviewer.md` 命名 agent。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
+- 子代理加载 `dmt-reviewer` 的方式按 harness：cbc 用子代理 invoke；claude / codex 在 prompt 给出 `dmt-reviewer/SKILL.md` 绝对路径由子代理 `read`（codex 的 `dmt_skill_ref()` 对 `dmt-*` 返回裸名）；opencode 用单独一条纯 `@dmt-reviewer` 消息（带其他文本会 `skills=[]`，见 [`../harness/opencode.md`](../harness/opencode.md)）；pi 用 `pi-agents/dmt-reviewer.md` 命名 agent。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 - 具体机制见 [`../harness/README.md`](../harness/README.md)，仅在实际使用时读取。

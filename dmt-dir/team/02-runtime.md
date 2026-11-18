@@ -2,7 +2,7 @@
 
 角色技能不绑定运行平台，默认协作通道是 harness 原生 subagent。加载后先完成第 1 步的两轴环境探测；只有任务需要平台特定的技能调用、子代理或多 pane 编排时，才加载对应适配器。
 
-1. 加载后探测两轴：`dmt-dir/scripts/harness-detect.sh` 判定当前 harness（pi / codebuddy / claudecode / codex / hermes / opencode 之一），`dmt-dir/scripts/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
+1. 加载后探测两轴：`dmt-dir/scripts/harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode 之一），`dmt-dir/scripts/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
    - **两个脚本都用绝对路径跑**（`$DMT_SCRIPTS/harness-detect.sh`）。相对路径 `dmt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `dmt-dir/`），相对路径必然「没有那个文件或目录」。
    - `$DMT_SCRIPTS` 的来源二选一：派发 prompt 里 `worktree.sh add` 输出的 `DMT_SCRIPTS=`；或自行跑 `bash <任意能定位到的>/dmt-paths.sh`（输出 `DMT_ROOT` / `DMT_SCRIPTS` / `DMT_SKILLS`）。
 2. 读取 [`../harness/COMMON.md`](../harness/COMMON.md) 和当前平台的一份差异文档。

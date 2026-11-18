@@ -2,8 +2,8 @@
 # bump-version.sh —— 版本单一来源同步（工程卫生 §4）
 #
 # 版本号的权威在 dmt-dir/dmt_contract.yaml 的 `version:`（+ `date:`）。
-# 本脚本把该版本刷进全部 version_sources（team.md 头部 + 七份 SKILL.md 的 frontmatter），
-# 一条命令替代原来「手改 8 处 + 靠机检发现漏改」。
+# 本脚本把该版本刷进全部 version_sources（team.md 头部 + 9 份 SKILL.md 的 frontmatter），
+# 一条命令替代原来「手改 10 处 + 靠机检发现漏改」。
 #
 # 用法：
 #   bash bump-version.sh <X.Y.Z> [--date YYYY-MM-DD] [--dry-run]

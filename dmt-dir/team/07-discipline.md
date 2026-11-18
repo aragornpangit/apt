@@ -20,14 +20,14 @@
 
 ## 派生资源的生命周期
 
-总监（`dmt-dir`）与经理（`dmt-dm` / `dmt-am`）可以按需通过 herdr / Orca 派生新的 pane、terminal 或进程；**派生即产生回收责任**，不允许留孤儿。
+总监（`dmt-dir`）与经理（`dmt-dm` / `dmt-am` / `dmt-tm`）可以按需通过 herdr / Orca 派生新的 pane、terminal 或进程；**派生即产生回收责任**，不允许留孤儿。
 
 1. **谁派生谁回收**：创建者负责收尾，不把回收推给下一个会话、别的角色或用户。派生时就在自己的任务清单里记一条回收项。
 2. **三种收尾都要回收**：正常完成、失败中止、主动放弃 —— 任一情况下都要关掉自己派生的 pane / terminal / 进程。
 3. **回收前先确认无未收口工作**：没有未读回报、没有跑到一半的构建或测试；helper pane 用 `close-helper.sh`（内含收件箱安检），不要裸 `pane close` 绕过检查。
 4. **精确关闭，不批量误杀**：按 pane id / terminal handle 关闭；不用标题、模糊匹配或 `pkill` 扫一片进程。不确定归属时先 `list` 再关。
 5. **平台工具**：herdr 用 `herdr pane close <id>`（helper 走 `close-helper.sh`）；Orca 用 `orca-reap.sh`（按 `.dmt/orca-terminals.tsv` 台账回收）或 `orca terminal close --terminal <handle>`。Orca 派生优先用 `orca-launch.sh`，它按矩阵 `start_cmd` 起 harness 并自动登记台账。
-6. **长期角色 pane 不在回收范围**：`dmt-dir` / `dmt-dm` / `dmt-am` 自己的常驻 pane 是部署设施，由用户或 `setup-team.sh` 管理，不因单个任务结束而关闭。
+6. **长期角色 pane 不在回收范围**：`dmt-dir` / `dmt-dm` / `dmt-am` / `dmt-tm` 自己的常驻 pane 是部署设施，由用户或 `setup-team.sh` 管理，不因单个任务结束而关闭。
 7. **句柄只向下持有，不向上转交**：pane id / terminal handle 归派生者的直接上级，`dmt-dm` 手里的 `dmt-de` 句柄不得上报给 `dmt-dir`，`dmt-dir` 也不得索取。越级拿到句柄等于开了一条绕过汇报线的观测通道（能直接读下级屏幕），与「角色间互连、越级一律禁止」冲突。上级核验走产物：commit SHA、`git show --stat`、测试输出、报告路径。
 
 ## 硬件设备生命周期
@@ -60,7 +60,7 @@
 
 ## 与 superpowers 方法论的同构判据（dmt 自带）
 
-下列判据与 superpowers 核心原则同构，已内建在本纪律里，**不依赖任何外部 plugin**；仅 claudecode 装了 superpowers 时才按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 追加点名对应技能。
+下列判据与 superpowers 核心原则同构，已内建在本纪律里，**不依赖任何外部 plugin**；仅 claude 装了 superpowers 时才按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 追加点名对应技能。
 
 - **先找根因再改**（`systematic-debugging`）：bug / 回归先定位根因，不做症状修补。
 - **先探测已有隔离**（`using-git-worktrees`）：进入工作区先看现成隔离，不与 harness 既有机制对抗。

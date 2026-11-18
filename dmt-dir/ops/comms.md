@@ -6,15 +6,15 @@
 
 | 发送方 | 收件方 |
 |---|---|
-| `dmt-dir` | `dmt-dm` / `dmt-am` |
-| `dmt-dm` / `dmt-am` | `dmt-dir` |
+| `dmt-dir` | `dmt-dm` / `dmt-am` / `dmt-tm` |
+| `dmt-dm` / `dmt-am` / `dmt-tm` | `dmt-dir` |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`dmt-dir` 安排 `dmt-pde` 定稿 SPEC；开发线默认由 SPEC 产物启动，`dmt-dm` 用 `to-tickets` 拆单后**直接派 `dmt-de`**（子代理走平台原生返回通道，不进收件箱）。`dmt-dir → dmt-dm` 是允许方向，需要时总监可向开发经理派单。
+`dmt-dir` 安排 `dmt-pde` 定稿 SPEC；测试线由 `dmt-dir` 派 `dmt-tm` 出计划与用例，TM 再派 `dmt-te`。开发线默认由 SPEC 产物启动，`dmt-dm` 用 `to-tickets` 拆单后**直接派 `dmt-de`**（子代理走平台原生返回通道，不进收件箱）。`dmt-dir → dmt-dm` / `dmt-tm` 是允许方向，需要时总监可向经理派单。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 
-**句柄与屏幕同受方向约束**：上表管消息，同样管观测 —— 下级 pane / terminal 句柄只归其派发者，不向上转交、不被越级索取。`dmt-dir` 要看开发或调研进展，收的是 `dmt-dm` / `dmt-am` 回报里的产物（commit SHA、diff、测试输出、报告路径），不是 `dmt-de` / `dmt-ae` 的实时屏幕。
+**句柄与屏幕同受方向约束**：上表管消息，同样管观测 —— 下级 pane / terminal 句柄只归其派发者，不向上转交、不被越级索取。`dmt-dir` 要看开发、调研或测试进展，收的是 `dmt-dm` / `dmt-am` / `dmt-tm` 回报里的产物（commit SHA、diff、测试输出、报告路径），不是 `dmt-de` / `dmt-ae` / `dmt-te` 的实时屏幕。
 
 ## 写消息
 

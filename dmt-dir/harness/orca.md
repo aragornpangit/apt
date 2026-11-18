@@ -10,7 +10,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 
 ## 技能
 
-- `install-skills.sh <worktree> --copy --harness all` 把 7 个角色技能铺到三处落点；worktree 内 `check-dmt.sh` 应 `ALL_PASS`。
+- `install-skills.sh <worktree> --copy --harness all` 把 9 个角色技能铺到三处落点；worktree 内 `check-dmt.sh` 应 `ALL_PASS`。
 - `orca skills installed --json` 列出用户安装的技能（含 dmt-\*，各带 selector id）；项目级 `.agents/skills` 优先于用户级同名技能。
 - `orca skills list/get` 只服务 Orca 自带的版本匹配指南，`skills get dmt-dir` 报 `Unknown skill topic`，不是缺陷。
 - `orca skills share` 会发布外链，需 Settings → Share Skills 与用户显式授权，不作为团队通信默认前提。
@@ -38,7 +38,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 
 ## 实测记录
 
-2026-11-09，Orca 1.4.237：`serve` → `repo add` → `worktree create` → `agent launch --agent pi`。pi 启动屏 `[Skill warnings]` 登记全部 7 个 dmt 技能（项目级优先）；随后读取 `dmt-dir/SKILL.md` 回报 `version 5.19.7` 与工作流第 1 条原文，并明确结论「可用」。
+2026-11-09，Orca 1.4.237：`serve` → `repo add` → `worktree create` → `agent launch --agent pi`。pi 启动屏 `[Skill warnings]` 登记全部 7 个 dmt 技能（当时角色数；现为 9 个，项目级优先）；随后读取 `dmt-dir/SKILL.md` 回报 `version 5.19.7`（当时版本）与工作流第 1 条原文，并明确结论「可用」。
 
 ## 运行时稳态：寻址、实例隔离、回收（2026-11-16 实测）
 

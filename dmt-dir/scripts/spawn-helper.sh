@@ -5,19 +5,19 @@
 #   是否派生由本体判断，判据只作参考。
 #   旧口径「忙不过来 / 回报积压 / 仍有待办 三条同时成立」因无可观测判据而废弃（从不触发）。
 #   ⇒ 在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split 出新 pane 并 rename 为 {角色}-helper（不另建 helper tab）
-#   ⇒ 代启动 harness 并输同角色技能命令（dmt-dir→dmt-dir、dmt-dm→dmt-dm、dmt-am→dmt-am；前缀按 harness 走 `dmt_skill_cmd`）
+#   ⇒ 代启动 harness 并输同角色技能命令（dmt-dir→dmt-dir、dmt-dm→dmt-dm、dmt-am→dmt-am、dmt-tm→dmt-tm；前缀按 harness 走 `dmt_skill_cmd`）
 #   harness：默认 codebuddy；备选 pi / opencode / codex / claude（--harness 或 $DMT_HARNESS；$DMT_HARNESS_CMD 可整体覆盖）
 # 生命周期由创建者（本体角色）维护：建立、改名（label 漂移自愈）、任务完成回收（close-helper.sh 关 pane；派生者 pane 与所在 tab 保留）
 # 独占动作不移交：硬件设备写操作归 dmt-dm/dmt-dir 本体、merge/push 归 dmt-dm 本体
-# 分身语义（用户裁定）：技能同主体（dmt-dir→/dmt-dir、dmt-dm→/dmt-dm、dmt-am→/dmt-am）；任务随 spawn 一次性下发，此后不接受任何输入框内容；
+# 分身语义（用户裁定）：技能同主体（dmt-dir→/dmt-dir、dmt-dm→/dmt-dm、dmt-am→/dmt-am、dmt-tm→/dmt-tm）；任务随 spawn 一次性下发，此后不接受任何输入框内容；
 # 工作成果单向汇报主体（inbox/<主体>/，方向 {seq}-{角色}-helper2{角色}-）；helper 没有自己的 inbox、不收件
-# 用法：bash spawn-helper.sh <dmt-dir|dmt-dm|dmt-am> [任务文本] [--dry-run] [--no-start] [--harness <name>]
+# 用法：bash spawn-helper.sh <dmt-dir|dmt-dm|dmt-am|dmt-tm> [任务文本] [--dry-run] [--no-start] [--harness <name>]
 #   任务文本：可选，随启动一次性下发给分身（此后不再发任何输入框内容）
 #   --harness：codebuddy（默认）| pi | opencode | codex | claude | hermes
 #   幂等：label {角色}-helper 已存在 ⇒ echo 已存在 exit 0
 #   需要 HERDR_ENV=1、HERDR_PANE_ID（在派生者 pane 内执行）
 set -eu
-ROLE="${1:?usage: spawn-helper.sh <dmt-dir|dmt-dm|dmt-am> [任务文本] [--dry-run] [--no-start]}"
+ROLE="${1:?usage: spawn-helper.sh <dmt-dir|dmt-dm|dmt-am|dmt-tm> [任务文本] [--dry-run] [--no-start]}"
 shift || true
 DRY=0; START=1; TASK=""; HARNESS_ARG=""
 while [ $# -gt 0 ]; do
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$ROLE" in dmt-dir|dmt-dm|dmt-am) ;; *) echo "role must be dmt-dir|dmt-dm|dmt-am" >&2; exit 2 ;; esac
+case "$ROLE" in dmt-dir|dmt-dm|dmt-am|dmt-tm) ;; *) echo "role must be dmt-dir|dmt-dm|dmt-am|dmt-tm" >&2; exit 2 ;; esac
 LABEL="${ROLE}-helper"
 SKILL_NAME="$ROLE"
 [ -n "${HERDR_PANE_ID:-}" ] || { echo "缺少 HERDR_PANE_ID（在派生者 pane 内执行本脚本）" >&2; exit 2; }

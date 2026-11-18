@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dmt-dir 用：部署 tab dmt-dir-am（dmt-dir 左 60% / dmt-am 右）与 tab dmt-dm（dmt-dm 独占），并代启动 harness（幂等）
+# dmt-dir 用：部署 tab dmt-dir-am（dmt-dir 左 60% / dmt-am 右）、tab dmt-dm（dmt-dm 独占）与 tab dmt-tm（dmt-tm 独占），并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
@@ -145,7 +145,42 @@ else
 fi
 ensure_started "$dm_pane" dmt-dm dmt-dm
 
-# 3) dmt-am：与 dmt-dir 同处 dmt-dir-am tab，右侧（dmt-dir 保留 60%）
+# 3) dmt-tm tab：dmt-tm 独占（测试线挂 dmt-dir，要派多个 dmt-te）
+tm_pane="$(pane_by_label dmt-tm || true)"
+tmtab="$(tab_id_by_label dmt-tm || true)"
+if [ -z "$tm_pane" ]; then
+  if [ -z "$tmtab" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label dmt-tm" >&2
+      echo "+ herdr pane rename <dmt-tm-pane> dmt-tm" >&2
+      tm_pane="<dmt-tm-pane>"
+    else
+      tm_pane="$(dmt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label dmt-tm | jq -r '.result.root_pane.pane_id // empty')"
+      [ -n "$tm_pane" ] || { echo "ERROR: tab create 失败（dmt-tm）" >&2; exit 4; }
+      dmt_herdr pane rename "$tm_pane" dmt-tm
+    fi
+  else
+    if [ "$DRY" = 1 ]; then
+      tm_pane="<dmt-tm-pane>"
+    else
+      tm_pane="$(first_pane_in_tab "$tmtab")"
+      [ -n "$tm_pane" ] || { echo "ERROR: dmt-tm tab 内没有 pane" >&2; exit 4; }
+      dmt_herdr pane rename "$tm_pane" dmt-tm
+    fi
+  fi
+else
+  curtab="$(dmt_herdr pane get "$tm_pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
+  if [ -n "$curtab" ] && [ "$curtab" != "$tmtab" ]; then
+    if [ -z "$tmtab" ]; then
+      h dmt_herdr pane move "$tm_pane" --new-tab --tab-label dmt-tm --no-focus
+    else
+      echo "WARN: dmt-tm 已在 $curtab，但 dmt-tm tab 已存在（$tmtab）；请手工把 dmt-tm 移入或先关空 tab" >&2
+    fi
+  fi
+fi
+ensure_started "$tm_pane" dmt-tm dmt-tm
+
+# 4) dmt-am：与 dmt-dir 同处 dmt-dir-am tab，右侧（dmt-dir 保留 60%）
 p="$(pane_by_label dmt-am || true)"
 if [ -z "$p" ]; then
   if [ "$DRY" = 1 ]; then
@@ -164,4 +199,4 @@ else
   fi
 fi
 ensure_started "$p" dmt-am dmt-am
-echo "team ready: tab dmt-dir-am[dmt-dir 60% | dmt-am] / tab dmt-dm[dmt-dm]"
+echo "team ready: tab dmt-dir-am[dmt-dir 60% | dmt-am] / tab dmt-dm[dmt-dm] / tab dmt-tm[dmt-tm]"

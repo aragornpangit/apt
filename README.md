@@ -13,8 +13,10 @@
 - `dmt-am`：拆调研、并行派多个 AE、复核证据，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `dmt-ae`：单个取证单元的一手来源、可复现结论和证据产物。
 - `dmt-pde`：根据已批准 PRD 与调研报告使用 `to-spec` 起草 SPEC。
+- `dmt-tm`：基于已批准 SPEC 与 PRD 验收项做跨域/端到端测试设计与追溯矩阵，派 `dmt-te` 在集成 ref 上执行，收口证据到 `docs/test/`；不判 PASS、不改产品代码。
+- `dmt-te`：单个测试域的执行子代理，产出退出码、日志与复现命令，只向 `dmt-tm` 回报。
 
-角色数量和组合由任务决定，不要求固定组织、pane、目录或第三方工具。默认产品线是 DIR 按需派 AM 调研 → AM 汇总含 Proposal 的 `docs/analyst/` 报告 → DIR 写 PRD → PDE 写 SPEC → DIR 批准；默认开发线是 `dmt-dm` 收到已批准 SPEC 后用 `to-tickets` 拆 ticket 并创建 worktree → `dmt-de` 按 tdd/implement/code-review 实现和 commit → 独立 `dmt-reviewer` 审核 commit/diff → `dmt-dm` merge、push 并标记 ticket 完成。启用多 pane 适配器时按 [`dmt-dir/ops/runtime.md`](dmt-dir/ops/runtime.md) 部署，可按需裁剪。
+角色数量和组合由任务决定，不要求固定组织、pane、目录或第三方工具。默认产品线是 DIR 按需派 AM 调研 → AM 汇总含 Proposal 的 `docs/analyst/` 报告 → DIR 写 PRD → PDE 写 SPEC → DIR 批准；默认开发线是 `dmt-dm` 收到已批准 SPEC 后用 `to-tickets` 拆 ticket 并创建 worktree → `dmt-de` 按 tdd/implement/code-review 实现和 commit → 独立 `dmt-reviewer` 审核 commit/diff → `dmt-dm` merge、push 并标记 ticket 完成。测试线按需启用：`dmt-tm` 出计划与用例 → 多个 `dmt-te` 在集成 ref 上按域执行 → TM 收口证据、DIR 签收未覆盖项（`e2e_release_gate` 默认 advisory）。启用多 pane 适配器时按 [`dmt-dir/ops/runtime.md`](dmt-dir/ops/runtime.md) 部署，可按需裁剪。
 
 ## 脚本分层
 
@@ -58,9 +60,9 @@ DMT_SKILLS_DIR="$PWD" bash dmt-dir/scripts/check-dmt.sh "$PWD"  # 维护本仓
 - `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。
   **INCONCLUSIVE 表示一段可执行检查都没真跑过**（工具全缺、语言未识别），
   不得据此判 PASS；项目要求四段都要有证据时加 `--strict`（SKIP 一律算失败）。
-- 脚本一律用**绝对路径**调用：`worktree.sh add` 输出 `DMT_SCRIPTS=`，
+- **worktree 内脚本一律用绝对路径**：`worktree.sh add` 输出 `DMT_SCRIPTS=`，
   或用 `bash <脚本目录>/dmt-paths.sh` 现取 `DMT_ROOT` / `DMT_SCRIPTS` / `DMT_SKILLS`。
-  worktree 是独立 checkout，里面没有 `dmt-dir/`，相对路径必然失效。
+  worktree 是独立 checkout，里面没有 `dmt-dir/`，相对路径必然失效；主工作树的 DM 在项目根可用 `dmt-dir/scripts/`。
 
 ## 可选运行配置
 
@@ -82,4 +84,4 @@ Codex 默认保持受限沙箱。任何危险权限都需要用户显式选择�
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 aragornpangit
+[MIT](LICENSE) © 2026 aragornpangit。`dmt-reviewer/references/` 含第三方规范原文，按各自许可证分发，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

@@ -717,7 +717,7 @@ def text(role):
     except OSError:
         return ""
 
-roles = {r: text(r) for r in ("dmt-dir", "dmt-am", "dmt-ae", "dmt-pde", "dmt-dm", "dmt-de", "dmt-reviewer")}
+roles = {r: text(r) for r in ("dmt-dir", "dmt-am", "dmt-ae", "dmt-pde", "dmt-dm", "dmt-de", "dmt-reviewer", "dmt-tm", "dmt-te")}
 am, ae, director, pde, dm = (roles[k] for k in ("dmt-am", "dmt-ae", "dmt-dir", "dmt-pde", "dmt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
@@ -741,10 +741,13 @@ for artifact, owner in owners.items():
         "归属 %s→%s" % (artifact, owner),
         artifact in roles.get(owner, ""),
     ))
-# 同一产物不得声明两个写者（契约自身的数据一致性）
-for artifact in owners:
-    dup = [o for o in owners.values() if o == owners[artifact]]
-    checks.append(("唯一写者 %s" % artifact, len(dup) == 1))
+# 写者必须是契约登记的角色（数据一致性）。
+# 2026-11-18 改：原实现拿 owner→artifact 算「重复写者」，等价于要求「一人只能拥有一个产物目录」，
+# 测试线上线后 tm 同时拥有 plan/case/report/tests/e2e 四个目录，该断言直接假 FAIL。
+# 现在断言真正的不变量：写者已登记、且同一产物不在两处重复声明（dict 键天然唯一，故只查登记）。
+registered = set((contract.get("skills") or {}).keys())
+for artifact, owner in owners.items():
+    checks.append(("写者已登记 %s" % artifact, owner in registered))
 
 # ---- ② 覆盖断言：职责关键词 ----
 checks += [
@@ -766,6 +769,10 @@ checks.append(("默认产物目录", all(
     path in artifact_dirs
     for path in (research_dir, "docs/pd/prd", "docs/pd/spec", "docs/dev/tickets")
 )))
+# 测试线目录也从契约读，不另写一份：测试件目录与用例代码目录都必须在 artifact_dirs。
+test_c = flow.get("test_contract") or {}
+test_dirs = list((test_c.get("dirs") or {}).values()) + [test_c.get("code_dir") or ""]
+checks.append(("测试产物目录", all(d in artifact_dirs for d in test_dirs if d)))
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
     implementer = roles["dmt-de"]
@@ -780,6 +787,20 @@ if flow.get("hardware_exit_required_after_test"):
         )
     )))
 
+# ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
+# 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
+# token 出现在 AM 正文，并把「现成可用 / 接近可借鉴 / 仅思路」三档纳入覆盖断言。
+# 走关键词集合与 token 精确匹配，不锁定整句 —— 措辞可变，渠道与分档不可省。
+chans = flow.get("research_channels") or []
+checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
+for ch in chans:
+    if not isinstance(ch, dict):
+        checks.append(("调研渠道条目非法", False)); continue
+    tok = ch.get("token") or ""
+    checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
+for tier in (kw.get("reuse_tiers") or []):
+    checks.append(("可复用分档 %s" % tier, tier in am))
+
 for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)
 PYFLOW
@@ -793,6 +814,179 @@ while IFS=$'\t' read -r st what; do
   esac
 done <<< "$A6I_OUT"
 [ "$a6i_fail" = 0 ] || fail=1
+
+echo
+echo "== A6k) 测试线：契约 / 命名 / 闭环 / 权限边界（硬 FAIL） =="
+# 测试线（tm/te）只产证据不产裁决，所以机检只断言**结构事实**：
+#   k1 契约完整性：设计/执行/裁决人齐备，gate 取值合法且默认 advisory，flake 重跑≥ 1；
+#   k2 角色关键词：从契约 test_contract.keywords 读集合，tm/te 各命中就算覆盖（不锁整句）；
+#   k3 提交权与回报线用**正向事实**断言（tm 必须点名 dmt-dm、te 必须点名 dmt-tm），
+#      不用 “不得出现 merge_commit” 这种负向子串 —— 禁止句本身就会命中（A6f 已踩过这个坑）；
+#   k4 文件名：docs/test/{plan,case,report} 按 {seq}.{tp|tc|tr}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md；
+#      tests/e2e 文件名必须含 {seq}.tc{NN}；quarantine.md 是隔离清单，豁免；
+#   k5 闭环：每个 tc id 至少被一份计划/报告引用；每份报告必须写实跑 ref（7~40 位 hex）；
+#   目录不存在则 SKIP（未启用测试线的项目不被这条拖红）。
+A6K_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$ROOT" <<'PYTK'
+import os, re, sys, yaml
+skills_dir, contract_path, root = sys.argv[1:4]
+c = yaml.safe_load(open(contract_path, encoding="utf-8"))
+flow = c.get("workflow_contract") or {}
+tc = flow.get("test_contract") or {}
+gate = tc.get("gate") or {}
+execution = tc.get("execution") or {}
+rows = []
+def emit(st, name):
+    rows.append("%s\t%s" % (st, name))
+
+def body(role):
+    try:
+        return open(os.path.join(skills_dir, role, "SKILL.md"), encoding="utf-8").read()
+    except OSError:
+        return ""
+
+# ---- k1 契约完整性 ----
+emit("OK" if tc.get("design_owner") and tc.get("exec_owner") else "FAIL", "契约 测试线角色")
+emit("OK" if ((c.get("skills") or {}).get("dmt-tm") or {}).get("kind") == "pane" else "FAIL",
+     "契约 dmt-tm 为 pane（要派 TE，不能是 subagent）")
+emit("OK" if gate.get("judge") == "dmt-dir" else "FAIL", "契约 裁决人为 DIR")
+emit("OK" if gate.get("e2e_release_gate") in (gate.get("allowed") or []) else "FAIL", "契约 门禁取值范围")
+emit("OK" if gate.get("e2e_release_gate") == "advisory" else "FAIL", "契约 默认 advisory")
+emit("OK" if int((execution.get("flaky") or {}).get("retries") or 0) >= 1 else "FAIL", "契约 flake 重跑次数")
+
+# ---- k2 + k3 角色正文 ----
+kw = tc.get("keywords") or {}
+for role in (tc.get("design_owner"), tc.get("exec_owner")):
+    t = body(role or "")
+    if not t:
+        emit("FAIL", "角色 %s 缺 SKILL.md" % role); continue
+    for key, words in kw.items():
+        emit("OK" if any(w in t for w in (words or [])) else "FAIL",
+             "角色 %s 覆盖 %s" % (role, key))
+    permit = {"dmt-tm": "dmt-dm", "dmt-te": "dmt-tm"}.get(role)
+    if permit:
+        emit("OK" if permit in t else "FAIL", "角色 %s 点名 %s（权限/回报线）" % (role, permit))
+emit("OK" if tc.get("design_owner") in body(tc.get("exec_owner") or "") else "FAIL",
+     "te 只向 tm 回报")
+
+# ---- k4 + k5 文件系统（仅当项目真的建了测试目录）----
+naming = tc.get("naming") or {}
+tier_values = naming.get("tier_values") or ["e2e", "cross-ticket", "cross-spec"]
+tier_kinds = set(naming.get("tier_kinds") or ["tp", "tr"])
+tier_alt = "|".join(re.escape(x) for x in tier_values)
+TIER_RE = re.compile(
+    r"^\d{2,}\.(tp|tr)\d{2}-(%s)-[^-\s./]+(?:-[^-\s./]+)*-\d{6}-\d{4}-V\d+\.md$" % tier_alt
+)
+CASE_RE = re.compile(r"^\d{2,}\.tc\d{2}-[^-\s./]+(?:-[^-\s./]+)*-\d{6}-\d{4}-V\d+\.md$")
+CODE_RE = re.compile(r"\d{2,}\.tc\d{2}")
+test_root = os.path.join(root, "docs", "test")
+if not os.path.isdir(test_root):
+    emit("SKIP", "无 docs/test（未启用测试线）")
+else:
+    ids_by_kind, bad = {}, []
+    for kind_dir, kind in (("plan", "tp"), ("case", "tc"), ("report", "tr")):
+        d = os.path.join(test_root, kind_dir)
+        if not os.path.isdir(d):
+            emit("FAIL", "缺目录 docs/test/%s" % kind_dir); continue
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith(".md") or fn == "quarantine.md":
+                continue
+            m = (TIER_RE if kind in tier_kinds else CASE_RE).match(fn)
+            if not m:
+                bad.append("docs/test/%s/%s" % (kind_dir, fn)); continue
+            ids_by_kind.setdefault(kind, []).append(fn.split("-")[0])
+    emit("FAIL" if bad else "OK", "文件名 %s" % (",".join(bad) if bad else "全部合规"))
+    tc_ids = ids_by_kind.get("tc") or []
+    texts = []
+    for kind_dir in ("plan", "report"):
+        d = os.path.join(test_root, kind_dir)
+        if not os.path.isdir(d):
+            continue
+        for fn in sorted(os.listdir(d)):
+            try:
+                texts.append(open(os.path.join(d, fn), encoding="utf-8").read())
+            except OSError:
+                pass
+    blob = "\n".join(texts)
+    if tc_ids:
+        missing = [i for i in tc_ids if i not in blob]
+        emit("FAIL" if missing else "OK",
+             "用例引用闭环 %s" % (",".join(missing) if missing else "全部被引用"))
+    rep = os.path.join(test_root, "report")
+    noref = []
+    if os.path.isdir(rep):
+        for fn in sorted(os.listdir(rep)):
+            if not TIER_RE.match(fn) or ".tr" not in fn:
+                continue
+            try:
+                txt = open(os.path.join(rep, fn), encoding="utf-8").read()
+            except OSError:
+                continue
+            if not re.search(r"\b(?:[0-9a-f]{40}|(?=[0-9a-f]*[a-f])[0-9a-f]{7,39})\b", txt):
+                noref.append(fn)
+    emit("FAIL" if noref else "OK",
+         "报告实跑 ref %s" % (",".join(noref) if noref else "均含 SHA"))
+    # 计划的 {seq} 必须有现存 SPEC 或 PRD（契约 traceability.tp_requires_existing；
+    # 层级不写进编号，故此处接受同 seq 的 SPEC 或 PRD 任一存在）。
+    plan_dir = os.path.join(test_root, "plan")
+    spec_dir = os.path.join(root, "docs", "pd", "spec")
+    prd_dir = os.path.join(root, "docs", "pd", "prd")
+    nosrc = []
+    if os.path.isdir(plan_dir):
+        for fn in sorted(os.listdir(plan_dir)):
+            if not TIER_RE.match(fn) or ".tp" not in fn:
+                continue
+            seq = fn.split(".")[0]
+            found = False
+            for d, prefix in ((spec_dir, seq + "-spec-"), (prd_dir, seq + "-prd-")):
+                if os.path.isdir(d) and any(x.startswith(prefix) for x in os.listdir(d)):
+                    found = True
+                    break
+            if not found:
+                nosrc.append(fn)
+    emit("FAIL" if nosrc else "OK",
+         "计划派生源 %s" % (",".join(nosrc) if nosrc else "均有 SPEC/PRD"))
+    # E2E 层用例（H1/首段标注 E2E 或端到端）必须回指 PRD 验收项 {seq}.ac{NN}；
+    # 跨域层派生自 SPEC，不强制 .ac。
+    case_dir = os.path.join(test_root, "case")
+    noac = []
+    if os.path.isdir(case_dir):
+        for fn in sorted(os.listdir(case_dir)):
+            if not CASE_RE.match(fn) or ".tc" not in fn:
+                continue
+            try:
+                txt = open(os.path.join(case_dir, fn), encoding="utf-8").read()
+            except OSError:
+                continue
+            head = txt[:400]
+            if "E2E" not in head and "端到端" not in head:
+                continue
+            seq = fn.split(".")[0]
+            if not re.search(re.escape(seq) + r"\.ac\d{2}", txt):
+                noac.append(fn)
+    emit("FAIL" if noac else "OK",
+         "E2E 回指验收项 %s" % (",".join(noac) if noac else "均含 .ac"))
+    code_dir = os.path.join(root, "tests", "e2e")
+    if os.path.isdir(code_dir):
+        files = [f for f in sorted(os.listdir(code_dir)) if not f.startswith(".")]
+        badc = [f for f in files if not CODE_RE.search(f)]
+        if files:
+            emit("FAIL" if badc else "OK",
+                 "用例代码命名 %s" % (",".join(badc) if badc else "均含用例 id"))
+
+for r in rows:
+    print(r)
+PYTK
+)"
+a6k_fail=0
+while IFS=$'\t' read -r st what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    OK) ok "测试线 $what" ;;
+    FAIL) bad "测试线 $what"; a6k_fail=1 ;;
+    SKIP) echo "SKIP 测试线 $what" ;;
+  esac
+done <<< "$A6K_OUT"
+[ "$a6k_fail" = 0 ] || fail=1
 
 echo
 echo "== A6d) 仓级脚本登记（仅维护仓） =="

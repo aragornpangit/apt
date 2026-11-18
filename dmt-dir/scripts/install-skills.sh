@@ -58,7 +58,7 @@ done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
 CORE_ITEMS="SKILL.md team.md OPS.md dmt_contract.yaml harness_matrix.yaml team ops harness scripts hooks"
-SKILLS="dmt-dir dmt-dm dmt-am dmt-pde dmt-de dmt-ae dmt-reviewer"
+SKILLS="dmt-dir dmt-dm dmt-am dmt-pde dmt-de dmt-ae dmt-reviewer dmt-tm dmt-te"
 # 历史改名遗留：旧技能名不会自动消失（软链会变断链、副本会变孤儿目录），安装时显式清理。
 # 含 dmt-rve/dmt-pm/dmt-dtl/dmt-atl 等旧名，以及本轮改名前的 dmt-director / dmt-devl。
 LEGACY_SKILLS="dmt-rve dmt-pm dmt-dtl dmt-atl dmt-director dmt-devl dmt-dl"
@@ -71,7 +71,7 @@ for rel in $DIRS; do
     # copy 模式仍只复制 CORE_ITEMS（维护件如 CHANGELOG 不进项目）。
     # link 模式必须整目录软链：hermes 的 skills_guard 把「真实技能目录 + 指向目录外的软链」
     # 判 symlink_escape（critical/traversal）并隔离整个技能 —— 不进技能索引、不进斜杠命令，
-    # 实测 /dmt 补全只有 6/7。整目录软链后目录内全是实体文件，扫描判 safe。
+    # 实测 /dmt 补全只有 7/9。整目录软链后目录内全是实体文件，扫描判 safe。
     if [ "$s" = "dmt-dir" ] && [ "$MODE" = "copy" ]; then
       mkdir -p "$TARGET/$rel/$s"
       for item in $CORE_ITEMS; do

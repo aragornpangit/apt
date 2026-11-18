@@ -1,6 +1,62 @@
 # dmt 团队契约 · 变更记录
 
-> 当前版本 `5.22.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `5.25.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 5.25.0 · 2026-11-18
+
+本版修的是 5.24.0 测试线的结构性缺陷与文档漂移。
+
+- **TM 改为 pane**：`dmt-tm` 要派多个 TE、跨 T1/T2 持续协调，契约 `kind: pane`；`setup-team.sh` 增加 dmt-tm tab，
+  收件箱 / helper / 方向白名单补 TM，移除 `pi-agents/dmt-tm.md` 子代理模板。
+- **测试件命名加 tier**：计划/报告改为 `{seq}.tp{NN}-{tier}-…` / `{seq}.tr{NN}-{tier}-…`，
+  tier ∈ `e2e | cross-ticket | cross-spec`；用例仍 `{seq}.tc{NN}-…`；PRD 版本写正文/矩阵，不进文件名。
+- **A6k 收紧**：tm 必须 pane；文件名支持中文 slug；报告 SHA 排除纯日期；计划必须有 SPEC/PRD；E2E 用例回指 `.ac{NN}`。
+- **职责与文档**：DIR 补派 TM/签收，DM 补集成 ref，`team.md` / `01-org` 补 tm/te，修正 7→9 等过期计数；
+  新增 `THIRD_PARTY_NOTICES.md`。
+
+## 5.24.0 · 2026-11-18
+
+本版把测试从「开发线内部的 TDD」扩成**独立测试线**（`dmt-tm` 设计 + `dmt-te` 执行），核心原则：
+**执行 ≠ 判定**——测试线只产证据，逐票结论归 reviewer、合并归 DM、发布归 DIR。
+
+- **新增 `dmt-te`（第 9 个技能）**：单域执行子代理，按域并行；只进集成 worktree / 集成 ref，不碰 DE 的 ticket worktree；
+  只读产品代码，逐条记命令、退出码、通过/失败/跳过与日志路径；失败同 ref 同环境重跑 3 次才算真失败。
+- **`dmt-tm` 重构为两层设计**：跨域层派生自已批准 SPEC，E2E 层派生自 PRD 验收项 `{seq}.ac{NN}`；
+  层级写进 H1 与追溯矩阵列，**不写进编号**；计划 / 用例 / 报告分别落 `docs/test/plan|case|report`，用例代码落 `tests/e2e/`。
+- **新增编号空间**：`.tp` / `.tc` / `.tr` 三个小写保留字（与既有 `.ev{NN}` 同构，措 `{seq}.{kind}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md`），
+  以及 PRD 验收项 `.ac{NN}`；保留字集合从四个变五个。`NN` 是产物身份（自增不回收）、`V{N}` 是同一身份的版本；
+  测试报告一次执行一个新号，`V` 只用于改错。测试件借用链上的 `{seq}`，不新开 seq 空间。
+- **`tests/e2e/` 写权与提交权分开**：写权归 `dmt-tm`，提交仍归 `dmt-dm`、评审仍归 `dmt-reviewer`——测试代码与产品代码同标准，
+  否则绿的是测试不是产品；`artifacts/test/` 存日志/截图/trace（gitignore，报告只链路径与文件大小）。
+- **契约新增 `workflow_contract.test_contract`**：设计/执行/调度/集成 ref 责任人、三类目录与代码目录、
+  追溯闭环、`tiers`、资源隔离（库 schema / 端口段 / 临时目录）、flake 重跑与隔离清单、
+  `gate.e2e_release_gate` 默认 `advisory`（`judge: dmt-dir` + `sign_options`：接受风险 / 开票修复，否则 advisory 退化成没人看）。
+- **新增 A6k 机检**：契约完整性 / 门禁取值与默认值 / 角色关键词覆盖（从契约读集合，不锁整句）/ 文件名正则 /
+  用例引用闭环 / 报告必须写实跑 ref / `tests/e2e` 文件名含用例 id；无 `docs/test` 的项目 SKIP。
+  权限边界用**正向事实**断言（tm 点名 DM、te 点名 TM），不用「不得出现 `merge_commit`」这类负向子串（A6f 已踩过禁止句自命中的坑）。
+- **A6i 修正**：原先「唯一写者」等价于「一人只能拥有一个产物目录」，测试线上线后 tm 同时拥有四个目录会假 FAIL；
+  改为断言真正的不变量：写者已登记为角色。
+- **接线**：`skills` / `version_sources` / `skill_budgets`（tm 4500 B、te 2800 B）/ `role_skills` /
+  `harness_matrix.artifact_dirs` / `install-skills.sh` SKILLS / `init-project.sh`（建三个目录 + `tests/e2e` + `artifacts/test/` gitignore）/
+  `pi-agents/{dmt-tm,dmt-te}.md` + README / `01-org` / `04-naming` / `05-dirs` / `06-workflow` / `07b-dispatch` /
+  `ops/optional-skills` / 主 `README`；回归测试新增两项（登记一致性 + A6k 负向漂移）。
+
+## 5.23.0 · 2026-11-18
+
+本版把调研从「看 GitHub」扩成「有清单、有留痕、有分档」的渠道扫描，并把渠道与分档变成契约数据 + 机检。
+
+- **AM 新增需求摘要与检索矩阵**：先向派发者取需求摘要（目标 / 场景 / 约束 / 范围外 / 已知竞品），
+  再建「需求动词 × 领域术语 × 同义英文变体 × 竞品名」矩阵，检索词先脱敏；矩阵随派单下发，避免多个 AE 撞同一批检索式。
+- **新增渠道扫描要求**：GitHub（仓库 / commit / release / 许可证）、Stack Overflow、Reddit、Medium、
+  Hacker News、X（Twitter）、Facebook、Google（仅作索引入口，命中必回一手）。
+  每个渠道留检索式、命中数、日期与阻挡原因（登录墙 / 速率限制 / 许可证），缺渠道要写缺口，不静默省略。
+- **新增可复用三档**：现成可用（许可证 / 版本 / 活跃度 / 依赖 / 集成代价）／接近可借鉴（架构 / 协议 / 算法 / 交互，写清借哪一点）／
+  仅思路。许可证不可核者不得进「现成可用」，也不直接复制代码。「没搜到」不得写成「不存在」，须给检索式、渠道范围与时间窗口。
+- **契约新增数据**：`workflow_contract.research_channels_required` + `research_channels`（含逐渠道 `token` 与证据地位 `grade`）
+  与 `flow_keywords.reuse_tiers`；A6i 新增 10 条断言（渠道已声明 + 8 个渠道 token + 三档关键词），
+  回归测试同步校验，避免「渠道写死在正文、新增渠道无人使用」。
+- **接线**：`dmt-dir/SKILL.md`（派单附需求摘要与渠道范围）、`team/06-workflow.md` 第 4 步、
+  `team/07b-dispatch.md` 调研线派单字段同步。
 
 ## 5.22.0 · 2026-11-17
 

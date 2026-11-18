@@ -16,10 +16,10 @@
 # 本脚本**不发门铃**：helper 不走门铃互通、也不接受回程输入；主体靠收工扫收件箱发现回报。
 set -eu
 
-ROLE="${1:?usage: helper-report.sh <dmt-dir|dmt-dm|dmt-am> <body-file> [--dry-run]}"
-BODY="${2:?usage: helper-report.sh <dmt-dir|dmt-dm|dmt-am> <body-file> [--dry-run]}"
+ROLE="${1:?usage: helper-report.sh <dmt-dir|dmt-dm|dmt-am|dmt-tm> <body-file> [--dry-run]}"
+BODY="${2:?usage: helper-report.sh <dmt-dir|dmt-dm|dmt-am|dmt-tm> <body-file> [--dry-run]}"
 DRY=0; [ "${3:-}" = "--dry-run" ] && DRY=1
-case "$ROLE" in dmt-dir|dmt-dm|dmt-am) ;; *) echo "主体角色必须是 dmt-dir|dmt-dm|dmt-am" >&2; exit 2 ;; esac
+case "$ROLE" in dmt-dir|dmt-dm|dmt-am|dmt-tm) ;; *) echo "主体角色必须是 dmt-dir|dmt-dm|dmt-am|dmt-tm" >&2; exit 2 ;; esac
 [ -f "$BODY" ] || { echo "正文文件不存在：$BODY" >&2; exit 2; }
 [ -s "$BODY" ] || { echo "正文文件为空：$BODY" >&2; exit 2; }
 

@@ -8,6 +8,7 @@
 
 - tab `dmt-dir-am`：`dmt-dir` 左 60%、`dmt-am` 右 40%。
 - tab `dmt-dm`：`dmt-dm` 独占。
+- tab `dmt-tm`：`dmt-tm` 独占（测试线按需启用；TM 要派多个 `dmt-te`）。
 - 避免关闭包含其他工作角色的整个 tab；关闭 pane 前核实在办任务与工作区状态。
 
 ## 启动
@@ -28,6 +29,6 @@ bash dmt-dir/scripts/setup-team.sh --harness <name>
 
 - herdr：`herdr pane close <id>`；helper pane 用 `close-helper.sh`（带收件箱安检）。
 - Orca：`orca-launch.sh` 起终端并登记 `.dmt/orca-terminals.tsv`，完成后用 `orca-reap.sh` 回收；手工起的终端用 `orca terminal close --terminal <handle>`。
-- 长期角色 pane（`dmt-dir` / `dmt-dm` / `dmt-am`）是部署设施，不在回收范围。
+- 长期角色 pane（`dmt-dir` / `dmt-dm` / `dmt-am` / `dmt-tm`）是部署设施，不在回收范围。
 
 helper 见 [`helper.md`](helper.md)，文件占用见 [`file-claim.md`](file-claim.md)。
