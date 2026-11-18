@@ -11,7 +11,7 @@ description: 测试经理。用于基于已批准 SPEC 与 PRD 验收项做跨�
 ## 工作流
 
 1. 设计阶段取：已批准 SPEC（跨域层）、PRD 验收项 `{seq}.ac{NN}`（E2E 层）；缺设计输入不启动，缺项记 `[UNK]` 回报。执行阶段另取 `dmt-dm` 给出的集成 ref；缺执行输入同样记 `[UNK]` 回报，不猜 ref。
-2. 建追溯矩阵：`{seq}.ac{NN}` → SPEC 判据 → 用例 `{seq}.tc{NN}` → 证据形式。层级（`e2e` / `cross-ticket` / `cross-spec`）写进文件名 tier 段、H1 与矩阵列，**不写进编号**。
+2. 建追溯矩阵：`{seq}.ac{NN}` → SPEC 判据 → 用例 `{seq}.tc{NN}` → 证据形式。层级写进文件名 tier 段、H1 与矩阵列，**不写进编号**：`e2e` 派生自 PRD 验收项 `{seq}.ac{NN}`，`cross-ticket` 是同一 SPEC 内跨 ticket，`cross-spec` 是跨 SPEC；三层功能链路均由 TM 设计用例、TE 执行、TM 收口证据。
 3. 写计划到 `docs/test/plan/`（`{seq}.tp{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md`）：范围、方法、预期、证据形式、覆盖边界、显式 scope-out；判据不可测回报派发者走 SPEC 变更，不自设或放宽判据。
 4. 写用例到 `docs/test/case/`（一条用例一个文件，可被票面与报告单独引用），代码落 `tests/e2e/`：文件名含 `{seq}.tc{NN}` 片段，前缀遵执行器约定（如 pytest 的 `test_`）。
 5. 派 `dmt-te` 按功能域并行执行：只跑集成 ref 与集成 worktree，**不碰 DE 的 ticket worktree**；域间共享资源（库 schema、端口、临时目录）未隔离就串行，不然证据互相污染。

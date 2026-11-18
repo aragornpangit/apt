@@ -153,9 +153,10 @@ workflow_contract:
   research_report_heading: Proposal
   research_parallel_agents: dmt-ae
 
-  # 调研渠道扫描（2026-11-18）：AM 必须按渠道逐个扫并留痕（检索式 / 命中 / 日期 / 阻挡原因），
-  # 命中分「现成可用 / 接近可借鉴 / 仅思路」三档。渠道清单只写在这里，A6i 逐 channel
-  # 断言 token 出现在 dmt-am/SKILL.md —— 避免渠道写死在正文、新增渠道后无人使用。
+  # 调研渠道扫描（2026-11-18 调整）：AM 接到调研需求后建矩阵，并把 8 个渠道的扫描
+  # 拆成独立取证单元派给 AE；AM 负责覆盖全部渠道、复核与分档，AE 负责逐渠道执行并留痕
+  # （检索式 / 命中 / 日期 / 阻挡原因）。渠道清单只写在这里，A6i 逐 channel 断言 token
+  # 出现在 dmt-am/SKILL.md（分配），并断言 dmt-ae/SKILL.md 承接执行与留痕职责。
   # token 是**逐渠道精确匹配串**：不用裸 "X"（会被任意 X 字样误配）。
   # grade 只标注证据地位：primary=一手可核 / secondary=二手带版本 / lead=仅线索 / index=检索入口。
   research_channels_required: true

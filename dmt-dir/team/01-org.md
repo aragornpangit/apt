@@ -12,7 +12,7 @@
 ```
 
 - `dmt-dir` 负责需求与跨域裁决；需求存在选型、复用、竞品或架构不确定性时派 `dmt-am`，常规明确需求可跳过外部调研并记录原因。
-- `dmt-am` 按来源或问题把调研拆成独立单元，并行派多个 `dmt-ae`；AE 只回报证据，AM 复核后写唯一报告到 `docs/analyst/`，报告必须含 Proposal。
+- `dmt-am` 按渠道或问题把调研（含 8 个渠道的扫描）拆成独立单元，并行派多个 `dmt-ae`；AE 逐渠道留痕并只回报证据，AM 复核后汇总整合、写唯一报告到 `docs/analyst/`，报告必须含 Proposal。
 - `dmt-dir` 根据用户需求和含 Proposal 的调研报告（如有）亲自起草 PRD；再安排 `dmt-pde` 用 `to-spec` 据 PRD 起草 SPEC。DIR 审核批准 SPEC 后，把路径与版本交给 `dmt-dm`。
 - `dmt-dm` 只从已批准 SPEC 启动，用 `to-tickets` 自行拆出工单并先建 worktree，再**直接向 `dmt-de` 派单**（无依赖单元一次开满）；完工后另派加载 `dmt-reviewer` 技能的独立评审子代理审核 commit/diff，评审通过才 merge、push 并标记 ticket 完成。
 - 开发线内部的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `dmt-dir` 确认；只有需求 / SPEC 或验收口径变更、以及跨域冲突才交 `dmt-dir` 裁决。

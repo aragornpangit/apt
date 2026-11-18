@@ -10,8 +10,8 @@
 - `dmt-dm`：评估输入、工单拆分、开发安排与授权整合。
 - `dmt-de`：指定 worktree 功能分支内的实现、测试与 commit（不 merge / push）。
 - `dmt-reviewer`：以 ticket 为单位的独立评审（子代理，不参与被审实现）；静态门为 `dmt-dir/scripts/review-gate.sh`，规范基线在 `dmt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
-- `dmt-am`：拆调研、并行派多个 AE、复核证据，并把含 Proposal 的报告写入 `docs/analyst/`。
-- `dmt-ae`：单个取证单元的一手来源、可复现结论和证据产物。
+- `dmt-am`：接调研需求后拆分任务（含 8 个渠道扫描）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
+- `dmt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物。
 - `dmt-pde`：根据已批准 PRD 与调研报告使用 `to-spec` 起草 SPEC。
 - `dmt-tm`：基于已批准 SPEC 与 PRD 验收项做跨域/端到端测试设计与追溯矩阵，派 `dmt-te` 在集成 ref 上执行，收口证据到 `docs/test/`；不判 PASS、不改产品代码。
 - `dmt-te`：单个测试域的执行子代理，产出退出码、日志与复现命令，只向 `dmt-tm` 回报。

@@ -9,8 +9,8 @@
 | `dmt-dm` | `to-tickets` | 评估输入并拆成多张 ticket |
 | `dmt-de` | `tdd`、`implement`、`code-review` | TDD 实施、按 SPEC 落地、提交前自审 |
 | `dmt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
-| `dmt-ae` | `research`、`rea`（REA MCP） | 一手取证、竞品逆向 |
-| `dmt-am` | 无点名项 | 汇总调研；派发 `dmt-ae` 时透传 `research` / `rea` |
+| `dmt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
+| `dmt-am` | 无点名项 | 拆调研任务（含渠道扫描）、复核与汇总整合；派发 `dmt-ae` 时透传 `research` / `rea` |
 | `dmt-tm` | 无点名项（只读复用 `code-review` 检查点作设计输入） | 测试设计与证据收口；派发 `dmt-te` 时透传执行纪律 |
 | `dmt-te` | 无点名项 | 单域执行；定位失败时只读参考 `code-review` 检查点 |
 

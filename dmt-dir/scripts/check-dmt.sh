@@ -789,7 +789,8 @@ if flow.get("hardware_exit_required_after_test"):
 
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
 # 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
-# token 出现在 AM 正文，并把「现成可用 / 接近可借鉴 / 仅思路」三档纳入覆盖断言。
+# token 出现在 AM 正文（AM 负责把 8 个渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；
+# 「现成可用 / 接近可借鉴 / 仅思路」三档由 AM 复核后给出，纳入覆盖断言。
 # 走关键词集合与 token 精确匹配，不锁定整句 —— 措辞可变，渠道与分档不可省。
 chans = flow.get("research_channels") or []
 checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
@@ -798,6 +799,7 @@ for ch in chans:
         checks.append(("调研渠道条目非法", False)); continue
     tok = ch.get("token") or ""
     checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
+checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "检索式" in ae)))
 for tier in (kw.get("reuse_tiers") or []):
     checks.append(("可复用分档 %s" % tier, tier in am))
 

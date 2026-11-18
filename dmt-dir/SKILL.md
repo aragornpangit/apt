@@ -13,7 +13,7 @@ description: 多角色协作的需求入口与总协调者。用于需求澄清�
 1. 澄清目标、范围外、约束和验收口径；信息足够时直接推进。
 2. 分析依赖、共享资源与风险，选择合适的角色和串并行方式。
 3. 派发时写清输入、边界、产物、验收和回报要求；子代理只向派发者回报。
-4. 需求涉及技术选型、现成方案复用、竞品或架构不确定性时，附需求摘要（目标、场景、约束、范围外、已知竞品）派 `dmt-am`：由其建检索矩阵、按渠道逐个扫描现成或可借鉴的项目与技术（GitHub / Stack Overflow / Reddit / Medium / Hacker News / X（Twitter）/ Facebook / Google，逐渠道留痕），再拆取证单元并行派 `dmt-ae`，最终汇总 `docs/analyst/` 报告；不为常规明确需求强制联网。
+4. 需求涉及技术选型、现成方案复用、竞品或架构不确定性时，附需求摘要（目标、场景、约束、范围外、已知竞品）派 `dmt-am`：由其建检索矩阵、把 8 个渠道的扫描拆成互不依赖的取证单元并行派 `dmt-ae`（GitHub / Stack Overflow / Reddit / Medium / Hacker News / X（Twitter）/ Facebook / Google，逐渠道留痕），复核 AE 证据后汇总整合 `docs/analyst/` 报告；不为常规明确需求强制联网。
 5. 根据用户需求与含 Proposal 的调研报告（如有）亲自起草 PRD，落盘 `docs/pd/prd/`；再安排 `dmt-pde` 用 `to-spec` 据 PRD 落盘 SPEC（`docs/pd/spec/`）。核对上游引用、事实来源和可测判据后批准，再把 SPEC 路径与版本交给 `dmt-dm`。
 6. SPEC 批准后、拆票前派 `dmt-tm` 出测试计划与用例；开发线全部 `DONE` 后收 TM 报告，逐项签收未覆盖项（接受风险 / 开票修复）。
 7. 核对需求、文档与调研结论及证据；代码验收由开发线独立完成，dmt-dir 不抽检代码。

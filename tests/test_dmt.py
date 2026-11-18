@@ -574,13 +574,18 @@ class DmtRegressionTests(unittest.TestCase):
         self.assertIn("docs/analyst/", am)
         self.assertIn("Proposal", am)
         self.assertIn("dmt-ae", am)
-        # 调研渠道（2026-11-18）：渠道清单是契约数据，AM 正文必须逐 channel 覆盖。
+        # 调研渠道（2026-11-18）：渠道清单是契约数据，AM 正文必须逐 channel 覆盖（分配职责）。
         chans = flow.get("research_channels") or []
         self.assertGreaterEqual(len(chans), 6, "调研渠道清单过少")
         self.assertTrue(flow.get("research_channels_required"))
         for ch in chans:
             self.assertIn(ch["token"], am, f"AM 缺渠道 {ch['name']}")
             self.assertIn(ch["grade"], {"primary", "secondary", "lead", "index"})
+        # 执行职责归 AE：AM 拆任务，AE 逐渠道扫描并留痕后回报 AM。
+        ae = (REPO / "dmt-ae/SKILL.md").read_text()
+        self.assertIn("渠道", ae)
+        self.assertIn("留痕", ae)
+        self.assertIn("AM", ae)
         for tier in flow["flow_keywords"]["reuse_tiers"]:
             self.assertIn(tier, am, f"AM 缺可复用分档 {tier}")
         self.assertIn("脱敏", am)
