@@ -22,6 +22,7 @@ docs/test/report/  测试报告与隔离清单（TM 写入）
 tests/e2e/         端到端用例代码（TM 写入，DM 提交、reviewer 评审）
 artifacts/test/    执行证据：日志/截图/trace（不入库，报告只链路径）
 inbox/<role>/      启用收件箱适配器后的运行时消息
+locks/             启用文件占用适配器后的锁目录
 ```
 
 `dmt-dir/scripts/init-project.sh <项目根>` 用于显式建立 DMT 默认目录，不是角色加载步骤。通用项目检查不要求这些目录存在。

@@ -534,8 +534,8 @@ echo "== A6f) 角色必用第三方技能（B 增强版，硬 FAIL） =="
 #
 # 匹配口径（2026-11-17 修）：原先用 `name not in text` 裸子串 —— 任何提及都算通过，
 # 否定句（「本角色不需要 code-review」）照样 PASS；且 `rea` 会被 `research`／`already`
-# 等词顺带满足。现改为：取「必用」声明行里的**反引号 token 集合**，按集合成员精确比对
-# —— 否定句不在该行，token 也不会跨词误配。
+# 等词顺带满足。现改为：取「必用」声明**子句**（到第一个全角括号前）里的反引号 token
+# 集合，按集合成员精确比对 —— 否定句不在该子句，同一行后半句的提及也不能顶替声明。
 A6F_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" <<'PYSK'
 import os, re, sys, yaml
 skills_dir, contract = sys.argv[1], sys.argv[2]
@@ -555,7 +555,9 @@ else:
             print("FAIL\t%s\tSKILL.md 无「必用」声明行" % role); continue
         tokens = set()
         for ln in decl:
-            tokens.update(re.findall(r"`([^`]+)`", ln))
+            # 只认「必用」声明子句；同一行后面解释转发链时再提到技能名，不能顶替声明。
+            clause = ln.split("（", 1)[0]
+            tokens.update(re.findall(r"`([^`]+)`", clause))
         miss = [n for n in names if n not in tokens]
         if miss:
             print("FAIL\t%s\t必用声明行缺 %s（现有 token：%s）"
@@ -837,6 +839,8 @@ flow = c.get("workflow_contract") or {}
 tc = flow.get("test_contract") or {}
 gate = tc.get("gate") or {}
 execution = tc.get("execution") or {}
+naming = tc.get("naming") or {}
+tier_values = naming.get("tier_values") or ["e2e", "cross-ticket", "cross-spec"]
 rows = []
 def emit(st, name):
     rows.append("%s\t%s" % (st, name))
@@ -858,6 +862,8 @@ emit("OK" if gate.get("judge") == "dmt-dir" else "FAIL", "契约 裁决人为 DI
 emit("OK" if gate.get("e2e_release_gate") in (gate.get("allowed") or []) else "FAIL", "契约 门禁取值范围")
 emit("OK" if gate.get("e2e_release_gate") == "advisory" else "FAIL", "契约 默认 advisory")
 emit("OK" if int((execution.get("flaky") or {}).get("retries") or 0) >= 1 else "FAIL", "契约 flake 重跑次数")
+emit("OK" if tc.get("default_tier") in tier_values else "FAIL",
+     "契约 默认 tier %s" % tc.get("default_tier"))
 
 # ---- k2 + k3 角色正文 ----
 kw = tc.get("keywords") or {}
@@ -875,8 +881,6 @@ emit("OK" if tc.get("design_owner") in body(tc.get("exec_owner") or "") else "FA
      "te 只向 tm 回报")
 
 # ---- k4 + k5 文件系统（仅当项目真的建了测试目录）----
-naming = tc.get("naming") or {}
-tier_values = naming.get("tier_values") or ["e2e", "cross-ticket", "cross-spec"]
 tier_kinds = set(naming.get("tier_kinds") or ["tp", "tr"])
 tier_alt = "|".join(re.escape(x) for x in tier_values)
 TIER_RE = re.compile(
@@ -884,6 +888,9 @@ TIER_RE = re.compile(
 )
 CASE_RE = re.compile(r"^\d{2,}\.tc\d{2}-[^-\s./]+(?:-[^-\s./]+)*-\d{6}-\d{4}-V\d+\.md$")
 CODE_RE = re.compile(r"\d{2,}\.tc\d{2}")
+case_list_in_plan = tc.get("case_list_in_plan", True)
+case_dir_optional = tc.get("case_dir_optional", True)
+report_cases_from_plan = tc.get("report_cases_from_plan", True)
 test_root = os.path.join(root, "docs", "test")
 if not os.path.isdir(test_root):
     emit("SKIP", "无 docs/test（未启用测试线）")
@@ -913,8 +920,10 @@ else:
             if not CASE_RE.match(fn):
                 bad.append("docs/test/case/%s" % fn); continue
             ids_by_kind.setdefault("tc", []).append(fn.split("-")[0])
-    else:
+    elif case_dir_optional:
         emit("OK", "docs/test/case 可选（用例清单在计划内）")
+    else:
+        emit("FAIL", "缺目录 docs/test/case")
     emit("FAIL" if bad else "OK", "文件名 %s" % (",".join(bad) if bad else "全部合规"))
 
     def read_md(d):
@@ -945,17 +954,23 @@ else:
         if not TIER_RE.match(fn) or ".tr" not in fn:
             continue
         report_tc |= set(re.findall(r"\b\d{2,}\.tc\d{2}\b", txt))
-    emit("FAIL" if no_cases else "OK",
-         "计划含用例清单 %s" % (",".join(no_cases) if no_cases else "均含 tc id"))
+    if case_list_in_plan:
+        emit("FAIL" if no_cases else "OK",
+             "计划含用例清单 %s" % (",".join(no_cases) if no_cases else "均含 tc id"))
+    else:
+        emit("SKIP", "契约 case_list_in_plan=false，跳过计划用例清单")
 
     case_tc = set(ids_by_kind.get("tc") or [])
     blob = "\n".join(list(plans.values()) + list(reports.values()))
     missing = [i for i in sorted(case_tc) if i not in blob]
     emit("FAIL" if missing else "OK",
          "用例引用闭环 %s" % (",".join(missing) if missing else "全部被引用"))
-    orphan = [i for i in sorted(report_tc) if i not in plan_tc]
-    emit("FAIL" if orphan else "OK",
-         "报告用例回指计划 %s" % (",".join(orphan) if orphan else "全部在计划内"))
+    if report_cases_from_plan:
+        orphan = [i for i in sorted(report_tc) if i not in plan_tc]
+        emit("FAIL" if orphan else "OK",
+             "报告用例回指计划 %s" % (",".join(orphan) if orphan else "全部在计划内"))
+    else:
+        emit("SKIP", "契约 report_cases_from_plan=false，跳过报告回指")
 
     noref = []
     for fn, txt in reports.items():

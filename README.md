@@ -21,7 +21,7 @@
 ## 脚本分层
 
 - 主流程保留：`install-skills.sh`、`check-dmt.sh`、`harness-matrix.sh`、`review-gate.sh`、`worktree.sh`、`init-project.sh`、`publish.sh`。
-- 精简保留：`harness-detect.sh`、`runtime-detect.sh`（`dmt-dir/scripts/`）；仓级维护脚本 `scripts/install-third-party-skills.sh`、`scripts/fetch-style-baselines.sh`（不随安装分发）。
+- 精简保留：`harness-detect.sh`、`runtime-detect.sh`（`dmt-dir/scripts/`）；仓级维护脚本 `scripts/install-third-party-skills.sh`、`scripts/fetch-style-baselines.sh`、`scripts/sync-mattpocock-codex-compat.sh`（不随安装分发）。
 - 可选运行适配器：收件箱、helper、herdr/Orca 启动与回收、CodeBuddy 复核健康门、特定二进制兼容补丁；不作为角色开工前置，详见 [`dmt-dir/OPS.md`](dmt-dir/OPS.md)。
 
 ## 安装
@@ -77,7 +77,7 @@ Codex 默认保持受限沙箱。任何危险权限都需要用户显式选择�
 - 修改公开技能、脚本接口、契约、矩阵或链接后运行结构检查和相关测试。
 - 回归测试：`python3 -m unittest discover -s tests -v`。
 - 刷新评审规范基线：`bash scripts/fetch-style-baselines.sh`（五语言原文，带来源/日期/许可证），`--check` 只校验。
-- 新增脚本必须登记进契约 `core_scripts` / `optional_scripts`，否则机检 A4 判 FAIL（CI 会拦）。
+- 新增脚本必须登记进契约 `core_scripts` / `optional_scripts`；仓级维护脚本登记进 `repo_scripts`（A6d 校验），否则机检 A4/A6d 判 FAIL（CI 会拦）。
 - 自动启动档必须登记进契约 `harness_authorizations`（`auto_mode_authorized` + `scope`），
   否则机检 A5 判 FAIL —— 危险档不能默认成合规项。
 - CHANGELOG 仅用于维护，不属于运行时阅读清单。

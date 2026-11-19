@@ -5,7 +5,7 @@
 1. 加载后探测两轴：`dmt-dir/scripts/harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode 之一），`dmt-dir/scripts/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
    - **两个脚本都用绝对路径跑**（`$DMT_SCRIPTS/harness-detect.sh`）。相对路径 `dmt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `dmt-dir/`），相对路径必然「没有那个文件或目录」。
    - `$DMT_SCRIPTS` 的来源二选一：派发 prompt 里 `worktree.sh add` 输出的 `DMT_SCRIPTS=`；或自行跑 `bash <任意能定位到的>/dmt-paths.sh`（输出 `DMT_ROOT` / `DMT_SCRIPTS` / `DMT_SKILLS`）。
-   - 判为 herdr / orca 时先正名：herdr 设 `tabTitle`（`herdr tab rename`）与 `herdrPaneTitle`（`herdr pane rename`）；Orca 设 `tabTitle` 与 `orcaTerminalTitle`（`orca terminal rename --title`）。均用本角色名（`dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm`）；一个 pane 角色独占一个 tab 的一个 pane，子代理不改父 pane 标题。
+   - 判为 herdr / orca 时先正名，**agent 身份取 pane 级名字**：herdr 设 pane label（`herdr pane rename <pane-id> <角色名>`，`pane list` 的 `label` 即 pane name）；Orca 设窗格标题 `paneTitle`（终端区右键「设置标题」→「窗格标题」；桌面端可 `orca terminal set-pane-title`，headless 下 CLI 只读）。`tabTitle` / tab label 只作展示，不作身份。均用本角色名（`dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm`）；一个 pane 角色独占一个 tab 的一个 pane，子代理不改父 pane 标题。
 2. 读取 [`../harness/COMMON.md`](../harness/COMMON.md) 和当前平台的一份差异文档。
 3. 启动命令、技能目录、调用前缀和并发能力以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 4. 子代理的命名、技能注入和等待方式使用平台原生能力；不可用时明确降级，不伪造多代理。

@@ -302,6 +302,9 @@ class DmtRegressionTests(unittest.TestCase):
                         "docs/dev/tickets", "docs/handoff"):
                 self.assertTrue((root / rel).is_dir(), rel)
             self.assertFalse((root / "research").exists())
+            ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+            for rel in (".codebuddy/", ".agents/skills/", ".claude/skills/"):
+                self.assertIn(rel, ignored)
 
     # ---- 2026-11-17 新增：审计发现项的回归锁 ----
 
@@ -445,31 +448,40 @@ class DmtRegressionTests(unittest.TestCase):
         code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
         """
         import re
-        import shutil
         import yaml
         contract = yaml.safe_load(
             (REPO / "dmt-dir/dmt_contract.yaml").read_text(encoding="utf-8")
         )
         role_skills = contract["third_party_skills"]["role_skills"]
-        target = REPO / "dmt-de/SKILL.md"
-        backup = target.read_text(encoding="utf-8")
-        try:
-            # 把必用声明里的 implement / code-review 去掉（保留别处提及）。
-            stripped = backup.replace(
-                "- 必用 `tdd` / `implement` / `code-review`",
-                "- 必用 `tdd`",
-            ).replace(
-                "`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用",
-                "转发链随角色约定",
-            )
-            self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
-            target.write_text(stripped, encoding="utf-8")
-            result = run("bash", CHECK, REPO, env={"DMT_SKILLS_DIR": str(REPO)})
+        source = REPO / "dmt-de/SKILL.md"
+        backup = source.read_text(encoding="utf-8")
+        # 把必用声明里的 implement / code-review 去掉（保留别处提及）。
+        stripped = backup.replace(
+            "- 必用 `tdd` / `implement` / `code-review`",
+            "- 必用 `tdd`",
+        ).replace(
+            "`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用",
+            "转发链随角色约定",
+        )
+        self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
+        # 不修改工作树里的受跟踪文件：在临时技能目录里放一份被改坏的 dmt-de，
+        # 其余角色用软链。并发跑测试时不会互相看到中间态，也不会因中断留下半成品。
+        with tempfile.TemporaryDirectory() as tmp:
+            skills = Path(tmp) / "skills"
+            skills.mkdir()
+            for role_dir in REPO.glob("dmt-*"):
+                if not role_dir.is_dir() or role_dir.name == "dmt-de":
+                    continue
+                (skills / role_dir.name).symlink_to(
+                    role_dir, target_is_directory=True
+                )
+            de = skills / "dmt-de"
+            de.mkdir()
+            (de / "SKILL.md").write_text(stripped, encoding="utf-8")
+            result = run("bash", CHECK, REPO, env={"DMT_SKILLS_DIR": str(skills)})
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("必用声明行缺", result.stderr)
-        finally:
-            target.write_text(backup, encoding="utf-8")
-        # 复原后必须恢复绿灯
+        # 工作树从未被改写；原仓检查必须保持绿灯
         again = run("bash", CHECK, REPO, env={"DMT_SKILLS_DIR": str(REPO)})
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
 
@@ -629,9 +641,11 @@ class DmtRegressionTests(unittest.TestCase):
         self.assertEqual(tc["exec_owner"], "dmt-te")
         self.assertEqual(tc["line_dispatcher"], "dmt-dir")
         self.assertEqual(tc["te_dispatcher"], "dmt-tm")
-        self.assertEqual(tc["tiers"]["default"], "cross-ticket")
+        self.assertEqual(tc["default_tier"], "cross-ticket")
+        self.assertIn(tc["default_tier"], tc["naming"]["tier_values"])
         self.assertTrue(tc["case_list_in_plan"])
         self.assertTrue(tc["case_dir_optional"])
+        self.assertTrue(tc["traceability"]["report_cases_from_plan"])
         self.assertEqual(tc["gate"]["judge"], "dmt-dir")
         self.assertEqual(tc["gate"]["e2e_release_gate"], "advisory")
         self.assertIn(tc["gate"]["e2e_release_gate"], tc["gate"]["allowed"])

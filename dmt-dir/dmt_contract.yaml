@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 5.26.0
+version: 5.27.0
 date: "2026-11-19"
 
 skills:
@@ -183,6 +183,7 @@ workflow_contract:
     line_dispatcher: dmt-dir     # DIR 发起测试线、派 TM
     te_dispatcher: dmt-tm        # TM 派 TE 子代理；TE 只向 TM 回报
     integration_ref_owner: dmt-dm # 执行只跑 DM 给出的集成 ref，不碰 DE 的 ticket worktree
+    default_tier: cross-ticket   # 默认层级；必须是 naming.tier_values 之一
 
     dirs:
       plan: docs/test/plan
@@ -199,7 +200,6 @@ workflow_contract:
     # 默认单 SPEC 跨 ticket；E2E（PRD 验收项）与跨 SPEC 层按需启用。
     # 层级写进 tier 段（tp/tr 文件名）、H1 与追溯矩阵列，不写进 {NN}。
     tiers:
-      default: cross-ticket
       cross-ticket: { derived_from: spec, id_kind: tp }
       e2e:          { derived_from: prd,  id_kind: tp, optional: true }
       cross-spec:   { derived_from: spec, id_kind: tp, optional: true }
@@ -210,9 +210,8 @@ workflow_contract:
       tp_requires_existing: spec        # 计划的 {seq} 必须有现存 SPEC（e2e 层为现存 PRD）
       e2e_case_requires: "{seq}.ac{NN}" # E2E 层用例矩阵行必须回指 PRD 验收项（见 04-naming.md）
       report_requires_commit: true      # 报告必须写真跑的集成 ref（SHA）
-      plan_contains_cases: true         # 计划内用例表是权威清单
       report_cases_from_plan: true      # 报告不得出现计划外的用例 ID
-      seam_required: true               # 每条用例至少挂一个接缝 ID
+      # 接缝 ID 是设计纪律（见 04-naming.md），不在机检里假装可判定；不登记为契约字段。
 
     naming:
       id_kinds: [tp, tc, tr]            # 小写保留字，与既有 .ev{NN} 同构

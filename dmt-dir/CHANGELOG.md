@@ -1,17 +1,28 @@
 # dmt 团队契约 · 变更记录
 
-> 当前版本 `5.26.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `5.27.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 5.27.0 · 2026-11-19
+
+本版把「agent 身份取哪一层名字」写成硬规则，并修正 5.26.0 里 Orca 侧的错口径。
+
+- **agent 身份取 pane 级名字**：herdr 用 pane name（`herdr pane rename` 写入的 `label`，`pane list` 可读，`--clear` 清除）；Orca 用窗格标题 `paneTitle`（终端区右键「设置标题」→「窗格标题」）。`tabTitle` / tab label 只作展示，不作身份。落点：`team/02-runtime.md`、`team/10-pane-role.md`、`ops/runtime.md`、`harness/orca.md`，四份 pane 角色 SKILL 的正名句同步改为 `herdr pane name / Orca paneTitle`。
+- **修正 `set-pane-title` 的旧结论**：5.26.0 写「改标题用 `rename`，不用 `set-pane-title`」。实测 `terminal_handle_stale` 的真实原因是 headless runtime 无桌面端（文档：「Requires the running Orca desktop」），同一时刻网页 UI 写 `paneTitle` 是成功的、且落 runtime（UI 设 `d1`/`d2` 后 `terminal list` 立即可读）。正确口径：**命名层是 `paneTitle`，由人在 UI 设，脚本只读**；`rename` 只改 tab 标题、且被摘要覆盖。
+- **新增 `harness/orca.md` 小节「agent 身份层：paneTitle」**：读法（`terminals[].paneTitle`，`null`=UI 的「未分配」）、命名格式 `<role>[.<n>]/<agentType>`（UI 会小写化）、解析纪律（命中必须恰为 1 个；必须校验该 pane 有 agent 行，裸 shell 投递等于打空；chat 会话没有 handle，身份藏在 `paneKey` 前缀 `structured-agent-session-<id>`）。
+- **补交 5.26.0 已声明但未入库的实现**（前一个 commit 的 CHANGELOG 已经写了、代码却留在工作区）：`check-dmt.sh` 的 A6f 改按「必用」声明子句取 token、A6k 消费 `case_list_in_plan`/`case_dir_optional`/`report_cases_from_plan` 与 `default_tier`；`dmt_contract.yaml` 把 `default_tier` 提到 `test_contract` 顶层、删去不可机检的 `plan_contains_cases`/`seam_required`；`init-project.sh` 忽略 `.agents/skills/` 与 `.claude/skills/`；`team/04-06`、`09-check`、`README`、`dmt-ae` 的路径与层级口径同步；`tests/test_dmt.py` 跟随上述改动。
+- 版本号升至 `5.27.0`。
 
 ## 5.26.0 · 2026-11-19
 
 本版把测试线收敛为「默认单 SPEC 跨 ticket」，并清理 2026-11-19 审计发现的过期/不一致。
 
-- **测试线默认单 SPEC 跨 ticket**：计划与报告关联到 SPEC `{seq}`；E2E（PRD 验收项）与跨 SPEC 层改为按需启用。契约 `test_contract.tiers` 增加 `default: cross-ticket` 与 `optional` 标记。
-- **计划内含用例清单与接缝**：计划必须列接缝清单与用例表（ID、接缝 ID、前置、步骤、预期、证据形式、判据与 ac）；`docs/test/case/` 改为可选，只放复杂用例单文件，避免计划与 case 双源。
+- **测试线默认单 SPEC 跨 ticket**：计划与报告关联到 SPEC `{seq}`；E2E（PRD 验收项）与跨 SPEC 层改为按需启用。契约 `test_contract` 增加 `default_tier: cross-ticket`；`tiers` 保留纯层级定义，E2E / 跨 SPEC 标 `optional`。
+- **计划内含用例清单与接缝**：计划必须列接缝清单与用例表（ID、接缝 ID、前置、步骤、预期、证据形式、判据；E2E 层另含 ac）；`docs/test/case/` 改为可选，只放复杂用例单文件，避免计划与 case 双源。
 - **TE 是 TM 的子代理**：契约新增 `line_dispatcher: dmt-dir` 与 `te_dispatcher: dmt-tm`；TM 派发并回收 TE 派生资源，TE 只向 TM 回报。TE 仍为 `kind: agent`，不改 pane。
-- **A6k 收紧**：计划必须含 tc id；报告不得出现计划外 tc；E2E 计划必须回指 `{seq}.ac{NN}`；`docs/test/case` 缺失不再判失败；新增 TE 派发人断言。
+- **A6k 收紧**：计划必须含 tc id；报告不得出现计划外 tc；E2E 计划必须回指 `{seq}.ac{NN}`；`docs/test/case` 缺失不再判失败；新增 TE 派发人断言。`case_list_in_plan` / `case_dir_optional` / `report_cases_from_plan` 由 A6k 直接消费，不再是有写无读的装饰字段。
 - **启动正名与一 tab 一 pane**：herdr 设 `tab` / `pane` 标题，Orca 设 `tab` / `terminal` 标题，名称统一为 `dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm`；`setup-team.sh` 改为四个独立 tab（取消 `dmt-dir-am` 合并 tab），一个角色独占一个 tab 的一个 pane。
 - **审计修复**：`ops/helper.md` 与 `helper-report.sh` 补 `dmt-tm`；`CHANGELOG` 5.25.0 补 AM/AE 调研链记录；`docs/human/*` 登记进 `artifact_dirs`；评审静态门统一为「规范基线 → 类型检查 → lint → 测试」；README 区分 `dmt-dir/scripts` 与仓级 `scripts/`；5.24.0 工作流快照移出仓库（备份在 `/tmp/dmt-workflow-v5.24.0.html`）。
+- **一致性与并发修复**：角色正文里 5 处 `team/`、`ops/` 内联路径统一为 `dmt-dir/...`；`test_a6f` 改在临时技能目录验证，不再改写受跟踪的 `dmt-de/SKILL.md`；A6f 只认「必用」声明子句；`init-project.sh` 的 `.gitignore` 补 `.agents/skills/` 与 `.claude/skills/`；`05-dirs.md` 补 `locks/`。
 - 版本号升至 `5.26.0`。
 
 ## 5.25.0 · 2026-11-18

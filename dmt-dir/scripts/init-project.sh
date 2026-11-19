@@ -23,7 +23,7 @@ mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human
 bash "$SCRIPT_DIR/install-skills.sh" "$ROOT" --no-artifact-check >/dev/null
 
 # __pycache__/ 与 *.pyc：2026-11-05 实测——子代理的 python 探针会在目标项目留下 .pyc（不在交付物内）
-for line in 'inbox/*/' 'locks/' '.codebuddy/' '__pycache__/' '*.pyc' 'artifacts/test/'; do
+for line in 'inbox/*/' 'locks/' '.codebuddy/' '.agents/skills/' '.claude/skills/' '__pycache__/' '*.pyc' 'artifacts/test/'; do
   grep -qxF "$line" "$ROOT/.gitignore" 2>/dev/null || echo "$line" >> "$ROOT/.gitignore"
 done
 
