@@ -12,7 +12,7 @@
 #   --cmd 可覆盖某段命令（如 --cmd lint="npx eslint src"），主要用于项目自定义命令与自测。
 #   --lang 缺省 auto：按清单文件推断主语言；多语言仓库用 --lang 逐个跑。
 #   --baseline-dir 指定规范基线目录；缺省按候选顺序探测（见下方 BASELINE 段）。
-#   --strict 把「该跑却没跑成」的 SKIP 也算失败；缺省只把真实 FAIL 算失败。
+#   --strict 把「该跑却没跑成」的 SKIP 也算失败（默认）；--no-strict 恢复旧的宽松判定。
 #
 # 输出：每段一行 PASS|FAIL|SKIP|N/A <stage> <command> rc=<n>；末行 GATE PASS|GATE FAIL|GATE INCONCLUSIVE。
 #
@@ -27,7 +27,7 @@
 # 空门必须显式报「无法判定」，不能与真跑过且全过混为一谈。
 set -u
 
-ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=0; BASELINE_DIR_OVERRIDE=""
+ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; BASELINE_DIR_OVERRIDE=""
 declare -A OVERRIDE=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -35,6 +35,7 @@ while [ $# -gt 0 ]; do
     --lang) LANG_SEL="${2:?missing lang}"; shift ;;
     --json) JSON=1 ;;
     --strict) STRICT=1 ;;
+    --no-strict) STRICT=0 ;;
     --baseline-dir) BASELINE_DIR_OVERRIDE="${2:?missing dir}"; shift ;;
     --timeout) TIMEOUT="${2:?missing seconds}"; shift ;;
     --cmd) k="${2:?missing stage=command}"; shift
@@ -102,12 +103,12 @@ case "$LANG_SEL" in python|java|javascript|typescript|cpp) ;; unknown) LANG_SEL=
 TIMEOUT_CMD=()
 command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
 
-ROWS=(); FAILS=0; SKIPS=0; NAS=0
+ROWS=(); FAILS=0; SKIPS=0; NAS=0; STRICT_SKIPS=0; RAN=0
 emit() { # stage status cmd rc note
   local stage="$1" st="$2" cmd="$3" rc="$4" note="${5:-}"
-  # --strict：SKIP = 「该跑却没跑成」= 证据缺口 ⇒ 算失败；N/A = 该语言本就不适用，不算。
+  # 默认 strict：SKIP 是证据缺口，最终门判 FAIL；保留 SKIP 状态以区别于工具真实 FAIL。
   if [ "$STRICT" = 1 ] && [ "$st" = SKIP ]; then
-    st=FAIL; note="--strict：SKIP 视为失败${note:+（$note）}"
+    STRICT_SKIPS=$((STRICT_SKIPS + 1)); note="strict：SKIP 是证据缺口${note:+（$note）}"
   fi
   case "$st" in
     FAIL) FAILS=$((FAILS + 1)) ;;
@@ -131,14 +132,14 @@ run_stage() { # stage cmd...
   ( cd "$ROOT" && ${TIMEOUT_CMD[@]+"${TIMEOUT_CMD[@]}"} bash -lc "$cmd" ) >"$log" 2>&1
   local rc=$?
   if [ "$rc" -eq 0 ]; then
-    emit "$stage" PASS "$cmd" "$rc"; rm -f "$log"; return 0
+    RAN=$((RAN + 1)); emit "$stage" PASS "$cmd" "$rc"; rm -f "$log"; return 0
   fi
   # allow_skip_rc：某些工具用非零码表达「没有可检查对象」（如 pytest rc=5 无测试），
   # 那不是失败，按 SKIP 记并写进 note，避免假 FAIL 逼实现者造测试。
   if [ -n "${ALLOW_SKIP_RC:-}" ] && [ "$rc" = "$ALLOW_SKIP_RC" ]; then
     emit "$stage" SKIP "$cmd" "$rc" "rc=$rc 表示无可检查对象"; rm -f "$log"; return 0
   fi
-  emit "$stage" FAIL "$cmd" "$rc"
+  RAN=$((RAN + 1)); emit "$stage" FAIL "$cmd" "$rc"
   echo "--- $stage 输出（末 30 行）---" >&2
   tail -n 30 "$log" >&2
   rm -f "$log"
@@ -243,39 +244,32 @@ case "$LANG_SEL" in
 esac
 
 # ---------- 判定 ----------
-# 「真的跑过」= 至少有一段可执行检查产出了 PASS/FAIL。baseline 只是文件存在性核对，
-# 不构成「检查跑过」的证据。零段跑过 ⇒ 空门 ⇒ INCONCLUSIVE，不得判 PASS。
-RAN=0
-for r in "${ROWS[@]+"${ROWS[@]}"}"; do
-  st="${r#*|}"; st="${st%%|*}"
-  stage="${r%%|*}"
-  [ "$stage" = "baseline" ] && continue
-  case "$st" in PASS|FAIL) RAN=$((RAN + 1)) ;; esac
-done
-
+# RAN 只由 run_stage 的真实 PASS/FAIL 增加；baseline 与 strict SKIP 都不是执行证据。
 if [ "$FAILS" -gt 0 ]; then
   VERDICT="FAIL"; RC=1
 elif [ "$RAN" -eq 0 ]; then
   VERDICT="INCONCLUSIVE"; RC=4
+elif [ "$STRICT_SKIPS" -gt 0 ]; then
+  VERDICT="FAIL"; RC=1
 else
   VERDICT="PASS"; RC=0
 fi
 
 if [ "$JSON" = 1 ]; then
-  python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$VERDICT" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
+  python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$STRICT_SKIPS" "$VERDICT" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
 import json, sys
 fails = int(sys.argv[1]); ran = int(sys.argv[2]); skips = int(sys.argv[3])
-nas = int(sys.argv[4]); verdict = sys.argv[5]
+nas = int(sys.argv[4]); strict_skips = int(sys.argv[5]); verdict = sys.argv[6]
 rows = []
-for r in sys.argv[6:]:
+for r in sys.argv[7:]:
     stage, st, cmd, rc, note = (r.split("|") + ["", "", "", "", ""])[:5]
     rows.append({"stage": stage, "status": st, "command": cmd, "rc": int(rc or 0), "note": note})
 print(json.dumps({"gate": verdict, "fails": fails, "ran": ran, "skipped": skips,
-                  "na": nas, "stages": rows}, ensure_ascii=False, indent=2))
+                  "na": nas, "strict_skips": strict_skips, "stages": rows}, ensure_ascii=False, indent=2))
 PY
 else
   case "$VERDICT" in
-    FAIL) echo "GATE FAIL（$FAILS 段未过）" ;;
+    FAIL) echo "GATE FAIL（真实失败 $FAILS 段；strict 证据缺口 $STRICT_SKIPS 段）" ;;
     INCONCLUSIVE) echo "GATE INCONCLUSIVE（$RAN 段可执行检查实际跑过；$SKIPS 段缺证据、$NAS 段不适用 —— 不能据此判 PASS）" ;;
     PASS) echo "GATE PASS" ;;
   esac

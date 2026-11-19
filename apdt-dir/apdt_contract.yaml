@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 6.1.0
+version: 7.0.0
 date: "2026-11-19"
 
 skills:
@@ -67,7 +67,7 @@ platform_docs:
 
 skill_budgets:
   apdt-dir: 4500
-  # 2026-11-18 上调 4500→4700：DM 新增「向 TM 提供集成 ref」职责，并明确 worktree 相对路径的适用边界。
+  # 2026-11-18 上调 4500→4700：DM 新增集成 ref 交接职责，并明确 worktree 相对路径的适用边界。
   apdt-dm: 4700
   # 2026-11-19 上调 4000→4150：新增启动正名（tab/pane 标题）硬要求。
   # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
@@ -158,12 +158,16 @@ third_party_skills:
       skill: handoff
       state: "explicit-only，skills-unlocked 暂无解锁副本"
       note: "标准交接产物按 05-dirs.md 的 docs/handoff/ 落盘；加载 mattpocock handoff 需先解锁副本，否则标 [SKILL_UNAVAILABLE]"
+    android_project:
+      roles: [apdt-dm, apdt-de, apdt-tm, apdt-te]
+      required: [android-cli, android-skills, platform-tools]
+      skills_source: https://github.com/android/skills
+      platform_tools_source: https://developer.android.com/tools/releases/platform-tools
+      note: "仅 Android 项目启用；android-skills 是技能集合/插件名，不是 android-skill 目录。用 gh repo clone android/skills 获取，向项目安装技能并验证 adb --version。"
 
-  # 上游来源登记：内网地址不入库（工程卫生 §6），这里只登记 .env 变量名。
-  # 派发者用 apdt_load_env（lib-apdt.sh）展开 $APDT_MATTPOCOCK_SOURCE_URL 后随 prompt 带入
-  # 上下文；仅作来源说明，运行时落点仍是 install-third-party-skills.sh 铺设的已解锁副本，
-  # 此 URL 不作为 fetch / 加载地址，也不替代 [SKILL_UNAVAILABLE] 降级。
-  source_url: "${APDT_MATTPOCOCK_SOURCE_URL}"
+  # 上游来源：bootstrap 显式获取；普通安装与检查不隐式联网。
+  source_url: "https://github.com/mattpocock/skills.git"
+  rea_source_url: "https://github.com/morluto/rea.git"
 
 # 评审规范基线：apdt-reviewer/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
 # 基线由仓级脚本 scripts/fetch-style-baselines.sh 抓取；评审只读本地副本，不联网检索。
@@ -192,59 +196,58 @@ workflow_contract:
     - { name: Facebook,       token: "Facebook",       grade: lead }
     - { name: Google,         token: "Google",         grade: index }
 
-  # ---- 测试线契约（2026-11-19 收敛为默认单 SPEC 跨 ticket）----
-  # 分工：tm=设计 + 编排执行 + 收口证据（不判票）；te=按域执行（只读产品代码，只写本域日志与证据）。
-  # 纪律底线：**执行 ≠ 判定**。tm/te 产出证据（commit、命令、退出码、日志路径、计数），
-  # 裁决权不变：reviewer 判票、apdt-dm 判合并、apdt-dir 判发布。
-  # 产物归属放在本段而不是顶层 artifact_owners：两段目录集不相交（本段只管测试件与 E2E 代码），
-  # 避免同一目录在两处声明导致漂移；接线时由测试线机检只读本段。
+  # ---- 测试线契约（2026-11-19：文件交接 + 每 TE 独立集成 worktree）----
+  # TM/TE 只产证据；reviewer 判票，DM 独占 merge/push/回滚/发布。
   test_contract:
     design_owner: apdt-tm
     exec_owner: apdt-te
-    line_dispatcher: apdt-dir     # DIR 发起测试线、派 TM
-    te_dispatcher: apdt-tm        # TM 派 TE 子代理；TE 只向 TM 回报
-    integration_ref_owner: apdt-dm # 执行只跑 DM 给出的集成 ref，不碰 DE 的 ticket worktree
-    default_tier: cross-ticket   # 默认层级；必须是 naming.tier_values 之一
+    line_dispatcher: apdt-dir
+    te_dispatcher: apdt-tm
+    integration_ref_owner: apdt-dm
+    default_tier: cross-tickets
+
+    # DIR 给 DM/TM 同一路径；DM 原子写 READY，TM 只读。禁止 DM↔TM 直连。
+    integration_handoff:
+      dispatcher: apdt-dir
+      writer: apdt-dm
+      reader: apdt-tm
+      dir: docs/handoff
+      filename: "{seq}-integration-{YYMMDD-HHMM}-V{N}.md"
+      required_fields: [seq, spec_version, status, merge_commit]
+      ready_status: READY
+      atomic_write: true
+      direct_dm_tm_allowed: false
 
     dirs:
       plan: docs/test/plan
-      case: docs/test/case       # 可选：复杂用例单文件；用例清单以计划内表格为准
+      case: docs/test/case
       report: docs/test/report
-    case_list_in_plan: true      # 计划必须含用例清单（ID / 接缝 / 判据 / 证据形式）
-    case_dir_optional: true      # 未建 docs/test/case 不算失败
-    code_dir: tests/e2e          # 用例代码（入库，必须过 reviewer、由 apdt-dm 提交）
-    evidence_dir: artifacts/test # 日志/截图/trace，不入库；报告只链路径
+    case_list_in_plan: true
+    case_dir_optional: true
+    # 通用自动化用例代码目录；目录名不是测试计划层级。
+    code_dir: tests/e2e
+    evidence_dir: artifacts/test
 
-    # 产物归属统一写在顶层 workflow_contract.artifact_owners（单一来源）；
-    # 本段只管测试线的规则，不重复声明写者。
-
-    # 默认单 SPEC 跨 ticket；E2E（PRD 验收项）与跨 SPEC 层按需启用。
-    # 层级写进 tier 段（tp/tr 文件名）、H1 与追溯矩阵列，不写进 {NN}。
+    # 只有两类计划：单 SPEC 跨 ticket；基于 PRD 的跨 SPEC。
     tiers:
-      cross-ticket: { derived_from: spec, id_kind: tp }
-      e2e:          { derived_from: prd,  id_kind: tp, optional: true }
-      cross-spec:   { derived_from: spec, id_kind: tp, optional: true }
+      cross-tickets: { derived_from: spec, id_kind: tp }
+      cross-spec:   { derived_from: prd,  id_kind: tp, optional: true, min_spec_refs: 2 }
 
-    # 需求→规格→用例→证据的引用闭环；机检据此断言，不锁措辞。
     traceability:
-      tc_referenced_by: [tp, tr]        # 每个 tc 至少被一份计划或报告引用
-      tp_requires_existing: spec        # 计划的 {seq} 必须有现存 SPEC（e2e 层为现存 PRD）
-      e2e_case_requires: "{seq}.ac{NN}" # E2E 层用例矩阵行必须回指 PRD 验收项（见 04-naming.md）
-      report_requires_commit: true      # 报告必须写真跑的集成 ref（SHA）
-      report_cases_from_plan: true      # 报告不得出现计划外的用例 ID
-      # 接缝 ID 是设计纪律（见 04-naming.md），不在机检里假装可判定；不登记为契约字段。
+      tc_referenced_by: [tp, tr]
+      report_requires_commit: true
+      report_cases_from_plan: true
+      # 接缝 ID 是设计纪律，不登记为可假装机检的字段。
 
     naming:
-      id_kinds: [tp, tc, tr]            # 小写保留字，与既有 .ev{NN} 同构
-      prd_acceptance_kind: ac           # PRD 验收项空间 {seq}.ac{NN}，归 apdt-dir
-      # 计划/报告前缀用链号 {seq}（PRD 与 SPEC 同号）；PRD 版本 V{N} 写进文档头/矩阵，不进文件名。
-      filename: "{seq}.{kind}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md"                 # tc
-      tiered_filename: "{seq}.{kind}{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md"  # tp / tr
+      id_kinds: [tp, tc, tr]
+      prd_acceptance_kind: ac
+      filename: "{seq}.{kind}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md"
+      tiered_filename: "{seq}.{kind}{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md"
       tier_kinds: [tp, tr]
-      tier_values: [e2e, cross-ticket, cross-spec]
+      tier_values: [cross-tickets, cross-spec]
       code_filename: "必须含 {seq}.tc{NN} 片段，前缀遵执行器约定（如 pytest 的 test_）"
 
-    # 时序：设计早（拆票前暴露不可测判据），执行晚（集成后、收口前）。
     timing:
       design_after: spec_approved
       design_before: ticket_split
@@ -252,23 +255,24 @@ workflow_contract:
       exec_on: integration_ref
 
     execution:
-      worktree: integration_only        # 只进集成 worktree；不 checkout、不共用 DE 的 index
-      parallel_by: domain               # 按域并行 TE
-      resource_isolation: [db_schema, port_range, tmp_dir]   # 做不到就串行
+      worktree: per_te
+      worktree_creator: apdt-tm
+      base: merge_commit
+      lifecycle: serial             # 只串行 add/remove 台账操作；TE 测试可按域并行
+      evidence_root: main_tree
+      parallel_by: domain
+      resource_isolation: [db_schema, port_range, tmp_dir]
       flaky:
-        retries: 3                      # 3 次重跑全挂才算真失败
-        quarantine_list: docs/test/report/quarantine.md      # 隔离清单单列，不混进结论
+        retries: 3
+        quarantine_list: docs/test/report/quarantine.md
       env_precondition: "集成 ref 必须能一条命令起环境；起不来写 [UNK] + 阻塞原因，不得当通过"
 
-    # 门禁：默认只作 DIR 发布决策的输入，不阻塞；需要阻塞的项目显式改 blocking。
     gate:
-      e2e_release_gate: advisory
+      default: advisory
       allowed: [advisory, blocking]
-      judge: apdt-dir                    # 裁决人始终是 DIR，不是 tm
-      # DIR 收口时对每个未覆盖/失败项二选一，advisory 才不退化成人人忽视。
+      judge: apdt-dm
       sign_options: [接受风险, 开票修复]
 
-    # 测试线关键词集合（A6k 逐个断言出现在 tm/te 正文）。
     keywords:
       no_judgement: [不判 PASS, 不判票, 不判合并]
       no_impl_write: [不改产品代码, 只读]
@@ -276,11 +280,16 @@ workflow_contract:
       integration_only: [集成 worktree, 集成 ref]
       seams: [接缝]
   prd_owner: apdt-dir
+  prd_approver: user
   spec_owner: apdt-pde
   spec_approver: apdt-dir
   development_owner: apdt-dm
-  worktree_creator: apdt-dm
+  worktree_creator: apdt-dm       # 开发 ticket worktree；TE 集成 worktree 归 TM
   implementer: apdt-de
+  merge_owner: apdt-dm
+  push_owner: apdt-dm
+  rollback_owner: apdt-dm
+  release_owner: apdt-dm
   git_remote: gitlab
   hardware_exit_required_after_test: true
 
@@ -374,6 +383,7 @@ optional_scripts:
   - auto-review-model.sh
   - orca-launch.sh
   - orca-reap.sh
+  - orca-resolve.sh
   - orca-fix-cli-impl.sh
   # Orca 运行时工具件（2026-11-17）：巡检快照 / 升级自检 / 上下文预算 / Hermes 实例隔离。
   # 均为「可选运行适配器」，不是角色开工前置（见 ops/runtime.md）。

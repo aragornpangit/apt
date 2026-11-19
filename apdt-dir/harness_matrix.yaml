@@ -164,11 +164,13 @@ ades:
     max_subagents_conc: null
 
 # install-skills.sh --harness all 时铺设的落点（去重后的项目级目录）。
-# 覆盖六个 harness：.agents/skills（codex/opencode/pi/hermes）+ .claude/skills（claude/opencode）+ .codebuddy/skills（codebuddy）。
+# 覆盖六个 harness：.agents/skills（codex/opencode/pi/hermes）+ .claude/skills（claude）
+# + .opencode/skills（opencode 额外落点）+ .codebuddy/skills（codebuddy）。
 # codex 同时发现 .codex/skills，但安装只用 .agents/skills，避免同一技能登记两次。
 install_all_dirs:
   - .agents/skills
   - .claude/skills
+  - .opencode/skills
   - .codebuddy/skills
 
 # 被服务项目默认创建的产物目录。收件箱与 locks 属可选运行适配器，不在此强制。

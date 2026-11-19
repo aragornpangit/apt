@@ -30,6 +30,36 @@
 - 只在结论依赖已发布二进制、打包产物、固件或运行时证据时使用；普通源码仓库的架构分析不上 REA（技能正文首段就写了这条边界）。
 - 升级方式：从上游复制 `.agents/skills/reverse-engineer-anything/` 与 `LICENSE` 覆盖，并同步契约的 `upstream_ref` / `upstream_version` / `fetched`；正文逐字复制，不改写不裁剪（`verbatim: true`）。
 
+### REA 用户级缺失处理
+
+AM 收到 AE 的 REA `[SKILL_UNAVAILABLE]` 时，协调执行或显式运行维护仓 bootstrap：
+
+```bash
+git clone https://github.com/morluto/rea.git ~/.agents/skills/rea
+ln -s ~/.agents/skills/rea/.agents/skills/reverse-engineer-anything \
+  ~/.agents/skills/reverse-engineer-anything
+test -f ~/.agents/skills/reverse-engineer-anything/SKILL.md
+```
+
+仓库根目录本身不是可发现技能；必须链接 `.agents/skills/reverse-engineer-anything`。已有目录不覆盖、不自动 pull；安装失败保留错误并使用上述 vendored 离线回退，不能宣称用户级安装成功。装技能仍不等于注册 REA MCP。
+
+## Android 项目条件依赖（DM / DE / TM / TE）
+
+只有 Android 项目启用。四个角色开工前须确认 `android-cli`、Android skills 集合和 platform-tools；非 Android 项目不安装、不阻塞。
+
+```bash
+# 获取 Android 官方技能仓（也可由维护者集中准备）
+gh repo clone android/skills
+# 在克隆目录按上游说明把全部技能安装到目标 Android 项目
+android skills add --all --project=<Android项目根>
+# platform-tools 从官方页下载并配置 PATH 后验证
+adb --version
+```
+
+- 来源：`https://github.com/android/skills`；真实技能 `android-cli` 位于 `devtools/android-cli/`。`android-skills` 是技能集合/插件名，**不存在名为 `android-skill` 的统一目录**。
+- platform-tools 官方下载：`https://developer.android.com/tools/releases/platform-tools`；`adb` 不可用标 `[SKILL_UNAVAILABLE]` 并沿 DM/TM 回报线协调安装。
+- 设备写操作仍需项目授权；安装技能或 platform-tools 不等于获得设备安装、卸载、启动、停止权限。
+
 ## 派发写法（B 增强版）
 
 - [`../team/07b-dispatch.md`](../team/07b-dispatch.md) 的「角色与技能」行按上表逐项写出，与单元、边界、产物、判据并列。
@@ -59,7 +89,7 @@
 ## 落点与前缀
 
 - 10 个技能的清单与 explicit-only 标记在 [`../apdt_contract.yaml`](../apdt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode 另含 `dir_project_extra`）推导。`grilling` 是 `grill-me` / `grill-with-docs` 的转发目标，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；两者必须与对应技能一起铺齐，否则转发链断。`tdd` 还条件引用 `codebase-design`。
-- 10 个技能的上游来源登记在同段 `third_party_skills.source_url`，值为 `.env` 变量占位符 `${APDT_MATTPOCOCK_SOURCE_URL}`（内网地址不入库，实际值由本机 `.env` 提供）；派发 `apdt-dir` / `apdt-dm` / `apdt-am` 时用 `apdt_load_env` 展开后按 [`../team/07b-dispatch.md`](../team/07b-dispatch.md) 随 prompt 附带，仅作来源说明，不作为加载或 fetch 地址。
+- 10 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
 - 5 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
   - **`SKILL.md` 的 `disable-model-invocation: true`** —— codebuddy / claude / hermes / pi 据此把技能移出模型可见列表，只剩手敲 `/<name>` 一条路。`install-third-party-skills.sh --check` 逐落点硬校验这条。
@@ -70,5 +100,5 @@
 ## 已知限制（实证）
 
 - 上游正本的 5 个 explicit-only 技能带 `disable-model-invocation: true`；`install-third-party-skills.sh` 铺的 `skills-unlocked` 解锁副本已剥离该字段，可被模型自动调用、也可被 `skills:` 白名单注入。`sync-mattpocock-codex-compat.sh` 生成的 codex 兼容副本只剥离 `allow_implicit_invocation: false`，仍带 `disable-model-invocation`；若该字段导致选中不加载，按直读 `SKILL.md` 处理。
-- Codex 0.166 列得出这些技能但选中时不加载（本机 0.167 未复测）；维护仓 `scripts/sync-mattpocock-codex-compat.sh` 生成剥离 `allow_implicit_invocation: false` 的兼容副本（仓级脚本，不随安装分发）。
+- Codex 0.166 曾出现“列得出但选中不加载”；0.167 未复测，本机虽为 0.170.0 也尚未做当前功能复测。复测前保留 `sync-mattpocock-codex-compat.sh` 兼容副本与直读回退，不宣称已修复。
 - 转发式技能（`grill-with-docs` / `grill-me` / `implement` / `tdd`）依赖 Skill 工具二次调用；无 Skill 工具的平台降级为直读子技能文件。

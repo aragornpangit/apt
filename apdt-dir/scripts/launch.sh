@@ -25,7 +25,7 @@ for a in "$@"; do
   esac
 done
 if [ "${#ARGS[@]}" -gt 0 ]; then
-  ROOT="$(cd -P "${ARGS[0]}" && pwd -P)"
+  ROOT="$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "${ARGS[0]}")"
 else
   ROOT="$PWD"
 fi
@@ -45,7 +45,12 @@ else
   echo "[launch] 跳过技能安装"
 fi
 
-run bash "$SCRIPT_DIR/init-project.sh" "$ROOT"
+run bash "$SCRIPT_DIR/init-project.sh" "$ROOT" --skip-skills
+if [ "$DOSKILLS" = 1 ]; then
+  run env APDT_SKILLS_DIR="$ROOT/.agents/skills" bash "$SCRIPT_DIR/check-apdt.sh" "$ROOT"
+else
+  echo "[launch] 未安装技能，跳过最终机检（避免把缺技能当 ALL_PASS）"
+fi
 
 if [ "$DOHOOKS" = 1 ] && [ -d "$ROOT/.git" ]; then
   run bash "$SCRIPT_DIR/install-git-hooks.sh"

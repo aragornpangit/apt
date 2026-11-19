@@ -23,7 +23,7 @@ bash apdt-dir/scripts/setup-team.sh --harness <name>
 
 `setup-team.sh` 部署上述布局。启动命令和就绪方式以 harness 矩阵为准。
 
-角色启动后先正名：**agent 身份取 pane 级名字**。herdr 设 pane label（`herdr pane rename <pane-id> <角色名>`；`herdr pane list` 的 `label` 字段即 pane name，`--clear` 清除），`tab` label 只作展示；Orca 设窗格标题 `paneTitle`（终端区右键「设置标题」→「窗格标题」；CLI 在此环境只读，见 [`../harness/orca.md`](../harness/orca.md)）。名称只用 `apdt-dir` / `apdt-am` / `apdt-dm` / `apdt-tm`，子代理不改父 pane 标题。
+角色启动后先正名：herdr pane label 是角色身份；Orca `paneTitle` 只是**意图锚点**，不是会话身份。Orca 每次发送前用 `orca-resolve.sh <paneName> [worktree名]` 唯一重解析当次 handle，撞名/缺失即停；会话连续性另验 `orcaSessionId` 与 agent show places，详见 [`../harness/orca.md`](../harness/orca.md)。
 
 启动档使用各 harness 的自动模式（参数见矩阵 `start_cmd`，以 `<harness> --help` 实测）。首次进入新项目仍有一次目录信任或 `hermes skills trust`，那是信任门槛。CodeBuddy 使用 `--permission-mode auto`，不默认全放行；Codex 当前矩阵的自动档会连沙箱一并放行，说明见 [`../harness/codex.md`](../harness/codex.md)。
 

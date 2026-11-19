@@ -7,7 +7,7 @@
 #   --dry-run   只打印将执行的命令，不创建终端
 #   --force     角色已有 live 终端且 harness 不同时仍然创建（默认只警告，不阻断）
 # 为什么不用终端标题认领：harness 起来后会自己改标题（实测 pi 把标签改成「π - proj」），
-# 所以所有权记在台账 <项目根>/.apdt/orca-terminals.tsv，由 orca-reap.sh 消费。
+# 台账只声明资源所有权供回收；禁止用于后续消息寻址。发送每次另跑 orca-resolve.sh。
 # 台账列：handle / role / harness / worktree / created_ts / pane_key
 #   pane_key = "<tabId>:<leafId>"（同 pane 生命周期内稳定），用于 handle 因 pane 重启失效后反查。
 #   取不到时写 "-"，不阻塞创建。

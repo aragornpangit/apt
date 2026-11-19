@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Expose Matt Pocock's explicit-only skills to Codex 0.166's public catalog.
-# Codex 0.166 lists these skills in $ but does not load them when selected.
+# Expose Matt Pocock's explicit-only skills to Codex's public catalog.
+# Codex 0.166 listed these skills in $ but did not load them when selected;
+# later versions require functional retesting before treating this workaround as necessary.
 # Keep upstream files untouched; install shim copies under $CODEX_HOME/skills.
 set -euo pipefail
 

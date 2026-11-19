@@ -1,6 +1,24 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `6.1.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.0 · 2026-11-19
+
+本版收口集成测试、文件交接、权限和运行适配器；含破坏性命名与默认行为调整。
+
+- **PRD 审批**：DIR 拟制 PRD，用户显式批准该版本后 PDE 才可写 SPEC；DIR 仍批准 SPEC。
+- **Git 权限**：merge、push、回滚、发布是四种不同操作，执行权统一且仅归 DM；测试 gate 签收也归 DM。
+- **集成交接**：DM 将完整 merge_commit 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`，TM 只读 READY 文件；DM↔TM 仍禁止直连。
+- **测试层级**：只保留 `cross-tickets`（来源 SPEC）与 `cross-spec`（来源 PRD，至少两个真实 SPEC）；删除 E2E 测试计划及专用 gate。`tests/e2e/` 仅保留为通用自动化代码目录。
+- **TE 隔离**：TM 为每个 TE 创建独立集成 worktree，TE 校验路径与 HEAD，证据写主树；TM 汇总后销毁 worktree 与临时分支。
+- **静态门**：默认 strict，应执行却 SKIP 不再给 PASS；空门仍 INCONCLUSIVE，N/A 豁免；新增 `--no-strict` 兼容旧自动化，但评审不得用它凑 PASS。JSON 新增 strict_skips。
+- **启动器**：修复 launch `--copy` 被二次 link 覆盖、`--skip-skills` 仍安装的问题；支持不存在的新目标目录。
+- **第三方 bootstrap**：显式 clone mattpocock/skills 与 morluto/rea，生成 explicit-only 解锁副本并链接全部硬依赖；REA 链接到真正的 `.agents/skills/reverse-engineer-anything`，普通 link/check 不隐式联网。
+- **Android 条件依赖**：DM/DE/TM/TE 仅在 Android 项目确认 android-cli、Android skills 集合与 platform-tools；非 Android 项目不安装。
+- **Orca 三层识别**：paneTitle(+worktree)=意图锚点，handle=每次重解析的寻址，orcaSessionId+agent show places=会话身份；新增 `orca-resolve.sh`，发送不再读台账或缓存 handle。
+- **其他修正**：README Codex 默认改 yolo；OpenCode 与 Claude 技能目录分离；Codex 旧版本结论标为当前 0.170.0 待功能复测。
+- **机检与回归**：A6i/A6k 增加上述契约断言；新增启动器、默认 strict、离线 bootstrap、TE worktree 与 Orca fake CLI 测试。
+- 版本号升至 `7.0.0`。
 
 ## 6.1.0 · 2026-11-19
 

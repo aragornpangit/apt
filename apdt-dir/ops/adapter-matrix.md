@@ -8,7 +8,7 @@
 | helper | `spawn-helper.sh`、`helper-report.sh`、`close-helper.sh`、`helper.md` | 仅 herdr 多 pane，且本体验收容量不足 |
 | 文件占用 | `file-claim.sh`、`file-claim.md` | 同一 worktree 内多写者需要协调 |
 | 团队布局 | `launch.sh`、`setup-team.sh`、`runtime.md` | 显式部署完整 herdr 团队 |
-| Orca | `orca-launch.sh`、`orca-reap.sh`、`orca-fix-cli-impl.sh`、`orca-pane-snapshot.sh`、`orca-yolo-check.sh`、`harness/orca.md` | 使用 Orca ADE 与派生终端 |
+| Orca | `orca-resolve.sh`、`orca-launch.sh`、`orca-reap.sh`、`orca-fix-cli-impl.sh`、`orca-pane-snapshot.sh`、`orca-yolo-check.sh`、`harness/orca.md` | 使用 Orca ADE；每次发送实时唯一解析，台账只作回收 |
 | CodeBuddy 复核 | `auto-review-model.sh`、`permission-notes.md` | 使用本地复核端点并需要健康门 |
 | 上下文预算 | `ctx-budget.sh` | 接近 harness 上下文阈值，需要量化剩余预算 |
 | Hermes 隔离 | `hermes-isolated.sh` | 多 Hermes 实例并存，需要隔离用户级状态 |

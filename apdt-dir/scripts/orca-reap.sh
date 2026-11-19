@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 回收 orca-launch.sh 派生的 Orca 终端（按台账认领，不碰别人的终端）。
+# 回收 orca-launch.sh 派生终端（台账仅作资源所有权与回收，不作消息寻址）。
 # 用法：bash orca-reap.sh [--role <name>] [--dry-run] [--list] [--root <项目根>]
 #       bash orca-reap.sh --orphans [--close]     # 裸 shell（identity=None）清点
 #   --role   只回收该角色派生的终端

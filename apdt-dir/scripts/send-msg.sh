@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 发收件箱消息 + herdr 门铃（文件名与方向自动生成）
-# 用法：bash send-msg.sh <to> <from> <slug> <body-file> [--dry-run|--check-dir]
+# 用法：bash send-msg.sh <to> <from> <slug> <body-file> [--dry-run|--check-dir] [--worktree <名>]
 #   from ∈ apdt-dir|apdt-dm|apdt-am|apdt-tm|{角色}-helper；to ∈ apdt-dir|apdt-dm|apdt-am|apdt-tm（helper 无自己的 inbox、不接受输入框内容）
 #   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
 #   --check-dir：只跑角色与方向校验，合法即打印 OK 并 rc=0（机检用，无副作用）
@@ -11,8 +11,17 @@ TO="${1:?usage: send-msg.sh <to> <from> <slug> <body-file>}"
 FROM="${2:?missing from}"
 SLUG="${3:?missing slug}"
 BODY="${4:?missing body file}"
-DRY=0; [ "${5:-}" = "--dry-run" ] && DRY=1
-CHECK_DIR=0; [ "${5:-}" = "--check-dir" ] && CHECK_DIR=1
+DRY=0; CHECK_DIR=0; ORCA_WORKTREE=""
+shift 4
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --check-dir) CHECK_DIR=1 ;;
+    --worktree) ORCA_WORKTREE="${2:?missing worktree name}"; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 # 发方白名单：apdt-dir|apdt-dm|apdt-am|apdt-tm|{角色}-helper（helper 成果单向汇报主体）；收方不含 helper
 # helper 是纯分身（用户裁定）：无自己的 inbox、不接受输入框内容 —— 任务随 spawn-helper 一次性下发
 # 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apdt-dir-pi / apdt-dm-pi）。
@@ -123,27 +132,25 @@ apdt_herdr_env_fix "$TO" || true
 pane="$(apdt_pane_by_label "$TO")"
 MSG="你有新消息 ${NAME}，在 inbox/${TO}/"
 
-# Orca 运行时回退（2026-11-17）：Orca 的 list --json 没有 label 字段、title 又会被对话摘要覆盖
-# （同一 pi 会话 idle/working 两态 title 为 `π - bcr-nh` / `⠋ π - bcr-nh`）⇒ herdr 寻址在 orca 下必然落空。
-# 顺序：显式覆盖 APDT_ORCA_TERMINAL → 角色台账 .apdt/orca-terminals.tsv → title 精确 → 去前导字形精确；多命中不猜。
+# Orca：意图层 paneTitle(+可选 worktree) 每次唯一现查，handle 只用于紧接着的一次发送。
+# 禁止台账、APDT_ORCA_TERMINAL、title 或上次 handle 回退；撞名/缺失即停。
 if [ -z "$pane" ]; then
-  oh="${APDT_ORCA_TERMINAL:-}"
-  [ -n "$oh" ] || oh="$(apdt_orca_handle_by_role "$TO")"
-  if [ -n "$oh" ]; then
-    if orca terminal send --terminal "$oh" --text "$MSG" --enter --wait-submit 5 >/dev/null 2>&1; then
-      echo "doorbell(orca) -> $oh" >&2
-    else
-      echo "WARN: orca 门铃发送失败 handle=$oh；消息已落盘 $NAME" >&2
-    fi
-    echo "$NAME"; exit 0
-  fi
   if apdt_orca_available; then
-    echo "WARN: 门铃未按——运行时=orca，'$TO' 既无台账条目也无唯一 title 命中（Orca 无 label，title 会被摘要覆盖）；消息已落盘 $NAME" >&2
-    apdt_orca_candidates | sed 's/^/  候选: /' >&2
-    echo "  提示: 已知 handle 时用 APDT_ORCA_TERMINAL=<handle> 重发，或直接 orca terminal send --terminal <handle> --text ... --enter" >&2
-  else
-    echo "WARN: pane label '$TO' not found; message written, doorbell skipped" >&2
+    resolved=""
+    if ! resolved="$(apdt_orca_resolve "$TO" "$ORCA_WORKTREE")"; then
+      echo "WARN: Orca 收方解析失败；消息已落盘 $NAME，门铃未发送" >&2
+      echo "$NAME"; exit 5
+    fi
+    oh="$(printf '%s\n' "$resolved" | sed -n 's/^HANDLE=//p')"
+    [ -n "$oh" ] || { echo "WARN: Orca 解析缺 handle；消息已落盘 $NAME" >&2; echo "$NAME"; exit 5; }
+    if "${ORCA_CLI_COMMAND:-orca}" terminal send --terminal "$oh" --text "$MSG" --enter --wait-submit 5 >/dev/null 2>&1; then
+      echo "doorbell(orca) -> $oh" >&2
+      echo "$NAME"; exit 0
+    fi
+    echo "WARN: orca 门铃发送失败；消息已落盘 $NAME。重试必须重新解析 handle" >&2
+    echo "$NAME"; exit 5
   fi
+  echo "WARN: pane label '$TO' not found; message written, doorbell skipped" >&2
   echo "$NAME"; exit 0
 fi
 # 用 apdt_herdr（认 $APDT_HERDR_SOCKET_PATH）—— apdt_pane_by_label 跨 session 命中时已把该变量修正

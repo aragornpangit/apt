@@ -1,6 +1,6 @@
 # 可选：APDT 收件箱通信
 
-启用文件收件箱时，正文写文件，herdr 只发送简短门铃；Orca 部署改用 `orca orchestration` 的 inbox / 门铃（见 [`../harness/orca.md`](../harness/orca.md)）。普通子代理使用原生返回通道，不必建立收件箱。
+启用文件收件箱时，正文写文件，herdr 只发送简短门铃；Orca 每次发送前用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 唯一现查当次 handle，撞名/缺失即停，禁止台账或旧 handle 缓存；身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)）。普通子代理使用原生返回通道，不必建立收件箱。
 
 ## 完整团队模式的允许方向
 

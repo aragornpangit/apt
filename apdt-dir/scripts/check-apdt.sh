@@ -333,7 +333,7 @@ fi
 CODEX_CMD="$(bash "$SCRIPT_DIR/harness-matrix.sh" get codex start_cmd 2>/dev/null || true)"
 case "$CODEX_CMD" in
   *danger-full-access*) bad "codex 默认启动不得包含 danger-full-access" ;;
-  *) ok "codex 默认启动不含危险沙箱" ;;
+  *) ok "codex 默认启动不含 danger-full-access" ;;
 esac
 
 # pi 子代理 agent 定义模板（四份 + README）；install-skills.sh 铺到 <target>/.pi/agents/
@@ -418,6 +418,10 @@ if [ -f "$SEND" ]; then
   dir_case apdt-dir   apdt-dl1            2
   dir_case apdt-am       apdt-dm             2
   dir_case apdt-dm       apdt-am             2
+  dir_case apdt-tm       apdt-dir            0
+  dir_case apdt-dir      apdt-tm             0
+  dir_case apdt-tm       apdt-dm             2
+  dir_case apdt-dm       apdt-tm             2
   dir_case apdt-dm       apdt-dm             2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"
@@ -766,6 +770,16 @@ checks += [
     ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
      and "`DONE`" in dm and "merge_commit" in dm and "review_commit" in dm),
 ]
+checks += [
+    ("PRD 用户批准", flow.get("prd_approver") == "user" and "用户" in director and "用户" in pde),
+]
+for op in ("merge", "push", "rollback", "release"):
+    checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apdt-dm"))
+android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
+for role in android.get("roles") or []:
+    body = roles.get(role, "")
+    checks.append(("Android 条件依赖 %s" % role,
+                   "android-cli" in body and "Android skills" in body and "platform-tools" in body))
 artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
     path in artifact_dirs
@@ -826,10 +840,9 @@ echo "== A6k) 测试线：契约 / 命名 / 闭环 / 权限边界（硬 FAIL） 
 #   k2 角色关键词：从契约 test_contract.keywords 读集合，tm/te 各命中就算覆盖（不锁整句）；
 #   k3 提交权与回报线用**正向事实**断言（tm 必须点名 apdt-dm、te 必须点名 apdt-tm），
 #      不用 “不得出现 merge_commit” 这种负向子串 —— 禁止句本身就会命中（A6f 已踩过这个坑）；
-#   k4 文件名：docs/test/{plan,report} 按 {seq}.{tp|tr}{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md；
-#      docs/test/case 可选（复杂用例单文件）；tests/e2e 文件名必须含 {seq}.tc{NN}；
-#   k5 闭环：计划必须含用例清单；报告不得出现计划外用例；报告必须写实跑 ref（7~40 位 hex）；
-#      计划 {seq} 必须有现存 SPEC/PRD；E2E 计划必须回指 {seq}.ac{NN}。
+#   k4 文件名：仅 cross-tickets/cross-spec；tests/e2e 只是通用代码目录；
+#   k5 闭环：计划含用例、报告回指计划与 SHA；逐 tier 校验 SPEC/PRD 来源和 cross-spec 真实 SPEC 集；
+#      integration handoff 校验命名、READY、完整 SHA 与必需字段。
 #   目录不存在则 SKIP（未启用测试线的项目不被这条拖红）。
 A6K_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$ROOT" <<'PYTK'
 import os, re, sys, yaml
@@ -840,7 +853,7 @@ tc = flow.get("test_contract") or {}
 gate = tc.get("gate") or {}
 execution = tc.get("execution") or {}
 naming = tc.get("naming") or {}
-tier_values = naming.get("tier_values") or ["e2e", "cross-ticket", "cross-spec"]
+tier_values = naming.get("tier_values") or ["cross-tickets", "cross-spec"]
 rows = []
 def emit(st, name):
     rows.append("%s\t%s" % (st, name))
@@ -858,12 +871,26 @@ emit("OK" if line_dispatcher == "apdt-dir" else "FAIL", "契约 测试线发起�
 emit("OK" if tc.get("te_dispatcher") == "apdt-tm" else "FAIL", "契约 TE 派发人 TM")
 emit("OK" if ((c.get("skills") or {}).get("apdt-tm") or {}).get("kind") == "pane" else "FAIL",
      "契约 apdt-tm 为 pane（要派 TE，不能是 subagent）")
-emit("OK" if gate.get("judge") == "apdt-dir" else "FAIL", "契约 裁决人为 DIR")
-emit("OK" if gate.get("e2e_release_gate") in (gate.get("allowed") or []) else "FAIL", "契约 门禁取值范围")
-emit("OK" if gate.get("e2e_release_gate") == "advisory" else "FAIL", "契约 默认 advisory")
+emit("OK" if gate.get("judge") == "apdt-dm" else "FAIL", "契约 裁决人为 DM")
+emit("OK" if gate.get("default") in (gate.get("allowed") or []) else "FAIL", "契约 门禁取值范围")
+emit("OK" if gate.get("default") == "advisory" else "FAIL", "契约 默认 advisory")
 emit("OK" if int((execution.get("flaky") or {}).get("retries") or 0) >= 1 else "FAIL", "契约 flake 重跑次数")
-emit("OK" if tc.get("default_tier") in tier_values else "FAIL",
-     "契约 默认 tier %s" % tc.get("default_tier"))
+tiers = tc.get("tiers") or {}
+emit("OK" if set(tiers) == {"cross-tickets", "cross-spec"} and set(tier_values) == set(tiers) else "FAIL",
+     "契约 仅 cross-tickets/cross-spec")
+emit("OK" if (tiers.get("cross-tickets") or {}).get("derived_from") == "spec"
+     and (tiers.get("cross-spec") or {}).get("derived_from") == "prd" else "FAIL", "契约 tier 来源")
+emit("OK" if tc.get("default_tier") == "cross-tickets" else "FAIL", "契约 默认 cross-tickets")
+handoff = tc.get("integration_handoff") or {}
+emit("OK" if handoff.get("writer") == "apdt-dm" and handoff.get("reader") == "apdt-tm"
+     and handoff.get("dispatcher") == "apdt-dir" and handoff.get("direct_dm_tm_allowed") is False else "FAIL",
+     "契约 integration handoff 单线")
+emit("OK" if handoff.get("atomic_write") is True and handoff.get("ready_status") == "READY"
+     and set(handoff.get("required_fields") or []) >= {"seq", "spec_version", "status", "merge_commit"} else "FAIL",
+     "契约 handoff 原子 READY 字段")
+emit("OK" if execution.get("worktree") == "per_te" and execution.get("worktree_creator") == "apdt-tm"
+     and execution.get("base") == "merge_commit" and execution.get("lifecycle") == "serial"
+     and execution.get("evidence_root") == "main_tree" else "FAIL", "契约 每 TE worktree 生命周期")
 
 # ---- k2 + k3 角色正文 ----
 kw = tc.get("keywords") or {}
@@ -981,38 +1008,52 @@ else:
     emit("FAIL" if noref else "OK",
          "报告实跑 ref %s" % (",".join(noref) if noref else "均含 SHA"))
 
-    # 计划的 {seq} 必须有现存 SPEC 或 PRD（契约 traceability.tp_requires_existing；
-    # 层级不写进编号，故此处接受同 seq 的 SPEC 或 PRD 任一存在）。
+    # 逐 tier 校验派生源：cross-tickets=同号 SPEC；cross-spec=PRD 链号 + 至少两个真实 SPEC。
     spec_dir = os.path.join(root, "docs", "pd", "spec")
     prd_dir = os.path.join(root, "docs", "pd", "prd")
-    nosrc = []
-    for fn in plans:
-        if not TIER_RE.match(fn) or ".tp" not in fn:
-            continue
-        seq = fn.split(".")[0]
-        found = False
-        for d, prefix in ((spec_dir, seq + "-spec-"), (prd_dir, seq + "-prd-")):
-            if os.path.isdir(d) and any(x.startswith(prefix) for x in os.listdir(d)):
-                found = True
-                break
-        if not found:
-            nosrc.append(fn)
-    emit("FAIL" if nosrc else "OK",
-         "计划派生源 %s" % (",".join(nosrc) if nosrc else "均有 SPEC/PRD"))
-
-    # E2E 计划（文件名含 -e2e-）必须回指 PRD 验收项 {seq}.ac{NN}；
-    # 跨 ticket / 跨 SPEC 层派生自 SPEC，不强制 .ac。
-    noac = []
+    spec_files = sorted(os.listdir(spec_dir)) if os.path.isdir(spec_dir) else []
+    prd_files = sorted(os.listdir(prd_dir)) if os.path.isdir(prd_dir) else []
+    spec_seqs = {x.split("-", 1)[0] for x in spec_files if re.match(r"^\d{2,}-spec-", x)}
+    nosrc, badrefs = [], []
     for fn, txt in plans.items():
-        if "-e2e-" not in fn:
+        m = TIER_RE.match(fn)
+        if not m or ".tp" not in fn:
             continue
-        seq = fn.split(".")[0]
-        if not re.search(re.escape(seq) + r"\.ac\d{2}", txt):
-            noac.append(fn)
-    emit("FAIL" if noac else "OK",
-         "E2E 回指验收项 %s" % (",".join(noac) if noac else "均含 .ac"))
+        seq, tier = fn.split(".", 1)[0], m.group(2)
+        if tier == "cross-tickets":
+            if not any(x.startswith(seq + "-spec-") for x in spec_files): nosrc.append(fn)
+        elif tier == "cross-spec":
+            if not any(x.startswith(seq + "-prd-") for x in prd_files): nosrc.append(fn)
+            refs = set(re.findall(r"\b(\d{2,})-spec-[-\w]+", txt))
+            refs |= set(re.findall(r"\bSPEC[- #:](\d{2,})\b", txt, re.I))
+            minimum = int((tiers.get("cross-spec") or {}).get("min_spec_refs") or 2)
+            if len(refs & spec_seqs) < minimum: badrefs.append(fn)
+    emit("FAIL" if nosrc else "OK",
+         "计划派生源 %s" % (",".join(nosrc) if nosrc else "逐 tier 来源正确"))
+    emit("FAIL" if badrefs else "OK",
+         "cross-spec 真实 SPEC 引用 %s" % (",".join(badrefs) if badrefs else "均满足最少引用数"))
 
-    code_dir = os.path.join(root, "tests", "e2e")
+    handoff_dir = os.path.join(root, handoff.get("dir") or "docs/handoff")
+    bad_handoff = []
+    if os.path.isdir(handoff_dir):
+        pattern = re.compile(r"^\d{2,}-integration-\d{6}-\d{4}-V\d+\.md$")
+        for fn in sorted(os.listdir(handoff_dir)):
+            if "integration" not in fn or not fn.endswith(".md"): continue
+            if not pattern.match(fn): bad_handoff.append(fn); continue
+            try:
+                raw = open(os.path.join(handoff_dir, fn), encoding="utf-8").read()
+                m = re.match(r"^---\s*\n(.*?)\n---", raw, re.S)
+                data = yaml.safe_load(m.group(1)) if m else None
+            except Exception:
+                data = None
+            if not isinstance(data, dict): bad_handoff.append(fn); continue
+            if not set(handoff.get("required_fields") or []) <= set(data): bad_handoff.append(fn); continue
+            if data.get("status") != handoff.get("ready_status"): bad_handoff.append(fn); continue
+            if not re.fullmatch(r"[0-9a-f]{40}", str(data.get("merge_commit") or "")): bad_handoff.append(fn)
+    emit("FAIL" if bad_handoff else "OK",
+         "integration handoff %s" % (",".join(bad_handoff) if bad_handoff else "命名/READY/SHA 合规"))
+
+    code_dir = os.path.join(root, tc.get("code_dir") or "tests/e2e")
     if os.path.isdir(code_dir):
         files = [f for f in sorted(os.listdir(code_dir)) if not f.startswith(".")]
         badc = [f for f in files if not CODE_RE.search(f)]

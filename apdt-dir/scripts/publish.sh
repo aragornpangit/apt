@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 显式路径提交，并按项目授权推送；默认只推 origin。
+# 仅 apdt-dm 按项目授权调用：显式路径提交并推送；默认只推 origin。
 # 用法：bash publish.sh -m <message> [--auto] [--no-push] [--remotes "origin"] -- <paths...>
 #   --auto 由 git status 枚举改动路径（仍是显式路径，不用 git add -A）
 set -eu

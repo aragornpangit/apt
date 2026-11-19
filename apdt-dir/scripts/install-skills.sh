@@ -3,10 +3,11 @@
 # 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claude,codebuddy,codex,hermes,opencode,pi] [--require-artifacts]
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
-#   .agents/skills/    ← codex / opencode / pi（pi 的项目级 .agents/skills 需 --approve 才可见）
-#   .claude/skills/    ← claude（opencode 也读它）
+#   .agents/skills/    ← codex / opencode / pi / hermes（pi 的项目级 .agents/skills 需 --approve 才可见）
+#   .claude/skills/    ← claude
+#   .opencode/skills/  ← opencode 额外项目落点
 #   .codebuddy/skills/ ← codebuddy
-# 默认 --harness all ⇒ 上面三处全装（六个 harness 全覆盖）；也可只装指定 harness 的落点。
+# 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；也可只装指定 harness 的落点。
 # 不必另装 codex / pi 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
 #
 # 契约与脚本只落在 <target>/apdt-dir/，不再生成 docs/ 第二副本。

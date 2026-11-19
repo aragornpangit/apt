@@ -10,50 +10,42 @@
 产物：<位置与格式>
 判据：<逐项可测>
 验证：<命令、来源或证据要求>
-回报：<结果、证据、未决项；只报派发者；不带下级 pane / terminal 句柄>
+回报：<结果、证据、未决项；只报派发者；不带下级句柄>
 约束：<时间、资源、安全或平台要求，按需>
 ```
 
-回报里给**产物**，不给**观测通道**：commit SHA、diff、测试输出、报告路径可以逐级上送，下级的 pane id / terminal handle 不行 —— 拿到句柄就能读下级屏幕，等于绕过汇报线。上级若要「看到进展」，正确的产物是可复核证据，不是实时屏幕。
+回报给产物，不给观测通道。启用第三方适配器时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 和契约逐项点名；不可用标 `[SKILL_UNAVAILABLE]`，不静默跳过。产物约定压过上游外部 tracker / `.scratch/` / ADR 指令。
 
-启用第三方技能适配器时，「角色与技能」行按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 与契约 `third_party_skills.role_skills` 逐项写出本角色**必用**技能/MCP；点名即硬要求，不可用标 `[SKILL_UNAVAILABLE]` 并回报派发者，改用直读该技能 `SKILL.md` 绝对路径等可验证替代方法，不静默跳过。产物适配（`to-spec` / `to-tickets` / `grill-with-docs`）按契约 `artifact_adaptation` 写明落盘口径，压过技能正文里的外部 tracker / `.scratch/` 指令。条件加载技能（superpowers 单点 / `handoff`）只在可用 harness 追加，缺席时回退 [`07-discipline.md`](07-discipline.md) 的自带判据。
+第三方来源直接使用契约中的公开 URL；需要准备依赖时显式运行 `scripts/install-third-party-skills.sh --bootstrap`，普通派发不隐式联网。REA 缺失时由 AM 协调安装并验证 `~/.agents/skills/reverse-engineer-anything/SKILL.md`，失败再用仓内 vendored 副本。
 
-派发 `apdt-dir` / `apdt-dm` / `apdt-am` 三个需要第三方技能来源的派发者时，prompt 另附 10 个技能的上游来源：契约 `third_party_skills.source_url` 只登记 `.env` 变量占位符 `${APDT_MATTPOCOCK_SOURCE_URL}`（内网地址不入库），派发前用 `apdt_load_env`（`lib-apdt.sh`）从 `.env` 展开为实际 URL 再写入 prompt，让角色及其子代理上下文一并带上；该 URL 只作来源登记，不作为加载或 fetch 地址（落点仍以已解锁副本为准）。`apdt-dir`（grill-me / grill-with-docs）、`apdt-dm`（to-tickets）按点名表点名；`apdt-am` 无点名项，仅带来源链接，供向下游 `apdt-ae` 派发时透传。
+调研派发附需求摘要、允许来源、时间/版本窗口与脱敏要求；AM 拆 8 渠道给 AE，AE 留痕回报，AM 复核分三档并写唯一含 Proposal 报告。
 
-调研线派发必须写清来源分工与汇合规则：派 `apdt-am` 时附 **需求摘要**（目标 / 用户场景 / 约束 / 范围外 / 已知竞品）、允许来源、时间与版本窗口、检索词脱敏要求；AM 据此建检索矩阵，把契约 `research_channels` 的 8 个渠道扫描拆成多个独立 AE 单元并行派发（GitHub / Stack Overflow / Reddit / Medium / Hacker News / X（Twitter）/ Facebook / Google），每单元写检索式、渠道、允许来源、时间/版本限制、证据产物和回报格式；AE 逐渠道留下检索式、命中数与阻挡原因并只向 AM 回报，AM 复核后分「现成可用 / 接近可借鉴 / 仅思路」三档，汇总整合成 `docs/analyst/` 报告（唯一写者 AM，必须含 Proposal）。
+产品线保持：DIR 拟制 PRD → **用户显式批准该 PRD 版本** → PDE 起草 SPEC → DIR 批准 SPEC → DM。PDE 不得把 DIR 拟制当成用户批准。
 
-产品线派发必须保持上游链：DIR 根据用户需求与调研报告（含 Proposal）起草 PRD，PDE 只据已批准 PRD 用 `to-spec` 起草 SPEC，必须记录 Proposal 采纳或拒绝理由。DIR 审核批准 SPEC 后才把路径和版本交 DM；DM 不越过 SPEC 直接解释用户需求。
-
-测试线派发必须同时给两层派生源与一个集成点：
+## 测试线派发
 
 ```text
 角色与技能：apdt-tm（无点名项；派 apdt-te 时透传执行纪律）
-单元：<默认单 SPEC 跨 ticket；E2E / 跨 SPEC 按需>；SPEC 号与版本；PRD 验收项 {seq}.ac{NN} 列表
-输入：已批准 SPEC 路径、PRD 路径、代码仓位置；执行阶段另附 apdt-dm 给出的集成 ref
-边界：只写 docs/test/** 与 tests/e2e/**；不改产品代码、不改判据、不 merge/push
-产物：docs/test/plan/{seq}.tp{NN}-{tier}-…（含接缝清单与用例表；docs/test/case/ 可选）、docs/test/report/{seq}.tr{NN}-{tier}-…
-判据：每条用例挂接缝 ID，且能回指 SPEC 判据或 {seq}.ac{NN}；无回溯或无接缝的用例不得入场
-验证：实跑 ref（SHA）+ 命令 + 退出码 + 日志路径；环境起不来写 [UNK]，不得当通过
-回报：报告路径 + 三行结论 + 缺口票号与判据 ID；只报派发者
-约束：TE 是 TM 的子代理，只向 TM 回报；TM 回收 TE 派生资源；e2e_release_gate 默认 advisory（未覆盖项交 DIR 签收）；重跑 3 次才算真失败
+单元：cross-tickets=<一个 SPEC>；或 cross-spec=<PRD + 至少两个 SPEC>
+输入：上游路径与版本、代码仓、integration handoff 绝对路径
+边界：只写 docs/test/** 与 tests/e2e/**；不改产品代码/判据，不 merge/push/发布/回滚
+产物：计划、报告；handoff 只读，不改写
+判据：用例挂接缝并回指上游；cross-spec 使用 PRD 链号且至少两个真实 SPEC 引用
+验证：handoff READY + 完整 SHA；每 TE 独立 worktree/证据目录；命令 + 退出码 + 日志
+回报：报告路径 + 三行结论 + 缺口；只报 DIR，DM 不直接联系 TM
+约束：TM 串行建/收 worktree；TE 可隔离并行；gate 默认 advisory，DM 签收；失败重跑 3 次
 ```
 
-派 `apdt-te` 的单元额外写清：测试域、接缝 ID、用例 ID 列表、集成 ref、环境启动命令、资源配额（库 schema / 端口段 / 临时目录）与日志落点；未隔离就串行，不允许并发抢同一资源。
+派 TE 额外给：测试域、接缝、用例 ID、`WORKTREE`、`EXPECTED_SHA`、`APDT_SCRIPTS`、环境命令、资源配额和主树证据目录。TE 先校验工作树根与 HEAD，不自建、切换或销毁 worktree。
 
-独立评审额外写明（由 `apdt-dm` 派未参与该 ticket 实现的临时子代理承担，**加载 `apdt-reviewer` 技能**、以 ticket 为单位审查）：
+独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 
-```text
-你未参与本单元实现，只依据 ticket 票面判据、功能分支 commit/diff 和可复现证据逐项验收。
-先读本地规范基线，再跑 `review-gate.sh`（规范基线 → 类型检查 → lint → 测试），最后做功能检查；静态门不过直接 FAIL。
-按 ticket 为单位给出 PASS / FAIL 并挂证据；无证据不得判 PASS。
-不得修改实现或判据；不执行 merge / push / 发布，只向派发者回报。
-```
+Android 项目派 DM/DE/TM/TE 时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 检查 `android-cli`、Android skills 集合与 platform-tools；缺失提醒并协调安装，不静默省略。
 
 ## 平台适配
 
-- 优先使用平台原生命名子代理、技能注入和完成通知。
-- 无法命名子代理时，可在 prompt 中明确角色并给出技能文件路径。
-- pi 使用已安装的 `pi-agents/` 角色定义；未安装时用 `delegate` + 技能绝对路径回退，二者都不是全局唯一方式。
-- 平台不支持子代理时报告能力缺口，在当前上下文完成可独立处理的部分，不伪造派发。
-- 子代理加载 `apdt-reviewer` 的方式按 harness：cbc 用子代理 invoke；claude / codex 在 prompt 给出 `apdt-reviewer/SKILL.md` 绝对路径由子代理 `read`（codex 的 `apdt_skill_ref()` 对 `apdt-*` 返回裸名）；opencode 用单独一条纯 `@apdt-reviewer` 消息（带其他文本会 `skills=[]`，见 [`../harness/opencode.md`](../harness/opencode.md)）；pi 用 `pi-agents/apdt-reviewer.md` 命名 agent。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
-- 具体机制见 [`../harness/README.md`](../harness/README.md)，仅在实际使用时读取。
+- 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。
+- pi 使用 `pi-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。
+- reviewer 加载按 harness：CodeBuddy invoke；Claude/Codex 给绝对路径直读；OpenCode 单独纯 `@apdt-reviewer`；pi 用命名 agent。
+- Orca 每次发送前按 paneTitle（可带 worktree）实时唯一解析 handle，撞名/缺失即停；三层规则见 [`../harness/orca.md`](../harness/orca.md)。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
+- 具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。

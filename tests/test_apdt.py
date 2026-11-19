@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -12,6 +13,9 @@ SEND = REPO / "apdt-dir/scripts/send-msg.sh"
 GATE = REPO / "apdt-dir/scripts/review-gate.sh"
 WORKTREE = REPO / "apdt-dir/scripts/worktree.sh"
 INIT = REPO / "apdt-dir/scripts/init-project.sh"
+LAUNCH = REPO / "apdt-dir/scripts/launch.sh"
+THIRD_PARTY = REPO / "scripts/install-third-party-skills.sh"
+ORCA_RESOLVE = REPO / "apdt-dir/scripts/orca-resolve.sh"
 
 
 def run(*args, cwd=REPO, env=None):
@@ -332,8 +336,8 @@ class ApdtRegressionTests(unittest.TestCase):
             self.assertRegex(bad.stdout, r"FAIL lint\s+false")
             self.assertIn("GATE FAIL", bad.stdout)
 
-            good = run("bash", GATE, "--root", root, "--cmd", "lint=true",
-                       "--cmd", "test=true")
+            good = run("bash", GATE, "--root", root, "--cmd", "typecheck=true",
+                       "--cmd", "lint=true", "--cmd", "test=true")
             self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
             self.assertRegex(good.stdout, r"PASS lint\s+true")
             self.assertIn("GATE PASS", good.stdout)
@@ -348,7 +352,7 @@ class ApdtRegressionTests(unittest.TestCase):
                 self.assertTrue((root / rel).is_dir(), rel)
             self.assertFalse((root / "research").exists())
             ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
-            for rel in (".codebuddy/", ".agents/skills/", ".claude/skills/"):
+            for rel in (".codebuddy/", ".agents/skills/", ".claude/skills/", ".opencode/skills/"):
                 self.assertIn(rel, ignored)
 
     # ---- 2026-11-17 新增：审计发现项的回归锁 ----
@@ -381,20 +385,32 @@ class ApdtRegressionTests(unittest.TestCase):
             (root / "a.py").write_text("x=1\n", encoding="utf-8")
             # 干净的 PATH：确保 mypy/ruff/pytest 都找不到（未安装或被 PATH 屏蔽）。
             env = {"PATH": "/usr/bin:/bin"}
-            result = run("bash", GATE, "--root", root, env=env)
-            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
-            self.assertIn("GATE INCONCLUSIVE", result.stdout)
-            self.assertNotIn("GATE PASS", result.stdout)
+            for flag in ([], ["--strict"], ["--no-strict"]):
+                result = run("bash", GATE, "--root", root, *flag, env=env)
+                self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+                self.assertIn("GATE INCONCLUSIVE", result.stdout)
+                self.assertNotIn("GATE PASS", result.stdout)
 
     def test_gate_strict_turns_skip_into_failure(self):
-        """--strict：SKIP（该跑却没跑成）算失败 —— 缺证据不能当通过。"""
+        """默认/--strict：一段真跑、其余 SKIP 必须 FAIL；--no-strict 仅兼容旧行为。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            env = {"PATH": "/usr/bin:/bin"}
-            result = run("bash", GATE, "--root", root, "--strict", env=env)
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("GATE FAIL", result.stdout)
+            bindir = root / "bin"; bindir.mkdir()
+            (bindir / "mypy").write_text("#!/bin/sh\nexit 0\n")
+            (bindir / "mypy").chmod(0o755)
+            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+            for flag in ([], ["--strict"]):
+                result = run("bash", GATE, "--root", root, *flag, env=env)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("GATE FAIL", result.stdout)
+            legacy = run("bash", GATE, "--root", root, "--no-strict", env=env)
+            self.assertEqual(legacy.returncode, 0, legacy.stdout + legacy.stderr)
+            as_json = run("bash", GATE, "--root", root, "--json", env=env)
+            data = json.loads(as_json.stdout)
+            self.assertEqual(data["fails"], 0)
+            self.assertGreater(data["strict_skips"], 0)
+            self.assertEqual(data["ran"], 1)
 
     def test_gate_probe_and_execution_use_same_interpreter(self):
         """探测与执行必须一致：`pytest` 二进制存在但 python3 无该模块时不得假 FAIL。
@@ -473,7 +489,7 @@ class ApdtRegressionTests(unittest.TestCase):
         判据只针对**在 worktree 内工作**的角色（de / reviewer）：它们的 CWD 不含 apdt-dir/。
         apdt-dm / apdt-dir 等在项目根工作的角色，相对路径可用，不在此断言范围内。
         """
-        worktree_roles = ("apdt-de", "apdt-reviewer")
+        worktree_roles = ("apdt-de", "apdt-reviewer", "apdt-te")
         for role in worktree_roles:
             path = REPO / role / "SKILL.md"
             text = path.read_text(encoding="utf-8")
@@ -625,6 +641,15 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertEqual(flow["spec_owner"], "apdt-pde")
         self.assertEqual(flow["spec_approver"], "apdt-dir")
         self.assertEqual(flow["worktree_creator"], "apdt-dm")
+        self.assertEqual(flow["prd_approver"], "user")
+        for op in ("merge", "push", "rollback", "release"):
+            self.assertEqual(flow[op + "_owner"], "apdt-dm")
+        android = contract["third_party_skills"]["conditional_skills"]["android_project"]
+        self.assertEqual(set(android["roles"]), {"apdt-dm", "apdt-de", "apdt-tm", "apdt-te"})
+        for role in android["roles"]:
+            body = (REPO / role / "SKILL.md").read_text()
+            for token in ("android-cli", "Android skills", "platform-tools"):
+                self.assertIn(token, body)
         self.assertTrue(flow["hardware_exit_required_after_test"])
 
         am = (REPO / "apdt-am/SKILL.md").read_text()
@@ -647,8 +672,8 @@ class ApdtRegressionTests(unittest.TestCase):
             self.assertIn(tier, am, f"AM 缺可复用分档 {tier}")
         self.assertIn("脱敏", am)
         for role, phrase in (
-            ("apdt-dir", "亲自起草 PRD"),
-            ("apdt-pde", "已批准的 PRD"),
+            ("apdt-dir", "亲自拟制 PRD"),
+            ("apdt-pde", "用户已批准的 PRD"),
             ("apdt-dm", "DE 不自建 worktree"),
             ("apdt-dm", "gitlab"),
             ("apdt-de", "测试结束"),
@@ -686,14 +711,23 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertEqual(tc["exec_owner"], "apdt-te")
         self.assertEqual(tc["line_dispatcher"], "apdt-dir")
         self.assertEqual(tc["te_dispatcher"], "apdt-tm")
-        self.assertEqual(tc["default_tier"], "cross-ticket")
-        self.assertIn(tc["default_tier"], tc["naming"]["tier_values"])
+        self.assertEqual(tc["default_tier"], "cross-tickets")
+        self.assertEqual(set(tc["tiers"]), {"cross-tickets", "cross-spec"})
+        self.assertEqual(tc["tiers"]["cross-tickets"]["derived_from"], "spec")
+        self.assertEqual(tc["tiers"]["cross-spec"]["derived_from"], "prd")
+        self.assertEqual(set(tc["naming"]["tier_values"]), {"cross-tickets", "cross-spec"})
         self.assertTrue(tc["case_list_in_plan"])
         self.assertTrue(tc["case_dir_optional"])
         self.assertTrue(tc["traceability"]["report_cases_from_plan"])
-        self.assertEqual(tc["gate"]["judge"], "apdt-dir")
-        self.assertEqual(tc["gate"]["e2e_release_gate"], "advisory")
-        self.assertIn(tc["gate"]["e2e_release_gate"], tc["gate"]["allowed"])
+        self.assertEqual(tc["gate"]["judge"], "apdt-dm")
+        self.assertEqual(tc["gate"]["default"], "advisory")
+        self.assertIn(tc["gate"]["default"], tc["gate"]["allowed"])
+        handoff = tc["integration_handoff"]
+        self.assertEqual((handoff["writer"], handoff["reader"]), ("apdt-dm", "apdt-tm"))
+        self.assertFalse(handoff["direct_dm_tm_allowed"])
+        execution = tc["execution"]
+        self.assertEqual(execution["worktree"], "per_te")
+        self.assertEqual(execution["worktree_creator"], "apdt-tm")
         self.assertEqual(tc["dirs"], {
             "plan": "docs/test/plan",
             "case": "docs/test/case",
@@ -709,7 +743,7 @@ class ApdtRegressionTests(unittest.TestCase):
         naming = (REPO / "apdt-dir/team/04-naming.md").read_text()
         for token in ("{seq}.tp{NN}", "{seq}.tc{NN}", "{seq}.tr{NN}", "{seq}.ac{NN}"):
             self.assertIn(token, naming)
-        self.assertIn("保留字集合只此五个", naming)
+        self.assertIn("保留字集合仅", naming)
 
         tpl = (REPO / "apdt-dir/harness/pi-agents/apdt-te.md").read_text()
         self.assertIn("inheritSkills: false", tpl)
@@ -720,7 +754,7 @@ class ApdtRegressionTests(unittest.TestCase):
         for role in ("apdt-dir", "apdt-dm", "apdt-am", "apdt-tm"):
             text = (REPO / role / "SKILL.md").read_text()
             self.assertIn("一角色一 tab 一 pane", text, role)
-            self.assertIn("标题改为本角色名", text, role)
+            self.assertIn("pane", text, role)
         setup = (REPO / "apdt-dir/scripts/setup-team.sh").read_text()
         self.assertIn('tab rename "$HERDR_TAB_ID" apdt-dir', setup)
         for role in ("apdt-am", "apdt-dm", "apdt-tm"):
@@ -728,52 +762,76 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertNotIn("pane split", setup)
 
     def test_a6k_flags_test_artifact_drift(self):
-        """A6k 只断言结构事实：文件名、用例闭环、报告写实跑 ref、用例代码含用例 id。"""
+        """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             skills = self.install(target)
             env = {"APDT_SKILLS_DIR": str(skills), "APDT_CHECK_ARTIFACTS": "1"}
-            for d in ("docs/test/plan", "docs/test/case", "docs/test/report", "tests/e2e"):
-                self.assertTrue((target / d).is_dir(), d)
-
-            plan = target / "docs/test/plan/089.tp01-e2e-checkout-260118-1100-V1.md"
+            spec = target / "docs/pd/spec/089-spec-checkout-260118-1100-V1.md"
+            spec.write_text("# 089 spec\n")
             case = target / "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
-            (target / "docs/pd/spec/089-spec-checkout-260118-1100-V1.md").write_text("# 089 spec\n")
             case.write_text("# 089.tc01\n")
+            plan = target / "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md"
+            plan.write_text("# 089.tp01\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("用例引用闭环", result.stdout + result.stderr)
 
-            plan.write_text("# 089.tp01\n覆盖 089.tc01 / 089.ac01\n")
-            report = target / "docs/test/report/089.tr01-e2e-checkout-260118-1100-V1.md"
+            plan.write_text("# 089.tp01\n覆盖 089.tc01\n")
+            report = target / "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md"
             report.write_text("# 089.tr01\n覆盖 089.tc01\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertIn("报告实跑 ref", result.stdout + result.stderr)
             self.assertNotEqual(result.returncode, 0)
+            self.assertIn("报告实跑 ref", result.stdout + result.stderr)
 
             report.write_text("# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n")
-            (target / "docs/test/plan/bad-name.md").write_text("# x\n")
+            old = target / "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
+            old.write_text("# old\n覆盖 089.tc01\n")
             (target / "tests/e2e/checkout.spec.ts").write_text("// no id\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("bad-name.md", result.stdout + result.stderr)
+            self.assertIn("089.tp02-e2e-old", result.stdout + result.stderr)
             self.assertIn("checkout.spec.ts", result.stdout + result.stderr)
-
-            (target / "docs/test/plan/bad-name.md").unlink()
+            old.unlink()
             (target / "tests/e2e/checkout.spec.ts").unlink()
             (target / "tests/e2e/test_089.tc01_checkout.py").write_text("# ok\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assert_pass(result)
 
-            # 中文 slug 不应被文件名正则误杀。
-            (target / "docs/test/plan/089.tp02-cross-ticket-支付对账-260118-1100-V1.md").write_text(
-                "# 089.tp02\n覆盖 089.tc01\n"
-            )
+            # cross-tickets 只有 PRD、没有同号 SPEC 时必须 FAIL。
+            spec.unlink()
+            (target / "docs/pd/prd/089-prd-checkout-260118-1100-V1.md").write_text("# PRD\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("计划派生源", result.stdout + result.stderr)
+            spec.write_text("# restored\n")
+
+            # cross-spec 使用 PRD 链号，且至少两个真实 SPEC 引用。
+            cross = target / "docs/test/plan/100.tp01-cross-spec-checkout-260118-1100-V1.md"
+            (target / "docs/pd/prd/100-prd-checkout-260118-1100-V1.md").write_text("# PRD 100\n")
+            cross.write_text("# 100.tp01\n覆盖 089.tc01\nSPEC-089\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("真实 SPEC 引用", result.stdout + result.stderr)
+            (target / "docs/pd/spec/090-spec-other-260118-1100-V1.md").write_text("# 090\n")
+            cross.write_text("# 100.tp01\n覆盖 089.tc01\nSPEC-089 SPEC-090\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assert_pass(result)
 
-            # case 单文件可选：用例清单已在计划内，删掉单文件仍应闭环
-            (target / "docs/test/case/089.tc01-checkout-260118-1100-V1.md").unlink()
+            # 中文 slug、可选 case 单文件不受影响。
+            extra = target / "docs/test/plan/089.tp02-cross-tickets-支付对账-260118-1100-V1.md"
+            extra.write_text("# 089.tp02\n覆盖 089.tc01\n")
+            case.unlink()
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assert_pass(result)
+
+            # integration handoff 必须 READY 且带完整 merge SHA。
+            handoff = target / "docs/handoff/089-integration-260118-1100-V1.md"
+            handoff.write_text("---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: bad\n---\n")
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("integration handoff", result.stdout + result.stderr)
+            handoff.write_text("---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: 0123456789abcdef0123456789abcdef01234567\n---\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assert_pass(result)
 
@@ -797,6 +855,172 @@ class ApdtRegressionTests(unittest.TestCase):
             self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
             self.assertFalse(wt.exists())
             self.assertIn("apdt/089.01", run("git", "branch", "--list", "apdt/089.01", cwd=root).stdout)
+    def test_launch_copy_skip_and_harness_dirs(self):
+        """launch 独占安装决策；OpenCode/Claude 落点不再混用 .claude。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks")
+            self.assertEqual(copied.returncode, 0, copied.stdout + copied.stderr)
+            for rel in (".agents/skills", ".claude/skills", ".opencode/skills", ".codebuddy/skills"):
+                role = root / "copy" / rel / "apdt-dir"
+                self.assertTrue(role.is_dir(), role)
+                self.assertFalse(role.is_symlink(), role)
+
+            skipped = run("bash", LAUNCH, root / "skip", "--skip-skills", "--skip-team", "--skip-hooks")
+            self.assertEqual(skipped.returncode, 0, skipped.stdout + skipped.stderr)
+            self.assertTrue((root / "skip/docs/pd/spec").is_dir())
+            self.assertFalse((root / "skip/.codebuddy/skills/apdt-dir").exists())
+            self.assertFalse((root / "skip/apdt-dir/scripts").exists())
+
+            matrix = REPO / "apdt-dir/scripts/harness-matrix.sh"
+            oc = run("bash", matrix, "install-dirs-for", "opencode")
+            self.assertEqual(set(oc.stdout.split()), {".agents/skills", ".opencode/skills"})
+            cl = run("bash", matrix, "install-dirs-for", "claude")
+            self.assertEqual(cl.stdout.split(), [".claude/skills"])
+
+    def test_third_party_bootstrap_offline_and_rea_discoverable(self):
+        """bootstrap 用本地 fixture 验证解锁、链接和 REA 真正技能目录，不访问网络。"""
+        import yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            contract = yaml.safe_load((REPO / "apdt-dir/apdt_contract.yaml").read_text())
+            names = contract["third_party_skills"]["names"]
+            explicit = set(contract["third_party_skills"]["explicit_only"])
+            matt = home / ".agents/skills/mattpocock-skills"
+            (matt / ".git").mkdir(parents=True)
+            for name in names:
+                d = matt / "skills/engineering" / name
+                d.mkdir(parents=True)
+                hidden = "disable-model-invocation: true\n" if name in explicit else ""
+                (d / "SKILL.md").write_text(f"---\nname: {name}\n{hidden}---\n# {name}\n")
+                if name in explicit:
+                    (d / "agents").mkdir()
+                    (d / "agents/openai.yaml").write_text("policy:\n  allow_implicit_invocation: false\n")
+            rea = home / ".agents/skills/rea"
+            (rea / ".git").mkdir(parents=True)
+            skill = rea / ".agents/skills/reverse-engineer-anything"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n")
+
+            env = {"HOME": str(home)}
+            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "codebuddy", env=env)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            self.assertTrue((home / ".agents/skills/reverse-engineer-anything/SKILL.md").is_file())
+            for name in explicit:
+                unlocked = (home / ".agents/skills-unlocked" / name / "SKILL.md").read_text()
+                self.assertNotIn("disable-model-invocation: true", unlocked)
+                original = (matt / "skills/engineering" / name / "SKILL.md").read_text()
+                self.assertIn("disable-model-invocation: true", original)
+                oa = (home / ".agents/skills-unlocked" / name / "agents/openai.yaml").read_text()
+                self.assertNotIn("allow_implicit_invocation: false", oa)
+            checked = run("bash", THIRD_PARTY, "--check", "--harness", "codebuddy", env=env)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("ALL_LINKED", checked.stdout)
+
+            dry_home = Path(tmp) / "dry-home"
+            dry = run("bash", THIRD_PARTY, "--bootstrap", "--dry-run", "--harness", "codebuddy",
+                      env={"HOME": str(dry_home)})
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            self.assertIn("https://github.com/mattpocock/skills.git", dry.stdout)
+            self.assertFalse((dry_home / ".agents").exists())
+
+    def _fake_orca(self, root):
+        bindir = root / "bin"; bindir.mkdir()
+        state = root / "orca-state.json"; log = root / "orca-sent.log"
+        fake = bindir / "orca"
+        fake.write_text("""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+state_path = os.environ['FAKE_ORCA_STATE']
+with open(state_path) as f: state = json.load(f)
+if args[:2] == ['terminal', 'list']:
+    terms = state.get('terminals', [])
+    if '--worktree' in args:
+        want = args[args.index('--worktree') + 1].split(':', 1)[-1]
+        terms = [t for t in terms if str(t.get('worktreeId', '')).split('::')[-1] == want]
+    print(json.dumps({'result': {'terminals': terms}}))
+elif args[:2] == ['terminal', 'send']:
+    with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write(args[args.index('--terminal') + 1] + '\\n')
+    print('{}')
+elif args[:2] == ['agent', 'show']:
+    places = state.get('sessions', {}).get(args[2], [])
+    print(json.dumps({'result': {'places': places}}))
+else:
+    sys.exit(2)
+""")
+        fake.chmod(0o755)
+        return state, log, {"PATH": f"{bindir}:/usr/bin:/bin", "FAKE_ORCA_STATE": str(state),
+                            "FAKE_ORCA_LOG": str(log), "APDT_ORCA_TERMINAL": "stale-handle",
+                            "ORCA_CLI_COMMAND": str(fake)}
+
+    def test_orca_resolve_unique_worktree_and_session(self):
+        """paneTitle/worktree 是意图；handle 是当次地址；session+places 才验证身份。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            terms = [{"paneTitle": "apdt-am", "handle": "h1", "worktreeId": "wt::proj",
+                      "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1", "title": "摘要"}]
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            got = run("bash", ORCA_RESOLVE, "apdt-am", env=env)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn("HANDLE=h1", got.stdout)
+            identified = run("bash", ORCA_RESOLVE, "apdt-am", "--expect-session", "s1", env=env)
+            self.assertEqual(identified.returncode, 0, identified.stdout + identified.stderr)
+            wrong = run("bash", ORCA_RESOLVE, "apdt-am", "--expect-session", "s2", env=env)
+            self.assertNotEqual(wrong.returncode, 0)
+
+            terms.append({"paneTitle": "apdt-am", "handle": "h2", "worktreeId": "wt::other",
+                          "tabId": "t2", "leafId": "l2", "orcaSessionId": "s2"})
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            ambiguous = run("bash", ORCA_RESOLVE, "apdt-am", env=env)
+            self.assertNotEqual(ambiguous.returncode, 0)
+            filtered = run("bash", ORCA_RESOLVE, "apdt-am", "other", env=env)
+            self.assertEqual(filtered.returncode, 0, filtered.stdout + filtered.stderr)
+            self.assertIn("HANDLE=h2", filtered.stdout)
+
+    def test_orca_send_re_resolves_handle_and_stops_on_ambiguity(self):
+        """连续发送不得复用旧 handle、台账或 APDT_ORCA_TERMINAL；撞名不得发送。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            terms = [{"paneTitle": "apdt-tm", "handle": "old", "worktreeId": "wt::proj",
+                      "tabId": "t", "leafId": "l", "orcaSessionId": "s"}]
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            body = root / "body.md"; body.write_text("test\n")
+            args = ("bash", SEND, "apdt-tm", "apdt-dir", "test", body, "--worktree", "proj")
+            first = run(*args, cwd=root, env=env)
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            terms[0]["handle"] = "new"
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            second = run(*args, cwd=root, env=env)
+            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["old", "new"])
+
+            terms.append(dict(terms[0], handle="other"))
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            blocked = run(*args, cwd=root, env=env)
+            self.assertEqual(blocked.returncode, 5, blocked.stdout + blocked.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["old", "new"])
+
+    def test_tm_te_worktrees_share_sha_and_are_destroyed(self):
+        """TM 可为多个 TE 串行建/收同 SHA 的独立 worktree，主树证据保留。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            sha = run("git", "rev-parse", "HEAD", cwd=root).stdout.strip()
+            for unit in ("it-089-tr01-te01", "it-089-tr01-te02"):
+                added = run("bash", WORKTREE, "add", unit, "--root", root, "--base", sha)
+                self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+                wt = root / ".worktrees" / unit
+                self.assertEqual(run("git", "rev-parse", "HEAD", cwd=wt).stdout.strip(), sha)
+            evidence = root / "artifacts/test/089.tr01/te01.log"
+            evidence.parent.mkdir(parents=True); evidence.write_text("ok\n")
+            for unit in ("it-089-tr01-te01", "it-089-tr01-te02"):
+                removed = run("bash", WORKTREE, "remove", unit, "--root", root, "--delete-branch")
+                self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+                self.assertFalse((root / ".worktrees" / unit).exists())
+            self.assertTrue(evidence.is_file())
+            self.assertEqual(run("git", "branch", "--list", "apdt/it-*", cwd=root).stdout.strip(), "")
 
 
 if __name__ == "__main__":

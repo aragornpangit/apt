@@ -12,11 +12,11 @@
 - `apdt-reviewer`：以 ticket 为单位的独立评审（子代理，不参与被审实现）；静态门为 `apdt-dir/scripts/review-gate.sh`，规范基线在 `apdt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
 - `apdt-am`：接调研需求后拆分任务（含 8 个渠道扫描）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `apdt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
-- `apdt-pde`：根据已批准 PRD 与调研报告使用 `to-spec` 起草 SPEC。
-- `apdt-tm`：基于已批准 SPEC 做单 SPEC 跨 ticket 测试设计（计划内含接缝清单与用例表），派 `apdt-te` 子代理在集成 ref 上执行、回收并收口证据到 `docs/test/`；不判 PASS、不改产品代码。E2E / 跨 SPEC 层按需启用。
+- `apdt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
+- `apdt-tm`：负责 `cross-tickets`（单 SPEC）与 `cross-spec`（PRD + 至少两个 SPEC）计划，从 integration handoff 读取 SHA，为每个 TE 创建并回收独立集成 worktree；只产证据，不判 PASS、不改产品代码。
 - `apdt-te`：TM 派发的单域执行子代理，产出退出码、日志与复现命令，只向 `apdt-tm` 回报。
 
-角色数量和组合由任务决定，不要求固定组织、pane、目录或第三方工具。默认产品线是 DIR 按需派 AM 调研 → AM 汇总含 Proposal 的 `docs/analyst/` 报告 → DIR 写 PRD → PDE 写 SPEC → DIR 批准；默认开发线是 `apdt-dm` 收到已批准 SPEC 后用 `to-tickets` 拆 ticket 并创建 worktree → `apdt-de` 按 tdd/implement/code-review 实现和 commit → 独立 `apdt-reviewer` 审核 commit/diff → `apdt-dm` merge、push 并标记 ticket 完成。测试线默认单 SPEC 跨 ticket：`apdt-tm` 出计划（含接缝与用例清单）→ 多个 `apdt-te` 子代理在集成 ref 上按域执行 → TM 收口证据、回收 TE 派生资源、DIR 签收未覆盖项（`e2e_release_gate` 默认 advisory）；E2E / 跨 SPEC 层按需启用。启用多 pane 适配器时按 [`apdt-dir/ops/runtime.md`](apdt-dir/ops/runtime.md) 部署，可按需裁剪。
+角色数量和组合由任务决定，不要求固定组织、pane 或目录。默认产品线是 DIR 按需派 AM 调研 → AM 写含 Proposal 的报告 → DIR 拟制 PRD → **用户批准 PRD** → PDE 写 SPEC → DIR 批准。开发线是 DM 拆 ticket 并建开发 worktree → DE 实现和 commit → reviewer 独立审核 → DM merge/push、标 DONE，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。测试线只有 `cross-tickets`（来源 SPEC）与 `cross-spec`（来源 PRD，至少两个 SPEC）：TM 只读交接文件，为每个 TE 建独立集成 worktree，TE 在主树写证据，TM 汇总并销毁 worktree，缺口经 DIR 交 DM 签收。merge、push、回滚、发布四权都只归 DM。多 pane 适配器按需启用，见 [`apdt-dir/ops/runtime.md`](apdt-dir/ops/runtime.md)。
 
 ## 脚本分层
 
@@ -42,6 +42,17 @@ bash apdt-dir/scripts/init-project.sh <项目根>
 
 初始化不是技能加载步骤；它会安装项目技能、创建核心产物目录，并建立可接收件箱。角色加载后先按 `apdt-dir/team/02-runtime.md` 探测当前 harness 与其运行平台（herdr、Orca；都不是 harness）；默认使用 harness 原生 subagent，差异文档、收件箱、helper 和 herdr/Orca 适配器只在实际使用时读取 `apdt-dir/harness/` 或 `apdt-dir/OPS.md`。
 
+### 可选第三方适配器
+
+核心角色可独立安装；一旦启用第三方适配器，其 `names` 清单就是硬依赖。维护仓显式准备并校验：
+
+```bash
+bash scripts/install-third-party-skills.sh --bootstrap
+bash scripts/install-third-party-skills.sh --check
+```
+
+`--bootstrap` 会 clone `https://github.com/mattpocock/skills.git`、生成 explicit-only 解锁副本，并 clone `https://github.com/morluto/rea.git` 到 `~/.agents/skills/rea`、链接真正的 REA 技能目录。普通安装与检查不隐式联网。Android 项目另需给 DM/DE/TM/TE 准备 Android skills 与 platform-tools，见 `apdt-dir/ops/optional-skills.md`。
+
 ## 检查
 
 ```bash
@@ -59,7 +70,7 @@ APDT_SKILLS_DIR="$PWD" bash apdt-dir/scripts/check-apdt.sh "$PWD"  # 维护本�
 
 - `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。
   **INCONCLUSIVE 表示一段可执行检查都没真跑过**（工具全缺、语言未识别），
-  不得据此判 PASS；项目要求四段都要有证据时加 `--strict`（SKIP 一律算失败）。
+  不得据此判 PASS。默认 strict：应执行却 SKIP 即为证据缺口并判 FAIL；`--no-strict` 只作兼容旧行为的显式选项，独立评审不得用它凑 PASS。
 - **worktree 内脚本一律用绝对路径**：`worktree.sh add` 输出 `APDT_SCRIPTS=`，
   或用 `bash <脚本目录>/apdt-paths.sh` 现取 `APDT_ROOT` / `APDT_SCRIPTS` / `APDT_SKILLS`。
   worktree 是独立 checkout，里面没有 `apdt-dir/`，相对路径必然失效；主工作树的 DM 在项目根可用 `apdt-dir/scripts/`。
@@ -68,7 +79,7 @@ APDT_SKILLS_DIR="$PWD" bash apdt-dir/scripts/check-apdt.sh "$PWD"  # 维护本�
 
 `.env.example` 提供本地适配器配置示例，`.env` 不提交。`publish.sh` 默认只推 `origin`，可用 `--remotes` 或 `APDT_PUSH_REMOTES` 显式选择其他 remote；发布频率和授权遵循项目策略。
 
-Codex 默认保持受限沙箱。任何危险权限都需要用户显式选择，不能作为团队通信的默认前提。
+Codex 默认使用 yolo：`codex --dangerously-bypass-approvals-and-sandbox`（连沙箱一并放行）。仅在用户已授权的工作仓使用；需要受限沙箱时显式用 `APDT_HARNESS_CMD` 覆盖为 `codex -a never`。
 
 ## 维护
 
