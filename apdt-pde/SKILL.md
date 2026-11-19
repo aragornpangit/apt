@@ -1,6 +1,6 @@
 ---
 name: apdt-pde
-version: 6.0.0
+version: 6.1.0
 description: 产品工程师。用于需求取证、SPEC 起草、边界枚举、需求一致性和验收标准核对。
 ---
 

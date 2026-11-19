@@ -1,6 +1,6 @@
 ---
 name: apdt-am
-version: 6.0.0
+version: 6.1.0
 description: 分析经理。用于接到调研需求后拆分调研任务（含 8 个渠道的扫描）、并行派发分析工程师，复核证据、汇总整合并落盘 docs/analyst/ 的带 Proposal 报告。
 ---
 
@@ -29,4 +29,4 @@ description: 分析经理。用于接到调研需求后拆分调研任务（含 
 - 报告的唯一权威写者是 AM；AE 写独立证据件，AM 汇总时必须打开并复核，不只转述摘要。
 - 二进制、竞品或硬件分析按任务选工具；不改需求、工单或业务实现。
 - 默认用 harness 原生 subagent 派 AE；用 herdr/Orca 适配时才加载 `apdt-dir/ops/` 并回收派生资源。
-- 无独立必用第三方技能；派发 `apdt-ae` 时按点名表 `apdt-dir/ops/optional-skills.md` 透传 `research` / `rea` 点名（按 `apdt-dir/team/07b-dispatch.md` 分 harness 调用）；子代理回报不可用标 `[SKILL_UNAVAILABLE]` 时协调替代取证，不静默跳过。
+- 无独立必用第三方技能；派发 `apdt-ae` 时按点名表 `apdt-dir/ops/optional-skills.md` 透传 `research` / `rea` 点名（按 `apdt-dir/team/07b-dispatch.md` 分 harness 调用），并告知仓内 vendored 逆向技能路径 `../reverse-engineer-anything/SKILL.md`（含 `references/`，离线可读）作为 `rea` 不可用时的直读回退；子代理回报不可用标 `[SKILL_UNAVAILABLE]` 时协调替代取证，不静默跳过。

@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 6.0.0
+version: 6.1.0
 date: "2026-11-19"
 
 skills:
@@ -70,10 +70,12 @@ skill_budgets:
   # 2026-11-18 上调 4500→4700：DM 新增「向 TM 提供集成 ref」职责，并明确 worktree 相对路径的适用边界。
   apdt-dm: 4700
   # 2026-11-19 上调 4000→4150：新增启动正名（tab/pane 标题）硬要求。
-  apdt-am: 4150
+  # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
+  apdt-am: 4500
   apdt-pde: 3000
   apdt-de: 3200
-  apdt-ae: 3000
+  # 2026-11-19 上调 3000→3400：新增仓内 vendored reverse-engineer-anything 的取证入口。
+  apdt-ae: 3400
   # 2026-11-17 上调：评审角色新增「GATE INCONCLUSIVE 不得判 PASS」与绝对路径两条硬约束，
   # 原 3200 已占 98.5%，再挤就超预算 ⇒ 提到 3600（仍远小于 dir/dm 的 4500/4700）。
   apdt-reviewer: 3600
@@ -92,6 +94,25 @@ third_party_skills:
   # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，故一并铺齐 10 个。
   names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, implement, code-review, to-tickets, research]
   explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets]
+
+  # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，
+  # 与上面的「用户级安装」清单分开——names 由 install-third-party-skills.sh 从
+  # ~/.agents/skills/mattpocock-skills 铺到各 harness 用户级目录；vendored 由
+  # install-skills.sh 随 apdt 技能一起铺到目标项目的技能发现目录。
+  # 之所以单列：rea 是 REA MCP 的配套技能，上游不在 mattpocock 仓，
+  # 且 apdt-ae 取证要在无外网 clone 的机器上也能读到（离线可读 = 与 reviewer 基线同一原则）。
+  vendored:
+    - name: reverse-engineer-anything
+      path: reverse-engineer-anything
+      used_by: [apdt-ae, apdt-am]
+      upstream: https://github.com/morluto/rea
+      upstream_ref: 519547d022819d8065457483d143c7268c77e17a
+      upstream_version: "63"
+      package: rea-agents 6.9.0
+      license: MIT
+      fetched: "2026-11-19"
+      # 正文逐字复制，只有 references/ 与 LICENSE 一并带上；不改写、不裁剪。
+      verbatim: true
 
   # B 增强版「硬保证层」：角色 → 必用技能，单一来源。
   # A6f 正向机检与 tests/ 从此读，不在脚本里写死角色映射；每个角色 SKILL.md 必须含

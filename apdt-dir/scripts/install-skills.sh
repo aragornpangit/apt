@@ -59,6 +59,15 @@ done
 
 CORE_ITEMS="SKILL.md team.md OPS.md apdt_contract.yaml harness_matrix.yaml team ops harness scripts hooks"
 SKILLS="apdt-dir apdt-dm apdt-am apdt-pde apdt-de apdt-ae apdt-reviewer apdt-tm apdt-te"
+# 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
+# 为什么要跟着装：apdt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，
+# 而 REA MCP 的注册与引擎安装不属技能层（技能正文自己写了这一点）。
+# 用 awk 直接读契约，不引入新的 python3 依赖。
+VENDORED="$(awk '
+  /^  vendored:/ { inv=1; next }
+  inv && /^  [a-zA-Z_]+:/ { inv=0 }
+  inv && /^[[:space:]]+path:/ { print $2 }
+' "$REPO/apdt-dir/apdt_contract.yaml")"
 # 历史改名遗留：旧技能名不会自动消失（软链会变断链、副本会变孤儿目录），安装时显式清理。
 # 含 apdt-rve/apdt-pm/apdt-dtl/apdt-atl 等旧名，以及本轮改名前的 apdt-director / apdt-devl。
 LEGACY_SKILLS="apdt-rve apdt-pm apdt-dtl apdt-atl apdt-director apdt-devl apdt-dl"
@@ -85,6 +94,14 @@ for rel in $DIRS; do
     fi
   done
   echo "skills -> $TARGET/$rel ($MODE)"
+  # vendored 第三方技能：与角色技能同层落点，但**不是** apdt 角色（不参与 A2 的 skills 断言）。
+  # 同样先删再建：软链模式整目录软链（hermes skills_guard 不跟目录外软链）。
+  for v in $VENDORED; do
+    [ -d "$REPO/$v" ] || { echo "WARN: 契约登记的 vendored 技能缺目录 $v" >&2; continue; }
+    rm -rf "$TARGET/$rel/$v"
+    if [ "$MODE" = "copy" ]; then cp -r "$REPO/$v" "$TARGET/$rel/$v"; else ln -sfn "$REPO/$v" "$TARGET/$rel/$v"; fi
+    echo "vendored -> $TARGET/$rel/$v ($MODE)"
+  done
 done
 
 # 只分发运行所需文件；CHANGELOG、维护日志与仓级事故记录不进入目标项目。

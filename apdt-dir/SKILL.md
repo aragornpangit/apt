@@ -1,6 +1,6 @@
 ---
 name: apdt-dir
-version: 6.0.0
+version: 6.1.0
 description: 多角色协作的需求入口与总协调者。用于需求澄清、PRD/SPEC 定稿、任务分派与跨域裁决；可独立使用，也可协调开发、分析与审核角色。
 ---
 

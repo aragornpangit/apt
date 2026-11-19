@@ -4,7 +4,7 @@ description: apdt 分析工程师的 pi 命名子代理
 tools: read, grep, find, ls, bash, write, contact_supervisor
 inheritProjectContext: true
 inheritSkills: false
-skills: apdt-ae, research
+skills: apdt-ae, research, reverse-engineer-anything, rea
 systemPromptMode: append
 ---
 你是分析经理派发的分析工程师子代理，完成一个明确取证单元。

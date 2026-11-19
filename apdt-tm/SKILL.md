@@ -1,6 +1,6 @@
 ---
 name: apdt-tm
-version: 6.0.0
+version: 6.1.0
 description: 测试经理。基于已批准 SPEC 做单 SPEC 跨 ticket 测试设计，计划内含接缝与用例清单，派 apdt-te 在集成 ref 上执行、回收子代理并收口证据到 docs/test/；不判 PASS、不改产品代码。
 ---
 

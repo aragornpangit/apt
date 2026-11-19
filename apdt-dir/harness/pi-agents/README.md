@@ -15,10 +15,10 @@
 | `apdt-de` | `apdt-de, tdd, implement, code-review` |
 | `apdt-reviewer` | `apdt-reviewer, code-review` |
 | `apdt-pde` | `apdt-pde, to-spec` |
-| `apdt-ae` | `apdt-ae, research` |
+| `apdt-ae` | `apdt-ae, research, reverse-engineer-anything, rea` |
 | `apdt-te` | `apdt-te` |
 
-`apdt-ae` 契约里的 `rea` 本机未安装，列进去只会恒报 missing，故不列；需要时先铺该技能再补。
+`apdt-ae` 契约里的 `rea` 是 REA MCP；6.1.0 起仓内自带其配套技能 `reverse-engineer-anything`（随 `install-skills.sh` 铺到目标项目技能目录，pi 白名单已列）。MCP 本身仍需上游 `rea setup` 注册，未注册时按该技能正文的 CLI 回退或直读 `SKILL.md` / `references/`。
 
 pi 无通用 Skill 工具，子代理按注入目录里的描述自行决定，命中后 `read` 对应 `SKILL.md`。带 `disable-model-invocation: true` 的技能会被注入环节过滤，所以白名单必须指向 `skills-unlocked` 解锁副本。
 

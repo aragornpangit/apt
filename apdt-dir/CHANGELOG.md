@@ -1,6 +1,20 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `6.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `6.1.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 6.1.0 · 2026-11-19
+
+本版把 REA 的配套技能收进仓内，让 `apdt-ae` 的 `rea` 取证在无外网 clone 的机器上也能用。
+
+- **新增仓内 vendored 技能 `reverse-engineer-anything/`**：上游 [morluto/rea](https://github.com/morluto/rea) `519547d`（metadata v63 · rea-agents 6.9.0，MIT，© 2026 morluto），逐字复制 `SKILL.md` + `references/` 八份专题 + 原 `LICENSE`。不是 apdt 角色，不进行业角色 frontmatter / 版本同号校验。
+- **为什么 vendored 而不只是用户级安装**：契约 `role_skills.apdt-ae` 一直要求 `research` + `rea`，但 `rea` 不在 mattpocock 安装清单里，此前 `[SKILL_UNAVAILABLE]` 是必然结果；AE 在不同机器上取证时不能依赖「先手工 clone 上游」。与 reviewer 规范基线同一原则：**离线可读的上游原件入库**，随仓分发。
+- **契约** `third_party_skills.vendored` 登记 name / path / used_by / upstream / ref / version / license / fetched / `verbatim: true`；技能预算 `apdt-ae` 3000→3400、`apdt-am` 4150→4500（新增强制阅读入口）。
+- **安装器** `install-skills.sh` 从契约读 vendored 清单（awk 解析，不新增 python3 依赖），与角色技能同层落点、link/copy 两种模式都铺；copy 模式整目录复制。
+- **机检 A6m**（新）：契约 → 目录 → 安装器三处对齐。硬校验目录名 = frontmatter `name`、`references/*.md` 非空、有 `LICENSE`、`used_by` 是契约角色、安装器含分发逻辑。防的是「AE 正文引用了 `../reverse-engineer-anything/SKILL.md`，目标项目却没这个目录」的引用悬空。
+- **回归锁** `test_vendored_skills_align_contract_disk_and_installer`：真装一次到临时目标，再验证角色正文里的相对引用从落点解析成功。
+- **口径澄清**（写进 `ops/optional-skills.md`）：装技能 ≠ 注册 MCP。REA 工具仍需上游 `rea setup` / `rea doctor`；未注册时按技能正文的 CLI 回退（`npx -y rea-agents@latest …`）或直读 `SKILL.md` + `references/`。普通源码仓库的架构分析不上 REA。
+- **许可**：`THIRD_PARTY_NOTICES.md` 增加对应行，强调该目录按 MIT 分发、不适用本仓 MIT 声明。
+- 版本号升至 `6.1.0`。
 
 ## 6.0.0 · 2026-11-19
 

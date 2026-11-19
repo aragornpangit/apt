@@ -1,6 +1,6 @@
 ---
 name: apdt-te
-version: 6.0.0
+version: 6.1.0
 description: 测试执行工程师。用于在集成 ref 上按域执行 apdt-tm 派发的用例，产出退出码、日志与复现命令等原始证据，只向 apdt-tm 回报；不改产品代码、不判 PASS、不合并。
 ---
 

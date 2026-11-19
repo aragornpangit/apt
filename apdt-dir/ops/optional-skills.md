@@ -16,6 +16,20 @@
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apdt-dir` 起草，不由 `apdt-pde` 起草。
 
+## 仓内 vendored 技能（随仓分发，2026-11-19）
+
+与上面「用户级安装」清单并行的一层：正文与 `references/` 直接入库，随 `install-skills.sh` 铺到目标项目的技能发现目录，不需要外网 clone、也不需要先装上游技能仓。
+
+| 技能 | 仓内路径 | 上游 | 许可证 | 使用角色 |
+|---|---|---|---|---|
+| `reverse-engineer-anything`（REA 配套技能） | 仓根同名目录 `reverse-engineer-anything/` | [morluto/rea](https://github.com/morluto/rea) `519547d` · metadata v63 · rea-agents 6.9.0 | MIT | `apdt-ae`（必用 `rea` 的回退直读）· `apdt-am`（向下派单时透传路径） |
+
+- 路径用代码片段不用相对链接：copy 安装时 `apdt-dir/` 是实体目录、技能在目标 `.codebuddy/skills`（或同等落点）下，两边相对深度不同，链接必断；角色正文统一用 `../reverse-engineer-anything/SKILL.md`（从角色技能目录解析，link/copy 两种布局都成立）。
+- 契约登记在 `third_party_skills.vendored`；A6m 校验「契约 → 目录 → 安装器」三处对齐（目录名 = frontmatter name、有 `references/*.md`、有 `LICENSE`、安装器真的分发）。
+- **装技能 ≠ 注册 MCP**：本层只供指令。REA 工具要靠上游 `rea setup` / `rea doctor` 注册 MCP server；未注册时按技能正文的 CLI 回退（`npx -y rea-agents@latest …`），或直接直读本目录 `SKILL.md` 与 `references/` 完成取证。
+- 只在结论依赖已发布二进制、打包产物、固件或运行时证据时使用；普通源码仓库的架构分析不上 REA（技能正文首段就写了这条边界）。
+- 升级方式：从上游复制 `.agents/skills/reverse-engineer-anything/` 与 `LICENSE` 覆盖，并同步契约的 `upstream_ref` / `upstream_version` / `fetched`；正文逐字复制，不改写不裁剪（`verbatim: true`）。
+
 ## 派发写法（B 增强版）
 
 - [`../team/07b-dispatch.md`](../team/07b-dispatch.md) 的「角色与技能」行按上表逐项写出，与单元、边界、产物、判据并列。

@@ -128,6 +128,51 @@ class ApdtRegressionTests(unittest.TestCase):
             self.assert_pass(result)
             self.assertEqual(result.stdout.strip(), "ALL_PASS")
 
+    def test_vendored_skills_align_contract_disk_and_installer(self):
+        """仓内 vendored 第三方技能必须三处对齐：契约 ∈ 磁盘 ∈ 安装器。
+
+        典型失效（本次新增的反向锁）：`apdt-ae` 正文引用
+        `../reverse-engineer-anything/SKILL.md` 作为 `rea` 不可用时的直读回退，
+        但目标项目根本没铺这个目录 —— 引用悬空、AE 静默降级，且机检不会报错（A2 只遍历角色）。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apdt-dir/apdt_contract.yaml").read_text(encoding="utf-8")
+        )
+        vendored = (contract.get("third_party_skills") or {}).get("vendored") or []
+        self.assertTrue(vendored, "契约 third_party_skills.vendored 为空")
+        installer = (REPO / "apdt-dir/scripts/install-skills.sh").read_text(encoding="utf-8")
+        self.assertIn("VENDORED", installer)
+        for item in vendored:
+            name = item["name"]
+            rel = item.get("path") or name
+            src = REPO / rel
+            self.assertTrue((src / "SKILL.md").is_file(), rel)
+            text = (src / "SKILL.md").read_text(encoding="utf-8")
+            front = re.match(r"\A---\s*\n(.*?)\n---", text, re.S)
+            self.assertIsNotNone(front, "%s 缺 frontmatter" % rel)
+            names = [l.strip() for l in front.group(1).splitlines() if l.strip().startswith("name:")]
+            self.assertEqual(names, ["name: %s" % name], "目录名与 frontmatter name 不一致")
+            self.assertTrue(list((src / "references").glob("*.md")), "%s 缺 references/*.md" % rel)
+            self.assertTrue((src / "LICENSE").is_file(), "%s 缺 LICENSE" % rel)
+            for role in item.get("used_by") or []:
+                self.assertIn(role, contract["skills"])
+                self.assertIn(
+                    "../%s/SKILL.md" % rel,
+                    (REPO / role / "SKILL.md").read_text(encoding="utf-8"),
+                    "%s 未给出可解析的仓内路径" % role,
+                )
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "vendored-project"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            rel = vendored[0].get("path") or vendored[0]["name"]
+            self.assertTrue((skills / rel / "SKILL.md").is_file(), "%s 未随安装铺到目标" % rel)
+            # 角色正文里的相对引用必须在落点解析成功（与 A7 同口径）
+            for role in vendored[0].get("used_by") or []:
+                self.assertTrue((skills / role / ".." / rel / "SKILL.md").resolve().is_file())
+
     def test_broken_relative_link_fails_from_source_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "broken-link-project"

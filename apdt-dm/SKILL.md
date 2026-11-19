@@ -1,6 +1,6 @@
 ---
 name: apdt-dm
-version: 6.0.0
+version: 6.1.0
 description: 开发经理。用于把定稿需求拆成可验收工单、安排开发负责人、整合交付，以及按项目授权执行 merge 与 push。
 ---
 

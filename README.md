@@ -11,7 +11,7 @@
 - `apdt-de`：指定 worktree 功能分支内的实现、测试与 commit（不 merge / push）。
 - `apdt-reviewer`：以 ticket 为单位的独立评审（子代理，不参与被审实现）；静态门为 `apdt-dir/scripts/review-gate.sh`，规范基线在 `apdt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
 - `apdt-am`：接调研需求后拆分任务（含 8 个渠道扫描）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
-- `apdt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物。
+- `apdt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apdt-pde`：根据已批准 PRD 与调研报告使用 `to-spec` 起草 SPEC。
 - `apdt-tm`：基于已批准 SPEC 做单 SPEC 跨 ticket 测试设计（计划内含接缝清单与用例表），派 `apdt-te` 子代理在集成 ref 上执行、回收并收口证据到 `docs/test/`；不判 PASS、不改产品代码。E2E / 跨 SPEC 层按需启用。
 - `apdt-te`：TM 派发的单域执行子代理，产出退出码、日志与复现命令，只向 `apdt-tm` 回报。
@@ -84,4 +84,4 @@ Codex 默认保持受限沙箱。任何危险权限都需要用户显式选择�
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 aragornpangit。`apdt-reviewer/references/` 含第三方规范原文，按各自许可证分发，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+[MIT](LICENSE) © 2026 aragornpangit。`apdt-reviewer/references/` 与 `reverse-engineer-anything/` 含第三方原文，按各自许可证分发，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
