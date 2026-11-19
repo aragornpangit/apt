@@ -19,3 +19,6 @@ __pycache__/
 
 # 测试执行证据（日志/截图/trace）：报告只链路径，大件不入库
 artifacts/test/
+
+# GitLab runner 构建目录（runner 若以仓为 cwd 启动会误落进来）
+builds/

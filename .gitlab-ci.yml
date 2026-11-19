@@ -10,16 +10,22 @@
 #
 # 与 pre-commit hook 的分工：pre-commit 拦「误提交内网地址 / 凭证」，只查暂存内容；
 # CI 跑全量自检与测试，两道门互补。
+#
+# 执行环境（2026-11-19 起）：本 GitLab 实例没有 docker runner，CI 由本机注册的
+# project runner（description=apdt-shell-local，executor=shell）执行。shell executor
+# 会忽略 image:，且构建用户没有 root，所以这里不做 apt-get；只在前置检查里确认
+# git / python3 / PyYAML 可用（缺 PyYAML 时装到 --user）。
+# 若将来换成 docker runner，把 default.image 与 apt-get 那行加回来即可。
 
 stages:
   - verify
 
 default:
-  image: python:3.11-slim
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq git >/dev/null
-    - pip install --quiet PyYAML
   interruptible: true
+  before_script:
+    - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
+    - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
+    - python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --user --quiet PyYAML
 
 # 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
 check:
