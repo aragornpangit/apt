@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fetch-style-baselines.sh —— 抓取五语言权威编码规范，落到 dmt-reviewer/references/。
+# fetch-style-baselines.sh —— 抓取五语言权威编码规范，落到 apdt-reviewer/references/。
 #
 # 为什么要有这个脚本：评审基线必须可复现、可审计、离线可用。评审时联网检索规范会让
 # 同一个 commit 在不同时间得到不同结论（网络抖动、搜索排名漂移、把博客当标准）。
@@ -8,14 +8,14 @@
 # 用法：
 #   bash scripts/fetch-style-baselines.sh              # 抓取并覆盖 references/*.md
 #   bash scripts/fetch-style-baselines.sh --check      # 只校验已入库副本的来源与体积
-#   bash scripts/fetch-style-baselines.sh --out <dir>  # 写到指定目录（默认 dmt-reviewer/references）
+#   bash scripts/fetch-style-baselines.sh --out <dir>  # 写到指定目录（默认 apdt-reviewer/references）
 #
 # 只抓正文，不改条文：去 HTML 包装、去非 http(s) 链接（避免仓库内断链），其余原样保留。
 # 许可证与版权按上游保留在文件头；MIT / CC BY 3.0 均允许再分发，条件是保留归属。
 set -eu
 
 REPO="$(cd -P "$(dirname "$0")/.." && pwd -P)"
-OUT="$REPO/dmt-reviewer/references"
+OUT="$REPO/apdt-reviewer/references"
 CHECK=0
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -1,6 +1,6 @@
-# dmt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
+# apdt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
 #
-# 为什么需要（2026-11-17）：本仓的质量体系是 check-dmt.sh + tests/test_dmt.py，
+# 为什么需要（2026-11-17）：本仓的质量体系是 check-apdt.sh + tests/test_apdt.py，
 # 但此前没有任何 CI 强制它们跑过 —— 契约与磁盘漂移（新脚本未登记）就是这样直接进了 master，
 # 导致仓库自检 exit=1、16 个回归测试里 7 个失败。
 #
@@ -25,7 +25,7 @@ default:
 check:
   stage: verify
   script:
-    - bash dmt-dir/scripts/check-dmt.sh --verbose .
+    - bash apdt-dir/scripts/check-apdt.sh --verbose .
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

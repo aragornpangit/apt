@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 把可选第三方技能铺到 6 个 harness 的用户级技能发现目录（幂等）。
-# 清单来自 dmt_contract.yaml；落点来自 harness_matrix.yaml（经 harness-matrix.sh）。
+# 清单来自 apdt_contract.yaml；落点来自 harness_matrix.yaml（经 harness-matrix.sh）。
 # 仓级维护脚本，不随 install-skills.sh 分发到目标项目。
 set -euo pipefail
 
 REPO="$(cd -P "$(dirname "$0")/.." && pwd -P)"
-MATRIX="$REPO/dmt-dir/scripts/harness-matrix.sh"
-CONTRACT="$REPO/dmt-dir/dmt_contract.yaml"
+MATRIX="$REPO/apdt-dir/scripts/harness-matrix.sh"
+CONTRACT="$REPO/apdt-dir/apdt_contract.yaml"
 HOME_DIR="${HOME:?HOME unset}"
 UNLOCKED="$HOME_DIR/.agents/skills-unlocked"
 CANONICAL="$HOME_DIR/.agents/skills/mattpocock-skills/skills"
@@ -18,7 +18,7 @@ usage() {
     "  --dry-run       只打印将建立的软链" \
     "  --check         只校验落点可读性与 explicit-only 解锁状态" \
     "  --harness       只处理指定 harness（harness_matrix.yaml 的 key，默认 all）" \
-    "  --prune-broken  删除落点目录内断链的 dmt-* 软链（改名遗留）"
+    "  --prune-broken  删除落点目录内断链的 apdt-* 软链（改名遗留）"
 }
 
 MODE=link
@@ -85,7 +85,7 @@ is_explicit() {
 # 单一解锁源：5 个 explicit-only 走 skills-unlocked（已剥离两种标记），其余 5 个走上游正本。
 # 上游正本带 disable-model-invocation: true：codebuddy / claude / hermes / pi 会据此把技能
 # 从模型可见列表移除（只剩手敲 /<name>），codex 会列得出却不加载。explicit-only 缺解锁副本
-# 必须报错，不能静默回退正本 —— 静默回退正是 dmt-de 在 codebuddy 里拿不到 implement 的成因。
+# 必须报错，不能静默回退正本 —— 静默回退正是 apdt-de 在 codebuddy 里拿不到 implement 的成因。
 resolve_src() {
   local n="$1" sub
   if [ -f "$UNLOCKED/$n/SKILL.md" ]; then printf '%s' "$UNLOCKED/$n"; return 0; fi
@@ -148,11 +148,11 @@ for rel in $TARGETS; do
 done
 
 if [ "$PRUNE" = 1 ]; then
-  echo "--- prune broken dmt-* links ---"
+  echo "--- prune broken apdt-* links ---"
   for rel in $TARGETS .codex/skills; do
     dir="$HOME_DIR/$rel"
     [ -d "$dir" ] || continue
-    for l in "$dir"/dmt-*; do
+    for l in "$dir"/apdt-*; do
       [ -L "$l" ] || continue
       [ -e "$l" ] && continue
       echo "  PRUNE $rel/$(basename "$l") -> $(readlink "$l")"
@@ -165,5 +165,5 @@ echo
 if [ "$MODE" = check ]; then
   if [ "$bad" = 0 ]; then echo "ALL_LINKED"; else echo "HAS_GAP" >&2; exit 1; fi
 else
-  echo "调用前缀以 dmt-dir/harness_matrix.yaml 为准（/ 、mattpocock-skills: 、@ 、/skill:）。"
+  echo "调用前缀以 apdt-dir/harness_matrix.yaml 为准（/ 、mattpocock-skills: 、@ 、/skill:）。"
 fi

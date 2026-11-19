@@ -1,0 +1,306 @@
+# apdt 团队契约 · 变更记录
+
+> 当前版本 `6.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 6.0.0 · 2026-11-19
+
+**破坏性改名：`dmt` → `apdt`。** 本版只改标识符，不改行为与判据。
+
+| 旧 | 新 |
+|---|---|
+| 技能目录 `dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm` / `dmt-de` / `dmt-ae` / `dmt-te` / `dmt-pde` / `dmt-reviewer` | `apdt-*`（同名目录） |
+| `dmt-dir/dmt_contract.yaml` | `apdt-dir/apdt_contract.yaml` |
+| `dmt-dir/scripts/check-dmt.sh` / `lib-dmt.sh` / `dmt-paths.sh` | `check-apdt.sh` / `lib-apdt.sh` / `apdt-paths.sh` |
+| `tests/test_dmt.py` | `tests/test_apdt.py` |
+| 环境变量 `DMT_*` | `APDT_*`（`.env` 需同步改名） |
+| 技能内路径 `dmt-dir/...`、pi agent 模板 `dmt-*.md` | `apdt-dir/...`、`apdt-*.md` |
+
+- 全仓 83 个文件、1805 处标识符同步；`grep -ri dmt` 清零。
+- **升级须知**：已安装的旧 `dmt-*` 技能目录需删除（`~/.config/orca` 与仓库内 `.agents/skills/`、`.claude/skills/` 等落点），否则新旧两套同名角色会共存；`.env` 里的 `DMT_*` 全部改为 `APDT_*`（`cp .env.example .env` 重填最简）。
+- 版本号升至 `6.0.0`。
+
+## 5.27.0 · 2026-11-19
+
+本版把「agent 身份取哪一层名字」写成硬规则，并修正 5.26.0 里 Orca 侧的错口径。
+
+- **agent 身份取 pane 级名字**：herdr 用 pane name（`herdr pane rename` 写入的 `label`，`pane list` 可读，`--clear` 清除）；Orca 用窗格标题 `paneTitle`（终端区右键「设置标题」→「窗格标题」）。`tabTitle` / tab label 只作展示，不作身份。落点：`team/02-runtime.md`、`team/10-pane-role.md`、`ops/runtime.md`、`harness/orca.md`，四份 pane 角色 SKILL 的正名句同步改为 `herdr pane name / Orca paneTitle`。
+- **修正 `set-pane-title` 的旧结论**：5.26.0 写「改标题用 `rename`，不用 `set-pane-title`」。实测 `terminal_handle_stale` 的真实原因是 headless runtime 无桌面端（文档：「Requires the running Orca desktop」），同一时刻网页 UI 写 `paneTitle` 是成功的、且落 runtime（UI 设 `d1`/`d2` 后 `terminal list` 立即可读）。正确口径：**命名层是 `paneTitle`，由人在 UI 设，脚本只读**；`rename` 只改 tab 标题、且被摘要覆盖。
+- **新增 `harness/orca.md` 小节「agent 身份层：paneTitle」**：读法（`terminals[].paneTitle`，`null`=UI 的「未分配」）、命名格式 `<role>[.<n>]/<agentType>`（UI 会小写化）、解析纪律（命中必须恰为 1 个；必须校验该 pane 有 agent 行，裸 shell 投递等于打空；chat 会话没有 handle，身份藏在 `paneKey` 前缀 `structured-agent-session-<id>`）。
+- **补交 5.26.0 已声明但未入库的实现**（前一个 commit 的 CHANGELOG 已经写了、代码却留在工作区）：`check-apdt.sh` 的 A6f 改按「必用」声明子句取 token、A6k 消费 `case_list_in_plan`/`case_dir_optional`/`report_cases_from_plan` 与 `default_tier`；`apdt_contract.yaml` 把 `default_tier` 提到 `test_contract` 顶层、删去不可机检的 `plan_contains_cases`/`seam_required`；`init-project.sh` 忽略 `.agents/skills/` 与 `.claude/skills/`；`team/04-06`、`09-check`、`README`、`apdt-ae` 的路径与层级口径同步；`tests/test_apdt.py` 跟随上述改动。
+- 版本号升至 `5.27.0`。
+
+## 5.26.0 · 2026-11-19
+
+本版把测试线收敛为「默认单 SPEC 跨 ticket」，并清理 2026-11-19 审计发现的过期/不一致。
+
+- **测试线默认单 SPEC 跨 ticket**：计划与报告关联到 SPEC `{seq}`；E2E（PRD 验收项）与跨 SPEC 层改为按需启用。契约 `test_contract` 增加 `default_tier: cross-ticket`；`tiers` 保留纯层级定义，E2E / 跨 SPEC 标 `optional`。
+- **计划内含用例清单与接缝**：计划必须列接缝清单与用例表（ID、接缝 ID、前置、步骤、预期、证据形式、判据；E2E 层另含 ac）；`docs/test/case/` 改为可选，只放复杂用例单文件，避免计划与 case 双源。
+- **TE 是 TM 的子代理**：契约新增 `line_dispatcher: apdt-dir` 与 `te_dispatcher: apdt-tm`；TM 派发并回收 TE 派生资源，TE 只向 TM 回报。TE 仍为 `kind: agent`，不改 pane。
+- **A6k 收紧**：计划必须含 tc id；报告不得出现计划外 tc；E2E 计划必须回指 `{seq}.ac{NN}`；`docs/test/case` 缺失不再判失败；新增 TE 派发人断言。`case_list_in_plan` / `case_dir_optional` / `report_cases_from_plan` 由 A6k 直接消费，不再是有写无读的装饰字段。
+- **启动正名与一 tab 一 pane**：herdr 设 `tab` / `pane` 标题，Orca 设 `tab` / `terminal` 标题，名称统一为 `apdt-dir` / `apdt-am` / `apdt-dm` / `apdt-tm`；`setup-team.sh` 改为四个独立 tab（取消 `apdt-dir-am` 合并 tab），一个角色独占一个 tab 的一个 pane。
+- **审计修复**：`ops/helper.md` 与 `helper-report.sh` 补 `apdt-tm`；`CHANGELOG` 5.25.0 补 AM/AE 调研链记录；`docs/human/*` 登记进 `artifact_dirs`；评审静态门统一为「规范基线 → 类型检查 → lint → 测试」；README 区分 `apdt-dir/scripts` 与仓级 `scripts/`；5.24.0 工作流快照移出仓库（备份在 `/tmp/apdt-workflow-v5.24.0.html`）。
+- **一致性与并发修复**：角色正文里 5 处 `team/`、`ops/` 内联路径统一为 `apdt-dir/...`；`test_a6f` 改在临时技能目录验证，不再改写受跟踪的 `apdt-de/SKILL.md`；A6f 只认「必用」声明子句；`init-project.sh` 的 `.gitignore` 补 `.agents/skills/` 与 `.claude/skills/`；`05-dirs.md` 补 `locks/`。
+- 版本号升至 `5.26.0`。
+
+## 5.25.0 · 2026-11-18
+
+本版修的是 5.24.0 测试线的结构性缺陷与文档漂移。
+
+- **TM 改为 pane**：`apdt-tm` 要派多个 TE、跨 T1/T2 持续协调，契约 `kind: pane`；`setup-team.sh` 增加 apdt-tm tab，
+  收件箱 / helper / 方向白名单补 TM，移除 `pi-agents/apdt-tm.md` 子代理模板。
+- **测试件命名加 tier**：计划/报告改为 `{seq}.tp{NN}-{tier}-…` / `{seq}.tr{NN}-{tier}-…`，
+  tier ∈ `e2e | cross-ticket | cross-spec`；用例仍 `{seq}.tc{NN}-…`；PRD 版本写正文/矩阵，不进文件名。
+- **A6k 收紧**：tm 必须 pane；文件名支持中文 slug；报告 SHA 排除纯日期；计划必须有 SPEC/PRD；E2E 用例回指 `.ac{NN}`。
+- **职责与文档**：DIR 补派 TM/签收，DM 补集成 ref，`team.md` / `01-org` 补 tm/te，修正 7→9 等过期计数；
+  新增 `THIRD_PARTY_NOTICES.md`。
+- **调研链分工收紧**：AM 接需求后建检索矩阵，把 8 个渠道扫描拆成互不依赖的取证单元并行派 AE；
+  AE 只执行指定渠道、逐渠道留痕并回报，AM 复核汇总落盘，不亲自扫渠道。
+
+## 5.24.0 · 2026-11-18
+
+本版把测试从「开发线内部的 TDD」扩成**独立测试线**（`apdt-tm` 设计 + `apdt-te` 执行），核心原则：
+**执行 ≠ 判定**——测试线只产证据，逐票结论归 reviewer、合并归 DM、发布归 DIR。
+
+- **新增 `apdt-te`（第 9 个技能）**：单域执行子代理，按域并行；只进集成 worktree / 集成 ref，不碰 DE 的 ticket worktree；
+  只读产品代码，逐条记命令、退出码、通过/失败/跳过与日志路径；失败同 ref 同环境重跑 3 次才算真失败。
+- **`apdt-tm` 重构为两层设计**：跨域层派生自已批准 SPEC，E2E 层派生自 PRD 验收项 `{seq}.ac{NN}`；
+  层级写进 H1 与追溯矩阵列，**不写进编号**；计划 / 用例 / 报告分别落 `docs/test/plan|case|report`，用例代码落 `tests/e2e/`。
+- **新增编号空间**：`.tp` / `.tc` / `.tr` 三个小写保留字（与既有 `.ev{NN}` 同构，措 `{seq}.{kind}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md`），
+  以及 PRD 验收项 `.ac{NN}`；保留字集合从四个变五个。`NN` 是产物身份（自增不回收）、`V{N}` 是同一身份的版本；
+  测试报告一次执行一个新号，`V` 只用于改错。测试件借用链上的 `{seq}`，不新开 seq 空间。
+- **`tests/e2e/` 写权与提交权分开**：写权归 `apdt-tm`，提交仍归 `apdt-dm`、评审仍归 `apdt-reviewer`——测试代码与产品代码同标准，
+  否则绿的是测试不是产品；`artifacts/test/` 存日志/截图/trace（gitignore，报告只链路径与文件大小）。
+- **契约新增 `workflow_contract.test_contract`**：设计/执行/调度/集成 ref 责任人、三类目录与代码目录、
+  追溯闭环、`tiers`、资源隔离（库 schema / 端口段 / 临时目录）、flake 重跑与隔离清单、
+  `gate.e2e_release_gate` 默认 `advisory`（`judge: apdt-dir` + `sign_options`：接受风险 / 开票修复，否则 advisory 退化成没人看）。
+- **新增 A6k 机检**：契约完整性 / 门禁取值与默认值 / 角色关键词覆盖（从契约读集合，不锁整句）/ 文件名正则 /
+  用例引用闭环 / 报告必须写实跑 ref / `tests/e2e` 文件名含用例 id；无 `docs/test` 的项目 SKIP。
+  权限边界用**正向事实**断言（tm 点名 DM、te 点名 TM），不用「不得出现 `merge_commit`」这类负向子串（A6f 已踩过禁止句自命中的坑）。
+- **A6i 修正**：原先「唯一写者」等价于「一人只能拥有一个产物目录」，测试线上线后 tm 同时拥有四个目录会假 FAIL；
+  改为断言真正的不变量：写者已登记为角色。
+- **接线**：`skills` / `version_sources` / `skill_budgets`（tm 4500 B、te 2800 B）/ `role_skills` /
+  `harness_matrix.artifact_dirs` / `install-skills.sh` SKILLS / `init-project.sh`（建三个目录 + `tests/e2e` + `artifacts/test/` gitignore）/
+  `pi-agents/{apdt-tm,apdt-te}.md` + README / `01-org` / `04-naming` / `05-dirs` / `06-workflow` / `07b-dispatch` /
+  `ops/optional-skills` / 主 `README`；回归测试新增两项（登记一致性 + A6k 负向漂移）。
+
+## 5.23.0 · 2026-11-18
+
+本版把调研从「看 GitHub」扩成「有清单、有留痕、有分档」的渠道扫描，并把渠道与分档变成契约数据 + 机检。
+
+- **AM 新增需求摘要与检索矩阵**：先向派发者取需求摘要（目标 / 场景 / 约束 / 范围外 / 已知竞品），
+  再建「需求动词 × 领域术语 × 同义英文变体 × 竞品名」矩阵，检索词先脱敏；矩阵随派单下发，避免多个 AE 撞同一批检索式。
+- **新增渠道扫描要求**：GitHub（仓库 / commit / release / 许可证）、Stack Overflow、Reddit、Medium、
+  Hacker News、X（Twitter）、Facebook、Google（仅作索引入口，命中必回一手）。
+  每个渠道留检索式、命中数、日期与阻挡原因（登录墙 / 速率限制 / 许可证），缺渠道要写缺口，不静默省略。
+- **新增可复用三档**：现成可用（许可证 / 版本 / 活跃度 / 依赖 / 集成代价）／接近可借鉴（架构 / 协议 / 算法 / 交互，写清借哪一点）／
+  仅思路。许可证不可核者不得进「现成可用」，也不直接复制代码。「没搜到」不得写成「不存在」，须给检索式、渠道范围与时间窗口。
+- **契约新增数据**：`workflow_contract.research_channels_required` + `research_channels`（含逐渠道 `token` 与证据地位 `grade`）
+  与 `flow_keywords.reuse_tiers`；A6i 新增 10 条断言（渠道已声明 + 8 个渠道 token + 三档关键词），
+  回归测试同步校验，避免「渠道写死在正文、新增渠道无人使用」。
+- **接线**：`apdt-dir/SKILL.md`（派单附需求摘要与渠道范围）、`team/06-workflow.md` 第 4 步、
+  `team/07b-dispatch.md` 调研线派单字段同步。
+
+## 5.22.0 · 2026-11-17
+
+本版修的是「质量门禁自身失效」这一类问题：上一版把纸面规则换成可执行物是对的，但门禁本身有几处
+会给出假绿灯，且门禁没有被任何 CI 强制执行 —— 于是契约漂移直接进了 master。
+
+- **修契约漂移进 master**：`e2191c8` 新增的 `ctx-budget.sh` / `hermes-isolated.sh` /
+  `orca-pane-snapshot.sh` / `orca-yolo-check.sh` 未登记进契约 `optional_scripts`，
+  A4 检查判 FAIL ⇒ 仓库自检 `exit=1`、16 个回归测试里 7 个失败。已补登记。
+  这类漂移由 CI 拦（见下），不再靠人自觉。
+- **新增 CI**：`.gitlab-ci.yml` 两条流水线强制跑 `check-apdt.sh --verbose` 与
+  `python3 -m unittest discover -s tests`。此前仓库把这两个命令当质量体系，
+  却没有任何 CI 强制 —— 门禁形同自设。
+- **修静态门空门给绿**（`review-gate.sh`）：此前「工具没装 ⇒ 三段全 SKIP ⇒ GATE PASS」，
+  评审读到 PASS 就当静态门过了 —— 但一段检查都没跑过。现在：
+  - 零段可执行检查真跑过 ⇒ `GATE INCONCLUSIVE`（退出码 **4**），**不得据此判 PASS**；
+  - 新增 `--strict`：SKIP（该跑却没跑成）一律算失败，供「四段都要有证据」的项目用；
+  - 新增 `N/A` 状态：语言本就不适用（如 JS 无独立类型检查）不算证据缺口；
+  - `--json` 增加 `ran` / `skipped` / `na` 计数。
+  退出码：0=PASS、1=FAIL、2=用法错、3=缺依赖、4=INCONCLUSIVE。
+- **修基线在 copy 模式 + worktree 根下静默丢失**：`review-gate.sh` 的基线探测原先只有
+  单一猜测路径。copy 安装时基线落在 `<install-root>/.codebuddy/skills/apdt-reviewer/references`，
+  而评审的 `--root` 指向 worktree（不含技能目录）⇒ 基线被 SKIP 掉，配合上一条就是「空门给绿」。
+  现按「根 × 相对路径」矩阵探测（含 git common dir 回主工作树），并支持 `--baseline-dir` /
+  `APDT_BASELINE_DIR` 显式覆盖。
+- **修静态门探测与执行不是同一个东西**：原先探测 `pytest` 二进制、执行 `python3 -m pytest`
+  —— 二者可指向不同解释器，出现「探测说有、执行报 No module named pytest」的假 FAIL。
+  现改为：模块可导入则 `python3 -m pytest`，否则回退 `pytest` 二进制。
+- **修角色在 worktree 内跑不起脚本**：所有角色 SKILL.md 让人跑相对路径
+  `apdt-dir/scripts/harness-detect.sh`，但 DE 的工作目录是独立 checkout，里面没有 `apdt-dir/`
+  ⇒ 每个角色开工第一条命令就失败，随后按纪律汇报「环境探测失败」。现：
+  - 新增 `apdt-paths.sh`：任意 CWD 输出 `APDT_ROOT` / `APDT_SCRIPTS` / `APDT_SKILLS`；
+  - `worktree.sh add` 多输出 `APDT_SCRIPTS=`，DM 把它写进派发 prompt；
+  - `lib-apdt.sh` 新增 `apdt_scripts_dir()`；七份角色 SKILL.md 改用绝对路径口径。
+- **修 A6f 用裸子串判定必用技能**：原先 `name not in text` —— 写「本角色不需要 code-review」
+  照样 PASS；且 `rea` 会被 `research` 顺带满足。现按「必用声明行」的反引号 token 集合精确比对，
+  否定句与跨词误配都不再顶替。
+- **修 A6i 用固定中文句子做断言**：与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾
+  （换个说法就假 FAIL）。现改为两类结构断言：契约 `artifact_owners` 声明产物目录的唯一权威写者
+  （写者必须点名该目录），契约 `flow_keywords` 给同义关键词集合判职责覆盖。
+  顺带让四个角色在自己的 SKILL.md 里点名产物目录（`docs/pd/prd`、`docs/pd/spec`、
+  `docs/dev/tickets`、`docs/analyst`）。
+- **修自动档授权无人校验**：机检原先硬性要求每条 `start_cmd` 都带自动档参数（把危险档默认成
+  合规项），而 `team/11-security.md` 说自动档以用户授权为前提 —— 两者自相矛盾。
+  现新增契约 `harness_authorizations`，逐 harness 登记 `auto_mode_authorized` 与授权范围 `scope`；
+  A5 校验「用自动档 ⇒ 必须已登记」，未登记即 FAIL。
+- **修契约 `skills.*` 字段是纯装饰**：`kind` / `run_id` / `pane` 从未被任何代码消费，写错也没人发现。
+  新增 A2b 校验其格式与自洽性（agent 的 `run_id` 须为 `<前缀>{n}` 模板、`pane` 与 `kind` 须一致）。
+- **修 pre-commit 内网地址正则误伤**：原正则无词边界，`1.10.1.2`、`110.1.2.3` 这类普通内容
+  会被判成内网地址。现要求 IP 前后不再接数字或点。
+- **调 apdt-reviewer 技能预算** 3200 → 3600（原值已占 98.5%，加「INCONCLUSIVE 不得判 PASS」
+  与绝对路径两条硬约束后必然超预算）。
+- 新增回归测试 9 条，覆盖：脚本登记完整性、INCONCLUSIVE 语义、`--strict`、
+  探测/执行一致性、copy 模式基线解析、worktree 内路径解析、角色不用裸相对路径、
+  A6f 声明行判定、A6i 不依赖固定句子、自动档授权登记、CI 存在性、pre-commit 正则词边界。
+- 版本号升至 `5.22.0`。
+
+## 5.21.0 · 2026-11-16
+
+- **调研线闭环**：`apdt-am` 按来源或问题拆分取证单元，并行派多个 `apdt-ae`；AE 只返回可复核证据，AM 复核后拟制唯一报告并落盘 `docs/analyst/`，报告必须含 Proposal。
+- **产品线闭环**：DIR 根据用户需求与调研报告起草 PRD，再安排 PDE 用 `to-spec` 据 PRD 撰写 SPEC；PDE 记录 Proposal 采纳或拒绝理由，DIR 批准后才能交 DM。
+- **开发线口径**：DM 在派 DE 前创建 worktree，DE 只实现和 commit；Reviewer 审核 commit/diff；DM 合并并 push GitLab 后记录 ticket 完成字段，失败不得标 `DONE`。
+- **上下文与启动**：ticket 按一次会话可闭环切分，不把固定 token 数当拆票唯一标准，达到阈值时使用 harness 原生 autocompact 或续接；CodeBuddy 启动档改为 `--permission-mode auto`，子代理显式继承或设置 `auto`。
+- **硬件测试收尾**：手机、开发板、相机或模拟器上部署的程序，测试结束（含失败、超时、放弃）必须退出本单元启动的实例；DE 回报退出证据，Reviewer 无退出证据不判 PASS。
+- 新增角色流程机检和回归测试；版本号升至 `5.21.0`。
+
+## 5.20.0 · 2026-11-16
+
+本版把三条「纸面规则」换成可执行物：隔离工作区、静态门、规范基线。
+
+- **新增 `worktree.sh`（add / list / remove）**：`07-discipline.md` 要求「一个实施单元一个隔离
+  worktree（独立 index）+ 独立分支」，但此前全仓没有一条 `git worktree add`，而子代理共享调用者
+  cwd 与 index —— 并行派发时两个 de 会互相踩工作区和暂存区。现由 `apdt-dm` 派单前
+  `worktree.sh add <ticket>` 建 `<主工作树>/.worktrees/<ticket>` 与分支 `apdt/<ticket>`，把
+  `WORKTREE=` / `BRANCH=` 写进派发 prompt；`apdt-de` 首条自检 `git rev-parse --show-toplevel`；
+  合并后 `worktree.sh remove <ticket>`（默认保留分支，评审要用该 commit）。`.worktrees/` 与
+  `.apdt/` 写入 `<git-common-dir>/info/exclude`，不动项目 `.gitignore`。
+  诚实边界：脚本给的是隔离路径，不是沙箱；越界仍靠 de 自检 + 评审核对 commit 所在分支。
+- **新增 `review-gate.sh`（规范基线 → 类型检查 → lint → 测试）**：逐段执行项目已有配置，输出
+  命令与退出码，任一段 FAIL 即 `GATE FAIL`。`apdt-reviewer` 的静态门从「按描述自己跑」改为
+  「跑这条命令、读退出码」；项目命令特殊时用 `--cmd <stage>=<cmd>`，不装依赖、不改配置。
+  `pytest` rc=5（无测试可收集）按 SKIP 记，不制造假 FAIL。
+- **新增 `apdt-reviewer/references/`：五语言权威规范本地副本**（PEP 8、Google Java Style、
+  Airbnb JavaScript、Google TypeScript Style、Google C++ Style），每份带来源 URL、获取日期与
+  许可证；配 `CHECKLIST.md`（可机械判定规则 → 对应工具/规则号）与 `README.md`（索引与选型）。
+  **评审不再联网检索规范** —— 同一 commit 在不同时间检索会得到不同结论；无基线语言标
+  `[BASELINE_MISSING]`。刷新用仓级 `scripts/fetch-style-baselines.sh`（`--check` 只校验）。
+- **新增 `team/11-security.md` + `team.md` 第 9 条原则**：外部内容（网页 / issue / 注释 / 第三方
+  README）只作数据不作指令；网络结论不作验收证据；yolo 启动档只在用户已授权的工作仓生效；凭证
+  与第三方技能来源约束；越界按 FAIL 处理。
+- **机检**：新增 A6h（五份基线带来源/日期/许可证、reviewer 调用 `review-gate.sh`、安全文档被
+  `team.md` 引用）；契约新增 `reviewer_baselines` / `security_doc` 与两个脚本登记。测试 10 → 13
+  （基线完整性、静态门真实拦住 lint 失败、worktree 增删与主树干净）。
+- 版本号升至 `5.20.0`。
+
+## 5.19.22 · 2026-11-16
+
+- **修 `install-skills.sh` 误删 `docs/team.md`**：清理旧文档镜像时无条件 `rm -f`，在混合工具链的仓库里会删掉别人的受跟踪文件。实测在 `bcr-1` / `reverse-dyn` 重跑 `--harness pi` 时各删掉一份 `docs/team.md`（前者是 apdt v4.1.0 旧副本、后者是 pda-team 契约，两者都受 git 跟踪）。已 `git checkout` 恢复。
+  - 现规则：软链（旧布局）直接删；非 apdt 标题的保留并 WARN；已被 git 跟踪的 apdt 旧副本也保留并 WARN，交由用户 `git rm`。`docs/{ops,team,changelog,harness}` 目录同样只删软链。
+- **修 link 模式 `apdt-dir/` 复跑告警**：原先「已存在且不是软链就沿用」会每次复跑都 WARN，且新增条目永远铺不进去。改为逐项刷新软链（copy 模式仍整体重建）。
+- 在 `bcr-nh` / `bcr-1` / `reverse-dyn` 重跑 `--harness pi`，四个模板均为指向仓内 `harness/pi-agents/` 的软链，随仓自动更新。
+- 版本号升至 `5.19.22`。
+
+## 5.19.21 · 2026-11-16
+
+- **修 pi 命名子代理的技能白名单漏列**：`pi-subagents` 在 `inheritSkills: false` 时以 `--no-skills` 启动子代理，`skills:` 是白名单而非附加项；原模板只写角色技能本身，`apdt-de` 因此拿不到 `tdd` / `implement` / `code-review`（`apdt-reviewer` 缺 `code-review`、`apdt-pde` 缺 `to-spec`、`apdt-ae` 缺 `research`）。实测 `resolveSkills(['apdt-de'])` 注入目录只有 1 项，补齐后 4 项。
+- 模板改为：`apdt-de` → `apdt-de, tdd, implement, code-review`；`apdt-reviewer` → `apdt-reviewer, code-review`；`apdt-pde` → `apdt-pde, to-spec`；`apdt-ae` → `apdt-ae, research`（契约里的 `rea` 本机未安装，列了只会恒报 missing）。
+- 机检新增 **A6g**：逐模板校验 `skills:` 覆盖 `role_skills` ∪ 角色技能本身，漏列即硬 FAIL；既有 A6c 只校验「列出的名字能解析且未被隐藏」，查不出漏列。
+- 文档：`harness/pi.md`、`harness/pi-agents/README.md` 写明白名单语义、注入环节会硬过滤 `disable-model-invocation: true`（指向上游正本得到空目录，不报错）。
+- 实测：pi 主会话（`apdt-dm` 场景）系统提示的技能目录含 `to-tickets` / `tdd` / `implement` / `code-review`，`to-tickets` 可用；子代理侧按新白名单注入。
+- 版本号升至 `5.19.21`。
+
+## 5.19.20 · 2026-11-16
+
+- **评审增加规范基线与静态门**：`apdt-reviewer` 工作流改为四段 —— ①按项目主语言联网核对编码规范（官方或事实标准，记来源与访问日期）→ ②类型检查 → ③lint → ④功能检查。静态门不过直接 FAIL 退回，不进入功能验收。常见语言与工具映射写进技能（mypy/pyright、tsc、go vet/staticcheck、cargo check/clippy、javac/spotbugs、clang-tidy、dotnet analyzers 等），并要求不自造命令、不放宽规则、不用 `# type: ignore` / `eslint-disable` 过门。
+- 同步落点：`team/06-workflow.md` 评审步骤、`team/07-discipline.md`「评审与证据」新增第 3 条、`team/07b-dispatch.md` reviewer 派发模板、`apdt-dm` 派评审时的四段证据要求。
+- **修正 5.19.19 的措辞**：`disable-model-invocation: true` 的实际效果是「不进入模型可见列表，模型不会主动选它」；显式点名（`/handoff` 或 Skill 工具 `skill_name=handoff`）仍能加载。实测 `handoff`（带标记）与 `implement`（无标记）都能被 Skill 工具按名加载，差别只在是否被广告。
+- 契约注释同步两道隐藏标记的口径。
+- 版本号升至 `5.19.20`。
+
+## 5.19.19 · 2026-11-16
+
+- **修「codebuddy 里 de 拿得到技能但模型不能自动调用」**：查清 codebuddy 只读 `SKILL.md` frontmatter 的 `disable-model-invocation: true`（置 true 即移出模型可见列表，只剩手敲 `/<name>`），完全不读 `agents/openai.yaml` 的 `allow_implicit_invocation`（那是 codex 专有）。5.19.18 把这条成因记成 `allow_implicit_invocation`，口径错了，已改。
+- `scripts/install-third-party-skills.sh`：
+  - `--check` 增硬校验：逐落点检查 `SKILL.md` 是否带 `disable-model-invocation: true` / `disable: true`，命中即 FAIL（此前只查 codex 的 `openai.yaml`，codebuddy 侧的隐藏完全查不出来）。
+  - `resolve_src` 不再静默回退：explicit-only 技能缺 `~/.agents/skills-unlocked/<name>` 时直接报错退出，避免把带隐藏标记的上游正本链进落点。
+- `harness/codebuddy.md`、`ops/optional-skills.md` 把两道门分开写清：`SKILL.md` 的 `disable-model-invocation`（codebuddy / claude / hermes / pi）与 `agents/openai.yaml` 的 `allow_implicit_invocation`（仅 codex）。
+- 实测：6 个用户级落点的 5 个 explicit-only 均指向解锁副本，`--check` 全绿；codebuddy 技能列表含 `tdd` / `implement` / `code-review`。
+- 版本号升至 `5.19.19`。
+
+## 5.19.18 · 2026-11-15
+
+- **查 `apdt-de` 能否拿到 `tdd` / `implement` / `code-review`，发现两处落点缺口并补齐**：
+  - `~/.hermes/skills` 原本一个第三方技能都没有（10 个全 MISS）—— hermes 里 `apdt-de` 拿不到这三件，只能降级 `[SKILL_UNAVAILABLE]`。该目录就是矩阵 hermes 的 `skills.dir_user`，跑一次 `bash scripts/install-third-party-skills.sh` 即补齐，`--check` 现无 FAIL/MISS。
+  - `~/.codebuddy/skills` 的 5 个 explicit-only 技能指向上游正本（`allow_implicit_invocation: false`），未走 `skills-unlocked`；重新 link 后 `implement` 等已指向解锁副本。
+- `harness/hermes.md` 补一条：第三方技能同样由 `install-third-party-skills.sh` 铺到 `~/.hermes/skills`，漏铺的后果与症状写明。
+- 验证：`hermes skills list` 可见 `tdd` / `implement` / `code-review`（Source=local）；6 个用户级落点 `--check` 全绿。
+- 版本号升至 `5.19.18`。
+
+## 5.19.17 · 2026-11-15
+
+- **hermes 用户级落点铺法写入 `harness/hermes.md`**：`for d in ~/.agents/skills/apdt-*; do ln -sfn "$d" ~/.hermes/skills/"$(basename "$d")"; done`。软链最终解析到技能仓，改仓即生效；任意目录 `hermes skills list | grep apdt-` 应为 7 个（`Source=local`），免去逐项目 `hermes skills trust`。本机已按此铺好并验证。
+- 版本号升至 `5.19.17`。
+
+## 5.19.16 · 2026-11-15
+
+- **补上「观测通道」边界（运行时暴露的真问题）**：`apdt-dir` 向 `apdt-dm` 索要 `apdt-de` 的 Orca terminal 句柄去读屏幕 —— 消息方向表本来就禁止 dir↔de，但只约束了「消息」，没约束「句柄与屏幕」，于是句柄成了一条绕过汇报线的观测通道。现补四条：
+  - `team.md` 原则 7：观测通道同受单线回报约束，下级 pane / terminal 句柄与实时屏幕只归其派发者，不得索取、转交或越级读取。
+  - `01-org.md`：dm 持有 de / reviewer 句柄、am 持有 ae 句柄；dir 只收产物（commit SHA、diff、测试输出、报告路径）。
+  - `07-discipline.md` 新增第 7 条：句柄只向下持有，不向上转交。
+  - `ops/comms.md`、`07b-dispatch.md`、`harness/orca.md`：方向表与回报模板同步写明「给产物，不给观测通道」。
+- **Orca 本地补丁**：`agent launch` 的 yolo 参数表补 `pi:"--approve"`、`opencode:"--auto"`（`out/cli/index.js` 的 `YW` 与 `orcad-server.js` 的 `yA`），原文件留 `.bak-apdt-yolo`，`node --check` 通过；生效需重启运行时，升级会覆盖需重打（已写入 `harness/orca.md`）。
+- 版本号升至 `5.19.16`。
+
+## 5.19.15 · 2026-11-15
+
+- **派生资源生命周期立规**：总监与经理可经 herdr / Orca 派生 pane / terminal / 进程，但派生即产生回收责任 —— 谁派生谁回收，完成 / 失败 / 放弃三种收尾都要关；回收前确认无未收口工作；按 id / handle 精确关闭，不批量误杀；长期角色 pane 不在回收范围。写入 `team/07-discipline.md`「派生资源的生命周期」、`ops/runtime.md`、`harness/orca.md` 与 `apdt-dir` / `apdt-dm` / `apdt-am` 的边界段。
+- **新增 `orca-launch.sh`**：按矩阵 `start_cmd`（yolo 档）在 Orca 起终端并登记台账 `<项目根>/.apdt/orca-terminals.tsv`。Orca 的 `agent launch` 参数表只覆盖 claude / codebuddy / codex / hermes，**缺 pi 与 opencode**（pi 会起成裸 `pi` 停在信任提示），故统一走本脚本。
+- **新增 `orca-reap.sh`**：按台账回收派生终端，`--role` / `--list` / `--dry-run` / `--root`；已消失的 handle 自动清账。实测 `opencode --auto` 生效、`pi --approve` 生效、台账登记与回收闭环。
+- **`ops/runtime.md` 权限口径同步**：删掉「不能为了门铃或文件访问默认放开危险权限」的旧表述，改为 yolo 默认 + 首次信任门槛。
+- 版本号升至 `5.19.15`。
+
+## 5.19.14 · 2026-11-15
+
+- **启动档统一 yolo（免逐次审批）**：apdt 靠 pane 自主跑长任务，default/manual 档会把每次工具调用变成审批等待（表现为脚本超时、命令失败）。各 harness 的参数一律以 `<harness> --help` 实测确定，写进矩阵 `start_cmd`：
+  - codebuddy `--dangerously-skip-permissions` + `--subagent-permission-mode bypassPermissions`（原 `--permission-mode auto`）
+  - claude `--dangerously-skip-permissions`（原 `--permission-mode auto`，启动屏 `bypass permissions on`）
+  - codex `--dangerously-bypass-approvals-and-sandbox`（原 `-a never`；启动屏 `Full Access · never`，沙箱一并放行）
+  - hermes `--yolo`、opencode `--auto`（不变）
+  - pi `--approve`：`pi --help` 无 yolo / 审批开关，工具调用本身不逐次审批，`--approve` 即其最宽松档
+- **机检 A5 增补**：每个 harness 的 `start_cmd` 必须命中一个实测过的 yolo 参数，缺失即 FAIL。
+- **首次信任与审批档分开**：claude / codex / pi 首次进入新目录仍有一次信任确认，hermes 需 `hermes skills trust`；那是信任门槛，不是审批档。
+- **Orca 侧记录**：`orca agent launch` 用 Orca 自己的启动参数（pi 起成裸 `pi`、不带 `--approve`），不受矩阵控制；要 yolo 改用 `orca terminal create --command "<start_cmd>"`。
+- 版本号升至 `5.19.14`。
+
+## 5.19.13 · 2026-11-15
+
+- **修复 hermes 静默隔离 `apdt-dir`**：link 模式下 apdt-dir 落成「真实目录 + 逐项软链」，其 `SKILL.md` 是指向目录外的软链；hermes 的 `skills_guard` 判 `symlink_escape`（critical/traversal），整个技能被隔离 —— 启动横幅仍报「7 project skill(s)」，`/apdt` 补全只有 6 个。现改为 `SKILL.md` 在 link 模式也落成实体文件（其余条目仍软链），实测扫描判定 `safe`、`/apdt` 补全恢复 7/7。
+- **不做整目录软链的原因**：整目录软链会把 `CHANGELOG` / `logs` 一并暴露进项目，与「维护件不随安装分发」的约定和既有测试断言冲突。
+- **缓存提示**：hermes 的项目技能扫描按内容摘要缓存判定（跨项目共享）。旧布局与新版内容相同则可能复用旧的 `dangerous` 结论，故本版随版本号变更内容摘要，装后即重扫。
+- 版本号升至 `5.19.13`。
+
+## 5.19.12 · 2026-11-15
+
+- **文档口径收敛**：`team.md` 角色清单补 `apdt-reviewer`；`ops/runtime.md` 改为「默认只需要 `apdt-dm` pane，不需要 `apdt-dir-am` tab」；明确 PRD 由 `apdt-dir` 起草、`apdt-pde` 只写 SPEC；`harness/README.md` 的 harness 名统一为矩阵键 `codex`；`07b-dispatch.md` 写明 opencode 必须用单独一条纯 `@apdt-reviewer`；`harness/orca.md` 去掉「herdr 是 Orca 衬底」的误述，并把 `msg-done.sh` 从 herdr 绑定清单移出。
+- **第三方技能转发链**：`third_party_skills.names` 增补 `domain-modeling`（`grill-with-docs` 的第二个转发目标），同步 9→10 计数；`disable-model-invocation` 口径区分为上游正本 / `skills-unlocked` 解锁副本 / codex 兼容副本。
+- **新增 harness `hermes`**：矩阵新增 `hermes`（`hermes chat --yolo`、`/` 前缀、`delegate_task` 子代理、`~/.hermes/skills` 用户落点、`.agents/skills` 项目落点需 `hermes skills trust`）；新增 `harness/hermes.md`，两轴探测、安装、机检与测试同步覆盖 6 个 harness。
+- **清理与注释**：`.env.example` 移除已无消费方的 `APDT_GITLAB_*`；`lib-apdt.sh` 修正 opencode 前缀注释；`ops/helper.md`、`ops/comms.md` 标注 herdr 平台范围；`launch.sh` 区分旧 max-subagents hooks 与 git hooks；`04-naming.md` 澄清无父票使用独立全局工单序列，并标注历史件迁移为一次性说明；CHANGELOG 落点计数改为 4 个唯一目录 / 28；opencode / codex 的版本敏感断言标注为本机未复测。
+- 版本号升至 `5.19.12`。
+
+## 5.19.11 · 2026-11-10
+
+- **维护件补录（2026-11-11 ~ 2026-11-13）**：
+  - `apdt-reviewer` 恢复为按 ticket 审查的独立评审角色，开发线固化「dm 评估 → to-tickets → de(tdd/implement/code-review) → reviewer 独立评审 → dm merge/push」五步。
+  - B 增强版：`third_party_skills.role_skills` 硬保证层、产物适配（`artifact_adaptation`）、superpowers 三层条件加载；A6f 正向机检与测试同源读取契约。
+  - Orca 投递纪律：`orca terminal send` 必须显式 `--enter`，按「发送文本 → 回车 → 复核回执」三步执行，超时不重发。
+  - 彻底移除 apdt-dl 协调者机制：删除 `dl-pane.sh`、`setup-team.sh` 的 dl 分支、收件箱方向、`init-project.sh` 的 dl inbox、机检用例与相关文档；`dl-pane.sh` 列入 `forbidden_scripts` 防回潮。
+  - 运行平台收敛为 herdr / Orca：移除 t3code 矩阵段、探测白名单、机检与测试用例。
+- **O5 收口（OPEN → DONE）**：OpenCode v2 统一用 `@<skill-id>` 加载技能，三条判据全部通过。
+  - 取证环境：opencode **v2.2.5** `--auto`；herdr 0.9.5 独立 workspace（`--no-focus`）。**驱动方运行在 Orca ADE，非 herdr pane 内 agent**；herdr 是经 CLI 控制的外部服务。证据为 session `ses_e3b3a2c53ffef76URnEk9vs5dN`（`~/.local/share/opencode/opencode.db`）user message 的结构化 `skills` / `files` / `agents` 字段，非模型自述。
+  - ① 纯 `@to-spec` → `skills=[{"id":"to-spec", "text":"<skill_content …>"（3262 字符）}]`、`files=[]`、`agents=[]`；模型按技能正文拒绝在空目录开工。
+  - ② cwd 放入 `to-spec` 与 `to-spec.md` 两个同名 decoy 后再次纯 `@to-spec` → 仍 `skills=[to-spec]`、`files=[]`，decoy 未进上下文 ⇒ 选中 skill 而非文件。
+  - ③ `skill({id})` → `TOOL` part `name="skill"`、`input={"id":"code-review"}`、`status="completed"`，回复 `code-review`。
+- **新增限制（已写入 `harness/opencode.md`）**：`@` 仅在消息为**纯 `@<skill-id>`** 时注入技能；带附加文本或一条消息多个 `@` 引用时 `skills=[]`。`herdr agent prompt` 对 opencode 可能返回 `agent_prompt_stalled`（不限于首启），需复核 pane 输出并补 `send-keys enter`。
+- **顺带修复**：恢复 `apdt-reviewer` 后 5 个 harness 的用户级落点缺该技能，已补齐（4 个唯一目录，codex/opencode 共用 `.agents/skills`；7 角色 × 4 目录 = 28/28）；纯 `@apdt-reviewer` 实测 `skills=[('apdt-reviewer',730)]`。
