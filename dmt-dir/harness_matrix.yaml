@@ -178,7 +178,11 @@ artifact_dirs:
   - docs/dev/tickets
   - docs/analyst
   - docs/handoff
+  # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）
+  - docs/human/human-arch
+  - docs/human/human-plan
   # 测试线（2026-11-18）：计划/用例/报告三目录 + 用例代码目录。
+  # docs/test/case 默认创建，但复杂用例才需要单文件；用例清单以计划内表格为准。
   - docs/test/plan
   - docs/test/case
   - docs/test/report

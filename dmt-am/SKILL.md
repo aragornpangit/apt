@@ -1,6 +1,6 @@
 ---
 name: dmt-am
-version: 5.25.0
+version: 5.26.0
 description: 分析经理。用于接到调研需求后拆分调研任务（含 8 个渠道的扫描）、并行派发分析工程师，复核证据、汇总整合并落盘 docs/analyst/ 的带 Proposal 报告。
 ---
 
@@ -19,7 +19,7 @@ description: 分析经理。用于接到调研需求后拆分调研任务（含 
 
 ## 边界
 
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$DMT_SCRIPTS`，见 `dmt-dir/team/02-runtime.md`）——worktree 内无 `dmt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$DMT_SCRIPTS`，见 `dmt-dir/team/02-runtime.md`）——worktree 内无 `dmt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。判为 herdr/orca 时把 tab 与 pane/terminal 标题改为本角色名，一角色一 tab 一 pane。
 - 需求与验收口径由需求负责人确认；跨域交派发者协调。
 - **AM 不亲自扫渠道**：拆任务、复核、汇总整合与落盘归 AM；逐渠道检索、留痕与回报归 AE。
 - 线索类平台（Reddit / Hacker News / Medium / X / Facebook）只作线索，关键事实回仓库或可复现命令核实，搜索命中不算证据。

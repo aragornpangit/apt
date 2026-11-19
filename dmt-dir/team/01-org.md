@@ -7,8 +7,8 @@
         → dmt-dir（PRD）→ dmt-pde（SPEC）→ dmt-dir 审核批准 → dmt-dm
 开发线（默认）：dmt-dm（评估 SPEC/需求/bug → to-tickets 拆 ticket）→ dmt-de（tdd/implement/code-review，无依赖 ticket 并行）
                 └→ dmt-reviewer 子代理（按 ticket 审查，dmt-dm 另派、未参与实现）→ dmt-dm merge/push
-测试线（按需）：dmt-tm（SPEC 判据 + PRD 验收项 → 计划/用例/报告）→ 多个 dmt-te 并行执行（只跑集成 ref）
-                └→ dmt-tm 收口证据 → dmt-dir 签收未覆盖项（接受风险 / 开票修复）
+测试线（默认单 SPEC 跨 ticket）：dmt-tm（SPEC 判据 → 计划/用例清单/接缝）→ 多个 dmt-te 子代理并行执行（只跑集成 ref）
+                └→ dmt-tm 收口证据、回收 TE 派生资源 → dmt-dir 签收未覆盖项（接受风险 / 开票修复）
 ```
 
 - `dmt-dir` 负责需求与跨域裁决；需求存在选型、复用、竞品或架构不确定性时派 `dmt-am`，常规明确需求可跳过外部调研并记录原因。
@@ -20,10 +20,10 @@
 - 开发线 Git 权限按**两级 ＋ 独立评审 gate**：`dmt-de` 在功能分支 commit、`dmt-dm` 另派与实现者不同且加载 `dmt-reviewer` 技能的临时子代理基于该 commit 按 ticket 独立评审、评审通过后由 `dmt-dm` merge / push；一个实施单元一个隔离 worktree（独立 index）+ 独立分支，由 `worktree.sh add <ticket>` 建、`worktree.sh remove <ticket>` 收，详见 [`07-discipline.md`](07-discipline.md)。
 - 代码验收只在开发线内完成；`dmt-dir` 核对需求、文档与调研结论，不抽检开发团队的代码。
 - **观测通道沿汇报线单向向下持有**：`dmt-dm` 持有 `dmt-de` / `dmt-reviewer` 的 pane / terminal 句柄，`dmt-am` 持有 `dmt-ae` 的，`dmt-tm` 持有 `dmt-te` 的；`dmt-dir` 不得索取、接收或读取这些下级的句柄与屏幕。`dmt-dir` 想核验开发、调研或测试进展，只用上级可见的可复核产物（commit SHA、diff、测试输出、报告与证据路径），不看下级实时屏幕。
-- `dmt-pde`、`dmt-de`、`dmt-ae`、`dmt-te` 通常作为子代理，只向派发者回报；回报含一手证据路径，汇总不得只留摘要而丢证据。`dmt-tm` 与 `dmt-dm` / `dmt-am` 一样是常驻 pane 角色。
+- `dmt-pde`、`dmt-de`、`dmt-ae`、`dmt-te` 通常作为子代理，只向派发者回报；`dmt-te` 由 `dmt-tm` 派发并回收。回报含一手证据路径，汇总不得只留摘要而丢证据。`dmt-tm` 与 `dmt-dm` / `dmt-am` 一样是常驻 pane 角色。
 - 独立评审由 `dmt-dm` 派未参与实现的临时子代理承担，**加载 `dmt-reviewer` 技能**、以 ticket 为单位审查；跨组共享资源由共同协调者串行化，评审者不能与被审实现者相同。
-- 测试线是**顾问侧线**，挂 `dmt-dir` 而不是开发线：`dmt-tm` 在 SPEC 批准后、拆票前出计划与用例，在开发线全部 `DONE` 后按域派多个 `dmt-te` 在**集成 ref** 上执行（只进集成 worktree，不碰 DE 的 ticket worktree），收口证据写 `docs/test/report/`。它**只产证据不产裁决**：逐票结论仍归 `dmt-reviewer`、合并仍归 `dmt-dm`、发布仍归 `dmt-dir`；`e2e_release_gate` 默认 `advisory`，未覆盖项由 DIR 逐项签收（接受风险 / 开票修复）。
-- `dmt-tm` 是计划、用例与报告的唯一权威写者；`docs/test/plan`、`docs/test/case`、`docs/test/report`、`tests/e2e` 的写权归 TM，但**提交权仍归 `dmt-dm`、评审权仍归 `dmt-reviewer`**——测试代码与产品代码同标准，否则绿的是测试不是产品。
+- 测试线是**顾问侧线**，挂 `dmt-dir` 而不是开发线：默认单 SPEC 跨 ticket，E2E（PRD 验收项）与跨 SPEC 层按需启用。`dmt-tm` 在 SPEC 批准后、拆票前出计划（含接缝清单与用例表），在开发线全部 `DONE` 后按域派多个 `dmt-te` 子代理在**集成 ref** 上执行（只进集成 worktree，不碰 DE 的 ticket worktree）；TE 只向 TM 回报，TM 收口证据、回收 TE 派生资源并写 `docs/test/report/`。它**只产证据不产裁决**：逐票结论仍归 `dmt-reviewer`、合并仍归 `dmt-dm`、发布仍归 `dmt-dir`；`e2e_release_gate` 默认 `advisory`，未覆盖项由 DIR 逐项签收（接受风险 / 开票修复）。
+- `dmt-tm` 是计划、用例清单与报告的唯一权威写者；`docs/test/plan`、`docs/test/report`、`tests/e2e` 的写权归 TM；`docs/test/case` 仅在复杂用例时使用。**提交权仍归 `dmt-dm`、评审权仍归 `dmt-reviewer`**——测试代码与产品代码同标准，否则绿的是测试不是产品。
 - 用户可直接调用任意角色。独立使用时服从任务指定的派发关系，不补建其余角色。
 
 默认通过 harness 原生 subagent 和返回通道协作，不需要多 pane、收件箱或 helper。只有实际采用这些运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)；收件箱允许方向见 [`../ops/comms.md`](../ops/comms.md)。

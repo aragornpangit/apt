@@ -16,8 +16,8 @@ docs/analyst/      调研报告、Proposal 与证据索引（AM 写入）
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
 docs/handoff/      交接与验收结论（共享：交接方写，不设唯一写者）
-docs/test/plan/    测试计划（TM 写入）
-docs/test/case/    测试用例（TM 写入，一条用例一个文件）
+docs/test/plan/    测试计划（TM 写入，含接缝清单与用例表）
+docs/test/case/    测试用例（可选：复杂用例单文件；用例清单以计划内表格为准）
 docs/test/report/  测试报告与隔离清单（TM 写入）
 tests/e2e/         端到端用例代码（TM 写入，DM 提交、reviewer 评审）
 artifacts/test/    执行证据：日志/截图/trace（不入库，报告只链路径）

@@ -33,14 +33,17 @@
 - `tp` / `tc` / `tr` 是**三个独立计数空间**：同一 `{seq}` 下各从 `01` 起自增，互不占号；作废不回收、不重用。
 - **`NN` 是产物身份，`V{N}` 是同一身份的第 N 版**：SPEC 升版导致计划重出 ⇒ `089.tp01-…-V2.md`，`NN` **不变**；只有确实另起一份不同范围的计划才增 `NN`。
 - **测试报告按执行计身份**：一次执行（run）是一个独立证据事件，新号 `{seq}.tr{NN}`；只有对已发布报告的更正才升 `V`，不覆写原报告。
-- **层级写进 tier 段，不写进编号**：计划与报告的文件名带 `{tier}`，取值 `e2e` / `cross-ticket` / `cross-spec`；`{NN}` 仍是产物身份。`e2e` 派生自 PRD 验收项 `{seq}.ac{NN}`，`cross-ticket` 是同一 SPEC 内跨 ticket，`cross-spec` 是跨 SPEC。同一 `{seq}` 允许并存多份计划（如 `tp01-e2e`、`tp02-cross-ticket`）。
+- **默认单 SPEC 跨 ticket**：计划与报告关联到 SPEC 的 `{seq}`，`cross-ticket` 是默认 tier；`e2e`（PRD 验收项）与 `cross-spec`（跨 SPEC）按需启用。`{NN}` 仍是产物身份。
+- **层级写进 tier 段，不写进编号**：计划与报告的文件名带 `{tier}`，取值 `e2e` / `cross-ticket` / `cross-spec`；`e2e` 派生自 PRD 验收项 `{seq}.ac{NN}`，`cross-ticket` 是同一 SPEC 内跨 ticket，`cross-spec` 是跨 SPEC。同一 `{seq}` 允许并存多份计划（如 `tp01-e2e`、`tp02-cross-ticket`）。
 - 文件名与目录：
   - 计划 `{seq}.tp{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/plan/`
-  - 用例 `{seq}.tc{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/case/`
+  - 用例 `{seq}.tc{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/case/`（可选：复杂用例单文件）
   - 报告 `{seq}.tr{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/report/`
   - `{seq}` 用 PRD/SPEC 共用的链号；PRD 版本 `V{N}` 写进文档头与追溯矩阵，不进文件名。slug 不重复 `{seq}`，只写主题，例 `089.tp02-cross-ticket-session-…`。
+- **用例清单写在计划内**：计划必须含用例表（`{seq}.tc{NN}`、接缝 ID、前置、步骤、预期、证据形式、对应判据与 `{seq}.ac{NN}`）；用例表是权威索引，`docs/test/case/` 的单文件只是复杂用例的补充，不另立清单。
+- **接缝必须显式**：计划含接缝清单（模块/服务边界、API 契约、DB schema、共享状态、异步事件、设备、配置、测试数据），每条用例至少挂一个接缝 ID；没有接缝 ID 的用例不得入场。
 - 用例代码与 id 对应：`tests/e2e/` 下的文件名必须含 `{seq}.tc{NN}` 片段，**前缀遵执行器约定**（如 pytest 要求 `test_` 开头）——号在文件名内即可，不要求位于首位；票面「验证方式」与报告只引用 `{seq}.tc{NN}`，不引用代码路径。
-- 引用闭环：每个 `{seq}.tc{NN}` 至少被一份计划或报告引用；每份计划的 `{seq}` 必须有现存 SPEC（E2E 层为现存 PRD）；E2E 用例的追溯矩阵行必须回指 PRD 验收项；报告必须写实跑集成 ref（SHA）。
+- 引用闭环：计划必须含用例清单；报告逐条引用计划中的 `{seq}.tc{NN}`，不得出现计划外用例；每份计划的 `{seq}` 必须有现存 SPEC（E2E 层为现存 PRD）；E2E 计划必须回指 PRD 验收项 `{seq}.ac{NN}`；报告必须写实跑集成 ref（SHA）。
 - 体积分开：日志、截图、trace 放 `artifacts/test/{seq}.tr{NN}-{YYMMDD-HHMM}/`（不入库），报告只留命令、退出码、路径与大小。
 
 - SPEC 的纯号只归 SPEC：有父 SPEC 的工单用 `{spec-seq}.{NN}`，不再占用纯 `{spec-seq}`；无父 SPEC 的工单用独立的全局工单序列 `{seq}`，与 SPEC 号不共享计数。有父票的票面须显式写「对应 SPEC：`{seq}`」建立追溯，不依赖同号隐式关联。

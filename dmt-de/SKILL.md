@@ -1,6 +1,6 @@
 ---
 name: dmt-de
-version: 5.25.0
+version: 5.26.0
 description: 开发工程师。用于在指定 worktree 功能分支按需求与工单实施、测试、自审并 commit。
 ---
 

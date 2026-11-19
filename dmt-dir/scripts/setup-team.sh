@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dmt-dir 用：部署 tab dmt-dir-am（dmt-dir 左 60% / dmt-am 右）、tab dmt-dm（dmt-dm 独占）与 tab dmt-tm（dmt-tm 独占），并代启动 harness（幂等）
+# dmt-dir 用：部署 tab dmt-dir / dmt-am / dmt-dm / dmt-tm（每个角色独占一个 tab 的一个 pane），并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
@@ -106,8 +106,8 @@ verify_auto_mode() {
   return 0
 }
 
-# 1) 自己正名：当前 tab 为 dmt-dir-am，当前 pane 为 dmt-dir
-h dmt_herdr tab rename "$HERDR_TAB_ID" dmt-dir-am
+# 1) 自己正名：当前 tab 为 dmt-dir，当前 pane 为 dmt-dir（一 tab 一 pane）
+h dmt_herdr tab rename "$HERDR_TAB_ID" dmt-dir
 h dmt_herdr pane rename "$HERDR_PANE_ID" dmt-dir
 
 # 2) dmt-dm tab：dmt-dm 独占
@@ -180,23 +180,38 @@ else
 fi
 ensure_started "$tm_pane" dmt-tm dmt-tm
 
-# 4) dmt-am：与 dmt-dir 同处 dmt-dir-am tab，右侧（dmt-dir 保留 60%）
-p="$(pane_by_label dmt-am || true)"
-if [ -z "$p" ]; then
-  if [ "$DRY" = 1 ]; then
-    echo "+ herdr pane split $HERDR_PANE_ID --direction right --ratio 0.6 --cwd $PWD --no-focus" >&2
-    echo "+ herdr pane rename <dmt-am-pane> dmt-am" >&2
-    p="<dmt-am-pane>"
+# 4) dmt-am tab：dmt-am 独占（一 tab 一 pane）
+am_pane="$(pane_by_label dmt-am || true)"
+amtab="$(tab_id_by_label dmt-am || true)"
+if [ -z "$am_pane" ]; then
+  if [ -z "$amtab" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label dmt-am" >&2
+      echo "+ herdr pane rename <dmt-am-pane> dmt-am" >&2
+      am_pane="<dmt-am-pane>"
+    else
+      am_pane="$(dmt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label dmt-am | jq -r '.result.root_pane.pane_id // empty')"
+      [ -n "$am_pane" ] || { echo "ERROR: tab create 失败（dmt-am）" >&2; exit 4; }
+      dmt_herdr pane rename "$am_pane" dmt-am
+    fi
   else
-    p="$(dmt_herdr pane split "$HERDR_PANE_ID" --direction right --ratio 0.6 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id // empty')"
-    [ -n "$p" ] || { echo "ERROR: pane split 失败（dmt-am）" >&2; exit 4; }
-    dmt_herdr pane rename "$p" dmt-am
+    if [ "$DRY" = 1 ]; then
+      am_pane="<dmt-am-pane>"
+    else
+      am_pane="$(first_pane_in_tab "$amtab")"
+      [ -n "$am_pane" ] || { echo "ERROR: dmt-am tab 内没有 pane" >&2; exit 4; }
+      dmt_herdr pane rename "$am_pane" dmt-am
+    fi
   fi
 else
-  curtab="$(dmt_herdr pane get "$p" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
-  if [ -n "$curtab" ] && [ "$curtab" != "$HERDR_TAB_ID" ]; then
-    h dmt_herdr pane move "$p" --tab "$HERDR_TAB_ID" --target-pane "$HERDR_PANE_ID" --split right --ratio 0.6 --no-focus
+  curtab="$(dmt_herdr pane get "$am_pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
+  if [ -n "$curtab" ] && [ "$curtab" != "$amtab" ]; then
+    if [ -z "$amtab" ]; then
+      h dmt_herdr pane move "$am_pane" --new-tab --tab-label dmt-am --no-focus
+    else
+      echo "WARN: dmt-am 已在 $curtab，但 dmt-am tab 已存在（$amtab）；请手工把 dmt-am 移入或先关空 tab" >&2
+    fi
   fi
 fi
-ensure_started "$p" dmt-am dmt-am
-echo "team ready: tab dmt-dir-am[dmt-dir 60% | dmt-am] / tab dmt-dm[dmt-dm] / tab dmt-tm[dmt-tm]"
+ensure_started "$am_pane" dmt-am dmt-am
+echo "team ready: tab dmt-dir[dmt-dir] / tab dmt-am[dmt-am] / tab dmt-dm[dmt-dm] / tab dmt-tm[dmt-tm]（一 tab 一 pane）"

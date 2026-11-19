@@ -44,7 +44,7 @@
 
 1. 实现与独立评审分离；评审只依据 ticket 票面判据、变更和可复现证据。
 2. 每条判据都有 PASS / FAIL 与证据；无证据、证据过期或范围不符不能判 PASS。
-3. **评审顺序固定**：先取本地规范基线（`dmt-reviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `dmt-dir/scripts/review-gate.sh`（类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
+3. **评审顺序固定**：先取本地规范基线（`dmt-reviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `dmt-dir/scripts/review-gate.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
    - **静态门的退出码是结论的一部分**（2026-11-17 修）：`GATE PASS`=0 / `GATE FAIL`=1 / `GATE INCONCLUSIVE`=4。
      INCONCLUSIVE 表示「一段可执行检查都没真跑过」（工具全缺、目录不对、语言未识别）——
      这是**证据缺口，不是通过**；评审不得据此判 PASS，必须回报局限或用 `--cmd` 补上项目实际命令后重跑。

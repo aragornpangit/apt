@@ -820,13 +820,14 @@ done <<< "$A6I_OUT"
 echo
 echo "== A6k) 测试线：契约 / 命名 / 闭环 / 权限边界（硬 FAIL） =="
 # 测试线（tm/te）只产证据不产裁决，所以机检只断言**结构事实**：
-#   k1 契约完整性：设计/执行/裁决人齐备，gate 取值合法且默认 advisory，flake 重跑≥ 1；
+#   k1 契约完整性：设计/执行/发起/派发人齐备，gate 取值合法且默认 advisory，flake 重跑≥ 1；
 #   k2 角色关键词：从契约 test_contract.keywords 读集合，tm/te 各命中就算覆盖（不锁整句）；
 #   k3 提交权与回报线用**正向事实**断言（tm 必须点名 dmt-dm、te 必须点名 dmt-tm），
 #      不用 “不得出现 merge_commit” 这种负向子串 —— 禁止句本身就会命中（A6f 已踩过这个坑）；
-#   k4 文件名：docs/test/{plan,case,report} 按 {seq}.{tp|tc|tr}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md；
-#      tests/e2e 文件名必须含 {seq}.tc{NN}；quarantine.md 是隔离清单，豁免；
-#   k5 闭环：每个 tc id 至少被一份计划/报告引用；每份报告必须写实跑 ref（7~40 位 hex）；
+#   k4 文件名：docs/test/{plan,report} 按 {seq}.{tp|tr}{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md；
+#      docs/test/case 可选（复杂用例单文件）；tests/e2e 文件名必须含 {seq}.tc{NN}；
+#   k5 闭环：计划必须含用例清单；报告不得出现计划外用例；报告必须写实跑 ref（7~40 位 hex）；
+#      计划 {seq} 必须有现存 SPEC/PRD；E2E 计划必须回指 {seq}.ac{NN}。
 #   目录不存在则 SKIP（未启用测试线的项目不被这条拖红）。
 A6K_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$ROOT" <<'PYTK'
 import os, re, sys, yaml
@@ -848,6 +849,9 @@ def body(role):
 
 # ---- k1 契约完整性 ----
 emit("OK" if tc.get("design_owner") and tc.get("exec_owner") else "FAIL", "契约 测试线角色")
+line_dispatcher = tc.get("line_dispatcher") or tc.get("dispatcher")
+emit("OK" if line_dispatcher == "dmt-dir" else "FAIL", "契约 测试线发起人 DIR")
+emit("OK" if tc.get("te_dispatcher") == "dmt-tm" else "FAIL", "契约 TE 派发人 TM")
 emit("OK" if ((c.get("skills") or {}).get("dmt-tm") or {}).get("kind") == "pane" else "FAIL",
      "契约 dmt-tm 为 pane（要派 TE，不能是 subagent）")
 emit("OK" if gate.get("judge") == "dmt-dir" else "FAIL", "契约 裁决人为 DIR")
@@ -885,7 +889,12 @@ if not os.path.isdir(test_root):
     emit("SKIP", "无 docs/test（未启用测试线）")
 else:
     ids_by_kind, bad = {}, []
-    for kind_dir, kind in (("plan", "tp"), ("case", "tc"), ("report", "tr")):
+    plan_dir = os.path.join(test_root, "plan")
+    report_dir = os.path.join(test_root, "report")
+    case_dir = os.path.join(test_root, "case")
+
+    # 计划与报告是必需目录；case 目录可选（用例清单在计划内）。
+    for kind_dir, kind in (("plan", "tp"), ("report", "tr")):
         d = os.path.join(test_root, kind_dir)
         if not os.path.isdir(d):
             emit("FAIL", "缺目录 docs/test/%s" % kind_dir); continue
@@ -896,77 +905,98 @@ else:
             if not m:
                 bad.append("docs/test/%s/%s" % (kind_dir, fn)); continue
             ids_by_kind.setdefault(kind, []).append(fn.split("-")[0])
+
+    if os.path.isdir(case_dir):
+        for fn in sorted(os.listdir(case_dir)):
+            if not fn.endswith(".md") or fn == "quarantine.md":
+                continue
+            if not CASE_RE.match(fn):
+                bad.append("docs/test/case/%s" % fn); continue
+            ids_by_kind.setdefault("tc", []).append(fn.split("-")[0])
+    else:
+        emit("OK", "docs/test/case 可选（用例清单在计划内）")
     emit("FAIL" if bad else "OK", "文件名 %s" % (",".join(bad) if bad else "全部合规"))
-    tc_ids = ids_by_kind.get("tc") or []
-    texts = []
-    for kind_dir in ("plan", "report"):
-        d = os.path.join(test_root, kind_dir)
+
+    def read_md(d):
+        out = {}
         if not os.path.isdir(d):
-            continue
+            return out
         for fn in sorted(os.listdir(d)):
+            if not fn.endswith(".md") or fn == "quarantine.md":
+                continue
             try:
-                texts.append(open(os.path.join(d, fn), encoding="utf-8").read())
+                out[fn] = open(os.path.join(d, fn), encoding="utf-8").read()
             except OSError:
                 pass
-    blob = "\n".join(texts)
-    if tc_ids:
-        missing = [i for i in tc_ids if i not in blob]
-        emit("FAIL" if missing else "OK",
-             "用例引用闭环 %s" % (",".join(missing) if missing else "全部被引用"))
-    rep = os.path.join(test_root, "report")
+        return out
+
+    plans = read_md(plan_dir)
+    reports = read_md(report_dir)
+    plan_tc, report_tc = set(), set()
+    no_cases = []
+    for fn, txt in plans.items():
+        if not TIER_RE.match(fn) or ".tp" not in fn:
+            continue
+        ids = set(re.findall(r"\b\d{2,}\.tc\d{2}\b", txt))
+        if not ids:
+            no_cases.append(fn)
+        plan_tc |= ids
+    for fn, txt in reports.items():
+        if not TIER_RE.match(fn) or ".tr" not in fn:
+            continue
+        report_tc |= set(re.findall(r"\b\d{2,}\.tc\d{2}\b", txt))
+    emit("FAIL" if no_cases else "OK",
+         "计划含用例清单 %s" % (",".join(no_cases) if no_cases else "均含 tc id"))
+
+    case_tc = set(ids_by_kind.get("tc") or [])
+    blob = "\n".join(list(plans.values()) + list(reports.values()))
+    missing = [i for i in sorted(case_tc) if i not in blob]
+    emit("FAIL" if missing else "OK",
+         "用例引用闭环 %s" % (",".join(missing) if missing else "全部被引用"))
+    orphan = [i for i in sorted(report_tc) if i not in plan_tc]
+    emit("FAIL" if orphan else "OK",
+         "报告用例回指计划 %s" % (",".join(orphan) if orphan else "全部在计划内"))
+
     noref = []
-    if os.path.isdir(rep):
-        for fn in sorted(os.listdir(rep)):
-            if not TIER_RE.match(fn) or ".tr" not in fn:
-                continue
-            try:
-                txt = open(os.path.join(rep, fn), encoding="utf-8").read()
-            except OSError:
-                continue
-            if not re.search(r"\b(?:[0-9a-f]{40}|(?=[0-9a-f]*[a-f])[0-9a-f]{7,39})\b", txt):
-                noref.append(fn)
+    for fn, txt in reports.items():
+        if not TIER_RE.match(fn) or ".tr" not in fn:
+            continue
+        if not re.search(r"\b(?:[0-9a-f]{40}|(?=[0-9a-f]*[a-f])[0-9a-f]{7,39})\b", txt):
+            noref.append(fn)
     emit("FAIL" if noref else "OK",
          "报告实跑 ref %s" % (",".join(noref) if noref else "均含 SHA"))
+
     # 计划的 {seq} 必须有现存 SPEC 或 PRD（契约 traceability.tp_requires_existing；
     # 层级不写进编号，故此处接受同 seq 的 SPEC 或 PRD 任一存在）。
-    plan_dir = os.path.join(test_root, "plan")
     spec_dir = os.path.join(root, "docs", "pd", "spec")
     prd_dir = os.path.join(root, "docs", "pd", "prd")
     nosrc = []
-    if os.path.isdir(plan_dir):
-        for fn in sorted(os.listdir(plan_dir)):
-            if not TIER_RE.match(fn) or ".tp" not in fn:
-                continue
-            seq = fn.split(".")[0]
-            found = False
-            for d, prefix in ((spec_dir, seq + "-spec-"), (prd_dir, seq + "-prd-")):
-                if os.path.isdir(d) and any(x.startswith(prefix) for x in os.listdir(d)):
-                    found = True
-                    break
-            if not found:
-                nosrc.append(fn)
+    for fn in plans:
+        if not TIER_RE.match(fn) or ".tp" not in fn:
+            continue
+        seq = fn.split(".")[0]
+        found = False
+        for d, prefix in ((spec_dir, seq + "-spec-"), (prd_dir, seq + "-prd-")):
+            if os.path.isdir(d) and any(x.startswith(prefix) for x in os.listdir(d)):
+                found = True
+                break
+        if not found:
+            nosrc.append(fn)
     emit("FAIL" if nosrc else "OK",
          "计划派生源 %s" % (",".join(nosrc) if nosrc else "均有 SPEC/PRD"))
-    # E2E 层用例（H1/首段标注 E2E 或端到端）必须回指 PRD 验收项 {seq}.ac{NN}；
-    # 跨域层派生自 SPEC，不强制 .ac。
-    case_dir = os.path.join(test_root, "case")
+
+    # E2E 计划（文件名含 -e2e-）必须回指 PRD 验收项 {seq}.ac{NN}；
+    # 跨 ticket / 跨 SPEC 层派生自 SPEC，不强制 .ac。
     noac = []
-    if os.path.isdir(case_dir):
-        for fn in sorted(os.listdir(case_dir)):
-            if not CASE_RE.match(fn) or ".tc" not in fn:
-                continue
-            try:
-                txt = open(os.path.join(case_dir, fn), encoding="utf-8").read()
-            except OSError:
-                continue
-            head = txt[:400]
-            if "E2E" not in head and "端到端" not in head:
-                continue
-            seq = fn.split(".")[0]
-            if not re.search(re.escape(seq) + r"\.ac\d{2}", txt):
-                noac.append(fn)
+    for fn, txt in plans.items():
+        if "-e2e-" not in fn:
+            continue
+        seq = fn.split(".")[0]
+        if not re.search(re.escape(seq) + r"\.ac\d{2}", txt):
+            noac.append(fn)
     emit("FAIL" if noac else "OK",
          "E2E 回指验收项 %s" % (",".join(noac) if noac else "均含 .ac"))
+
     code_dir = os.path.join(root, "tests", "e2e")
     if os.path.isdir(code_dir):
         files = [f for f in sorted(os.listdir(code_dir)) if not f.startswith(".")]

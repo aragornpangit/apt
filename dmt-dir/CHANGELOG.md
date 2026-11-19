@@ -1,6 +1,18 @@
 # dmt 团队契约 · 变更记录
 
-> 当前版本 `5.25.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `5.26.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 5.26.0 · 2026-11-19
+
+本版把测试线收敛为「默认单 SPEC 跨 ticket」，并清理 2026-11-19 审计发现的过期/不一致。
+
+- **测试线默认单 SPEC 跨 ticket**：计划与报告关联到 SPEC `{seq}`；E2E（PRD 验收项）与跨 SPEC 层改为按需启用。契约 `test_contract.tiers` 增加 `default: cross-ticket` 与 `optional` 标记。
+- **计划内含用例清单与接缝**：计划必须列接缝清单与用例表（ID、接缝 ID、前置、步骤、预期、证据形式、判据与 ac）；`docs/test/case/` 改为可选，只放复杂用例单文件，避免计划与 case 双源。
+- **TE 是 TM 的子代理**：契约新增 `line_dispatcher: dmt-dir` 与 `te_dispatcher: dmt-tm`；TM 派发并回收 TE 派生资源，TE 只向 TM 回报。TE 仍为 `kind: agent`，不改 pane。
+- **A6k 收紧**：计划必须含 tc id；报告不得出现计划外 tc；E2E 计划必须回指 `{seq}.ac{NN}`；`docs/test/case` 缺失不再判失败；新增 TE 派发人断言。
+- **启动正名与一 tab 一 pane**：herdr 设 `tab` / `pane` 标题，Orca 设 `tab` / `terminal` 标题，名称统一为 `dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm`；`setup-team.sh` 改为四个独立 tab（取消 `dmt-dir-am` 合并 tab），一个角色独占一个 tab 的一个 pane。
+- **审计修复**：`ops/helper.md` 与 `helper-report.sh` 补 `dmt-tm`；`CHANGELOG` 5.25.0 补 AM/AE 调研链记录；`docs/human/*` 登记进 `artifact_dirs`；评审静态门统一为「规范基线 → 类型检查 → lint → 测试」；README 区分 `dmt-dir/scripts` 与仓级 `scripts/`；5.24.0 工作流快照移出仓库（备份在 `/tmp/dmt-workflow-v5.24.0.html`）。
+- 版本号升至 `5.26.0`。
 
 ## 5.25.0 · 2026-11-18
 
@@ -13,6 +25,8 @@
 - **A6k 收紧**：tm 必须 pane；文件名支持中文 slug；报告 SHA 排除纯日期；计划必须有 SPEC/PRD；E2E 用例回指 `.ac{NN}`。
 - **职责与文档**：DIR 补派 TM/签收，DM 补集成 ref，`team.md` / `01-org` 补 tm/te，修正 7→9 等过期计数；
   新增 `THIRD_PARTY_NOTICES.md`。
+- **调研链分工收紧**：AM 接需求后建检索矩阵，把 8 个渠道扫描拆成互不依赖的取证单元并行派 AE；
+  AE 只执行指定渠道、逐渠道留痕并回报，AM 复核汇总落盘，不亲自扫渠道。
 
 ## 5.24.0 · 2026-11-18
 

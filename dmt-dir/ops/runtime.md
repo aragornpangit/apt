@@ -4,11 +4,13 @@
 
 ## 布局与容量
 
-默认开发线为两级（`dmt-dm` 直接派 `dmt-de`，独立评审由其另派临时子代理），只需要 `dmt-dm` pane；**不需要 `dmt-dir-am` tab**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
+默认开发线为两级（`dmt-dm` 直接派 `dmt-de`，独立评审由其另派临时子代理），只需要 `dmt-dm` pane；**不再使用 `dmt-dir-am` 合并 tab**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
 
-- tab `dmt-dir-am`：`dmt-dir` 左 60%、`dmt-am` 右 40%。
+- tab `dmt-dir`：`dmt-dir` 独占。
+- tab `dmt-am`：`dmt-am` 独占。
 - tab `dmt-dm`：`dmt-dm` 独占。
 - tab `dmt-tm`：`dmt-tm` 独占（测试线按需启用；TM 要派多个 `dmt-te`）。
+- **一 tab 一 pane**：总监/经理各自独占一个 tab；不把 `dmt-am` 与 `dmt-dir` 合到一个 tab，也不在角色 tab 内再 split 常驻 pane（helper 为临时例外，完成即回收）。
 - 避免关闭包含其他工作角色的整个 tab；关闭 pane 前核实在办任务与工作区状态。
 
 ## 启动
@@ -20,6 +22,8 @@ bash dmt-dir/scripts/setup-team.sh --harness <name>
 ```
 
 `setup-team.sh` 部署上述布局。启动命令和就绪方式以 harness 矩阵为准。
+
+角色启动后先正名：herdr 设 `tabTitle`（`herdr tab rename <tab-id> <角色名>`）与 `herdrPaneTitle`（`herdr pane rename <pane-id> <角色名>`）；Orca 设 `tabTitle` 与 `orcaTerminalTitle`（`orca terminal rename --terminal <handle> --title <角色名>`）。名称只用 `dmt-dir` / `dmt-am` / `dmt-dm` / `dmt-tm`，子代理不改父 pane 标题。
 
 启动档使用各 harness 的自动模式（参数见矩阵 `start_cmd`，以 `<harness> --help` 实测）。首次进入新项目仍有一次目录信任或 `hermes skills trust`，那是信任门槛。CodeBuddy 使用 `--permission-mode auto`，不默认全放行；Codex 当前矩阵的自动档会连沙箱一并放行，说明见 [`../harness/codex.md`](../harness/codex.md)。
 

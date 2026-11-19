@@ -627,6 +627,11 @@ class DmtRegressionTests(unittest.TestCase):
         tc = contract["workflow_contract"]["test_contract"]
         self.assertEqual(tc["design_owner"], "dmt-tm")
         self.assertEqual(tc["exec_owner"], "dmt-te")
+        self.assertEqual(tc["line_dispatcher"], "dmt-dir")
+        self.assertEqual(tc["te_dispatcher"], "dmt-tm")
+        self.assertEqual(tc["tiers"]["default"], "cross-ticket")
+        self.assertTrue(tc["case_list_in_plan"])
+        self.assertTrue(tc["case_dir_optional"])
         self.assertEqual(tc["gate"]["judge"], "dmt-dir")
         self.assertEqual(tc["gate"]["e2e_release_gate"], "advisory")
         self.assertIn(tc["gate"]["e2e_release_gate"], tc["gate"]["allowed"])
@@ -651,6 +656,18 @@ class DmtRegressionTests(unittest.TestCase):
         self.assertIn("inheritSkills: false", tpl)
         self.assertIn("\nskills: dmt-te\n", tpl)
 
+    def test_pane_roles_rename_titles_and_own_one_tab(self):
+        """启动正名：四个 pane 角色各占一个 tab 的一个 pane，标题用角色名。"""
+        for role in ("dmt-dir", "dmt-dm", "dmt-am", "dmt-tm"):
+            text = (REPO / role / "SKILL.md").read_text()
+            self.assertIn("一角色一 tab 一 pane", text, role)
+            self.assertIn("标题改为本角色名", text, role)
+        setup = (REPO / "dmt-dir/scripts/setup-team.sh").read_text()
+        self.assertIn('tab rename "$HERDR_TAB_ID" dmt-dir', setup)
+        for role in ("dmt-am", "dmt-dm", "dmt-tm"):
+            self.assertIn(f"--label {role}", setup)
+        self.assertNotIn("pane split", setup)
+
     def test_a6k_flags_test_artifact_drift(self):
         """A6k 只断言结构事实：文件名、用例闭环、报告写实跑 ref、用例代码含用例 id。"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -668,7 +685,7 @@ class DmtRegressionTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("用例引用闭环", result.stdout + result.stderr)
 
-            plan.write_text("# 089.tp01\n覆盖 089.tc01\n")
+            plan.write_text("# 089.tp01\n覆盖 089.tc01 / 089.ac01\n")
             report = target / "docs/test/report/089.tr01-e2e-checkout-260118-1100-V1.md"
             report.write_text("# 089.tr01\n覆盖 089.tc01\n")
             result = run("bash", CHECK, target, "--verbose", env=env)
@@ -693,6 +710,11 @@ class DmtRegressionTests(unittest.TestCase):
             (target / "docs/test/plan/089.tp02-cross-ticket-支付对账-260118-1100-V1.md").write_text(
                 "# 089.tp02\n覆盖 089.tc01\n"
             )
+            result = run("bash", CHECK, target, "--verbose", env=env)
+            self.assert_pass(result)
+
+            # case 单文件可选：用例清单已在计划内，删掉单文件仍应闭环
+            (target / "docs/test/case/089.tc01-checkout-260118-1100-V1.md").unlink()
             result = run("bash", CHECK, target, "--verbose", env=env)
             self.assert_pass(result)
 

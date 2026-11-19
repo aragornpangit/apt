@@ -6,7 +6,7 @@
 # 消息，回收门槛形同虚设（详见 ops/helper.md）。本脚本补上这条通道。
 #
 # 用法：bash helper-report.sh <主体角色> <正文文件> [--dry-run]
-#   <主体角色> ∈ dmt-dir | dmt-dm | dmt-am（helper 的创建者）
+#   <主体角色> ∈ dmt-dir | dmt-dm | dmt-am | dmt-tm（helper 的创建者）
 #   <正文文件>  自包含的回报正文（结论 / 逐条判据读数 / 一 手出处 / 未决项）
 #   无需传「发送方」—— helper 身份由 HERDR_PANE_ID 的 label（{角色}-helper）推导；
 #   非 helper pane 调用会被拒绝（只有 helper 走这条单向通道）。

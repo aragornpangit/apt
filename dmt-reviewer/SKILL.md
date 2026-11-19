@@ -1,6 +1,6 @@
 ---
 name: dmt-reviewer
-version: 5.25.0
+version: 5.26.0
 description: 独立评审工程师。由 dmt-dm 以子代理加载，先取本地规范基线，再跑 review-gate 静态门与功能检查，按 ticket 逐项给出 PASS/FAIL，不参与被审实现。
 ---
 

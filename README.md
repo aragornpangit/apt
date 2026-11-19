@@ -13,15 +13,15 @@
 - `dmt-am`：接调研需求后拆分任务（含 8 个渠道扫描）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `dmt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物。
 - `dmt-pde`：根据已批准 PRD 与调研报告使用 `to-spec` 起草 SPEC。
-- `dmt-tm`：基于已批准 SPEC 与 PRD 验收项做跨域/端到端测试设计与追溯矩阵，派 `dmt-te` 在集成 ref 上执行，收口证据到 `docs/test/`；不判 PASS、不改产品代码。
-- `dmt-te`：单个测试域的执行子代理，产出退出码、日志与复现命令，只向 `dmt-tm` 回报。
+- `dmt-tm`：基于已批准 SPEC 做单 SPEC 跨 ticket 测试设计（计划内含接缝清单与用例表），派 `dmt-te` 子代理在集成 ref 上执行、回收并收口证据到 `docs/test/`；不判 PASS、不改产品代码。E2E / 跨 SPEC 层按需启用。
+- `dmt-te`：TM 派发的单域执行子代理，产出退出码、日志与复现命令，只向 `dmt-tm` 回报。
 
-角色数量和组合由任务决定，不要求固定组织、pane、目录或第三方工具。默认产品线是 DIR 按需派 AM 调研 → AM 汇总含 Proposal 的 `docs/analyst/` 报告 → DIR 写 PRD → PDE 写 SPEC → DIR 批准；默认开发线是 `dmt-dm` 收到已批准 SPEC 后用 `to-tickets` 拆 ticket 并创建 worktree → `dmt-de` 按 tdd/implement/code-review 实现和 commit → 独立 `dmt-reviewer` 审核 commit/diff → `dmt-dm` merge、push 并标记 ticket 完成。测试线按需启用：`dmt-tm` 出计划与用例 → 多个 `dmt-te` 在集成 ref 上按域执行 → TM 收口证据、DIR 签收未覆盖项（`e2e_release_gate` 默认 advisory）。启用多 pane 适配器时按 [`dmt-dir/ops/runtime.md`](dmt-dir/ops/runtime.md) 部署，可按需裁剪。
+角色数量和组合由任务决定，不要求固定组织、pane、目录或第三方工具。默认产品线是 DIR 按需派 AM 调研 → AM 汇总含 Proposal 的 `docs/analyst/` 报告 → DIR 写 PRD → PDE 写 SPEC → DIR 批准；默认开发线是 `dmt-dm` 收到已批准 SPEC 后用 `to-tickets` 拆 ticket 并创建 worktree → `dmt-de` 按 tdd/implement/code-review 实现和 commit → 独立 `dmt-reviewer` 审核 commit/diff → `dmt-dm` merge、push 并标记 ticket 完成。测试线默认单 SPEC 跨 ticket：`dmt-tm` 出计划（含接缝与用例清单）→ 多个 `dmt-te` 子代理在集成 ref 上按域执行 → TM 收口证据、回收 TE 派生资源、DIR 签收未覆盖项（`e2e_release_gate` 默认 advisory）；E2E / 跨 SPEC 层按需启用。启用多 pane 适配器时按 [`dmt-dir/ops/runtime.md`](dmt-dir/ops/runtime.md) 部署，可按需裁剪。
 
 ## 脚本分层
 
 - 主流程保留：`install-skills.sh`、`check-dmt.sh`、`harness-matrix.sh`、`review-gate.sh`、`worktree.sh`、`init-project.sh`、`publish.sh`。
-- 精简保留：`harness-detect.sh`、`runtime-detect.sh`、`install-third-party-skills.sh`、`fetch-style-baselines.sh`。
+- 精简保留：`harness-detect.sh`、`runtime-detect.sh`（`dmt-dir/scripts/`）；仓级维护脚本 `scripts/install-third-party-skills.sh`、`scripts/fetch-style-baselines.sh`（不随安装分发）。
 - 可选运行适配器：收件箱、helper、herdr/Orca 启动与回收、CodeBuddy 复核健康门、特定二进制兼容补丁；不作为角色开工前置，详见 [`dmt-dir/OPS.md`](dmt-dir/OPS.md)。
 
 ## 安装

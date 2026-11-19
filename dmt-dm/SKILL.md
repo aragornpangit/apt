@@ -1,6 +1,6 @@
 ---
 name: dmt-dm
-version: 5.25.0
+version: 5.26.0
 description: 开发经理。用于把定稿需求拆成可验收工单、安排开发负责人、整合交付，以及按项目授权执行 merge 与 push。
 ---
 
@@ -20,7 +20,7 @@ description: 开发经理。用于把定稿需求拆成可验收工单、安排�
 
 ## 边界
 
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$DMT_SCRIPTS`，见 `dmt-dir/team/02-runtime.md`）——worktree 内无 `dmt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$DMT_SCRIPTS`，见 `dmt-dir/team/02-runtime.md`）——worktree 内无 `dmt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。判为 herdr/orca 时把 tab 与 pane/terminal 标题改为本角色名，一角色一 tab 一 pane。
 - 不直接承担代码实施，不修改已确认的验收判据；不代工程师 commit。
 - 工单格式、目录、分支、remote 和发布方式遵循项目约定。
 - ticket 涉及手机等硬件时，在票面写明设备标识、启动方式、测试收尾和退出验证要求；DE 未回报退出证据时不得判定测试完成或进入 merge。
