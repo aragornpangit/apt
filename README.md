@@ -45,7 +45,7 @@ bash apdt-dir/scripts/install-skills.sh <项目根> --harness claude,codebuddy
 bash apdt-dir/scripts/init-project.sh <项目根>
 ```
 
-初始化不是技能加载步骤；它会安装项目技能、创建核心产物目录，并建立可接收件箱。角色加载后先按 `apdt-dir/team/02-runtime.md` 探测当前 harness 与其运行平台（herdr、Orca；都不是 harness）；默认使用 harness 原生 subagent，差异文档、收件箱、helper 和 herdr/Orca 适配器只在实际使用时读取 `apdt-dir/harness/` 或 `apdt-dir/OPS.md`。
+初始化不是技能加载步骤；它会安装项目技能、创建核心产物目录，并建立可接收件箱。角色加载后先按 `apdt-dir/team/02-runtime.md` 探测当前 harness 与其运行平台（herdr、Orca；都不是 harness）；被派发角色只走 harness 原生 subagent，差异文档、收件箱、helper 和 herdr/Orca 适配器只在实际使用时读取 `apdt-dir/harness/` 或 `apdt-dir/OPS.md`。
 
 ### 可选第三方适配器
 

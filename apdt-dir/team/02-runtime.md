@@ -1,6 +1,6 @@
 # 可选：harness 运行平台适配
 
-角色技能不绑定运行平台，默认协作通道是 harness 原生 subagent。加载后先完成第 1 步的两轴环境探测；只有任务需要平台特定的技能调用、子代理或多 pane 编排时，才加载对应适配器。
+角色技能不绑定运行平台，协作通道固定为 harness 原生 subagent（被派发角色没有 pane 备选）。加载后先完成第 1 步的两轴环境探测；只有任务需要平台特定的技能调用、子代理或多 pane 编排时，才加载对应适配器。
 
 1. 加载后探测两轴：`$APDT_SCRIPTS/harness-detect.sh` 判定当前 harness（清单以 `harness_matrix.yaml` 的 `harnesses:` 为准，不在此写死），`$APDT_SCRIPTS/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
    - **两个脚本都用绝对路径跑**（`$APDT_SCRIPTS/harness-detect.sh`）。相对路径 `apdt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `apdt-dir/`），相对路径必然「没有那个文件或目录」。

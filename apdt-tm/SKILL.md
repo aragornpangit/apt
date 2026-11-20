@@ -13,7 +13,7 @@ description: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、�
 1. `cross-tickets` 取一个已批准 SPEC；`cross-spec` 取 PRD 与至少两个已批准 SPEC，计划使用 PRD 链号并列 SPEC 引用。执行阶段只读 DIR 指定的 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`，校验 `seq`、`spec_version`、`status: READY` 和完整 `merge_commit`；缺输入记 `[UNK]`，不猜、不直接联系 DM。
 2. 建追溯矩阵：上游判据 → `{seq}.tc{NN}` → 接缝 ID → 证据形式；tier 写进文件名与矩阵，不写进编号。
 3. 写计划到 `docs/test/plan/`：范围、方法、scope-out、**接缝清单**及隔离策略、用例表（ID、接缝、前置、步骤、预期、证据、判据）。用例清单以计划为唯一索引；复杂用例可另落 `docs/test/case/`。
-4. 开发线全部 `DONE` 后，为每个 TE 串行执行 `$APDT_SCRIPTS/worktree.sh add it-{seq}-tr{NN}-te{NN} --base <merge_commit>`。派发时给独立 `WORKTREE` 绝对路径、`EXPECTED_SHA`、`APDT_SCRIPTS`、环境命令、资源配额和主树 `artifacts/test/` 下的独立证据目录；TE 可按域并行，资源未隔离就串行。
+4. 开发线全部 `DONE` 后，为每个 TE 串行执行 `$APDT_SCRIPTS/worktree.sh add it-{seq}-tr{NN}-te{NN} --base <merge_commit>`。派发时给独立 `WORKTREE` 绝对路径、`EXPECTED_SHA`、`APDT_SCRIPTS`、环境命令、资源配额和主树 `artifacts/test/` 下的独立证据目录；TE 可按域并行。**并行判据是资源**：设备 / 端口 / 数据库独占只串行占用它的采集步骤；只读核验、跨证据比对等不占设备的单元应与采集同时派，不要整链串行。报告由 TM 收口写，不派给 TE。
 5. 收口 commit SHA、命令、退出码、通过/失败/跳过计数、日志与复现命令；失败同 ref 同环境重跑 3 次才算真失败，隔离清单单列 `docs/test/report/quarantine.md`。
 6. 写报告到 `docs/test/report/`（每次执行一个新 `{seq}.tr{NN}`）：覆盖矩阵、实跑 ref、逐用例结果、失败与未覆盖项、复现命令；签名位留 `apdt-dm`，TM 只填事实行。
 7. 收齐并打开原始证据后，确认 TE 终端、进程、端口与设备实例已收尾，再逐个 `$APDT_SCRIPTS/worktree.sh remove <unit> --delete-branch`；完成、失败、放弃都回收，确认本轮无残留。

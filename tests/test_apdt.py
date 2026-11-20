@@ -1272,6 +1272,25 @@ else:
         for token in ("subagent", "terminal create", "apdt-te", "apdt-reviewer"):
             self.assertIn(token, team)
 
+    def test_dispatch_wording_has_no_default_escape_hatch(self):
+        """通用文档不得再写「默认用 subagent」——那正是 TE 被 pane 派发的原始措辞。"""
+        for rel in ("README.md", "apdt-dir/OPS.md", "apdt-dir/team/01-org.md",
+                    "apdt-dir/team/02-runtime.md", "apdt-dir/team/10-pane-role.md"):
+            text = (REPO / rel).read_text(encoding="utf-8")
+            self.assertNotIn("默认用 harness 原生 subagent", text, rel)
+            self.assertNotIn("默认使用 harness 原生 subagent", text, rel)
+
+    def test_parallelism_is_scoped_by_resource_not_by_role(self):
+        """并行判据是资源冲突：worktree 单写者不构成任务级串行；不占设备的单元必须并行。"""
+        discipline = (REPO / "apdt-dir/team/07-discipline.md").read_text(encoding="utf-8")
+        self.assertIn("并行判据是资源冲突", discipline)
+        self.assertIn("worktree 级约束", discipline)
+        dm = (REPO / "apdt-dm/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("worktree 级约束", dm)
+        tm = (REPO / "apdt-tm/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("并行判据是资源", tm)
+        self.assertIn("不占设备", tm)
+
 
 if __name__ == "__main__":
     unittest.main()

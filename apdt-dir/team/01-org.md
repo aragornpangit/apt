@@ -26,4 +26,4 @@
 - TM 是计划、用例与报告唯一写者；`tests/e2e/` 是通用自动化代码目录，不是 E2E 计划层级。测试代码仍由 DM 提交、reviewer 评审。
 - 用户可直接调用任意角色；独立使用时服从任务指定关系，不补建其余角色。
 
-默认用 harness 原生 subagent，不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。
+被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。
