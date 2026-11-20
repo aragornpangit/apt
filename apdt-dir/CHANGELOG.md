@@ -1,6 +1,17 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.1 · 2026-11-20
+
+本版修复四项审计发现：一个空开关、一个装错仓的安装器、三处会误导执行者的文档路径，以及一段与实现不符的启动链注释。判据不变。
+
+- **产物校验空开关**：`install-skills.sh --require-artifacts` 此前只传 `APDT_SKILLS_DIR`，`check-apdt.sh` 缺省按 0 处理 ⇒ 空目录安装也 `ALL_PASS`。现显式传 `APDT_CHECK_ARTIFACTS=1`，失败时提示先跑 `init-project.sh` 并 exit 1；`auto` / `--no-artifact-check` 语义不变（只校验技能落点）。
+- **hooks 装错仓**：`install-git-hooks.sh` 用脚本位置推断仓根，软链安装（默认）时 `cd -P` 解析回技能仓 ⇒ 目标项目没有 pre-commit 门禁、技能仓反被改写。新增 `--root`（缺省 `$PWD`），全部改用 `git -C "$ROOT"`；`launch.sh` 显式传 `--root`，目标非 git 仓时跳过。
+- **文档相对路径**：`team/02-runtime.md`、`team/07-discipline.md`、`apdt-reviewer/references/CHECKLIST.md` 里的 `apdt-dir/scripts/*.sh` 改为 `$APDT_SCRIPTS/*.sh`。reviewer / DE 在 worktree 内按文档执行时不再必然 ENOENT；02-runtime 同时删掉写死的 harness 枚举，改指矩阵。
+- **启动链注释**：`lib-apdt.sh` 曾称 codebuddy 启动前会跑 `auto-review-model.sh` 健康门；实际启动链只取矩阵 `start_cmd`。注释改为「未接入启动链，可选手工脚本」，保留真实存在的 `CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS` 说明。
+- **回归锁（+5）**：`--require-artifacts` 空目录必失败 / init 后必通过；hooks 装到 `--root` 且不改写技能仓、可卸载；`launch` 传参；三份角色必读文档不得出现相对脚本路径；启动注释必须与矩阵 `start_cmd` 一致。hook 测试带 cleanup，失败也还原技能仓配置。
+- 版本号升至 `7.0.1`。
 
 ## 7.0.0 · 2026-11-19
 

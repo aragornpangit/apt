@@ -52,10 +52,13 @@ else
   echo "[launch] 未安装技能，跳过最终机检（避免把缺技能当 ALL_PASS）"
 fi
 
-if [ "$DOHOOKS" = 1 ] && [ -d "$ROOT/.git" ]; then
-  run bash "$SCRIPT_DIR/install-git-hooks.sh"
+# hooks 必须装到目标仓（--root），不能靠脚本位置推断：软链安装时脚本目录解析回技能仓，
+# 用默认推断会把 core.hooksPath 写进技能仓、目标项目反而没有门禁（2026-11-20 修）。
+if [ "$DOHOOKS" = 1 ] && [ -d "$ROOT/apdt-dir/hooks" ] \
+   && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  run bash "$SCRIPT_DIR/install-git-hooks.sh" --root "$ROOT"
 elif [ "$DOHOOKS" = 1 ]; then
-  echo "[launch] 目标不是 git 仓（无 .git），跳过 git hooks 安装"
+  echo "[launch] 目标不是 git 仓或无 apdt-dir/hooks（技能未安装），跳过 git hooks 安装"
 else
   echo "[launch] 跳过 git hooks 安装"
 fi

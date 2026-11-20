@@ -2,7 +2,7 @@
 
 角色技能不绑定运行平台，默认协作通道是 harness 原生 subagent。加载后先完成第 1 步的两轴环境探测；只有任务需要平台特定的技能调用、子代理或多 pane 编排时，才加载对应适配器。
 
-1. 加载后探测两轴：`apdt-dir/scripts/harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode 之一），`apdt-dir/scripts/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
+1. 加载后探测两轴：`$APDT_SCRIPTS/harness-detect.sh` 判定当前 harness（清单以 `harness_matrix.yaml` 的 `harnesses:` 为准，不在此写死），`$APDT_SCRIPTS/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
    - **两个脚本都用绝对路径跑**（`$APDT_SCRIPTS/harness-detect.sh`）。相对路径 `apdt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `apdt-dir/`），相对路径必然「没有那个文件或目录」。
    - `$APDT_SCRIPTS` 的来源二选一：派发 prompt 里 `worktree.sh add` 输出的 `APDT_SCRIPTS=`；或自行跑 `bash <任意能定位到的>/apdt-paths.sh`（输出 `APDT_ROOT` / `APDT_SCRIPTS` / `APDT_SKILLS`）。
    - 判为 herdr / orca 时先正名：herdr pane label 是角色身份；Orca `paneTitle` 只是**意图锚点**，真正会话身份另看 `orcaSessionId`。均用本角色名，一个 pane 角色独占一个 tab 的一个 pane，子代理不改父 pane 标题。Orca 每次发送前按 paneTitle(+可选 worktree) 唯一重解析 handle，禁止缓存；详见 `harness/orca.md`。

@@ -52,7 +52,7 @@
 
 ## 通用
 
-- 先跑 `apdt-dir/scripts/review-gate.sh`，拿到逐段退出码；它判 FAIL 的段不再人工复核。
+- 先跑 `$APDT_SCRIPTS/review-gate.sh`，拿到逐段退出码；它判 FAIL 的段不再人工复核。
 - 静态门（类型检查 / lint）任一 FAIL ⇒ 直接判 FAIL 退回，不进入功能验收。
 - 不为了过门改 lint / 类型检查配置，不加 `# type: ignore` / `eslint-disable` / `@ts-ignore`。
 - 规范基线版本见 [`README.md`](README.md)；基线缺失标 `[BASELINE_MISSING]`，不联网猜。

@@ -511,19 +511,19 @@ apdt_concurrency_cap() {
 }
 
 # harness 启动命令。$APDT_HARNESS_CMD 可整体覆盖（逃生舱：任意 harness / 额外参数）。
-# codebuddy 分支在启动前做两件事（机队所有 pane 共用这一处实现）：
-#   ① `auto-review-model.sh` 健康门 —— 探活本地复核端点：可达 ⇒ 复核器钉本地（避开企业网关限流）；
-#      不可达 ⇒ 摘钉、回退 cbc 内置链路（网关模型）。**钉了模型会禁用 cbc 内置 fallback**
-#      （二进制 `resolveAutoReviewModels()` 一钉即 early-return），所以才需要这道门（详见脚本头注释）。
-#   ② 前置 `CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS=300000` —— auto 模式下每个需审批的工具调用都要过一次
-#      复核器（默认 90s 硬上限，含整段会话上下文），企业网关抖动/429 时极易 no verdict ⇒ 整条命令被判失败。
-#      用户级 settings.json 的 `env` 块同键兜底（覆盖手动启动的会话），两条路都留，任一失效仍生效。
+# 启动链只做一件事：从 harness_matrix.yaml 取 start_cmd，并**在这里**展开 $APDT_SCRIPTS_DIR
+# （矩阵里以字面量存放，避免把机器相关绝对路径写进受版本控制的 YAML）。
+#
+# codebuddy 的 start_cmd 内嵌 `CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS=300000`：auto 模式下每个
+# 需审批的工具调用都要过一次复核器（默认 90s 硬上限，含整段会话上下文），企业网关抖动/429 时
+# 极易 no verdict ⇒ 整条命令被判失败。用户级 settings.json 的 `env` 块同键兜底，两条路都留。
+#
+# 注意：`auto-review-model.sh`（本地复核器健康门）**未接入启动链**，它是可选手工脚本；
+# 需要时显式运行，或用 APDT_HARNESS_CMD 把它前置进启动命令。
+# （2026-11-20 修：旧注释把健康门写成启动前必做步骤，与实现不符，① 从未被调用。）
 apdt_harness_cmd() {
   local h="${1:-codebuddy}"
   if [ -n "${APDT_HARNESS_CMD:-}" ]; then printf '%s' "$APDT_HARNESS_CMD"; return 0; fi
-  # 启动命令来自 harness_matrix.yaml（单一来源）；codebuddy 的 start_cmd 里内嵌
-  # auto-review 健康门与超时预算（矩阵中的 start_cmd 字符串引用 $APDT_SCRIPTS_DIR，
-  # 在**这里**展开，因此矩阵不必知道脚本目录的绝对路径）。
   local cmd
   cmd="$(apdt_harness_field "$h" start_cmd)" || { echo "bad harness: $h" >&2; return 2; }
   [ -n "$cmd" ] || { echo "bad harness: $h" >&2; return 2; }

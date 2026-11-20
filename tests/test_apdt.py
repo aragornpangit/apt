@@ -16,6 +16,7 @@ INIT = REPO / "apdt-dir/scripts/init-project.sh"
 LAUNCH = REPO / "apdt-dir/scripts/launch.sh"
 THIRD_PARTY = REPO / "scripts/install-third-party-skills.sh"
 ORCA_RESOLVE = REPO / "apdt-dir/scripts/orca-resolve.sh"
+HOOKS = REPO / "apdt-dir/scripts/install-git-hooks.sh"
 
 
 def run(*args, cwd=REPO, env=None):
@@ -354,6 +355,110 @@ class ApdtRegressionTests(unittest.TestCase):
             ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
             for rel in (".codebuddy/", ".agents/skills/", ".claude/skills/", ".opencode/skills/"):
                 self.assertIn(rel, ignored)
+
+    # ---- 2026-11-20 新增：四项审计修复的回归锁 ----
+
+    def test_install_require_artifacts_checks_product_dirs(self):
+        """--require-artifacts 必须真的校验产物目录：空目标安装要失败，建好目录后通过。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "empty"
+            root.mkdir()
+            failed = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+            self.assertIn("产物目录校验失败", failed.stdout + failed.stderr)
+            self.assertIn("目录缺失 docs/pd/prd", failed.stdout + failed.stderr)
+
+            init = run("bash", INIT, root, "--no-check")
+            self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
+            ok = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn("ALL_PASS", ok.stdout)
+
+    def _restore_repo_hooks_path(self, before):
+        """回归失败时也可能改写技能仓配置；cleanup 负责还原。"""
+        def restore():
+            if before.strip():
+                run("git", "-C", str(REPO), "config", "--local", "core.hooksPath", before.strip())
+            else:
+                run("git", "-C", str(REPO), "config", "--local", "--unset", "core.hooksPath")
+        self.addCleanup(restore)
+
+    def test_git_hooks_install_targets_given_root_not_script_repo(self):
+        """软链安装时脚本目录会解析回技能仓；hooks 必须装到 --root 指定的目标仓。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            (root / "apdt-dir/hooks").mkdir(parents=True)
+            hook = root / "apdt-dir/hooks/pre-commit"
+            hook.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            hook.chmod(0o755)
+            run("git", "init", "-q", ".", cwd=root)
+
+            def local_hooks(path):
+                return run("git", "-C", str(path), "config", "--local", "--get", "core.hooksPath")
+
+            before = local_hooks(REPO).stdout
+            self._restore_repo_hooks_path(before)
+            result = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "apdt-dir/hooks")
+            # 技能仓不能被顺手改写（旧实现 cd "$REPO" 的副作用）
+            self.assertEqual(local_hooks(REPO).stdout, before)
+
+            removed = run("bash", HOOKS, "--root", str(root), "--uninstall")
+            self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "")
+
+    def test_launch_wires_hooks_to_target_repo(self):
+        """launch 必须把 --root 传给 hooks 安装器，不能装到技能仓。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            run("git", "init", "-q", ".", cwd=root)
+
+            def local_hooks(path):
+                return run("git", "-C", str(path), "config", "--local", "--get", "core.hooksPath")
+
+            before = local_hooks(REPO).stdout
+            self._restore_repo_hooks_path(before)
+            result = run("bash", LAUNCH, root, "--skip-team")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "apdt-dir/hooks")
+            self.assertEqual(local_hooks(REPO).stdout, before)
+
+    def test_role_read_docs_use_absolute_script_paths(self):
+        """reviewer / DE 在 worktree 里按文档执行命令；文档不得给相对脚本路径。"""
+        cases = {
+            "apdt-dir/team/02-runtime.md": ("harness-detect.sh", "runtime-detect.sh"),
+            "apdt-dir/team/07-discipline.md": ("review-gate.sh",),
+            "apdt-reviewer/references/CHECKLIST.md": ("review-gate.sh",),
+        }
+        for rel, names in cases.items():
+            text = (REPO / rel).read_text(encoding="utf-8")
+            for name in names:
+                self.assertIn(f"$APDT_SCRIPTS/{name}", text, rel)
+                self.assertNotIn(f"`apdt-dir/scripts/{name}`", text, rel)
+                self.assertNotIn(f"bash apdt-dir/scripts/{name}", text, rel)
+
+    def test_startup_docs_match_actual_start_cmd(self):
+        """lib-apdt 不得声称「未被启动链调用的健康门」已经生效。"""
+        lib = (REPO / "apdt-dir/scripts/lib-apdt.sh").read_text(encoding="utf-8")
+        matrix = REPO / "apdt-dir/scripts/harness-matrix.sh"
+        harnesses = run("bash", matrix, "list").stdout.split()
+        self.assertTrue(harnesses)
+        wired = any(
+            "auto-review-model.sh" in run("bash", matrix, "get", h, "start_cmd").stdout
+            for h in harnesses
+        )
+        if wired:
+            self.assertIn("auto-review-model.sh", lib)
+        else:
+            self.assertIn("未接入启动链", lib)
+            self.assertFalse("启动前做两件事" in lib, "lib-apdt 仍声称健康门是启动前步骤")
+        # 真实在启动链里的超时预算必须仍在矩阵里
+        self.assertIn(
+            "CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS",
+            run("bash", matrix, "get", "codebuddy", "start_cmd").stdout,
+        )
 
     # ---- 2026-11-17 新增：审计发现项的回归锁 ----
 

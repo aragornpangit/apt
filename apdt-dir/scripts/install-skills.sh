@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 把 apdt 技能装到目标项目（默认软链，--copy 则复制）
-# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claude,codebuddy,codex,hermes,opencode,pi] [--require-artifacts]
+# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claude,codebuddy,codex,hermes,opencode,pi] [--require-artifacts|--no-artifact-check]
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
 #   .agents/skills/    ← codex / opencode / pi / hermes（pi 的项目级 .agents/skills 需 --approve 才可见）
@@ -173,9 +173,13 @@ esac
 # 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
 # APDT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
 FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
-if [ "$CHECK_ARTIFACTS" = 0 ]; then
-  APDT_CHECK_ARTIFACTS=0 APDT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apdt-dir/scripts/check-apdt.sh" "$TARGET"
+if [ "$CHECK_ARTIFACTS" = 1 ]; then
+  # 2026-11-20 修：此前 else 分支只传 APDT_SKILLS_DIR，check-apdt.sh 缺省按 0 处理 ⇒
+  # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。
+  APDT_CHECK_ARTIFACTS=1 APDT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apdt-dir/scripts/check-apdt.sh" "$TARGET" \
+    || { echo "install-skills: 产物目录校验失败（--require-artifacts）；先跑 init-project.sh 建目录" >&2; exit 1; }
 else
-  APDT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apdt-dir/scripts/check-apdt.sh" "$TARGET"
+  # auto / --no-artifact-check：只校验技能落点，产物目录由 init-project.sh 负责。
+  APDT_CHECK_ARTIFACTS=0 APDT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apdt-dir/scripts/check-apdt.sh" "$TARGET"
 fi
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"
