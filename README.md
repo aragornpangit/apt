@@ -2,9 +2,7 @@
 
 **APDT（A Product Development Team）—— 多角色软件交付技能包（multi-role software delivery skill pack）。**
 
-APDT 是一个 agent-skills 形式的软件交付技能包：用常驻 pane 承载总监/经理、用 subagent 承载工程师，以契约与机检保证 PRD → SPEC → 实现 → 评审 → 测试的产物闭合。
-
-它本质上是**软件交付流程的组织协议**：把 PRD → SPEC → ticket → 实现 → 评审 → 集成交接 → 测试 这条链路固化为角色职责、权限边界、产物格式与回报线。技能可独立使用，也可组合成团队；角色覆盖需求、产品文档、调研、开发协调、实现与独立评审。
+agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师；把 PRD → SPEC → ticket → 实现 → 评审 → 集成交接 → 测试 固化为角色职责、权限边界、产物格式与回报线，用契约与机检保证产物闭合。技能可独立使用，也可组合成团队。
 
 通用协作原则见 [`apdt-dir/team.md`](apdt-dir/team.md)；可选完整团队拓扑见 [`apdt-dir/team/01-org.md`](apdt-dir/team/01-org.md)。
 

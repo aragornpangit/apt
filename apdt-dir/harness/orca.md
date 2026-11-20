@@ -37,10 +37,6 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 - 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担，替代 `herdr agent prompt`；发送后按三步复核提交。[`../ops/runtime.md`](../ops/runtime.md) 的 pane 布局只适用于 herdr 部署。
 - `file-claim.sh` 仍可用于同一 worktree 内多写者协调；跨 worktree 的隔离由 Orca 物理边界保证。
 
-## 实测记录
-
-2026-11-09，Orca 1.4.237：`serve` → `repo add` → `worktree create` → `agent launch --agent pi`。pi 启动屏 `[Skill warnings]` 登记全部 7 个 apdt 技能（当时角色数；现为 9 个，项目级优先）；随后读取 `apdt-dir/SKILL.md` 回报 `version 5.19.7`（当时版本）与工作流第 1 条原文，并明确结论「可用」。
-
 ## 运行时稳态：寻址、实例隔离、回收（2026-11-16 实测）
 
 > 本节只写 Orca 运行时纪律，不改 `harnesses:` 段与任何判据。逐条对应本机一手实测。
