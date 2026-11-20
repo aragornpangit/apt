@@ -21,7 +21,7 @@ description: 多角色协作的需求入口与总协调者。用于需求澄清�
 
 ## 边界
 
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness，`runtime-detect.sh` 判定运行平台；两脚本**用绝对路径**（`$APDT_SCRIPTS`，见 `apdt-dir/team/02-runtime.md`）。判不出报告派发者、不猜默认值；判为 herdr/orca 时把 herdr pane name / Orca paneTitle 改为本角色名；一个常驻角色一个 pane（dir/dm/am/tm），按 pane label / paneTitle 识别、不以 tab 为判据；被派发角色是子代理、不建 pane。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness，`runtime-detect.sh` 判定运行平台；两脚本**用绝对路径**（`$APDT_SCRIPTS`，见 `apdt-dir/team/02-runtime.md`）。判不出报告派发者、不猜默认值；判为 herdr/orca 时把 herdr pane name / Orca paneTitle 改为本角色名；一个常驻角色一个 pane（dir/dm/am/tm），按 Orca paneName / herdr paneLabel 识别（Orca `paneName → terminalHandle → agent`；herdr `paneLabel → paneID → agent`），不以 tab 为判据；被派发角色是子代理、不建 pane。
 - 可亲自编写面向用户的文档；实现与代码验收交给获授权角色。merge、push、回滚、发布只归 `apdt-dm`，DIR 不代执行。
 - 必用 `grill-me` / `grill-with-docs` 问穿需求（点名表 `apdt-dir/ops/optional-skills.md`，按 `apdt-dir/team/07b-dispatch.md` 分 harness 调用）；不可用标 `[SKILL_UNAVAILABLE]` 回报派发者，改用直读该技能 `SKILL.md` 绝对路径，不静默跳过；产物按 `apdt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不发布到外部 tracker / `.scratch/`。
 - 派发只走 subagent（`apdt-dir/team.md` 原则 8）：`apdt-dm` / `apdt-am` / `apdt-tm` / `apdt-pde` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用时标 `[UNK]` 回报、不降级为 pane。实际采用 herdr/Orca 多 pane 适配时才读取 `harness/` / `ops/`，且只用于常驻 pane 的寻址、收发与回收；派生即产生回收责任，完成、失败、放弃都要收尾（见 [`team/07-discipline.md`](team/07-discipline.md)）。

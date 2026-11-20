@@ -860,6 +860,9 @@ class ApdtRegressionTests(unittest.TestCase):
             text = (REPO / role / "SKILL.md").read_text()
             self.assertIn("一个常驻角色一个 pane", text, role)
             self.assertIn("不以 tab 为判据", text, role)
+            # 识别链必须写在角色正文里：模型只读这一份就开始找人
+            self.assertIn("paneName → terminalHandle → agent", text, role)
+            self.assertIn("paneLabel → paneID → agent", text, role)
         runtime = (REPO / "apdt-dir/team/02-runtime.md").read_text()
         self.assertIn("paneName → terminalHandle → agent", runtime)
         self.assertIn("paneLabel → paneID → agent", runtime)
