@@ -7,10 +7,14 @@
 #
 # 用法：
 #   bash review-gate.sh [--root <dir>] [--lang python|java|javascript|typescript|cpp|auto]
-#                       [--json] [--cmd <stage>=<command>]... [--timeout <sec>]
-#                       [--baseline-dir <dir>] [--strict]
+#                       [--paths <p1[,p2...]>]... [--json] [--cmd <stage>=<command>]...
+#                       [--timeout <sec>] [--baseline-dir <dir>] [--strict]
 #   --cmd 可覆盖某段命令（如 --cmd lint="npx eslint src"），主要用于项目自定义命令与自测。
 #   --lang 缺省 auto：按清单文件推断主语言；多语言仓库用 --lang 逐个跑。
+#   --paths（别名 --lang-path）把「语言探测」与「python 段的收集范围」限定到 --root 下的子树；
+#           可重复，也可逗号分隔。用于「产品是 java/cpp、代码在 tools/**/*.py」的仓（票 170）：
+#           不给 --paths 时，pytest 会把全仓 .py 交给收集器，把脚本式测试（import 期 sys.exit）
+#           当成用例 ⇒ 门从「永远 INCONCLUSIVE」变「永远 FAIL」。
 #   --baseline-dir 指定规范基线目录；缺省按候选顺序探测（见下方 BASELINE 段）。
 #   --strict 把「该跑却没跑成」的 SKIP 也算失败（默认）；--no-strict 恢复旧的宽松判定。
 #
@@ -29,10 +33,18 @@ set -u
 
 ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; STRICT_CLI=""; BASELINE_DIR_OVERRIDE=""
 declare -A OVERRIDE=()
+declare -a SCOPE_PATHS=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:?missing dir}"; shift ;;
     --lang) LANG_SEL="${2:?missing lang}"; shift ;;
+    --paths|--lang-path) _paths="${2:?missing paths}"; shift
+           IFS=',' read -r -a _items <<< "$_paths"
+           for _it in ${_items[@]+"${_items[@]}"}; do
+             _it="$(printf '%s' "$_it" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's:/*$::')"
+             [ -n "$_it" ] && SCOPE_PATHS+=("$_it")
+           done
+           unset _paths _items _it ;;
     --json) JSON=1 ;;
     --strict) STRICT=1; STRICT_CLI=1 ;;
     --no-strict) STRICT=0; STRICT_CLI=0 ;;
@@ -104,6 +116,13 @@ PYEOF
 fi
 [ -d "$ROOT" ] || { echo "review-gate: 目录不存在：$ROOT" >&2; exit 2; }
 
+# --paths 必须是 --root 下的相对路径且真实存在（写错就 exit 2，不静默退化成全仓收集）。
+for _p in ${SCOPE_PATHS[@]+"${SCOPE_PATHS[@]}"}; do
+  case "$_p" in /*) echo "review-gate: --paths 必须是相对 --root 的路径：$_p" >&2; exit 2 ;; esac
+  [ -e "$ROOT/$_p" ] || { echo "review-gate: --paths 不存在：$_p（root=$ROOT）" >&2; exit 2; }
+done
+unset _p
+
 DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 # ---------- BASELINE：规范基线目录探测 ----------
@@ -160,12 +179,50 @@ detect_lang() {
   echo unknown
 }
 
-[ "$LANG_SEL" = "auto" ] && LANG_SEL="$(detect_lang)"
+# 子目录 Python 面探测（票 170）：**只在主语言未识别时**回退，不改既有优先级
+# （根有 build.gradle / build.gradle.kts / pom.xml / CMakeLists.txt 的仓仍判 java/cpp，
+#  不会被误判成 Python 仓）。原因：本仓产品是 Android(Java/C++)、工具在 tools/**/*.py，
+# 只看仓库根 ⇒ 永远 unknown ⇒ 四段全 SKIP/N/A ⇒ 空门 INCONCLUSIVE（167 实证 0 段真跑）。
+has_py_files() { # dir
+  [ -d "$1" ] || return 1
+  [ -n "$(find "$1" -name '*.py' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' -print -quit 2>/dev/null)" ]
+}
+
+detect_lang_sub() {
+  local p
+  if [ "${#SCOPE_PATHS[@]}" -gt 0 ]; then
+    for p in "${SCOPE_PATHS[@]}"; do
+      case "$p" in *.py) echo python; return ;; esac   # 允许直接把单个 .py 当范围
+      if has_py_files "$ROOT/$p"; then echo python; return; fi
+    done
+    return
+  fi
+  if has_py_files "$ROOT/tools"; then echo python; fi
+}
+
+LANG_SUB=0
+ROOT_LANG="$(detect_lang)"   # 主语言（只看仓库根，既有优先级不变）
+if [ "$LANG_SEL" = "auto" ]; then
+  LANG_SEL="$ROOT_LANG"
+  if [ "$LANG_SEL" = unknown ]; then
+    _sub="$(detect_lang_sub)"
+    if [ -n "$_sub" ]; then LANG_SEL="$_sub"; fi
+  fi
+fi
+# Python 面只在子目录（根无 pyproject.toml/setup.py/根级 *.py）⇒ 标 LANG_SUB：
+# 此时「整个 --root」并不是一个 pytest 工程，收集范围必须由 --paths 明示。
+if [ "$LANG_SEL" = python ] && [ "$ROOT_LANG" != python ]; then LANG_SUB=1; fi
 case "$LANG_SEL" in python|java|javascript|typescript|cpp) ;; unknown) LANG_SEL="unknown" ;;
   *) echo "review-gate: 不支持的语言 '$LANG_SEL'" >&2; exit 2 ;; esac
 
 TIMEOUT_CMD=()
 command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
+
+# python 段的收集范围（票 170）：--paths 给出 ⇒ 探测与收集同时限定到该子树；
+# 未给 --paths 且 Python 面只在子目录里探到（LANG_SUB=1）⇒ test 段如实 SKIP，
+# 不默认收集整个子树（那会把 034-09 这类脚本式测试当 pytest 用例 ⇒ 永久 FAIL）。
+PY_SCOPE=""
+[ "${#SCOPE_PATHS[@]}" -gt 0 ] && PY_SCOPE="${SCOPE_PATHS[*]}"
 
 ROWS=(); FAILS=0; SKIPS=0; NAS=0; STRICT_SKIPS=0; RAN=0
 SEV_CRIT=0; SEV_HIGH=0; SEV_INFO=0
@@ -254,12 +311,12 @@ fi
 case "$LANG_SEL" in
   python)
     if [ -n "${OVERRIDE[typecheck]+set}" ]; then run_stage typecheck "${OVERRIDE[typecheck]}" || true
-    elif has mypy; then run_stage typecheck mypy . || true
-    elif has pyright; then run_stage typecheck pyright || true
+    elif has mypy; then run_stage typecheck mypy ${PY_SCOPE:-.} || true
+    elif has pyright; then run_stage typecheck pyright ${PY_SCOPE} || true
     else skip_stage typecheck - "mypy/pyright 未安装"; fi
     if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
-    elif has ruff; then run_stage lint ruff check . || true
-    elif has flake8; then run_stage lint flake8 . || true
+    elif has ruff; then run_stage lint ruff check ${PY_SCOPE:-.} || true
+    elif has flake8; then run_stage lint flake8 ${PY_SCOPE:-.} || true
     else skip_stage lint - "ruff/flake8 未安装"; fi
     # 探测与执行必须一致（2026-11-17 修）：此前探测 `pytest` 二进制、执行 `python3 -m pytest`
     # ——两者可指向不同解释器，探测说有、执行报 "No module named pytest" ⇒ 假 FAIL。
@@ -273,10 +330,12 @@ case "$LANG_SEL" in
       done
     fi
     if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    elif [ "$LANG_SUB" = 1 ] && [ -z "$PY_SCOPE" ]; then
+      skip_stage test - "Python 面在子目录，未给 --paths ⇒ 不收集整个仓；用 --paths <子树> 指定收集范围"
     elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
-      ALLOW_SKIP_RC=5; run_stage test "$PY_TEST" -m pytest -q || true; ALLOW_SKIP_RC=""
+      ALLOW_SKIP_RC=5; run_stage test "$PY_TEST" -m pytest -q ${PY_SCOPE} || true; ALLOW_SKIP_RC=""
     elif has pytest; then
-      ALLOW_SKIP_RC=5; run_stage test pytest -q || true; ALLOW_SKIP_RC=""
+      ALLOW_SKIP_RC=5; run_stage test pytest -q ${PY_SCOPE} || true; ALLOW_SKIP_RC=""
     else skip_stage test - "pytest 未安装"; fi
     ;;
   typescript)
