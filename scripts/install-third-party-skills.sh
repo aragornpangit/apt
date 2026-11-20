@@ -182,6 +182,32 @@ skill_hidden() {
   grep -qE '^[[:space:]]*(disable-model-invocation|disable)[[:space:]]*:[[:space:]]*true[[:space:]]*$' "$f"
 }
 
+# 2026-11-20 修：pi 同时扫 `~/.pi/agent/skills`（agentDir/skills）与 `~/.agents/skills`
+# （userAgentsSkillsDir）。旧版把同一批技能同时链进两处 ⇒ 同名技能重复登记（pi 报
+# name collision）并多占上下文。pi 的用户级落点已统一到 .agents/skills，这里顺手清掉
+# 旧版铺在 ~/.pi/agent/skills 的链接 —— 只删本脚本建的（软链且指向 $MATT_ROOT/$UNLOCKED）。
+prune_legacy_pi_links() {
+  [ "$MODE" = check ] && return 0
+  case " $TARGETS " in *" .agents/skills "*) ;; *) return 0 ;; esac
+  local dir="$HOME_DIR/.pi/agent/skills" n real
+  [ -d "$dir" ] || return 0
+  for n in $NAMES; do
+    [ -L "$dir/$n" ] || continue
+    real="$(readlink -f "$dir/$n" 2>/dev/null || true)"
+    case "$real" in
+      "$MATT_ROOT"/*|"$UNLOCKED"/*) ;;
+      *) continue ;;
+    esac
+    if [ "$MODE" = dry ]; then
+      echo "  would unlink $dir/$n（pi 已从 .agents/skills 读到）"
+      continue
+    fi
+    rm -- "$dir/$n"
+    echo "  UNLINK $dir/$n（pi 已从 .agents/skills 读到）"
+  done
+}
+prune_legacy_pi_links
+
 for rel in $TARGETS; do
   dir="$HOME_DIR/$rel"; echo "--- $rel ---"
   for n in $NAMES; do

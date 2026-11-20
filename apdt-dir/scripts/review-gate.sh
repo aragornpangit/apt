@@ -115,7 +115,9 @@ emit() { # stage status cmd rc note
     SKIP) SKIPS=$((SKIPS + 1)) ;;
     N/A)  NAS=$((NAS + 1)) ;;
   esac
-  ROWS+=("$stage|$st|$cmd|$rc|$note")
+  # 字段用 US（\x1f）分隔，不用 `|`：--cmd 里带管道（如 --cmd lint="eslint . | tee log"）时，
+  # `|` 会把一行切成 5 段以上 ⇒ --json 抛 ValueError 并输出 traceback（2026-11-20 修）。
+  ROWS+=("$stage"$'\x1f'"$st"$'\x1f'"$cmd"$'\x1f'"$rc"$'\x1f'"$note")
   [ "$JSON" = 1 ] && return 0
   if [ -n "$note" ]; then printf '%s %-11s %s rc=%s（%s）\n' "$st" "$stage" "$cmd" "$rc" "$note"
   else printf '%s %-11s %s rc=%s\n' "$st" "$stage" "$cmd" "$rc"; fi
@@ -256,17 +258,27 @@ else
 fi
 
 if [ "$JSON" = 1 ]; then
-  python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$STRICT_SKIPS" "$VERDICT" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
+  # JSON 生成失败必须非零退出：此前 traceback 只进 stderr、脚本仍按 RC 退出 0，
+  # 消费方看到「GATE PASS」却拿不到 JSON（2026-11-20 修）。
+  if ! python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$STRICT_SKIPS" "$VERDICT" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
 import json, sys
 fails = int(sys.argv[1]); ran = int(sys.argv[2]); skips = int(sys.argv[3])
 nas = int(sys.argv[4]); strict_skips = int(sys.argv[5]); verdict = sys.argv[6]
 rows = []
 for r in sys.argv[7:]:
-    stage, st, cmd, rc, note = (r.split("|") + ["", "", "", "", ""])[:5]
-    rows.append({"stage": stage, "status": st, "command": cmd, "rc": int(rc or 0), "note": note})
+    stage, st, cmd, rc, note = (r.split("\x1f") + ["", "", "", "", ""])[:5]
+    try:
+        rc_num = int(rc or 0)
+    except ValueError:
+        rc_num = -1
+    rows.append({"stage": stage, "status": st, "command": cmd, "rc": rc_num, "note": note})
 print(json.dumps({"gate": verdict, "fails": fails, "ran": ran, "skipped": skips,
                   "na": nas, "strict_skips": strict_skips, "stages": rows}, ensure_ascii=False, indent=2))
 PY
+  then
+    echo "review-gate: --json 输出生成失败（内部错误，不能当作门禁结论）" >&2
+    exit 1
+  fi
 else
   case "$VERDICT" in
     FAIL) echo "GATE FAIL（真实失败 $FAILS 段；strict 证据缺口 $STRICT_SKIPS 段）" ;;

@@ -1127,6 +1127,103 @@ else:
             self.assertTrue(evidence.is_file())
             self.assertEqual(run("git", "branch", "--list", "apdt/it-*", cwd=root).stdout.strip(), "")
 
+    # ---- 2026-11-20 审计修复：四条缺陷的回归锁 ----
+
+    def test_init_project_keeps_gitignore_rule_boundaries(self):
+        """.gitignore 末尾无换行时，追加规则不能粘到最后一行（曾产出 node_modulesinbox/*/）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            # 故意不写结尾换行：真实项目里极常见
+            (root / ".gitignore").write_text("node_modules", encoding="utf-8")
+            result = run("bash", INIT, root, "--no-check")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+            self.assertIn("node_modules", lines)
+            self.assertIn("inbox/*/", lines)
+            self.assertNotIn("node_modulesinbox/*/", lines)
+
+    def test_gate_json_survives_pipe_in_command(self):
+        """--json 的字段分隔不能被命令里的管道切碎：曾抛 ValueError 且仍退出 0。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            result = run("bash", GATE, "--root", root, "--lang", "python", "--json",
+                         "--cmd", "typecheck=true",
+                         "--cmd", "lint=echo hi | cat",
+                         "--cmd", "test=true")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["gate"], "PASS")
+            self.assertIn("echo hi | cat", [s["command"] for s in payload["stages"]])
+
+    def test_git_hooks_backup_and_restore_existing_hookspath(self):
+        """覆盖已有 core.hooksPath 前必须备份，--uninstall 恢复原值（husky 不能被顶掉后丢失）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            (root / "apdt-dir/hooks").mkdir(parents=True)
+            hook = root / "apdt-dir/hooks/pre-commit"
+            hook.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            hook.chmod(0o755)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-C", str(root), "config", "--local", "core.hooksPath", ".husky")
+
+            def hooks_path():
+                return run("git", "-C", str(root), "config", "--local", "--get",
+                           "core.hooksPath").stdout.strip()
+
+            def backup():
+                return run("git", "-C", str(root), "config", "--local", "--get",
+                           "apdt.hooksPathBackup")
+
+            first = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            self.assertEqual(hooks_path(), "apdt-dir/hooks")
+            self.assertIn("WARN", first.stderr)
+            self.assertEqual(backup().stdout.strip(), ".husky")
+
+            # 幂等复跑：不能把备份覆盖成 apdt-dir/hooks，否则原值就丢了
+            again = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            self.assertEqual(backup().stdout.strip(), ".husky")
+
+            removed = run("bash", HOOKS, "--root", str(root), "--uninstall")
+            self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+            self.assertEqual(hooks_path(), ".husky")
+            self.assertEqual(backup().returncode, 1)
+
+    def test_third_party_links_pi_skills_once(self):
+        """pi 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""
+        import yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            contract = yaml.safe_load((REPO / "apdt-dir/apdt_contract.yaml").read_text())
+            names = contract["third_party_skills"]["names"]
+            matt = home / ".agents/skills/mattpocock-skills"
+            (matt / ".git").mkdir(parents=True)
+            for name in names:
+                d = matt / "skills/engineering" / name
+                d.mkdir(parents=True)
+                (d / "SKILL.md").write_text(f"---\nname: {name}\n---\n# {name}\n", encoding="utf-8")
+            rea = home / ".agents/skills/rea"
+            (rea / ".git").mkdir(parents=True)
+            rea_skill = rea / ".agents/skills/reverse-engineer-anything"
+            rea_skill.mkdir(parents=True)
+            (rea_skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n",
+                                                encoding="utf-8")
+            # 旧版遗留：同一技能被链到 pi 的私有用户目录
+            legacy = home / ".pi/agent/skills"
+            legacy.mkdir(parents=True)
+            (legacy / names[0]).symlink_to(matt / "skills/engineering" / names[0])
+
+            env = {"HOME": str(home)}
+            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "pi", env=env)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            self.assertTrue((home / ".agents/skills" / names[0] / "SKILL.md").is_file())
+            self.assertFalse((legacy / names[0]).is_symlink())
+            self.assertIn("UNLINK", made.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

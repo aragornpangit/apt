@@ -25,9 +25,22 @@ if [ "$INSTALL" = 1 ]; then
   bash "$SCRIPT_DIR/install-skills.sh" "$ROOT" --no-artifact-check >/dev/null
 fi
 
+# 追加前补齐行尾换行（2026-11-20 修）：目标仓 .gitignore 末尾没有换行时，`echo >>` 会把
+# 新规则粘到最后一行上 —— 实测 `node_modules` + `inbox/*/` ⇒ `node_modulesinbox/*/`，
+# 两条规则一起失效，且后续每条追加都跟着错位。
+ensure_trailing_newline() {
+  local f="$1"
+  [ -s "$f" ] || return 0
+  [ -n "$(tail -c 1 "$f" 2>/dev/null)" ] && printf '\n' >> "$f"
+  return 0
+}
+
 # __pycache__/ 与 *.pyc：2026-11-05 实测——子代理的 python 探针会在目标项目留下 .pyc（不在交付物内）
 for line in 'inbox/*/' 'locks/' '.codebuddy/' '.agents/skills/' '.claude/skills/' '.opencode/skills/' '__pycache__/' '*.pyc' 'artifacts/test/'; do
-  grep -qxF "$line" "$ROOT/.gitignore" 2>/dev/null || echo "$line" >> "$ROOT/.gitignore"
+  if ! grep -qxF "$line" "$ROOT/.gitignore" 2>/dev/null; then
+    ensure_trailing_newline "$ROOT/.gitignore"
+    printf '%s\n' "$line" >> "$ROOT/.gitignore"
+  fi
 done
 
 echo "initialized: $ROOT"

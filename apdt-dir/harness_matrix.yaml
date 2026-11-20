@@ -101,7 +101,10 @@ harnesses:
   pi:
     skills:
       dir_project: .agents/skills
-      dir_user: .pi/agent/skills
+      # 2026-11-20 修：pi 同时扫 `~/.pi/agent/skills`（agentDir/skills）与 `~/.agents/skills`
+      # （userAgentsSkillsDir）。两处都铺同一批技能 ⇒ 同名技能重复登记（pi 报 name collision）
+      # 并多占上下文 ⇒ 用户级落点统一用 .agents/skills，不再铺 .pi/agent/skills。
+      dir_user: .agents/skills
       # 2026-11-06 实测 pi 实现（collectAncestorAgentsSkillDirs）：项目级只沿祖先链扫
       # `.agents/skills`，**不扫** `.pi/skills` ⇒ 该项目不再铺（铺了也不生效）。
       dir_project_extra: null

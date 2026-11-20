@@ -27,14 +27,48 @@ HOOKS="$ROOT/apdt-dir/hooks"
 [ -d "$HOOKS" ] || { echo "install-git-hooks: 缺 $HOOKS（先安装 apdt 技能）" >&2; exit 2; }
 chmod +x "$HOOKS"/* 2>/dev/null || true
 
+# core.hooksPath 是「整目录替换」：直接写会把目标仓已有的 husky / commit-msg / pre-push
+# 一起顶掉（2026-11-20 修）。因此覆盖前把原值存进 apdt.hooksPathBackup，--uninstall 时恢复。
+BACKUP_KEY="apdt.hooksPathBackup"
+OURS="apdt-dir/hooks"
+CURRENT="$(git -C "$ROOT" config --local --get core.hooksPath 2>/dev/null || true)"
+BACKUP="$(git -C "$ROOT" config --local --get "$BACKUP_KEY" 2>/dev/null || true)"
+
 if [ "$UNINSTALL" = 1 ]; then
-  if [ "$DRY" = 1 ]; then echo "+ git -C $ROOT config --unset core.hooksPath"; else
-    git -C "$ROOT" config --unset core.hooksPath 2>/dev/null || true
+  if [ -n "$BACKUP" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "+ git -C $ROOT config core.hooksPath $BACKUP（恢复安装前原值）"
+      echo "+ git -C $ROOT config --unset $BACKUP_KEY"
+    else
+      git -C "$ROOT" config --local core.hooksPath "$BACKUP"
+      git -C "$ROOT" config --local --unset "$BACKUP_KEY" 2>/dev/null || true
+      echo "已卸载（$ROOT 的 core.hooksPath 恢复为 $BACKUP）"
+    fi
+  elif [ "$DRY" = 1 ]; then
+    echo "+ git -C $ROOT config --unset core.hooksPath"
+  else
+    git -C "$ROOT" config --local --unset core.hooksPath 2>/dev/null || true
     echo "已卸载（$ROOT 的 core.hooksPath 清除；回退到 .git/hooks）"
   fi
   exit 0
 fi
 
-if [ "$DRY" = 1 ]; then echo "+ git -C $ROOT config core.hooksPath apdt-dir/hooks"; exit 0; fi
-git -C "$ROOT" config core.hooksPath apdt-dir/hooks
-echo "已启用 apdt hooks：$ROOT 的 core.hooksPath=apdt-dir/hooks（pre-commit 防内网地址 / 凭证 / .env）"
+if [ "$CURRENT" = "$OURS" ]; then
+  echo "已启用（幂等）：$ROOT 的 core.hooksPath=$OURS"
+  exit 0
+fi
+if [ -n "$CURRENT" ]; then
+  echo "WARN: 覆盖目标仓已有的 core.hooksPath=$CURRENT（原值存入 $BACKUP_KEY，--uninstall 时恢复）" >&2
+  [ "$DRY" = 1 ] || git -C "$ROOT" config --local "$BACKUP_KEY" "$CURRENT"
+fi
+# hooksPath 生效后 .git/hooks 不再被执行 —— 只告警，不擅自迁移别人的 hook。
+HOOKS_DIR="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path hooks 2>/dev/null || true)"
+[ -n "$HOOKS_DIR" ] || HOOKS_DIR="$ROOT/.git/hooks"
+REAL_HOOKS="$(find "$HOOKS_DIR" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null | head -3 || true)"
+if [ -n "$REAL_HOOKS" ]; then
+  echo "WARN: 目标仓 .git/hooks 下有既有 hook，启用后不再运行：$(printf '%s ' $REAL_HOOKS)" >&2
+fi
+
+if [ "$DRY" = 1 ]; then echo "+ git -C $ROOT config core.hooksPath $OURS"; exit 0; fi
+git -C "$ROOT" config --local core.hooksPath "$OURS"
+echo "已启用 apdt hooks：$ROOT 的 core.hooksPath=$OURS（pre-commit 防内网地址 / 凭证 / .env）"

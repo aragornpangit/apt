@@ -1,6 +1,17 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.2`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.2 · 2026-11-20
+
+本版修四项审计发现的**静默失效**：一个会写坏 `.gitignore` 的初始化器、一个崩了还给绿的 JSON 输出、一个会顶掉既有 hook 的安装器，以及 pi 用户级技能重复落点。判据不变。
+
+- **`.gitignore` 写坏**：`init-project.sh` 在目标仓 `.gitignore` 末尾无换行时用 `echo >>` 追加，新规则会粘到最后一行（实测 `node_modules` + `inbox/*/` ⇒ `node_modulesinbox/*/`，两条规则一起失效）。追加前补行尾换行。
+- **`--json` 崩却给绿**：`review-gate.sh` 的 ROWS 用 `|` 拼字段，`--cmd` 里带管道（如 `eslint . | tee log`）就被切碎 ⇒ Python 抛 `ValueError`、traceback 进 stderr，而脚本仍按 GATE PASS 退出 0。改用 US（`\x1f`）分隔；JSON 生成失败改为 `exit 1`。
+- **hooks 顶掉既有配置**：`install-git-hooks.sh` 直接覆盖 `core.hooksPath`（husky / commit-msg / pre-push 全部不再运行），且 `--uninstall` 只 `--unset`，原值不可恢复。现安装前把原值存 `apdt.hooksPathBackup`、卸载时还原；覆盖非默认值与 `.git/hooks` 下有既有 hook 都告警；幂等复跑不覆盖备份。
+- **pi 技能重复登记**：pi 同时扫 `~/.pi/agent/skills`（agentDir）与 `~/.agents/skills`（userAgentsSkillsDir），旧版把同一批第三方技能链进两处 ⇒ 同名技能重复登记（name collision 警告）并多占上下文。矩阵 pi 的 `skills.dir_user` 统一为 `.agents/skills`；`install-third-party-skills.sh` 顺手清掉旧版铺在 `~/.pi/agent/skills` 的链接（只删本脚本建的、指向 mattpocock/UNLOCKED 的软链）。
+- **回归锁（+4）**：无换行 `.gitignore` 追加不粘连；`--json` 带管道仍可解析且退出码与 gate 一致；hooks 备份 / 恢复 / 幂等；pi 只落一处并清理旧链。
+- 版本号升至 `7.0.2`。
 
 ## 7.0.1 · 2026-11-20
 
