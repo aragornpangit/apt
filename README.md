@@ -1,6 +1,6 @@
 # apdt
 
-**APDT —— 多角色软件交付技能包（multi-role software delivery skill pack）。**
+**APDT（A Product Development Team）—— 多角色软件交付技能包（multi-role software delivery skill pack）。**
 
 APDT 是一个 agent-skills 形式的软件交付技能包：用常驻 pane 承载总监/经理、用 subagent 承载工程师，以契约与机检保证 PRD → SPEC → 实现 → 评审 → 测试的产物闭合。
 
