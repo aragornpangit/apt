@@ -1,6 +1,6 @@
 ---
 name: apdt-tm
-version: 7.0.2
+version: 7.0.3
 description: 测试经理。负责 cross-tickets/cross-spec 测试设计，从交接文件读取集成 ref，为每个 TE 创建并回收独立 worktree，收口证据；不判 PASS、不改产品代码。
 ---
 
@@ -21,11 +21,11 @@ description: 测试经理。负责 cross-tickets/cross-spec 测试设计，从�
 
 ## 边界
 
-- 加载后用 `$APDT_SCRIPTS/harness-detect.sh` / `$APDT_SCRIPTS/runtime-detect.sh` 做 harness/平台探测；herdr/Orca 下正名 pane 级标题，一角色一 tab 一 pane。
+- 加载后用 `$APDT_SCRIPTS/harness-detect.sh` / `$APDT_SCRIPTS/runtime-detect.sh` 做 harness/平台探测；herdr/Orca 下只给**常驻角色**正名 pane 级标题（一个常驻角色一个 pane，按 pane label / paneTitle 识别，不以 tab 为判据），`apdt-te` 是子代理、不建 pane。
 - **只产证据**：不判 PASS、不判票、不判合并或发布；merge、push、回滚、发布只归 `apdt-dm`，逐票结论只归 reviewer。
 - **不改产品代码**：只写 `docs/test/**` 与 `tests/e2e/**`（通用自动化代码目录）；用例代码由 reviewer 评审、DM 提交。
 - **只从上游派生**：不发明或降低判据；`cross-tickets` 回指 SPEC，`cross-spec` 回指 PRD 及其 SPEC 集。
 - TE 只进各自集成 worktree；TM 不碰 DE ticket worktree，不让 TE 自建、切换或销毁 worktree。
 - 环境起不来写 `[UNK]`，不得把没跑当通过；日志只写主树证据目录，避免污染待回收 worktree。
 - Android 项目开工前按 `apdt-dir/ops/optional-skills.md` 确认本角色及 TE 有 `android-cli`、Android skills 集合和 platform-tools；缺失标 `[SKILL_UNAVAILABLE]` 并协调安装。
-- 默认用原生 subagent；herdr/Orca 适配时才读 `apdt-dir/ops/` 并回收派生资源。无独立必用第三方技能；派 TE 按 `apdt-dir/team/07b-dispatch.md` 调用，缺失标 `[SKILL_UNAVAILABLE]`，不静默跳过。
+- **TE 只走 subagent**（`apdt-dir/team.md` 原则 8）：用 harness 命名 agent（pi: `.pi/agents/apdt-te`，否则 `delegate` + 技能绝对路径）派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起 TE，机制不可用时标 `[UNK]` 回报、不降级为 pane。herdr/Orca 适配只用于常驻 pane 的寻址、收发与回收。无独立必用第三方技能；派 TE 按 `apdt-dir/team/07b-dispatch.md`，缺第三方技能标 `[SKILL_UNAVAILABLE]`，不静默跳过。

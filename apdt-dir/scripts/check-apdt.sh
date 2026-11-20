@@ -142,7 +142,12 @@ else:
             print("FAIL\t%s\tpane 字段应为布尔" % role); continue
         if (kind == "pane") != pane:
             print("FAIL\t%s\tkind=%s 与 pane=%s 不自洽" % (role, kind, pane)); continue
-        print("OK\t%s\tkind=%s run_id=%s" % (role, kind, rid))
+        # dispatch 是运行形态，不是装饰字段：被派发角色只能是 subagent（2026-11-20 加）。
+        want_dispatch = "subagent" if kind == "agent" else "pane"
+        if spec.get("dispatch") != want_dispatch:
+            print("FAIL\t%s\tdispatch 应为 %s（kind=%s，实为 %r）"
+                  % (role, want_dispatch, kind, spec.get("dispatch"))); continue
+        print("OK\t%s\tkind=%s run_id=%s dispatch=%s" % (role, kind, rid, want_dispatch))
 PYK
 )"
 a2b_fail=0

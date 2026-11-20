@@ -1,6 +1,6 @@
 ---
 name: apdt-ae
-version: 7.0.2
+version: 7.0.3
 description: 分析工程师。用于执行 AM 分配的单个调研取证单元（含指定渠道扫描），提供可复现来源、命令和证据分级结论。
 ---
 

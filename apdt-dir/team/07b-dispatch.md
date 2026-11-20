@@ -45,6 +45,7 @@ Android 项目派 DM/DE/TM/TE 时按 [`../ops/optional-skills.md`](../ops/option
 ## 平台适配
 
 - 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。
+- **角色形态先于平台**：`apdt-dir` / `apdt-dm` / `apdt-am` / `apdt-tm` 是常驻 pane；`apdt-pde` / `apdt-de` / `apdt-ae` / `apdt-reviewer` / `apdt-te` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
 - pi 使用 `pi-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。
 - reviewer 加载按 harness：CodeBuddy invoke；Claude/Codex 给绝对路径直读；OpenCode 单独纯 `@apdt-reviewer`；pi 用命名 agent。
 - Orca 每次发送前按 paneTitle（可带 worktree）实时唯一解析 handle，撞名/缺失即停；三层规则见 [`../harness/orca.md`](../harness/orca.md)。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。

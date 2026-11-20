@@ -2,22 +2,25 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.0.2
+version: 7.0.3
 date: "2026-11-20"
 
+# dispatch：该角色以什么形态存在。pane = 常驻角色（人开、长期在线）；subagent = 被派发角色
+# （由上游角色按需派生，只向派发者回报）。判据不是「平台有没有 pane 能力」，而是角色形态：
+# 被派发角色一律 subagent，禁止用 terminal create / pane create / agent launch 起。
 skills:
-  apdt-dir: { run_id: apdt-dir,      kind: pane,  pane: true }
-  apdt-dm:  { run_id: apdt-dm,       kind: pane,  pane: true }
-  apdt-am:  { run_id: apdt-am,         kind: pane,  pane: true }
-  apdt-pde: { run_id: "apdt-pde{n}", kind: agent, pane: false }
-  apdt-de:  { run_id: "apdt-de{n}",  kind: agent, pane: false }
-  apdt-ae:  { run_id: "apdt-ae{n}",  kind: agent, pane: false }
-  apdt-reviewer: { run_id: "apdt-reviewer{n}", kind: agent, pane: false }
+  apdt-dir: { run_id: apdt-dir,      kind: pane,  pane: true,  dispatch: pane }
+  apdt-dm:  { run_id: apdt-dm,       kind: pane,  pane: true,  dispatch: pane }
+  apdt-am:  { run_id: apdt-am,         kind: pane,  pane: true,  dispatch: pane }
+  apdt-pde: { run_id: "apdt-pde{n}", kind: agent, pane: false, dispatch: subagent }
+  apdt-de:  { run_id: "apdt-de{n}",  kind: agent, pane: false, dispatch: subagent }
+  apdt-ae:  { run_id: "apdt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
+  apdt-reviewer: { run_id: "apdt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
   # 测试经理要派多个 TE、并跨 T1（拆票前设计）与 T2（开发线 DONE 后执行）持续协调，
   # 形态与 apdt-dm / apdt-am 相同，必须是 pane 常驻 agent；标成 agent 会让 TE 变成
   # 「子代理的子代理」，在 claude / codebuddy 上无执行依据。
-  apdt-tm:  { run_id: apdt-tm,       kind: pane,  pane: true }
-  apdt-te:  { run_id: "apdt-te{n}",  kind: agent, pane: false }
+  apdt-tm:  { run_id: apdt-tm,       kind: pane,  pane: true,  dispatch: pane }
+  apdt-te:  { run_id: "apdt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
 version_sources:
   - apdt-dir/team.md
@@ -71,7 +74,8 @@ skill_budgets:
   apdt-dm: 4700
   # 2026-11-19 上调 4000→4150：新增启动正名（tab/pane 标题）硬要求。
   # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
-  apdt-am: 4500
+  # 2026-11-20 上调 4500→4800：写入派发禁令（AE 只走 subagent、平台不决定派发机制）。
+  apdt-am: 4800
   apdt-pde: 3000
   apdt-de: 3200
   # 2026-11-19 上调 3000→3400：新增仓内 vendored reverse-engineer-anything 的取证入口。

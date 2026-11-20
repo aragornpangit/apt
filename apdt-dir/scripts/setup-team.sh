@@ -106,7 +106,7 @@ verify_auto_mode() {
   return 0
 }
 
-# 1) 自己正名：当前 tab 为 apdt-dir，当前 pane 为 apdt-dir（一 tab 一 pane）
+# 1) 自己正名：当前 pane 为 apdt-dir（常驻 pane 按 label 识别，不以 tab 为判据；tab 只作展示）
 h apdt_herdr tab rename "$HERDR_TAB_ID" apdt-dir
 h apdt_herdr pane rename "$HERDR_PANE_ID" apdt-dir
 
@@ -180,7 +180,7 @@ else
 fi
 ensure_started "$tm_pane" apdt-tm apdt-tm
 
-# 4) apdt-am tab：apdt-am 独占（一 tab 一 pane）
+# 4) apdt-am pane：apdt-am 独占
 am_pane="$(pane_by_label apdt-am || true)"
 amtab="$(tab_id_by_label apdt-am || true)"
 if [ -z "$am_pane" ]; then
@@ -214,4 +214,4 @@ else
   fi
 fi
 ensure_started "$am_pane" apdt-am apdt-am
-echo "team ready: tab apdt-dir[apdt-dir] / tab apdt-am[apdt-am] / tab apdt-dm[apdt-dm] / tab apdt-tm[apdt-tm]（一 tab 一 pane）"
+echo "team ready: apdt-dir / apdt-am / apdt-dm / apdt-tm（一个常驻角色一个 pane，按 pane label 识别）"

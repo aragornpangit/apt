@@ -1,6 +1,18 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.2`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.3`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.3 · 2026-11-20
+
+本版把「派发机制」和「常驻识别」从默认值改成硬规则：常驻角色 pane、被派发角色 subagent；角色身份按 pane 识别，不再以 tab 为判据。
+
+- **TE 被 pane 派发**（实测事故）：TM 在 Orca 下把「harness=pi + Orca 适配」读成 ops 派生路径，`orchestration worker-start` 报 `selector_not_found` 后改用 `orca terminal create` 起了 TE。根因是正文只写「默认用原生 subagent」（可覆盖），且 `apdt-tm` / `harness/orca.md` 的「一角色一 tab 一 pane」没有限定常驻角色。
+- **角色形态写进契约**：`skills.*` 增 `dispatch`（`pane` | `subagent`），A2b 校验其与 `kind` / `pane` 自洽：dir/dm/am/tm = pane，pde/de/ae/reviewer/te = subagent。
+- **四个派发角色统一硬规则**：dir/dm/am/tm 的 SKILL.md 把「默认」改为「只走 subagent」，点名各自被派发角色，并明写禁止 `orca terminal create` / `orca agent launch` / `herdr pane create`；机制不可用标 `[UNK]`，不降级为 pane。
+- **平台与 harness 分工**：`team.md` 原则 8、`07b-dispatch.md`、`harness/orca.md` 写明 harness 决定怎么派、平台只决定怎么找 pane / 收发 / 回收；`worker-start` 失败按 harness 重派，不得改用 terminal create。
+- **不再以 tab 为判据**：常驻角色 = 一个角色一个 pane；识别链固定为 Orca `paneName → terminalHandle → agent`、herdr `paneLabel → paneID → agent`，tab 只作展示。「一角色一 tab 一 pane」从技能正文、`02-runtime.md`、`10-pane-role.md`、`ops/runtime.md`、`orca.md` 移除。
+- **回归锁（+1 / 改 1）**：新增 dispatch 与 kind 一致 + 四个派发角色正文禁令；pane 角色测试改为断言「一个常驻角色一个 pane」「不以 tab 为判据」。
+- 版本号升至 `7.0.3`。
 
 ## 7.0.2 · 2026-11-20
 

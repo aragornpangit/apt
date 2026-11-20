@@ -854,14 +854,16 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertIn("inheritSkills: false", tpl)
         self.assertIn("\nskills: apdt-te\n", tpl)
 
-    def test_pane_roles_rename_titles_and_own_one_tab(self):
-        """启动正名：四个 pane 角色各占一个 tab 的一个 pane，标题用角色名。"""
+    def test_pane_roles_identify_by_pane_not_tab(self):
+        """常驻角色按 pane 识别：Orca paneName→handle→agent，herdr paneLabel→paneID→agent；tab 不参与。"""
         for role in ("apdt-dir", "apdt-dm", "apdt-am", "apdt-tm"):
             text = (REPO / role / "SKILL.md").read_text()
-            self.assertIn("一角色一 tab 一 pane", text, role)
-            self.assertIn("pane", text, role)
+            self.assertIn("一个常驻角色一个 pane", text, role)
+            self.assertIn("不以 tab 为判据", text, role)
+        runtime = (REPO / "apdt-dir/team/02-runtime.md").read_text()
+        self.assertIn("paneName → terminalHandle → agent", runtime)
+        self.assertIn("paneLabel → paneID → agent", runtime)
         setup = (REPO / "apdt-dir/scripts/setup-team.sh").read_text()
-        self.assertIn('tab rename "$HERDR_TAB_ID" apdt-dir', setup)
         for role in ("apdt-am", "apdt-dm", "apdt-tm"):
             self.assertIn(f"--label {role}", setup)
         self.assertNotIn("pane split", setup)
@@ -1223,6 +1225,37 @@ else:
             self.assertTrue((home / ".agents/skills" / names[0] / "SKILL.md").is_file())
             self.assertFalse((legacy / names[0]).is_symlink())
             self.assertIn("UNLINK", made.stdout)
+
+    def test_dispatch_roles_are_pane_or_subagent_only(self):
+        """常驻角色 pane、被派发角色 subagent：契约与四个派发角色正文必须一致。
+
+        审计发现（2026-11-20）：TM 在 Orca 下用 `terminal create` 起了 TE —— 正文只有
+        「默认用原生 subagent」，既没有禁令，也没有失败后的回退阶梯，于是 worker-start
+        报 selector_not_found 后被降级成 pane。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apdt-dir/apdt_contract.yaml").read_text(encoding="utf-8"))
+        pane_roles = {"apdt-dir", "apdt-dm", "apdt-am", "apdt-tm"}
+        sub_roles = {"apdt-pde", "apdt-de", "apdt-ae", "apdt-reviewer", "apdt-te"}
+        skills = contract.get("skills") or {}
+        self.assertEqual(set(skills), pane_roles | sub_roles)
+        for role, spec in skills.items():
+            want = "pane" if role in pane_roles else "subagent"
+            self.assertEqual(spec.get("dispatch"), want, role)
+            self.assertEqual(spec.get("pane"), role in pane_roles, role)
+
+        # 四个派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
+        for role, target in (("apdt-dir", "apdt-dm"), ("apdt-dm", "apdt-de"),
+                             ("apdt-am", "apdt-ae"), ("apdt-tm", "apdt-te")):
+            body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("subagent", body, role)
+            self.assertIn("terminal create", body, role)
+            self.assertIn(target, body, role)
+
+        team = (REPO / "apdt-dir/team.md").read_text(encoding="utf-8")
+        for token in ("subagent", "terminal create", "apdt-te", "apdt-reviewer"):
+            self.assertIn(token, team)
 
 
 if __name__ == "__main__":

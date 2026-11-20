@@ -19,14 +19,14 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 ## 工作区与派发
 
 - 一个实施单元一个 worktree：`orca repo add --path <path>` → `orca worktree create --repo path:<path> --name <name> --setup skip --json`，对应 [`../team/07-discipline.md`](../team/07-discipline.md) 的隔离要求。
-- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示。部署仍是一角色一 tab 一 pane，子代理不改父 pane 标题。
+- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示，**不作为身份或布局判据**。部署是**一个常驻角色一个 pane**（dir/dm/am/tm，按 `paneTitle` 识别）；被派发角色（pde/de/ae/reviewer/te）是 subagent，不新建 pane，子代理不改父 pane 标题。
 - `orca agent launch --agent <id> --worktree path:<path> --surface terminal --json` 返回 terminal handle；首轮 prompt 用 `orca terminal send` 注入，不假定启动即接受 prompt。
 - **启动档不受矩阵 `start_cmd` 控制**：`agent launch` 用 Orca 自己的参数表（实测 1.4.237：claude / codebuddy `--dangerously-skip-permissions`、codex `--dangerously-bypass-approvals-and-sandbox`、hermes `--yolo`；**pi 与 opencode 原表缺失**，pi 会起成裸 `pi` 停在目录信任提示）。要统一 yolo，用 `orca-launch.sh <harness> --worktree path:<path>` 起终端 —— 它按矩阵 `start_cmd` 下发并登记台账；完成后 `orca-reap.sh` 回收。
 - **本机已打 Orca 本地补丁（2026-11-15）**：在 `orcad-artifacts/.../out/cli/index.js` 的 `YW={` 与 `orcad-server.js` 的 `yA={` 后各插入 `pi:"--approve",opencode:"--auto",`，使 `agent launch` 对 6 个 harness 全部走 yolo。原文件留 `.bak-apdt-yolo` 备份，`node --check` 通过。**Orca 升级会覆盖，升级后需重打**；生效需重启运行时（`systemctl --user restart orca-serve`），重启会结束当前所有终端。
 - **handle 只归派发者**：创建返回的 handle 仅作当次回执和资源回收凭据，不向上级转交；后续发消息必须重新按 paneTitle(+worktree) 唯一解析，禁止复用台账或上次 handle。
 - **派生终端要回收**：`orca-launch.sh` 写入 `<项目根>/.apdt/orca-terminals.tsv`，`orca-reap.sh [--role <name>] [--list|--dry-run]` 按台账关闭；手工起的终端用 `orca terminal close --terminal <handle>`。规则见 [`../team/07-discipline.md`](../team/07-discipline.md)「派生资源的生命周期」。
 - **投递三步（回执）**：`orca terminal send` 默认**不追加回车**，必须显式 `--enter`；一律用 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`，再复核提交回执（send-text → enter → 复核，见 [`../team/03-comms.md`](../team/03-comms.md)，对应 herdr 的 `pane send-text` + `pane send-keys enter` + `pane read`）。`--wait-submit` 只观察已接受的 prompt，超时返回 input-accepted 收据且**不重发**；传输歧义时用返回的 `--retry-request <id>` 原样重发，不要另拼文本。
-- 无依赖单元并行派发用 `orchestration task-create` / `dispatch` / `worker-start`；等待用 `terminal wait --for tui-idle`、`orchestration worker-read` / `ask`，避免无意义轮询。
+- 无依赖单元并行派发用 `orchestration task-create` / `dispatch` / `worker-start`；等待用 `terminal wait --for tui-idle`、`orchestration worker-read` / `ask`，避免无意义轮询。`worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 原生 subagent 重派；**禁止**改用 `terminal create` / `agent launch` 起被派发角色（那是常驻 pane 的启动方式，不是派发方式）。
 - 子代理只向派发者回报：`orchestration reply` / `send` 指向派发者 handle，worker 完成走 `worker_done`；角色间互连仍按 [`../team.md`](../team.md) 禁止。
 - `orchestration task-list` 等命令从 CLI 裸调会报 `no_active_sender_terminal`，需 `--from <自身终端句柄>` 或在 Orca 终端内带 `ORCA_TERMINAL_HANDLE`。
 - 并发上限取矩阵 `harnesses:` 的值与 Orca 当前容量的交集，矩阵不另设 ADE 独立上限。
@@ -65,6 +65,8 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 8. **长回执落盘、终端只回指针**：回执超一屏必写 `<role>-reply-<ts>.md`，终端回路径＋三行结论；关键结论回写仓内证据桶，`/tmp` 件会丢。
 
 ## Orca 三层识别：意图、寻址、身份（不得合并）
+
+识别链固定为 **paneName（`paneTitle`）→ terminalHandle → agent**：pane 名是入口，handle 只用于一次寻址，agent 身份用 `orcaSessionId` 校验；**tab 不参与识别**。
 
 | 层 | 字段 | 唯一职责 | 纪律 |
 |---|---|---|---|

@@ -1,17 +1,15 @@
 # 可选：herdr pane 运行适配器
 
-仅在多 pane 部署时使用。角色身份取唯一 pane label，不依赖 tab 位置或缓存的 pane id。
+仅在多 pane 部署时使用。识别链固定为 **paneLabel → paneID → agent**：角色身份取唯一 pane label，paneID 只用于本次操作，agent 以该 pane 内前台进程为准；不依赖 tab 位置，也不缓存 pane id。
 
 ## 布局与容量
 
-默认开发线为两级（`apdt-dm` 直接派 `apdt-de`，独立评审由其另派临时子代理），只需要 `apdt-dm` pane；**不再使用 `apdt-dir-am` 合并 tab**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
+默认开发线为两级（`apdt-dm` 直接派 `apdt-de`，独立评审由其另派临时子代理），只需要 `apdt-dm` pane；**不把 `apdt-dir` 与 `apdt-am` 合并到一个 pane**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
 
-- tab `apdt-dir`：`apdt-dir` 独占。
-- tab `apdt-am`：`apdt-am` 独占。
-- tab `apdt-dm`：`apdt-dm` 独占。
-- tab `apdt-tm`：`apdt-tm` 独占（测试线按需启用；TM 要派多个 `apdt-te`）。
-- **一 tab 一 pane**：总监/经理各自独占一个 tab；不把 `apdt-am` 与 `apdt-dir` 合到一个 tab，也不在角色 tab 内再 split 常驻 pane（helper 为临时例外，完成即回收）。
-- 避免关闭包含其他工作角色的整个 tab；关闭 pane 前核实在办任务与工作区状态。
+- 常驻 pane：`apdt-dir` / `apdt-am` / `apdt-dm` / `apdt-tm` 各一个，按 herdr pane label 识别。
+- **一个常驻角色一个 pane**：总监/经理各自独占一个 pane；不把两个常驻角色塞进同一个 pane，也不在常驻 pane 内再 split（helper 为临时例外，完成即回收）。
+- tab 只作终端展示分组，**不作为角色身份或布局判据**；不要为「一角色一 tab」去新建、移动或重命名 tab。
+- 关闭前核实在办任务与工作区状态，避免连带关闭其他角色的 pane。
 
 ## 启动
 
