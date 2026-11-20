@@ -3,8 +3,7 @@
 # 不要在脚本或文档里再写死某个 harness 的前缀 / 目录 / 启动参数。
 #
 # 字段：dir_project / dir_user / dir_project_extra 技能发现目录；slash_prefix 斜杠前缀；
-# start_cmd 代启动命令；start_needs_trust 首次需人工 trust；max_subagents_conc 静态并发上限
-# （null = 不设或运行时探测）；max_subagents_env / max_subagents_config 对应环境变量与配置键；
+# start_cmd 代启动命令；start_needs_trust 首次需人工 trust；
 # skill_prefix 技能限定名前缀；subagent_skill 子代理加载角色技能方式（invoke / read / unknown）；
 # first_prompt 启动是否接受首轮 prompt；tree_mode 会话树；doorbell 门铃检测名。
 #
@@ -24,9 +23,6 @@ harnesses:
     slash_prefix: "/"
     # 用户 2026-11-16 裁定：主会话和子代理统一 auto 档，不再默认全放行
     start_cmd: "CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS=300000 codebuddy --permission-mode auto --subagent-permission-mode auto"
-    max_subagents_conc: 8
-    max_subagents_env: CODEBUDDY_CODE_MAX_CONCURRENT_SUBAGENTS
-    max_subagents_config: null
     skill_prefix: null
     subagent_skill: invoke
     first_prompt: false
@@ -38,9 +34,6 @@ harnesses:
       dir_user: .claude/skills
     slash_prefix: "/"
     start_cmd: "claude --dangerously-skip-permissions"
-    max_subagents_conc: 10
-    max_subagents_env: CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS
-    max_subagents_config: null
     skill_prefix: null
     subagent_skill: unknown
     first_prompt: false
@@ -54,9 +47,6 @@ harnesses:
     slash_prefix: "/"
     # yolo 档：连沙箱一并放行（codex 启动屏显示 Full Access）；只免审批仍留沙箱时用 `-a never`。
     start_cmd: "codex --dangerously-bypass-approvals-and-sandbox"
-    max_subagents_conc: 8
-    max_subagents_env: null
-    max_subagents_config: "agents.max_concurrent_threads_per_session"
     skill_prefix: "mattpocock-skills:"
     subagent_skill: read
     first_prompt: true
@@ -70,10 +60,6 @@ harnesses:
     # 2026-11-06 用户裁定：opencode v2 用 @<skill-id> 显式引用技能（斜杠清单不全，/to-spec 等不生效）
     slash_prefix: "@"
     start_cmd: "opencode --auto"
-    # 上游（opencode 2.2.5）未提供并发入口 ⇒ 显式声明为「不设」，派发前按任务规模自判
-    max_subagents_conc: null
-    max_subagents_env: null
-    max_subagents_config: null
     skill_prefix: null
     subagent_skill: invoke
     first_prompt: false
@@ -89,10 +75,6 @@ harnesses:
     slash_prefix: "/"
     # --yolo 为自动批准档；需要更严格权限时用 APDT_HARNESS_CMD 覆盖。
     start_cmd: "hermes chat --yolo"
-    # delegate_task 子代理并发：delegation.max_concurrent_children，默认 10
-    max_subagents_conc: 10
-    max_subagents_env: null
-    max_subagents_config: "delegation.max_concurrent_children"
     skill_prefix: null
     subagent_skill: read
     first_prompt: false
@@ -112,10 +94,6 @@ harnesses:
     slash_prefix: "/skill:"
     # pi --help 没有 yolo / 审批开关：工具调用本身不逐次审批，--approve 是其最宽松档（信任项目文件）。
     start_cmd: "pi --approve"
-    # pi-subagents 默认：workflow maxTasks=8 / concurrency=4（2026-11-06 实测文档）
-    max_subagents_conc: 8
-    max_subagents_env: null
-    max_subagents_config: "workflow maxTasks=8 / concurrency=4（pi-subagents 默认，可按调用覆盖）"
     skill_prefix: null
     subagent_skill: read
     first_prompt: false

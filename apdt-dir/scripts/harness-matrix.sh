@@ -3,7 +3,7 @@
 #
 # 用法：
 #   harness-matrix.sh list                            # 列出全部 harness 名（每行一个）
-#   harness-matrix.sh get <harness> <field>           # 取某字段（点路径，如 skills.dir_project / slash_prefix / start_cmd / max_subagents_conc）
+#   harness-matrix.sh get <harness> <field>           # 取某字段（点路径，如 skills.dir_project / slash_prefix / start_cmd）
 #   harness-matrix.sh get <runtimes|ades>.<name> <field>  # 取 harness 运行平台成员字段
 #   harness-matrix.sh platform-list                  # 列出运行平台成员（输出 section/name<TAB>kind）
 #   harness-matrix.sh json                           # 输出整份矩阵 JSON（供 jq / 其它脚本消费）

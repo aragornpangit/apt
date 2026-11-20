@@ -18,6 +18,7 @@ LAUNCH = REPO / "apdt-dir/scripts/launch.sh"
 THIRD_PARTY = REPO / "scripts/install-third-party-skills.sh"
 ORCA_RESOLVE = REPO / "apdt-dir/scripts/orca-resolve.sh"
 HOOKS = REPO / "apdt-dir/scripts/install-git-hooks.sh"
+PUBLISH = REPO / "apdt-dir/scripts/publish.sh"
 
 
 def run(*args, cwd=REPO, env=None):
@@ -884,78 +885,98 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertNotIn("pane split", setup)
 
     def test_a6k_flags_test_artifact_drift(self):
-        """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。"""
+        """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。
+
+        10 个状态共用一份已安装的基线，各自复制成独立目录后并行检查。此前逐状态串行
+        跑全量 check-apdt，单条用例独占 180s（每次约 16s，占全量测试三分之一）。
+        """
+        import shutil
+        from concurrent.futures import ThreadPoolExecutor
+
+        spec = "docs/pd/spec/089-spec-checkout-260118-1100-V1.md"
+        case = "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
+        plan = "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md"
+        report = "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md"
+        old = "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
+        spec_ts = "tests/e2e/checkout.spec.ts"
+        spec_py = "tests/e2e/test_089.tc01_checkout.py"
+        prd089 = "docs/pd/prd/089-prd-checkout-260118-1100-V1.md"
+        cross = "docs/test/plan/100.tp01-cross-spec-checkout-260118-1100-V1.md"
+        prd100 = "docs/pd/prd/100-prd-checkout-260118-1100-V1.md"
+        spec090 = "docs/pd/spec/090-spec-other-260118-1100-V1.md"
+        extra = "docs/test/plan/089.tp02-cross-tickets-支付对账-260118-1100-V1.md"
+        handoff = "docs/handoff/089-integration-260118-1100-V1.md"
+
+        # (名称, 相对上一状态的增量改动, 是否应 PASS, 必须出现的报错片段)
+        steps = [
+            ("用例清单", {spec: "# 089 spec\n", case: "# 089.tc01\n", plan: "# 089.tp01\n"},
+             False, ["用例引用闭环"]),
+            ("报告实跑 ref", {plan: "# 089.tp01\n覆盖 089.tc01\n",
+                          report: "# 089.tr01\n覆盖 089.tc01\n"},
+             False, ["报告实跑 ref"]),
+            ("旧计划与用例代码命名",
+             {report: "# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n",
+              old: "# old\n覆盖 089.tc01\n", spec_ts: "// no id\n"},
+             False, ["089.tp02-e2e-old", "checkout.spec.ts"]),
+            ("清理后应通过", {old: None, spec_ts: None, spec_py: "# ok\n"}, True, []),
+            ("派生源", {spec: None, prd089: "# PRD\n"}, False, ["计划派生源"]),
+            ("cross-spec 引用不足",
+             {spec: "# restored\n", prd100: "# PRD 100\n",
+              cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089\n"},
+             False, ["真实 SPEC 引用"]),
+            ("cross-spec 两个 SPEC",
+             {spec090: "# 090\n", cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089 SPEC-090\n"},
+             True, []),
+            ("中文 slug 与可选 case",
+             {extra: "# 089.tp02\n覆盖 089.tc01\n", case: None}, True, []),
+            ("handoff SHA",
+             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: bad\n---\n"},
+             False, ["integration handoff"]),
+            ("handoff 完整 SHA",
+             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\n"
+                       "merge_commit: 0123456789abcdef0123456789abcdef01234567\n---\n"},
+             True, []),
+        ]
+
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)
-            skills = self.install(target)
-            env = {"APDT_SKILLS_DIR": str(skills), "APDT_CHECK_ARTIFACTS": "1"}
-            spec = target / "docs/pd/spec/089-spec-checkout-260118-1100-V1.md"
-            spec.write_text("# 089 spec\n")
-            case = target / "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
-            case.write_text("# 089.tc01\n")
-            plan = target / "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md"
-            plan.write_text("# 089.tp01\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("用例引用闭环", result.stdout + result.stderr)
+            base = Path(tmp) / "base"
+            self.install(base)
 
-            plan.write_text("# 089.tp01\n覆盖 089.tc01\n")
-            report = target / "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md"
-            report.write_text("# 089.tr01\n覆盖 089.tc01\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("报告实跑 ref", result.stdout + result.stderr)
+            cur, states = {}, []
+            for name, changes, ok, needles in steps:
+                cur.update(changes)
+                states.append((name, dict(cur), ok, needles))
 
-            report.write_text("# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n")
-            old = target / "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
-            old.write_text("# old\n覆盖 089.tc01\n")
-            (target / "tests/e2e/checkout.spec.ts").write_text("// no id\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("089.tp02-e2e-old", result.stdout + result.stderr)
-            self.assertIn("checkout.spec.ts", result.stdout + result.stderr)
-            old.unlink()
-            (target / "tests/e2e/checkout.spec.ts").unlink()
-            (target / "tests/e2e/test_089.tc01_checkout.py").write_text("# ok\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assert_pass(result)
+            cases = []
+            for i, (name, files, ok, needles) in enumerate(states):
+                d = Path(tmp) / f"s{i}"
+                shutil.copytree(base, d, symlinks=True)
+                for rel, content in files.items():
+                    p = d / rel
+                    if content is None:
+                        p.unlink(missing_ok=True)
+                    else:
+                        p.parent.mkdir(parents=True, exist_ok=True)
+                        p.write_text(content, encoding="utf-8")
+                cases.append((name, d, ok, needles))
 
-            # cross-tickets 只有 PRD、没有同号 SPEC 时必须 FAIL。
-            spec.unlink()
-            (target / "docs/pd/prd/089-prd-checkout-260118-1100-V1.md").write_text("# PRD\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("计划派生源", result.stdout + result.stderr)
-            spec.write_text("# restored\n")
+            def check(item):
+                return run("bash", CHECK, item[1], "--verbose",
+                           env={"APDT_SKILLS_DIR": str(item[1] / ".codebuddy/skills"),
+                                "APDT_CHECK_ARTIFACTS": "1"})
 
-            # cross-spec 使用 PRD 链号，且至少两个真实 SPEC 引用。
-            cross = target / "docs/test/plan/100.tp01-cross-spec-checkout-260118-1100-V1.md"
-            (target / "docs/pd/prd/100-prd-checkout-260118-1100-V1.md").write_text("# PRD 100\n")
-            cross.write_text("# 100.tp01\n覆盖 089.tc01\nSPEC-089\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("真实 SPEC 引用", result.stdout + result.stderr)
-            (target / "docs/pd/spec/090-spec-other-260118-1100-V1.md").write_text("# 090\n")
-            cross.write_text("# 100.tp01\n覆盖 089.tc01\nSPEC-089 SPEC-090\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assert_pass(result)
+            with ThreadPoolExecutor(max_workers=min(10, len(cases))) as pool:
+                results = list(pool.map(check, cases))
 
-            # 中文 slug、可选 case 单文件不受影响。
-            extra = target / "docs/test/plan/089.tp02-cross-tickets-支付对账-260118-1100-V1.md"
-            extra.write_text("# 089.tp02\n覆盖 089.tc01\n")
-            case.unlink()
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assert_pass(result)
-
-            # integration handoff 必须 READY 且带完整 merge SHA。
-            handoff = target / "docs/handoff/089-integration-260118-1100-V1.md"
-            handoff.write_text("---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: bad\n---\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("integration handoff", result.stdout + result.stderr)
-            handoff.write_text("---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: 0123456789abcdef0123456789abcdef01234567\n---\n")
-            result = run("bash", CHECK, target, "--verbose", env=env)
-            self.assert_pass(result)
+            for (name, _, ok, needles), result in zip(cases, results):
+                text = result.stdout + result.stderr
+                if ok:
+                    self.assertEqual(result.returncode, 0, f"{name}: {text}")
+                    self.assertEqual(result.stdout.strip().splitlines()[-1], "ALL_PASS", name)
+                else:
+                    self.assertNotEqual(result.returncode, 0, f"{name}: {text}")
+                    for needle in needles:
+                        self.assertIn(needle, text, name)
 
     def test_worktree_add_remove_roundtrip(self):
         """实施单元拿到独立 worktree + 分支；主工作树保持干净；分支默认保留。"""
@@ -1290,6 +1311,54 @@ else:
         tm = (REPO / "apdt-tm/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("并行判据是资源", tm)
         self.assertIn("不占设备", tm)
+
+    # ---- publish.sh：core_scripts 里唯一零覆盖的脚本（commit + push）----
+
+    def _publish_repo(self, tmp):
+        root = Path(tmp)
+        run("git", "init", "-q", ".", cwd=root)
+        run("git", "-C", str(root), "config", "user.email", "t@t")
+        run("git", "-C", str(root), "config", "user.name", "t")
+        (root / "a.txt").write_text("a\n", encoding="utf-8")
+        (root / "b.txt").write_text("b\n", encoding="utf-8")
+        run("git", "-C", str(root), "add", "-A")
+        run("git", "-C", str(root), "commit", "-q", "-m", "seed")
+        return root
+
+    def test_publish_auto_records_deletions_without_push(self):
+        """--auto 必须收进删除项；--no-push 不触远端。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            (root / "a.txt").write_text("a2\n", encoding="utf-8")
+            (root / "b.txt").unlink()
+            result = run("bash", PUBLISH, "-m", "auto", "--auto", "--no-push", cwd=root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            names = run("git", "-C", str(root), "show", "--name-status", "--format=", "HEAD").stdout
+            self.assertIn("M\ta.txt", names)
+            self.assertIn("D\tb.txt", names)
+            self.assertEqual(
+                run("git", "-C", str(root), "status", "--porcelain").stdout.strip(), "")
+
+    def test_publish_rejects_index_entries_outside_paths(self):
+        """索引里有本次未列出的改动时必须拒绝，避免把别人的暂存内容一起提交。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            (root / "c.txt").write_text("c\n", encoding="utf-8")
+            run("git", "-C", str(root), "add", "c.txt")
+            (root / "a.txt").write_text("a2\n", encoding="utf-8")
+            result = run("bash", PUBLISH, "-m", "x", "--no-push", "--", "a.txt", cwd=root)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("索引里还有未列入本次提交的改动", result.stderr)
+            self.assertIn("c.txt", result.stderr)
+
+    def test_publish_no_push_ignores_broken_remote(self):
+        """--no-push 不得触远端：远端不可达也应 rc=0。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            run("git", "-C", str(root), "remote", "add", "origin", str(Path(tmp) / "nope.git"))
+            (root / "a.txt").write_text("a3\n", encoding="utf-8")
+            result = run("bash", PUBLISH, "-m", "x", "--auto", "--no-push", cwd=root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

@@ -321,22 +321,6 @@ apdt_wait_ready() {
   return 1
 }
 
-# 启动回执：pane 输出必须同时含角色名与一次性凭据，才证明角色技能确实已加载。
-# rc=2 表示参数/凭据缺失；rc=1 表示超时。
-apdt_confirm_role_ready() {
-  local pane="$1" role="$2" token="$3" limit="${4:-60}" i=0 text=""
-  [ -n "$pane" ] && [ -n "$role" ] && [ -n "$token" ] || return 2
-  while [ "$i" -lt "$limit" ]; do
-    text="$(apdt_herdr pane read "$pane" --source recent-unwrapped --lines 240 2>/dev/null || true)"
-    if printf '%s' "$text" | grep -qF -- "$role" &&
-       printf '%s' "$text" | grep -qF -- "$token"; then
-      return 0
-    fi
-    sleep 1; i=$((i + 1))
-  done
-  return 1
-}
-
 # 生成角色启动说明。技能按 harness 限定名给出，避免 Codex 插件技能短名静默不展开。
 apdt_skill_prompt() {
   local h="${1:-codebuddy}" name="${2:?apdt_skill_prompt <harness> <skill-name>}" extra="${3:-}"
@@ -405,30 +389,6 @@ apdt_start_has_first_prompt() {
   [ "$(apdt_harness_field "$1" first_prompt)" = "true" ]
 }
 
-# helper 开法判据（2026-11-04 第七十五次，可观测）：本体在忙 且 有待办积压。
-#   ① 本体 pane agent_status == working（busy）
-#   ② 该角色有 ≥1 条待办超过 $2 分钟未处理（默认 10）：
-#        未读 inbox/<role>/*.md（mtime 早于 N 分钟）或 .doing/ 有在办文件
-# 两条都成立 ⇒ rc=0（可开 helper）；否则 rc=1。
-# 这是唯一判据：旧口径「忙不过来 / 回报积压 / 仍有待办 三条同时成立」无观测手段，已废。
-apdt_helper_eligible() {
-  local role="$1" mins="${2:-10}" pane st root inbox nm now
-  pane="$(apdt_pane_by_label "$role")"
-  [ -n "$pane" ] || return 1
-  st="$(apdt_pane_status "$pane")"
-  [ "$st" = "working" ] || return 1
-  root="$(apdt_root)"; inbox="$root/inbox/$role"
-  [ -d "$inbox" ] || return 1
-  # 未读：mtime 早于 N 分钟
-  nm="$(find "$inbox" -maxdepth 1 -name '*.md' -mmin "+$mins" -print -quit 2>/dev/null || true)"
-  [ -n "$nm" ] && return 0
-  # 在办：.doing/ 非空即算积压
-  if [ -d "$inbox/.doing" ] && [ -n "$(find "$inbox/.doing" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null)" ]; then
-    return 0
-  fi
-  return 1
-}
-
 # harness 白名单与启动命令（默认 codebuddy；备选 pi / opencode / codex / claude / hermes）。
 # 2026-11-03 第六十二次：补齐 claude（Claude Code），并把「技能如何被调起」抽成 apdt_skill_cmd ——
 # 六个 harness 的技能发现目录与斜杠写法并不一致，写死一种会在别的 harness 上静默失效。
@@ -465,49 +425,6 @@ apdt_harness_field() {
   local h="$1" f="$2"
   [ -x "$APDT_SCRIPTS_DIR/harness-matrix.sh" ] || return 1
   bash "$APDT_SCRIPTS_DIR/harness-matrix.sh" get "$h" "$f" 2>/dev/null
-}
-
-# 该 harness 的并发 subagent 上限（harness 侧能力；空＝未知/不设）。
-#   runtime_override 可按当前用户的配置覆盖矩阵静态默认值：codex 的
-#   [agents].max_concurrent_threads_per_session 才是实际会话上限。
-apdt_harness_max_conc() {
-  local h="$1" n cfg path val
-  n="$(apdt_harness_field "$h" max_subagents_conc)"
-  cfg="$(apdt_harness_field "$h" max_subagents_config)"
-  if [ "$cfg" = "agents.max_concurrent_threads_per_session" ]; then
-    path="${CODEX_HOME:-$HOME/.codex}/config.toml"
-    if [ -f "$path" ]; then
-      val="$(APDT_CODEX_CONFIG="$path" python3 - 2>/dev/null <<'PY'
-import os, tomllib
-try:
-    c = tomllib.load(open(os.environ["APDT_CODEX_CONFIG"], "rb"))
-    print(c.get("agents", {}).get("max_concurrent_threads_per_session", ""))
-except Exception:
-    pass
-PY
-)"
-      [ -n "$val" ] && n="$val"
-    fi
-  fi
-  printf '%s' "$n"
-}
-
-# 并发上限对应的环境变量名（空＝无）。
-apdt_harness_max_env() {
-  apdt_harness_field "$1" max_subagents_env
-}
-
-# 并发上限的可读描述（供回报 / 文档引用；不改行为）：
-#   harness 有 max_subagents_conc ⇒ "上限 N（env: VAR）"，否则 "未声明上限"。
-apdt_concurrency_cap() {
-  local h="$1" n e
-  n="$(apdt_harness_max_conc "$h")"
-  e="$(apdt_harness_max_env "$h")"
-  if [ -n "$n" ]; then
-    if [ -n "$e" ]; then printf '上限 %s（env: %s）' "$n" "$e"; else printf '上限 %s' "$n"; fi
-  else
-    printf '未声明上限'
-  fi
 }
 
 # harness 启动命令。$APDT_HARNESS_CMD 可整体覆盖（逃生舱：任意 harness / 额外参数）。
