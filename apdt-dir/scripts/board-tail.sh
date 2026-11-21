@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # board-tail.sh —— 从指定序号往后补读公告板（上下文被压缩后的恢复手段）。
 #
+# 能力边界：只读、只按区间取行。**不能还原被删掉的历史行**（那是 git 的事）。
 # 用法：
 #   bash board-tail.sh [--from N] [--last N] [--role ROLE] [--type TYPE] [--root DIR]
 #   默认：显示全部（--from 0）；--last 8 只看最后 8 条

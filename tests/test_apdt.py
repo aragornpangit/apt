@@ -308,6 +308,10 @@ class ApdtRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            # 门的默认 test 段是 `python3 -m pytest -q`；夹具里若没有可收集用例，
+            # pytest 返回 rc=5（no tests collected），strict 会把它算成「证据缺口」⇒ GATE FAIL。
+            # 放一个真会跑的最小用例，让「test 段能绿」这件事本身有证据（2026-11-21）。
+            (root / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
             bindir = root / "bin"
             bindir.mkdir()
             for name, body in (("mypy", "exit 0"), ("pytest", "exit 0"),

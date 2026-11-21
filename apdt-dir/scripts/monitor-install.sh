@@ -2,6 +2,7 @@
 # monitor-install.sh —— 挂上哨兵的定时任务（每 N 分钟一次，默认 3）。
 #
 # 语义：幂等。已存在同项目条目时先删后加，**不动** crontab 里别人的行。
+# 能力边界：只增删本项目的 crontab 行。不碰 systemd timer、不碰别项目行；crontab 不可写时 rc=4。
 # 用法：bash monitor-install.sh [--root DIR] [--every MIN] [--dry-run]
 # 退出码：0=已挂上；2=用法错；4=crontab 写入被拒
 set -u

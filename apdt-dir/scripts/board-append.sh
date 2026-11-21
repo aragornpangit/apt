@@ -8,6 +8,8 @@
 # 序号：<root>/board/.seq（flock 串行分配，单调递增、**绝不重用**）
 # 行格式：`- #000123 | 2026-11-20 20:31 | role | 类型 | 一句话 | 产物指针`
 #
+# 能力边界：只记索引不记正文（正文落盘一次，别指望板子替你存报告）；
+#   无 flock 的环境退化为无锁自增，并发下可能重号——那种环境必须跑 board-verify.sh 复核。
 # 用法：bash board-append.sh --role apdt-dm --type claim --summary "认领 200" [--ref "d13a2d4c0"] [--root DIR] [--dry-run]
 #       类型：claim | change | test | done | block
 # 退出码：0=已追加（打印分配的序号）；2=用法错；4=锁/写失败

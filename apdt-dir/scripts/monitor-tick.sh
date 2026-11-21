@@ -9,6 +9,8 @@
 #   ① ALL-WAITING-BUT-OPEN：所有常驻角色 inbox 空、.doing/ 空，但仍存在开放票
 #   ② MISSED-MSG         ：某角色有 .md 在 inbox 超过 --stale-min 分钟未认领
 #
+# 能力边界：只做「判定 + 记录 + 点名」。不派活、不起 pane、不改票面、不自动 recover；
+#   人在瞎忙但没产出，它看不出来（那要靠票面与判据）。crontab 没挂时它根本不会跑。
 # 用法：bash monitor-tick.sh [--root DIR] [--window MIN] [--stale-min N] [--dry-run] [--verbose]
 # 退出码：0=本轮无告警；3=有告警（**不是错误**，便于 cron 区分）；2=用法错
 # 去重：同一种告警在 --window 分钟内只报一次（默认 30），状态写在 <root>/monitor/state/
