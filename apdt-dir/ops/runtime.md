@@ -34,3 +34,29 @@ bash apdt-dir/scripts/setup-team.sh --harness <name>
 - 长期角色 pane（`apdt-dir` / `apdt-dm` / `apdt-am` / `apdt-tm`）是部署设施，不在回收范围。
 
 helper 见 [`helper.md`](helper.md)，文件占用见 [`file-claim.md`](file-claim.md)。
+
+## 哨兵（静默卡住的兜底）
+
+常驻 pane 全部空闲但票还没关，是**静默**的卡住——没有报错、没有退出码，只有时间在流失。
+`monitor-tick.sh` 就是这条兜底：只报两种态，其余一律不说话。
+
+| 态 | 判定 | 处置 |
+|---|---|---|
+| `ALL-WAITING-BUT-OPEN` | 所有角色 inbox 空且 `.doing/` 空，但仍有开放票 | 点名对应角色；仍无响应则由人介入 |
+| `MISSED-MSG` | 某角色 inbox 有 `.md` 超过 `--stale-min` 分钟未认领 | 提醒该角色认领，或改派 |
+
+用法：
+
+```bash
+bash apdt-dir/scripts/monitor-install.sh --root <项目根> --every 3   # 挂上（幂等）
+bash apdt-dir/scripts/monitor-tick.sh --root <项目根> --dry-run -v   # 先看它会不会叫
+bash apdt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口时撤掉
+```
+
+纪律：
+
+- **去重**：同一种告警在 `--window`（默认 30）分钟内只报一次；哨兵"总在响"等于没有哨兵。
+- **退出码**：`0`=本轮无告警；`3`=有告警（按告警处理，**不是脚本错误**）；`2`=用法错。
+- **角色白名单**默认 `apdt-dir apdt-dm apdt-am apdt-tm`；换项目换角色名用 `APDT_MONITOR_ROLES` 覆盖，例如 `APDT_MONITOR_ROLES="dmt-dir dmt-dm dmt-am"`。
+- **自证必跑**：`bash tests/test_monitor.sh`（N1/N2/N3 三条负控 + P1 十条静默正控）。缺正控就会出现"每轮都叫"的假阳性哨兵。
+- 哨兵只发消息与记账，**不派活、不起 pane**——派发仍只走原生 subagent（`team.md` 原则 8）。

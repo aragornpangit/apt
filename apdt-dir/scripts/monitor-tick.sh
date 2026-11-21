@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# monitor-tick.sh —— 哨兵：只在「人该被叫醒」时开口（吸收 agy /swarm 的 @monitor）。
+#
+# 为什么需要：常驻 pane 全部空闲、票却还没关，是**静默**的卡住；2026-11-20 实测过一次
+# （运行时 10:22 重启后三个 agent 全灭，静默近两小时才由人发现）。lib-apdt.sh 已有
+# 「未读/在办」的观测能力，缺的只是一个**定时触发者**和**去重**。
+#
+# 只报两种态（其余一律不说话）：
+#   ① ALL-WAITING-BUT-OPEN：所有常驻角色 inbox 空、.doing/ 空，但仍存在开放票
+#   ② MISSED-MSG         ：某角色有 .md 在 inbox 超过 --stale-min 分钟未认领
+#
+# 用法：bash monitor-tick.sh [--root DIR] [--window MIN] [--stale-min N] [--dry-run] [--verbose]
+# 退出码：0=本轮无告警；3=有告警（**不是错误**，便于 cron 区分）；2=用法错
+# 去重：同一种告警在 --window 分钟内只报一次（默认 30），状态写在 <root>/monitor/state/
+# 记录：<root>/monitor/ticks.tsv 只追加；若 board-append.sh 存在，同时把告警贴到公告板
+set -u
+
+ROOT=""
+WINDOW=30
+STALE=10
+DRY=0
+VERBOSE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="${2:-}"; shift 2 ;;
+    --window) WINDOW="${2:-30}"; shift 2 ;;
+    --stale-min) STALE="${2:-10}"; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    --verbose|-v) VERBOSE=1; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "用法错：未知参数 $1" >&2; exit 2 ;;
+  esac
+done
+
+case "$WINDOW" in ''|*[!0-9]*) echo "用法错：--window 须为非负整数" >&2; exit 2 ;; esac
+case "$STALE"  in ''|*[!0-9]*) echo "用法错：--stale-min 须为非负整数" >&2; exit 2 ;; esac
+
+if [ -z "$ROOT" ]; then
+  SELF_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
+  # shellcheck disable=SC1091
+  . "$SELF_DIR/lib-apdt.sh"
+  ROOT="$(apdt_root)"
+fi
+[ -d "$ROOT" ] || { echo "用法错：--root 不是目录：$ROOT" >&2; exit 2; }
+
+ROLES="${APDT_MONITOR_ROLES:-apdt-dir apdt-dm apdt-am apdt-tm}"
+STATE_DIR="$ROOT/monitor/state"
+LOG="$ROOT/monitor/ticks.tsv"
+NOW="$(date +%s)"
+NOW_ISO="$(date '+%Y-%m-%d %H:%M:%S')"
+
+log_line() {
+  [ "$DRY" = "1" ] && return 0
+  mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+  printf '%s\t%s\t%s\n' "$NOW_ISO" "$1" "$2" >> "$LOG"
+}
+note() { [ "$VERBOSE" = "1" ] && printf 'ok  %s\n' "$*"; return 0; }
+
+# ---- 1. 读入观测：每角色是否有未读 / 在办 ----------------------------------
+waiting_roles=""; busy_roles=""; missed=""
+for r in $ROLES; do
+  inbox="$ROOT/inbox/$r"
+  unread_old=""; unread_any=""; doing=""
+  if [ -d "$inbox" ]; then
+    unread_any="$(find "$inbox" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null || true)"
+    unread_old="$(find "$inbox" -maxdepth 1 -name '*.md' -mmin "+$STALE" -print -quit 2>/dev/null || true)"
+    if [ -d "$inbox/.doing" ]; then
+      doing="$(find "$inbox/.doing" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null || true)"
+    fi
+  fi
+  if [ -n "$unread_any" ] || [ -n "$doing" ]; then
+    busy_roles="$busy_roles $r"
+    note "$r 在忙（未读=$([ -n "$unread_any" ] && echo y || echo n) 在办=$([ -n "$doing" ] && echo y || echo n)）"
+  else
+    waiting_roles="$waiting_roles $r"
+  fi
+  if [ -n "$unread_old" ]; then
+    missed="$missed $r:$(basename "$unread_old")"
+  fi
+done
+
+# ---- 2. 读入观测：是否还有开放票 -------------------------------------------
+open_list=""
+if [ -d "$ROOT/docs/dev/tickets" ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    # 副本/作废横幅（前 8 行）不算开放票；「编号更正」例外（它仍是有效件）
+    head8="$(head -8 "$f" 2>/dev/null || true)"
+    case "$head8" in
+      *作废*|*副本*|*残留*|*重复*)
+        case "$head8" in *编号更正*) ;; *) continue ;; esac ;;
+    esac
+    st="$(grep -m1 -E '^[[:space:]]*[-*][[:space:]]*状态[[:space:]]*[:：]' "$f" 2>/dev/null || true)"
+    [ -n "$st" ] || continue
+    case "$st" in
+      *已完成*|*已合流*|*已通过*|*已作废*|*已取代*|*已执行*|*已落地*) continue ;;
+    esac
+    open_list="$open_list $(basename "$f")"
+  done < <(find "$ROOT/docs/dev/tickets" -maxdepth 1 -name '*.md' 2>/dev/null | sort)
+fi
+
+# ---- 3. 判定 + 去重 ---------------------------------------------------------
+alerts=0
+dedupe_ok() { # $1=kind ；返回 0=可以报（窗口外或从未报过）
+  local kind="$1" f="$STATE_DIR/last-$1.ts" last=0
+  [ -f "$f" ] && last="$(cat "$f" 2>/dev/null || echo 0)"
+  case "$last" in ''|*[!0-9]*) last=0 ;; esac
+  [ "$WINDOW" -eq 0 ] && return 0
+  [ $((NOW - last)) -ge $((WINDOW * 60)) ] && return 0
+  return 1
+}
+stamp() { [ "$DRY" = "1" ] || { mkdir -p "$STATE_DIR"; printf '%s' "$NOW" > "$STATE_DIR/last-$1.ts"; }; }
+
+emit() { # $1=kind  $2=摘要
+  alerts=$((alerts + 1))
+  printf 'MONITOR %s | %s\n' "$1" "$2"
+  log_line "$1" "$2"
+  if [ "$DRY" = "0" ] && [ -x "$ROOT/apdt-dir/scripts/board-append.sh" ]; then
+    bash "$ROOT/apdt-dir/scripts/board-append.sh" --role apdt-dir --type block --summary "$1: $2" >/dev/null 2>&1 || true
+  fi
+  stamp "$1"
+}
+
+w_count="$(printf '%s' "$waiting_roles" | wc -w)"
+o_count="$(printf '%s' "$open_list" | wc -w)"
+note "waiting=$w_count busy=$(printf '%s' "$busy_roles" | wc -w) open=$o_count"
+
+if [ "$w_count" -gt 0 ] && [ "$o_count" -gt 0 ] && [ "$busy_roles" = "" ]; then
+  if dedupe_ok ALL-WAITING-BUT-OPEN; then
+    emit ALL-WAITING-BUT-OPEN "全部常驻角色空闲（$(printf '%s' "$waiting_roles" | sed 's/^ //')），但仍有 $o_count 张票未关：$(printf '%s' "$open_list" | sed 's/^ //' | cut -c1-160)"
+  else
+    note "ALL-WAITING-BUT-OPEN 在 ${WINDOW}min 窗口内已报过，跳过"
+  fi
+fi
+
+if [ -n "$missed" ]; then
+  if dedupe_ok MISSED-MSG; then
+    emit MISSED-MSG "超过 ${STALE}min 未认领：$(printf '%s' "$missed" | sed 's/^ //' | cut -c1-160)"
+  else
+    note "MISSED-MSG 在 ${WINDOW}min 窗口内已报过，跳过"
+  fi
+fi
+
+if [ "$alerts" -gt 0 ]; then exit 3; fi
+note "本轮无告警"
+exit 0
