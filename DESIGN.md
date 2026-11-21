@@ -119,7 +119,7 @@ apdt check --all                 # CI 入口（保持现有退出码语义）
 
 | # | 内容 | 验收判据 | 风险 |
 |---|---|---|---|
-| P1 | 门拆分 + registry + 负控 | `apdt check --all` 与旧 `check-apdt.sh` 输出集合一致；每个 check 有负控运行记录 | 低（语义不变） |
+| P1 | 门拆分 + registry + 负控 | 🟡 2026-11-21 主体完成：1228 行单体 → `checks/` 20 个分节文件 + `registry.yaml` + `check-all.sh`；旧输出 537 行**逐字节一致**（差异 17 行全部来自新增的 REG 门自身）；`run-negative.sh` 已跑通 5 条负控，其余 15 条 `negative: pending` | 低（语义不变） |
 | P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
 | P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350 且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |

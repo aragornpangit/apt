@@ -461,4 +461,14 @@ closure_budgets:
       - apdt-dir/team/07b-dispatch.md
     # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 
+# 门目录（2026-11-21 P1）：检查逻辑从 scripts/check-apdt.sh 单体拆到 checks/，一项一个文件。
+# 单一来源 = checks/registry.yaml（id → 文件 / 级别 / 负控）；check-all.sh 按文件名顺序执行；
+# scripts/check-apdt.sh 退化为薄壳保留旧用法与退出码语义。
+check_registry:
+  dir: apdt-dir/checks
+  registry: apdt-dir/checks/registry.yaml
+  runner: apdt-dir/checks/check-all.sh
+  negative_runner: apdt-dir/checks/run-negative.sh
+  entry_shim: apdt-dir/scripts/check-apdt.sh
+
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]

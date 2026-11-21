@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# A6i 产品 / 调研链与工作区职责
+# 切片自 check-apdt.sh 707-840（2026-11-21 P1 门拆分；语义未改）
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+echo
+echo "== A6i) 产品 / 调研链与工作区职责 =="
+# 断言口径（2026-11-17 改）：原先用固定中文句子（如「不撰写最终调研报告」「起草 PRD」）
+# 判定职责是否覆盖 —— 与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾：
+# 换个说法就假 FAIL，措辞对了也证明不了职责真的落到位。现改为两类结构断言：
+#   ① 归属断言：契约 workflow_contract.artifact_owners 声明每个产物目录的唯一权威写者；
+#      写者必须提到该目录，**其他角色不许提到**（提到 = 越权代写）。
+#   ② 覆盖断言：契约 workflow_contract.flow_keywords 给同义关键词集合；
+#      角色命中任一即算覆盖该职责，不锁定整句。
+# 内容是否真正做对由评审与测试验证（见 team/09-check.md），机检只管结构事实。
+A6I_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$MATRIX_YAML" <<'PYFLOW'
+import os, sys, yaml
+skills_dir, contract_path, matrix_path = sys.argv[1:4]
+contract = yaml.safe_load(open(contract_path, encoding="utf-8"))
+matrix = yaml.safe_load(open(matrix_path, encoding="utf-8"))
+flow = contract.get("workflow_contract") or {}
+
+def text(role):
+    path = os.path.join(skills_dir, role, "SKILL.md")
+    try:
+        return open(path, encoding="utf-8").read()
+    except OSError:
+        return ""
+
+roles = {r: text(r) for r in ("apdt-dir", "apdt-am", "apdt-ae", "apdt-pde", "apdt-dm", "apdt-de", "apdt-reviewer", "apdt-tm", "apdt-te")}
+am, ae, director, pde, dm = (roles[k] for k in ("apdt-am", "apdt-ae", "apdt-dir", "apdt-pde", "apdt-dm"))
+research_dir = flow.get("research_dir", "")
+proposal = flow.get("research_report_heading", "")
+kw = flow.get("flow_keywords") or {}
+
+def covered(body, key):
+    """职责覆盖：命中 flow_keywords[key] 任一同义关键词即算覆盖。"""
+    words = kw.get(key) or []
+    return any(w in body for w in words)
+
+checks = []
+
+# ---- ① 归属断言：产物目录的唯一权威写者 ----
+# 契约声明每个产物目录的唯一写者；写者必须在自己的 SKILL.md 里点名该目录
+# （角色知道自己的产物落在哪，是可执行性的一部分）。
+# **不**反向断言「其他角色不许提到该目录」—— 交接时引用上游产物路径是合法的
+# （DIR 批 SPEC、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
+owners = flow.get("artifact_owners") or {}
+for artifact, owner in owners.items():
+    checks.append((
+        "归属 %s→%s" % (artifact, owner),
+        artifact in roles.get(owner, ""),
+    ))
+# 写者必须是契约登记的角色（数据一致性）。
+# 2026-11-18 改：原实现拿 owner→artifact 算「重复写者」，等价于要求「一人只能拥有一个产物目录」，
+# 测试线上线后 tm 同时拥有 plan/case/report/tests/e2e 四个目录，该断言直接假 FAIL。
+# 现在断言真正的不变量：写者已登记、且同一产物不在两处重复声明（dict 键天然唯一，故只查登记）。
+registered = set((contract.get("skills") or {}).keys())
+for artifact, owner in owners.items():
+    checks.append(("写者已登记 %s" % artifact, owner in registered))
+
+# ---- ② 覆盖断言：职责关键词 ----
+checks += [
+    ("研究目录", research_dir == "docs/analyst" and research_dir in am),
+    ("AE 并行", flow.get("research_parallel_agents") == "apdt-ae" and "apdt-ae" in am and covered(am, "parallel")),
+    ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
+    # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
+    ("AE 不代写报告", research_dir not in ae and "AM" in ae),
+    ("PRD 责任", flow.get("prd_owner") == "apdt-dir" and "PRD" in director),
+    ("SPEC 输入", flow.get("spec_owner") == "apdt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
+    ("SPEC 审批", flow.get("spec_approver") == "apdt-dir" and covered(director, "approve") and "apdt-dm" in director),
+    ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
+    ("Worktree 归 DM", flow.get("worktree_creator") == "apdt-dm" and "worktree.sh" in dm),
+    ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
+     and "`DONE`" in dm and "merge_commit" in dm and "review_commit" in dm),
+]
+checks += [
+    ("PRD 用户批准", flow.get("prd_approver") == "user" and "用户" in director and "用户" in pde),
+]
+for op in ("merge", "push", "rollback", "release"):
+    checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apdt-dm"))
+android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
+for role in android.get("roles") or []:
+    body = roles.get(role, "")
+    checks.append(("Android 条件依赖 %s" % role,
+                   "android-cli" in body and "Android skills" in body and "platform-tools" in body))
+artifact_dirs = matrix.get("artifact_dirs") or []
+checks.append(("默认产物目录", all(
+    path in artifact_dirs
+    for path in (research_dir, "docs/pd/prd", "docs/pd/spec", "docs/dev/tickets")
+)))
+# 测试线目录也从契约读，不另写一份：测试件目录与用例代码目录都必须在 artifact_dirs。
+test_c = flow.get("test_contract") or {}
+test_dirs = list((test_c.get("dirs") or {}).values()) + [test_c.get("code_dir") or ""]
+checks.append(("测试产物目录", all(d in artifact_dirs for d in test_dirs if d)))
+if flow.get("hardware_exit_required_after_test"):
+    discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
+    implementer = roles["apdt-de"]
+    reviewer = roles["apdt-reviewer"]
+    checks.append(("硬件测试退出", all(
+        covered(body, key)
+        for body, key in (
+            (discipline, "test_exit"),
+            (implementer, "test_exit"),
+            (dm, "test_exit"),
+            (reviewer, "no_pass_without_evidence"),
+        )
+    )))
+
+# ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
+# 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
+# token 出现在 AM 正文（AM 负责把 8 个渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；
+# 「现成可用 / 接近可借鉴 / 仅思路」三档由 AM 复核后给出，纳入覆盖断言。
+# 走关键词集合与 token 精确匹配，不锁定整句 —— 措辞可变，渠道与分档不可省。
+chans = flow.get("research_channels") or []
+checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
+for ch in chans:
+    if not isinstance(ch, dict):
+        checks.append(("调研渠道条目非法", False)); continue
+    tok = ch.get("token") or ""
+    checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
+checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "检索式" in ae)))
+for tier in (kw.get("reuse_tiers") or []):
+    checks.append(("可复用分档 %s" % tier, tier in am))
+
+for name, passed in checks:
+    print(("OK" if passed else "FAIL") + "\t" + name)
+PYFLOW
+)"
+a6i_fail=0
+while IFS=$'\t' read -r st what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    OK) ok "流程 $what" ;;
+    FAIL) bad "流程 $what"; a6i_fail=1 ;;
+  esac
+done <<< "$A6I_OUT"
+[ "$a6i_fail" = 0 ] || fail=1
+
+exit "$fail"

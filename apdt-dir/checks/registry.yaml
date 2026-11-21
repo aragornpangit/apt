@@ -1,0 +1,139 @@
+# checks/registry.yaml —— 门目录（P1）。单一来源：id → 文件 / 级别 / 说明 / 负控。
+# 级别：block=变红即阻断；warn=只报告（必须在 why 说明原因）。
+# negative：在仓库副本里制造违规的 shell 片段；跑完再跑该门必须变红。
+#           pending = 尚未补负控（run-negative.sh 只报 PENDING，不算通过）。
+version: 1
+checks:
+- file: 01-a1-version.sh
+  ids:
+  - A1
+  level: block
+  desc: A1 版本同号（含公共引言）
+  negative: 'sed -i ''0,/^version: 7\.0\.3/s//version: 9.9.9/'' apdt-de/SKILL.md'
+- file: 02-a2-frontmatter.sh
+  ids:
+  - A2
+  level: block
+  desc: A2 技能 frontmatter 与声明清单
+  negative: 'sed -i ''0,/^description: .*/s//description: /'' apdt-de/SKILL.md'
+- file: 03-a2b-contract.sh
+  ids:
+  - A2b
+  level: block
+  desc: A2b 契约 skills 条目字段格式
+  negative: 'sed -i ''0,/kind: pane/s//kind: bogus/'' apdt-dir/apdt_contract.yaml'
+- file: 04-a3-dirs.sh
+  ids:
+  - A3
+  level: block
+  desc: A3 产物目录 / 运行时目录
+  negative: pending
+- file: 05-a3b-manuals.sh
+  ids:
+  - A3b
+  level: block
+  desc: A3b 操作手册任务拆分与技能预算
+  negative: pending
+- file: 06-a4-scripts.sh
+  ids:
+  - A4
+  - A5
+  level: block
+  desc: A4 脚本齐备可执行 + 已废止不得回潮
+  negative: pending
+- file: 07-a5-harness.sh
+  ids:
+  - A5
+  level: block
+  desc: A5 harness 矩阵完整性
+  negative: pending
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b 运行平台矩阵完整性
+  negative: pending
+- file: 09-a6-loading.sh
+  ids:
+  - A6
+  level: block
+  desc: A6 两轴环境探测 + 无强制初始化
+  negative: pending
+- file: 10-a6b-perharness.sh
+  ids:
+  - A5
+  - A6b
+  level: block
+  desc: A6b 按 harness 加载（共性 + 差异）
+  negative: pending
+- file: 11-a6c-pi-agents.sh
+  ids:
+  - A6c
+  level: block
+  desc: A6c pi agent 白名单可注入性
+  negative: pending
+- file: 12-a6e-thirdparty.sh
+  ids:
+  - A6e
+  level: block
+  desc: A6e 第三方技能落点（缺失只 WARN）
+  negative: pending
+- file: 13-a6f-role-skills.sh
+  ids:
+  - A6e
+  - A6f
+  level: block
+  desc: A6f 角色必用第三方技能（硬 FAIL）
+  negative: pending
+- file: 14-a6g-pi-whitelist.sh
+  ids:
+  - A6g
+  level: block
+  desc: A6g pi 子代理模板白名单覆盖 role_skills
+  negative: pending
+- file: 15-a6h-baseline.sh
+  ids:
+  - A6h
+  level: block
+  desc: A6h 评审基线 / 可执行静态门 / 安全边界
+  negative: pending
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 产品 / 调研链与工作区职责
+  negative: pending
+- file: 17-a6k-testline.sh
+  ids:
+  - A6f
+  - A6k
+  level: block
+  desc: A6k 测试线：契约 / 命名 / 闭环 / 权限
+  negative: pending
+- file: 18-a6m-vendored.sh
+  ids:
+  - A2
+  - A6e
+  - A6m
+  level: block
+  desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
+  negative: 'sed -i ''s/used_by: \[apdt-ae\]/used_by: [apdt-zzz]/'' apdt-dir/apdt_contract.yaml'
+- file: 19-a6d-core-scripts.sh
+  ids:
+  - A6d
+  - A7
+  level: block
+  desc: A6d 仓级脚本登记 / A7 文档链接
+  negative: pending
+- file: 21-registry.sh
+  ids:
+  - REG
+  level: block
+  desc: 门目录 registry 与文件一一对应
+  negative: rm -f apdt-dir/checks/registry.yaml
+- file: 22-closure.sh
+  ids:
+  - CLOSURE
+  level: block
+  desc: 引用闭包预算（must-read / on-demand，按形态定上限）
+  negative: 'sed -i ''s/^  pane_max: 350/  pane_max: 200/'' apdt-dir/apdt_contract.yaml'
