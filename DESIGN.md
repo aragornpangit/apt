@@ -40,7 +40,7 @@
 | F1 | 本文件 v1 把形态写反（de/reviewer 设为常驻、am/tm 设为按需） | 与契约 `skills.dispatch` 直接冲突，按它执行会导致 tm 无法持有集成 worktree | **已修正**（本节） |
 | F2 | 4 个常驻角色正文都写了「禁 terminal create / pane create」；5 个子代理角色正文**一次都没写**自己是子代理、不得自我派生 pane | 子代理（尤其 de/reviewer）可能自行派生 pane，破坏「一个常驻角色一个 pane」 | 待改：5 份 SKILL.md 各加一行形态自述（受预算棘轮约束，需等额删减） |
 | F3 | 闭包统计把「仅路径引用」当成必读 | am 实测 1005 行里有 674 行是 REA 的**回退路径**，不是必读；误判会把预算定歪 | 指标改两档：`must-read`（必读文档）与 `on-demand`（只出现路径） |
-| F4 | am（常驻）是最大单点上下文：必读 331 行 + 674 行 REA 回退路径 | 常驻 pane 长期占着最肥的引用 | 最优目标：REA 在 am 里只保留路径，正文只在 ae 派发时条件加载 |
+| F4 | am（常驻）是最大单点上下文：必读 331 行 + 674 行 REA 回退路径 | 常驻 pane 长期占着最肥的引用 | ✅ 已解：REA 归 AE 且标 on-demand（am 不再引用），am must-read 1005→331→143 |
 
 ## 3. 产物契约（schema 化）
 
@@ -90,8 +90,8 @@ apdt check --all                 # CI 入口（保持现有退出码语义）
 
 | 形态 | 角色 | must-read 上限 | 现状（修正后） |
 |---|---|---|---|
-| 常驻 pane | dir / dm / am / tm | **≤ 350 行** | dir 489 · dm 476 · am 331（REA 674 记为 on-demand）· tm 259 |
-| 子代理 | ae / de / pde / reviewer / te | ≤ 600 行 | ae 288（REA on-demand）· de 289 · pde 308 · reviewer 374 · te 216 |
+| 常驻 pane | dir / dm / am / tm | **≤ 350 行**（已生效） | dir 301 · dm 288 · am 143 · tm 71（P3 按需化后） |
+| 子代理 | ae / de / pde / reviewer / te | ≤ 600 行（已生效） | ae 101 · de 103 · pde 122 · reviewer 188 · te 29（P3 后） |
 
 配套规则：
 1. `skill_budgets`（SKILL.md 字节）**冻结当前值**，只允许「删同等额度才可上调」（棘轮）。
@@ -121,7 +121,7 @@ apdt check --all                 # CI 入口（保持现有退出码语义）
 |---|---|---|---|
 | P1 | 门拆分 + registry + 负控 | `apdt check --all` 与旧 `check-apdt.sh` 输出集合一致；每个 check 有负控运行记录 | 低（语义不变） |
 | P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
-| P3 | 闭包预算（must-read/on-demand）+ 条件加载 | 常驻 4 个 ≤350 行、子代理 ≤600 行；REA/optional-skills/07b 改为条件读并被门识别 | 低（只动路由） |
+| P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350 且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |
 
 ## 10. 明确不做

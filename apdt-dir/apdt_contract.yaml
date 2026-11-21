@@ -423,12 +423,42 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
   baseline_date: "2026-11-21"
-  pane_max: 500         # 常驻 pane 现状：dir 489 / dm 476 / am 331 / tm 259
+  pane_max: 350         # 按需化后现状：dir 301 / dm 288 / am 143 / tm 71
   subagent_max: 600     # 子代理现状：reviewer 374 / pde 308 / de 289 / ae 288(REA 豁免) / te 216
-  target_pane_max: 350  # P4 目标值（见 DESIGN.md §5），达标后把 pane_max 降到这里
+  # 原 target_pane_max=350 已于 2026-11-21 由 P3「按需化」达成，直接作为 pane_max 生效。
   on_demand:
-    # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
+    # 按需化（2026-11-21 P3）：下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
+    #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
+    #   team/07b-dispatch.md   = 分平台派发与调用模板（真派发时查）
+    # 声明为 on_demand 的角色在 SKILL.md 里仍保留引用路径（结构性门要求），但不计入 must-read。
+    apdt-dir:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-dm:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-am:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-tm:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-pde:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-de:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
     apdt-ae:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
       - reverse-engineer-anything/SKILL.md
+    apdt-reviewer:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    apdt-te:
+      - apdt-dir/ops/optional-skills.md
+      - apdt-dir/team/07b-dispatch.md
+    # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]
