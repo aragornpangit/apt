@@ -539,3 +539,27 @@ apdt_tool_mode() {
   [ -n "$mode" ] || mode='full'
   printf '%s' "$mode"
 }
+
+# ---- 收件箱角色白名单：唯一实现 -------------------------------------------
+# 只有常驻角色有 inbox；de/pde/ae/te 是子代理，由派发者用原生 subagent 起，不经收件箱。
+# 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
+# close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
+APDT_INBOX_ROLES="${APDT_INBOX_ROLES:-apdt-dir apdt-dm apdt-am apdt-tm}"
+
+apdt_inbox_role_ok() {
+  case "${1:-}" in
+    apdt-dir|apdt-dm|apdt-am|apdt-tm) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# <role>[-<suffix>] → 基底角色；不匹配输出空并 rc=1（多 harness 同 workspace 时用）
+apdt_role_base() {
+  case "${1:-}" in
+    apdt-dir|apdt-dir-*) printf 'apdt-dir' ;;
+    apdt-dm|apdt-dm-*)   printf 'apdt-dm' ;;
+    apdt-am|apdt-am-*)   printf 'apdt-am' ;;
+    apdt-tm|apdt-tm-*)   printf 'apdt-tm' ;;
+    *) return 1 ;;
+  esac
+}

@@ -9,11 +9,11 @@ FORCE=0; DRY=0
 for a in "$@"; do
   case "$a" in --force) FORCE=1 ;; --dry-run) DRY=1 ;; *) echo "unknown arg: $a" >&2; exit 2 ;; esac
 done
-case "$ROLE" in apdt-dir|apdt-dm|apdt-am|apdt-tm) ;; *) echo "role must be apdt-dir|apdt-dm|apdt-am|apdt-tm" >&2; exit 2 ;; esac
+DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
+apdt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APDT_INBOX_ROLES)" >&2; exit 2; }
 LABEL="${ROLE}-helper"
 
 # 公共库必须在第一次用 apdt_herdr 之前 source（此前放在下面，导致本脚本恒报 pane list 失败）
-DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
 
 if ! list="$(apdt_herdr pane list --workspace "${HERDR_WORKSPACE_ID:-}" 2>/dev/null)"; then
   echo "ERROR: herdr pane list 失败，无法确认 $LABEL 状态（不按已关闭处理）" >&2

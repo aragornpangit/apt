@@ -30,12 +30,12 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$ROLE" in apdt-dir|apdt-dm|apdt-am|apdt-tm) ;; *) echo "role must be apdt-dir|apdt-dm|apdt-am|apdt-tm" >&2; exit 2 ;; esac
+. "$(cd -P "$(dirname "$0")" && pwd -P)/lib-apdt.sh"
+apdt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APDT_INBOX_ROLES)" >&2; exit 2; }
 LABEL="${ROLE}-helper"
 SKILL_NAME="$ROLE"
 [ -n "${HERDR_PANE_ID:-}" ] || { echo "缺少 HERDR_PANE_ID（在派生者 pane 内执行本脚本）" >&2; exit 2; }
 
-. "$(cd -P "$(dirname "$0")" && pwd -P)/lib-apdt.sh"
 
 HARNESS="$(apdt_harness_name "$HARNESS_ARG")" || exit 2
 HARNESS_CMD="$(apdt_harness_cmd "$HARNESS")" || exit 2

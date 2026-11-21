@@ -45,7 +45,7 @@ if [ -z "$ROOT" ]; then
 fi
 [ -d "$ROOT" ] || { echo "用法错：--root 不是目录：$ROOT" >&2; exit 2; }
 
-ROLES="${APDT_MONITOR_ROLES:-apdt-dir apdt-dm apdt-am apdt-tm}"
+ROLES="${APDT_MONITOR_ROLES:-${APDT_INBOX_ROLES:-apdt-dir apdt-dm apdt-am apdt-tm}}"
 STATE_DIR="$ROOT/monitor/state"
 LOG="$ROOT/monitor/ticks.tsv"
 NOW="$(date +%s)"

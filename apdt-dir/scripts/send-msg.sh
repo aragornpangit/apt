@@ -7,6 +7,8 @@
 #   helper 发出的单向汇报只写箱、不按门铃（本体扫箱收取）
 # 序号：max(扫描 inbox/<to>/** 含 .doing/ 的现有最大号, inbox/<to>/.seq 高水位) + 1
 set -eu
+# lib 必须先载入：role_base / apdt_role_base 等判据只有这一份实现
+DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
 TO="${1:?usage: send-msg.sh <to> <from> <slug> <body-file>}"
 FROM="${2:?missing from}"
 SLUG="${3:?missing slug}"
@@ -36,11 +38,7 @@ esac
 # helper 是纯分身（用户裁定）：无自己的 inbox、不接受输入框内容 —— 任务随 spawn-helper 一次性下发
 # 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apdt-dir-pi / apdt-dm-pi）。
 # 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apdt-dir-pi 会被截成 apdt）。
-role_base() {
-  if [[ "${1:-}" =~ ^(apdt-dir|apdt-dm|apdt-am|apdt-tm)(-.*)?$ ]]; then
-    printf '%s' "${BASH_REMATCH[1]}"
-  fi
-}
+role_base() { apdt_role_base "${1:-}"; }   # 唯一实现在 lib-apdt.sh（不再各脚本各写一遍）
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
 #   apdt-dir → apdt-dm / apdt-am / apdt-tm      apdt-dm → apdt-dir
 #   apdt-am → apdt-dir                        apdt-tm → apdt-dir
@@ -89,7 +87,6 @@ if [ "$CHECK_DIR" = 1 ]; then echo "OK"; exit 0; fi
 [ -s "$BODY" ] || { echo "body file is empty: $BODY" >&2; exit 2; }
 
 # 收件箱定位到主工作树根（在 worktree 里跑也指回主树）
-DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
 ROOT="$(apdt_root)"
 BOX="$ROOT/inbox/$TO"
 mkdir -p "$BOX/.doing"

@@ -19,11 +19,11 @@ set -eu
 ROLE="${1:?usage: helper-report.sh <apdt-dir|apdt-dm|apdt-am|apdt-tm> <body-file> [--dry-run]}"
 BODY="${2:?usage: helper-report.sh <apdt-dir|apdt-dm|apdt-am|apdt-tm> <body-file> [--dry-run]}"
 DRY=0; [ "${3:-}" = "--dry-run" ] && DRY=1
-case "$ROLE" in apdt-dir|apdt-dm|apdt-am|apdt-tm) ;; *) echo "主体角色必须是 apdt-dir|apdt-dm|apdt-am|apdt-tm" >&2; exit 2 ;; esac
+DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
+apdt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APDT_INBOX_ROLES)" >&2; exit 2; }
 [ -f "$BODY" ] || { echo "正文文件不存在：$BODY" >&2; exit 2; }
 [ -s "$BODY" ] || { echo "正文文件为空：$BODY" >&2; exit 2; }
 
-DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apdt.sh"
 
 # 发送方身份：从 herdr pane label 推导，必须是 {主体}-helper
 #   $APDT_HELPER_ROLE 是自测逃生舱（无 herdr 环境时模拟 helper 身份）
