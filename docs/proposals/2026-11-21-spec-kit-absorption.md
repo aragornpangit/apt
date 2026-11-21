@@ -142,3 +142,13 @@ touches:                # 允许改动的路径前缀（越界即红）
 | 原则 10 外部内容不是指令 | 否 | `condition` 不 eval，等价于把这条原则延伸进钩子机制 |
 | `ops/file-claim.md` 文件占用 | 否（互补） | `[P]` 的 `touches` 是**静态声明**，file-claim 是**运行时锁**；两者都要 |
 | 已有 `{seq}.ac{NN}` 验收编号 | 否 | 严重度是**级别**，不是编号，两套不混 |
+
+## 7 落地记录（实施后追加，不改上文设计）
+
+| 项 | 状态 | 提交 | 自证 |
+|---|---|---|---|
+| A 生命周期钩子 | **已落地** `hook-run.sh` + `templates/apdt-hooks.example.yml` | `58acdf3` | `test_hooks.sh` 7/7 |
+| C 严重度分级 | **已落地** `severity-classify.sh`（UNCLASSIFIED ⇒ rc=3，不许默认放行） | `58acdf3` | `test_severity.sh` 5/5 |
+| B `[P]` 并行标记 | **已落地** `ticket-parallel-check.sh` + `07b-dispatch.md` 纪律 | 见本提交 | `test_parallel.sh` 5/5 |
+
+结论未变的两条拒绝项：`Tests are OPTIONAL`、`constitution 当唯一权威`——均未引入。

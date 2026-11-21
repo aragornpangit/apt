@@ -50,3 +50,35 @@ Android 项目派 DM/DE/TM/TE 时按 [`../ops/optional-skills.md`](../ops/option
 - reviewer 加载按 harness：CodeBuddy invoke；Claude/Codex 给绝对路径直读；OpenCode 单独纯 `@apdt-reviewer`；pi 用命名 agent。
 - Orca 每次发送前按 paneTitle（可带 worktree）实时唯一解析 handle，撞名/缺失即停；三层规则见 [`../harness/orca.md`](../harness/orca.md)。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 - 具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。
+
+## 并行派单前的 `[P]` 检查（静态声明）
+
+票面写 `parallel: true` 就是声明"这张票可与同批其它票并行"。声明必须自洽，否则并发只是
+把冲突从合流时提前到评审时，代价一样。
+
+```yaml
+---
+parallel: true
+touches:                 # 允许改动的路径前缀；越界即红
+  - ncnn-android-yolo11/libyolo/
+  - ncnn-android-yolo11/tools/099-zoom-debug-knob/
+---
+```
+
+派单前必跑：
+
+```bash
+bash apdt-dir/scripts/ticket-parallel-check.sh --root <项目根> [--batch 089]
+```
+
+| 输出 | 含义 | 处置 |
+|---|---|---|
+| `PARALLEL-OVERLAP` | 同 SPEC 内两票都并行且 `touches` 相交 | **拆开**：改串行，或先合并改动面 |
+| `PARALLEL-NO-SCOPE` | `parallel: true` 但 `touches` 为空 | 补 `touches`，否则等于没有约束 |
+| `PARALLEL CHECK OK` | 声明自洽 | 可并行派 |
+
+纪律：
+
+- 只在**同 SPEC（同票号前缀）内**判重叠；跨 SPEC 的改动面相交不在此门管（`file-claim.sh` 负责运行时）。
+- **旧票不写 `parallel` 即视为串行**，不报错——兼容优先，别为过门去补一堆 front-matter。
+- 这是**静态声明**检查，不替代运行时文件占用锁（`ops/file-claim.md`）。

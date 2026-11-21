@@ -371,6 +371,8 @@ core_scripts:
   # 打印 APDT_ROOT / APDT_SCRIPTS / APDT_SKILLS 的绝对路径解析器（2026-11-17）：
   # worktree 内没有 apdt-dir/，相对路径必然失效，角色按此解析。
   - apdt-paths.sh
+  # [P] 并行标记静态检查（2026-11-21 吸收 spec-kit 的 T001 [P]）
+  - ticket-parallel-check.sh
   # 生命周期钩子执行器（2026-11-21 吸收 spec-kit 的 hooks.before_*）
   - hook-run.sh
   # 严重度分级：CRITICAL/HIGH/MEDIUM/INFO（2026-11-21 吸收 spec-kit 的 analyze 分级）
