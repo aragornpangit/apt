@@ -58,7 +58,7 @@ for d in $out; do
 done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
-CORE_ITEMS="SKILL.md team.md OPS.md apdt_contract.yaml harness_matrix.yaml team ops harness scripts hooks"
+CORE_ITEMS="SKILL.md team.md OPS.md apdt_contract.yaml harness_matrix.yaml team ops harness scripts hooks checks"
 SKILLS="apdt-dir apdt-dm apdt-am apdt-pde apdt-de apdt-ae apdt-reviewer apdt-tm apdt-te"
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
 # 为什么要跟着装：apdt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，

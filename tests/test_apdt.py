@@ -672,8 +672,11 @@ class ApdtRegressionTests(unittest.TestCase):
         self.assertIn("artifact_owners", flow)
         self.assertTrue(flow["artifact_owners"], "artifact_owners 不得为空")
         # 剥掉注释行与行内注释后再查「是否仍在断言这些整句」。
+        # P1 门拆分后：A6i 的实现在 checks/ 的切片里，scripts/check-apdt.sh 已退化为薄壳。
+        a6i_path = REPO / "apdt-dir/checks/16-a6i-workflow.sh"
+        self.assertTrue(a6i_path.exists(), "A6i 检查文件缺失：%s" % a6i_path)
         code_lines = []
-        for line in (REPO / "apdt-dir/scripts/check-apdt.sh").read_text(
+        for line in a6i_path.read_text(
             encoding="utf-8"
         ).splitlines():
             stripped = line.strip()
