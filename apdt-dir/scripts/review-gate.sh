@@ -104,23 +104,37 @@ TIMEOUT_CMD=()
 command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
 
 ROWS=(); FAILS=0; SKIPS=0; NAS=0; STRICT_SKIPS=0; RAN=0
+SEV_CRIT=0; SEV_HIGH=0; SEV_INFO=0
+# 严重度分级（2026-11-21 吸收 spec-kit 的 analyze 分级）：
+#   CRITICAL = 真实失败（该跑跑了且没过，必须修才能合流）
+#   HIGH     = strict 下的 SKIP（证据缺口：该跑没跑成）
+#   INFO     = PASS / 非 strict 的 SKIP / N/A（知情即可）
+# 分级**只增加信息，不改判定**：退出码与 GATE PASS/FAIL 的口径一字未动。
 emit() { # stage status cmd rc note
   local stage="$1" st="$2" cmd="$3" rc="$4" note="${5:-}"
   # 默认 strict：SKIP 是证据缺口，最终门判 FAIL；保留 SKIP 状态以区别于工具真实 FAIL。
+  local lvl="INFO"
   if [ "$STRICT" = 1 ] && [ "$st" = SKIP ]; then
     STRICT_SKIPS=$((STRICT_SKIPS + 1)); note="strict：SKIP 是证据缺口${note:+（$note）}"
+    lvl="HIGH"
   fi
   case "$st" in
     FAIL) FAILS=$((FAILS + 1)) ;;
     SKIP) SKIPS=$((SKIPS + 1)) ;;
     N/A)  NAS=$((NAS + 1)) ;;
   esac
+  [ "$st" = FAIL ] && lvl="CRITICAL"
+  case "$lvl" in
+    CRITICAL) SEV_CRIT=$((SEV_CRIT + 1)) ;;
+    HIGH)     SEV_HIGH=$((SEV_HIGH + 1)) ;;
+    *)        SEV_INFO=$((SEV_INFO + 1)) ;;
+  esac
   # 字段用 US（\x1f）分隔，不用 `|`：--cmd 里带管道（如 --cmd lint="eslint . | tee log"）时，
   # `|` 会把一行切成 5 段以上 ⇒ --json 抛 ValueError 并输出 traceback（2026-11-20 修）。
-  ROWS+=("$stage"$'\x1f'"$st"$'\x1f'"$cmd"$'\x1f'"$rc"$'\x1f'"$note")
+  ROWS+=("$stage"$'\x1f'"$st"$'\x1f'"$cmd"$'\x1f'"$rc"$'\x1f'"$note"$'\x1f'"$lvl")
   [ "$JSON" = 1 ] && return 0
-  if [ -n "$note" ]; then printf '%s %-11s %s rc=%s（%s）\n' "$st" "$stage" "$cmd" "$rc" "$note"
-  else printf '%s %-11s %s rc=%s\n' "$st" "$stage" "$cmd" "$rc"; fi
+  if [ -n "$note" ]; then printf '%s %-11s %s rc=%s（%s）  [%s]\n' "$st" "$stage" "$cmd" "$rc" "$note" "$lvl"
+  else printf '%s %-11s %s rc=%s  [%s]\n' "$st" "$stage" "$cmd" "$rc" "$lvl"; fi
 }
 
 # 探测与执行必须看到同一个 PATH：run_stage 走 `bash -lc`（login shell 会读 profile），
@@ -260,12 +274,13 @@ fi
 if [ "$JSON" = 1 ]; then
   # JSON 生成失败必须非零退出：此前 traceback 只进 stderr、脚本仍按 RC 退出 0，
   # 消费方看到「GATE PASS」却拿不到 JSON（2026-11-20 修）。
-  if ! python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$STRICT_SKIPS" "$VERDICT" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
+  if ! python3 - "$FAILS" "$RAN" "$SKIPS" "$NAS" "$STRICT_SKIPS" "$VERDICT" "$SEV_CRIT" "$SEV_HIGH" "$SEV_INFO" "${ROWS[@]+"${ROWS[@]}"}" <<'PY'
 import json, sys
 fails = int(sys.argv[1]); ran = int(sys.argv[2]); skips = int(sys.argv[3])
 nas = int(sys.argv[4]); strict_skips = int(sys.argv[5]); verdict = sys.argv[6]
+sev = {"CRITICAL": int(sys.argv[7]), "HIGH": int(sys.argv[8]), "INFO": int(sys.argv[9])}
 rows = []
-for r in sys.argv[7:]:
+for r in sys.argv[10:]:
     stage, st, cmd, rc, note = (r.split("\x1f") + ["", "", "", "", ""])[:5]
     try:
         rc_num = int(rc or 0)
@@ -273,13 +288,16 @@ for r in sys.argv[7:]:
         rc_num = -1
     rows.append({"stage": stage, "status": st, "command": cmd, "rc": rc_num, "note": note})
 print(json.dumps({"gate": verdict, "fails": fails, "ran": ran, "skipped": skips,
-                  "na": nas, "strict_skips": strict_skips, "stages": rows}, ensure_ascii=False, indent=2))
+                  "na": nas, "strict_skips": strict_skips, "severity": sev,
+                  "stages": rows}, ensure_ascii=False, indent=2))
 PY
   then
     echo "review-gate: --json 输出生成失败（内部错误，不能当作门禁结论）" >&2
     exit 1
   fi
 else
+  # 严重度汇总（只增加信息，不改判定口径）
+  echo "SEVERITY CRITICAL=$SEV_CRIT HIGH=$SEV_HIGH MEDIUM=0 INFO=$SEV_INFO"
   case "$VERDICT" in
     FAIL) echo "GATE FAIL（真实失败 $FAILS 段；strict 证据缺口 $STRICT_SKIPS 段）" ;;
     INCONCLUSIVE) echo "GATE INCONCLUSIVE（$RAN 段可执行检查实际跑过；$SKIPS 段缺证据、$NAS 段不适用 —— 不能据此判 PASS）" ;;

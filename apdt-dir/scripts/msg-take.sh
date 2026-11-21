@@ -13,6 +13,10 @@ BOX="$ROOT/inbox/$ROLE"
 NAME="$(basename "$FILE")"
 SRC="$BOX/$NAME"
 [ -f "$SRC" ] || { echo "not found: $SRC" >&2; exit 2; }
+# 钩子：认领前（before_claim）。未配置 .apdt/hooks.yml ⇒ rc=0，行为与旧版一致。
+if [ -x "$DIR/hook-run.sh" ]; then
+  bash "$DIR/hook-run.sh" before_claim --root "$ROOT" --role "$ROLE" || exit $?
+fi
 mkdir -p "$BOX/.doing"
 [ -e "$BOX/.doing/$NAME" ] && { echo "already taken: $NAME" >&2; exit 3; }
 mv "$SRC" "$BOX/.doing/$NAME"

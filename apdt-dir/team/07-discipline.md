@@ -99,3 +99,21 @@
 | `INFO` | PASS/SKIP 原因 | 只记录 |
 
 **无法归类的行记 `UNCLASSIFIED` 并 rc=3**——不许默默算成 INFO，否则等于"看不出来的一律放行"。
+
+### 接线状态（2026-11-21）
+
+- **已接线**：`msg-take.sh` 认领前跑 `before_claim`；`msg-done.sh` 收口前跑 `before_done`。
+  必选钩子失败 ⇒ 认领/收口**都不发生**（消息留在原处，可重试），退出码透传。
+- **未配置 `.apdt/hooks.yml` ⇒ rc=0，行为与旧版完全一致**（兼容优先，旧项目不装也照常跑）。
+- `before_merge` / `after_review` 仍由 `apdt-dm` 显式调用——合流是独占动作，不做隐式触发。
+
+### 门的严重度（review-gate 输出）
+
+| 输出标记 | 含义 | 是否阻断 |
+|---|---|---|
+| `[CRITICAL]` | 真实失败（该跑跑了且没过） | 是（GATE FAIL） |
+| `[HIGH]` | strict 下的 SKIP：证据缺口（该跑没跑成） | 是（strict 判 FAIL，但可与真实失败区分） |
+| `[INFO]` | PASS / 非 strict 的 SKIP / N/A | 否 |
+
+每份门输出末尾有 `SEVERITY CRITICAL=n HIGH=n MEDIUM=0 INFO=n`；`--json` 里是 `severity` 段。
+**分级只增加信息，不改判定口径**——退出码与 GATE PASS/FAIL 的语义一字未动（有自证钉住）。

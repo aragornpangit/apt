@@ -29,6 +29,11 @@ BOX="$ROOT/inbox/$ROLE"
 NAME="$(basename "$FILE")"
 SRC="$BOX/.doing/$NAME"
 [ -f "$SRC" ] || { echo "not in .doing: $SRC" >&2; exit 2; }
+# 钩子：收口前（before_done）。必选失败 ⇒ 不删消息（消息留在 .doing，可重试）；
+# 未配置 .apdt/hooks.yml ⇒ rc=0，行为与旧版一致。
+if [ -x "$DIR/hook-run.sh" ]; then
+  bash "$DIR/hook-run.sh" before_done --root "$ROOT" --role "$ROLE" || exit $?
+fi
 rm -f "$SRC"
 echo "done: $NAME"
 
