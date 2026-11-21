@@ -27,7 +27,22 @@ if [ -z "$ROOT" ]; then
   ROOT="$(apdt_root)"
 fi
 BOARD="$ROOT/board/board.md"; SEQ="$ROOT/board/.seq"
-[ -f "$BOARD" ] || { echo "公告板不存在：$BOARD" >&2; exit 4; }
+# 全新项目还没有板：这是**合法空态**，不是缺陷（否则第一个消息都认领不了——钩子会卡死引导）。
+# 但「板没了、计数器还有数」= 有人删了板 ⇒ 必须红（防止靠删板洗掉历史）。
+if [ ! -f "$BOARD" ]; then
+  seqn0=0; [ -f "$SEQ" ] && seqn0="$(cat "$SEQ" 2>/dev/null || echo 0)"
+  case "$seqn0" in ''|*[!0-9]*) seqn0=0 ;; esac
+  if [ "$seqn0" -gt 0 ]; then
+    echo "BOARD FAIL：板文件缺失但计数器已有 $seqn0 条（SEQ-COUNTER-DRIFT：活板被删）"
+    exit 1
+  fi
+  if [ "$JSON" = "1" ]; then
+    printf '{"count":0,"max":0,"dup":"","gap":"","bad":"","stray":0,"seq":0,"ok":true}\n'
+  else
+    echo "BOARD OK：0 条（板未创建）"
+  fi
+  exit 0
+fi
 
 report="$(awk '
   /^- #[0-9]+ \|/ {

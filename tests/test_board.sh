@@ -76,6 +76,22 @@ out="$(bash "$VER" --root "$R" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && ok "R 收尾：正控 fixture 仍 OK（未负污染）" || bad "R 收尾 verify rc=$rc：$out"
 rm -rf "$R"
 
+
+# ---------- P3：全新项目还没有板 ⇒ 合法空态（否则第一个消息都认领不了） ----------
+R2="$(mktemp -d)"
+out="$(bash "$VER" --root "$R2" 2>&1)"; rc=$?
+{ [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '板未创建'; } \
+  && ok "P3 无板的全新项目 ⇒ BOARD OK 0 条、rc=0" || bad "P3 rc=$rc out=$out"
+
+# ---------- N4：板被删但计数器还有数 ⇒ 必须红（防靠删板洗历史） ----------
+R3="$(mktemp -d)"
+bash "$APP" --root "$R3" --role apdt-dm --type claim --summary "x" >/dev/null
+rm -f "$R3/board/board.md"
+out="$(bash "$VER" --root "$R3" 2>&1)"; rc=$?
+{ [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'COUNTER-DRIFT'; } \
+  && ok "N4 板被删而计数器有数 ⇒ 必红（COUNTER-DRIFT）" || bad "N4 rc=$rc out=$out"
+rm -rf "$R2" "$R3"
+
 echo "---"
 echo "通过 $pass / 失败 $fail"
 [ "$fail" -eq 0 ] || exit 1

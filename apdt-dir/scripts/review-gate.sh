@@ -87,12 +87,20 @@ else
   done
 fi
 
+# 有没有该后缀的源文件（限期向下找 3 层）：只看根目录会把 src/ 布局误判成 unknown
+# —— 2026-11-21 实跑暴露：src/tokens.py + tests/test_tokens.py 的普通项目被判「语言未识别」，
+# 三段全 N/A ⇒ GATE INCONCLUSIVE，其实是门自己看不见代码。
+has_ext() { # $1=后缀（如 py）
+  compgen -G "$ROOT/*.$1" >/dev/null 2>&1 && return 0
+  [ -n "$(find "$ROOT" -maxdepth 3 -name "*.$1" -not -path '*/.git/*' -print -quit 2>/dev/null)" ]
+}
+
 detect_lang() {
-  if [ -f "$ROOT/pyproject.toml" ] || [ -f "$ROOT/setup.py" ] || compgen -G "$ROOT/*.py" >/dev/null 2>&1; then echo python; return; fi
+  if [ -f "$ROOT/pyproject.toml" ] || [ -f "$ROOT/setup.py" ] || has_ext py; then echo python; return; fi
   if [ -f "$ROOT/tsconfig.json" ]; then echo typescript; return; fi
   if [ -f "$ROOT/package.json" ]; then echo javascript; return; fi
   if [ -f "$ROOT/pom.xml" ] || [ -f "$ROOT/build.gradle" ] || [ -f "$ROOT/build.gradle.kts" ]; then echo java; return; fi
-  if [ -f "$ROOT/CMakeLists.txt" ] || compgen -G "$ROOT/*.cpp" >/dev/null 2>&1; then echo cpp; return; fi
+  if [ -f "$ROOT/CMakeLists.txt" ] || has_ext cpp || has_ext cc; then echo cpp; return; fi
   echo unknown
 }
 

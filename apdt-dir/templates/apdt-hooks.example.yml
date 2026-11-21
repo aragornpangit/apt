@@ -24,9 +24,10 @@ hooks:
     - name: gate-green
       script: .apdt/hooks/gate-green.sh
       optional: false
-    - name: board-log
-      script: apdt-dir/scripts/board-append.sh
-      optional: true
+    # 注：需要按次传参的钩子请写成项目脚本（.apdt/hooks/*.sh），读环境变量拼参数：
+    #   APDT_HOOK_STAGE / APDT_HOOK_ROLE / APDT_HOOK_ROOT / APDT_HOOK_NAME
+    # 别直接指向需要固定参数的脚本（如 board-append.sh 缺 --role 会 rc=2，
+    # 每轮收口都留一条假 block —— 2026-11-21 实跑踩过）。
 
   # 合流前（只有 dm 能触发）：先确认没人卡住
   before_merge:

@@ -135,7 +135,10 @@ while IFS=$'\t' read -r name script optional enabled cond; do
 
   if [ "$DRY" = "1" ]; then echo "dry-run $name → $script"; continue; fi
 
-  out="$(bash "$f" 2>&1)"; rc=$?
+  # 给钩子脚本的上下文（只读环境变量）：脚本自己据此拼参数，避免"钩子没法知道该传什么"
+  # 而写成永远失败的可选钩子（2026-11-21 实跑暴露：示例里的 board-log 缺 --role，每轮留一条假 block）。
+  out="$(APDT_HOOK_STAGE="$STAGE" APDT_HOOK_ROLE="${ROLE:-}" APDT_HOOK_ROOT="$ROOT" \
+         APDT_HOOK_NAME="$name" bash "$f" 2>&1)"; rc=$?
   if [ "$rc" = "0" ]; then
     [ "$VERBOSE" = "1" ] && echo "ok   $name"
     continue
