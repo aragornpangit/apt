@@ -60,3 +60,34 @@ bash apdt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口
 - **角色白名单**默认 `apdt-dir apdt-dm apdt-am apdt-tm`；换项目换角色名用 `APDT_MONITOR_ROLES` 覆盖，例如 `APDT_MONITOR_ROLES="dmt-dir dmt-dm dmt-am"`。
 - **自证必跑**：`bash tests/test_monitor.sh`（N1/N2/N3 三条负控 + P1 十条静默正控）。缺正控就会出现"每轮都叫"的假阳性哨兵。
 - 哨兵只发消息与记账，**不派活、不起 pane**——派发仍只走原生 subagent（`team.md` 原则 8）。
+
+## 休眠协议（waiting：空闲不烧上下文）
+
+常驻角色不是"开着就一直想事"。**两个收件箱都空就是该睡的信号**：
+
+| 条件 | 动作 |
+|---|---|
+| `inbox/<role>/` 无 `*.md` 且 `.doing/` 为空 | 进入 `waiting`：**不再自发轮询、不主动扫描仓库、不重复自检** |
+| 收到 `send-msg.sh` 点名 | 唤醒：先 `msg-take.sh` 认领，再干活 |
+| 想确认"有没有新活" | 用哨兵（`monitor-tick.sh`），**不要自己定时扫** |
+| 任务整体收口 | 哨兵由 `monitor-stop.sh` 撤掉；角色保持 waiting |
+
+纪律：
+
+- **禁群发**：`send-msg.sh --all` / 收件方 `all` / `*` 一律 exit 2。群发会同时唤醒全部常驻角色、把所有人的上下文一起烧掉；要通知多人就**逐条点名**。
+- **唤醒要回读**：`send` 返回 `input_accepted` 只表示键盘收到，**不等于已读**；发完必须回读屏幕确认动起来了。
+- **休眠不等于失联**：`waiting` 期间 `lib-apdt.sh` 的 stale 检查与哨兵仍然生效，卡住会被点名。
+
+## 换模型（接力，不是热换）
+
+额度耗尽或需要交叉验证时用 `switch-model.sh`：
+
+```bash
+bash apdt-dir/scripts/switch-model.sh <role> <model> [--harness H] [--check] [--dry-run]
+```
+
+- **能力边界**：正在跑的会话**不能热换模型**（那是宿主运行时能力）；本脚本改的是**下次启动**的模型。
+- 角色正忙（`.doing/` 有在办）一律拒绝（rc=3）：先把在办的收口，别一边办一边换。
+- 切换后脚本会打印**交接序号**（公告板最后一条）；新会话接上后先 `board-tail.sh --from <序号>` 补读。
+- **上下文可以丢，序号不能丢**——补读后再开工，别凭记忆推进。
+- 各 harness 落点：codebuddy/claude/pi/opencode 写 json、codex 写 toml、hermes 写 yaml（`model.default`）；写前一律留 `.bak`，写失败 rc=4。

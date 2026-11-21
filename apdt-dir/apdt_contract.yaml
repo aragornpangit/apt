@@ -377,6 +377,8 @@ core_scripts:
   - board-verify.sh
 
 optional_scripts:
+  # 换模型接力（2026-11-21 吸收 agy /swarm 的额度弹性；改配置不改运行中进程）
+  - switch-model.sh
   # 哨兵：静默卡住的兜底（2026-11-21 吸收 agy /swarm 的 @monitor）
   - monitor-tick.sh
   - monitor-install.sh

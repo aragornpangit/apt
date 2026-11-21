@@ -18,10 +18,20 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --check-dir) CHECK_DIR=1 ;;
     --worktree) ORCA_WORKTREE="${2:?missing worktree name}"; shift ;;
+    # 禁群发（吸收 agy /swarm 的纪律）：唤醒是**逐个点名**，@all 会同时烧掉所有角色的上下文。
+    # 要通知多人就逐条发；真需要群发时由 DIR 自己决定并发度，不许一条命令叫醒全员。
+    --all|-a|--broadcast|--to-all)
+      echo "拒绝：不支持群发（$1）。逐个点名发送；群发会同时唤醒全部角色、烧掉所有上下文。" >&2
+      exit 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
 done
+case "${TO:-}" in
+  all|ALL|'*')
+    echo "拒绝：收件方不能是 $TO（群发）。逐个点名发送。" >&2
+    exit 2 ;;
+esac
 # 发方白名单：apdt-dir|apdt-dm|apdt-am|apdt-tm|{角色}-helper（helper 成果单向汇报主体）；收方不含 helper
 # helper 是纯分身（用户裁定）：无自己的 inbox、不接受输入框内容 —— 任务随 spawn-helper 一次性下发
 # 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apdt-dir-pi / apdt-dm-pi）。
