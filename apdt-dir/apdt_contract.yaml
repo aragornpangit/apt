@@ -75,6 +75,7 @@ skill_budgets:
   # 2026-11-19 上调 4000→4150：新增启动正名（tab/pane 标题）硬要求。
   # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
   # 2026-11-20 上调 4500→4800：写入派发禁令（AE 只走 subagent、平台不决定派发机制）。
+  # 2026-11-21 裁定：REA 只归 AE 使用（used_by 去掉 apdt-am，AM 不再透传/验证/引用 vendored 目录）。
   apdt-am: 4800
   apdt-pde: 3000
   apdt-de: 3200
@@ -108,7 +109,7 @@ third_party_skills:
   vendored:
     - name: reverse-engineer-anything
       path: reverse-engineer-anything
-      used_by: [apdt-ae, apdt-am]
+      used_by: [apdt-ae]
       upstream: https://github.com/morluto/rea
       upstream_ref: 519547d022819d8065457483d143c7268c77e17a
       upstream_version: "63"
@@ -364,6 +365,8 @@ core_scripts:
   - publish.sh
   - install-skills.sh
   - check-apdt.sh
+  # 引用闭包预算门（2026-11-21 修 F3）：must-read / on-demand 两档 + 形态上限
+  - check-closure.sh
   - harness-detect.sh
   - runtime-detect.sh
   - worktree.sh
@@ -414,5 +417,18 @@ optional_scripts:
 
 # 仓级辅助脚本（不随安装分发；只存在于本仓库，供维护 / 一次性工具使用）
 repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh, scripts/fetch-style-baselines.sh]
+
+# 引用闭包预算（2026-11-21 修 F3）：预算单位是 must-read 行数，不是 SKILL.md 字节。
+# 上限取当值基线（棘轮：只降不升；要升必须同 PR 说明删了什么）。
+# on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
+closure_budgets:
+  baseline_date: "2026-11-21"
+  pane_max: 500         # 常驻 pane 现状：dir 489 / dm 476 / am 331 / tm 259
+  subagent_max: 600     # 子代理现状：reviewer 374 / pde 308 / de 289 / ae 288(REA 豁免) / te 216
+  target_pane_max: 350  # P4 目标值（见 DESIGN.md §5），达标后把 pane_max 降到这里
+  on_demand:
+    # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
+    apdt-ae:
+      - reverse-engineer-anything/SKILL.md
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]

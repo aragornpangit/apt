@@ -10,7 +10,7 @@
 | `apdt-de` | `tdd`、`implement`、`code-review` | TDD 实施、按 SPEC 落地、提交前自审 |
 | `apdt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apdt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apdt-am` | 无点名项 | 拆调研任务（含渠道扫描）、复核与汇总整合；派发 `apdt-ae` 时透传 `research` / `rea` |
+| `apdt-am` | 无点名项 | 拆调研任务（含渠道扫描）、复核与汇总整合；派发 `apdt-ae` 时透传 `research`（`rea` 由 AE 自持） |
 | `apdt-tm` | 无点名项（只读复用 `code-review` 检查点作设计输入） | 测试设计与证据收口；派发 `apdt-te` 时透传执行纪律 |
 | `apdt-te` | 无点名项 | 单域执行；定位失败时只读参考 `code-review` 检查点 |
 
@@ -22,7 +22,7 @@
 
 | 技能 | 仓内路径 | 上游 | 许可证 | 使用角色 |
 |---|---|---|---|---|
-| `reverse-engineer-anything`（REA 配套技能） | 仓根同名目录 `reverse-engineer-anything/` | [morluto/rea](https://github.com/morluto/rea) `519547d` · metadata v63 · rea-agents 6.9.0 | MIT | `apdt-ae`（必用 `rea` 的回退直读）· `apdt-am`（向下派单时透传路径） |
+| `reverse-engineer-anything`（REA 配套技能） | 仓根同名目录 `reverse-engineer-anything/` | [morluto/rea](https://github.com/morluto/rea) `519547d` · metadata v63 · rea-agents 6.9.0 | MIT | `apdt-ae`（必用 `rea` 的回退直读；AM 不透传、不验证） |
 
 - 路径用代码片段不用相对链接：copy 安装时 `apdt-dir/` 是实体目录、技能在目标 `.codebuddy/skills`（或同等落点）下，两边相对深度不同，链接必断；角色正文统一用 `../reverse-engineer-anything/SKILL.md`（从角色技能目录解析，link/copy 两种布局都成立）。
 - 契约登记在 `third_party_skills.vendored`；A6m 校验「契约 → 目录 → 安装器」三处对齐（目录名 = frontmatter name、有 `references/*.md`、有 `LICENSE`、安装器真的分发）。

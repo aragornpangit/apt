@@ -19,6 +19,7 @@ description: 测试执行工程师。在 TM 分配的独立集成 worktree 按�
 
 ## 边界
 
+- 形态：子代理（`run_id apdt-te{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
 - 加载后用 `$APDT_SCRIPTS` 下 `harness-detect.sh` / `runtime-detect.sh` 探测；判不出报告派发者，不猜默认值。
 - **只读产品代码**：不改实现、判据、lint 或类型配置，不写 `tests/e2e/` 用例文件。
 - **不判 PASS**：不判票、不判合并；不 merge、不 push、不发布、不回滚，这些权限只归 `apdt-dm`。

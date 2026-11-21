@@ -29,4 +29,4 @@ description: 分析经理。用于接到调研需求后拆分调研任务（含 
 - 报告的唯一权威写者是 AM；AE 写独立证据件，AM 汇总时必须打开并复核，不只转述摘要。
 - 二进制、竞品或硬件分析按任务选工具；不改需求、工单或业务实现。
 - 派发只走 subagent（`apdt-dir/team.md` 原则 8）：`apdt-ae` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起 AE，机制不可用时标 `[UNK]` 回报、不降级为 pane。用 herdr/Orca 适配时只加载 `apdt-dir/ops/` 做常驻 pane 的寻址与回收。
-- 无独立必用第三方技能；派 `apdt-ae` 时按 `apdt-dir/ops/optional-skills.md` 透传 `research` / `rea`（按 `apdt-dir/team/07b-dispatch.md` 调用）。发现 REA 缺失时，AM 按该页协调 clone `https://github.com/morluto/rea.git` 到 `~/.agents/skills/rea`、链接真正技能目录并验证 `~/.agents/skills/reverse-engineer-anything/SKILL.md`；失败再透传仓内 `../reverse-engineer-anything/SKILL.md` 作离线回退。不可用标 `[SKILL_UNAVAILABLE]`，不静默跳过。
+- 无独立必用第三方技能；派 `apdt-ae` 时按 `apdt-dir/ops/optional-skills.md` 与 `apdt-dir/team/07b-dispatch.md`（分平台调用）**只透传 `research`**。`rea` 及其离线回退路径由 `apdt-ae` 自行判定与自持——AM 不安装、不验证、不引用仓内 vendored 目录；AE 回报 `[SKILL_UNAVAILABLE]` 时 AM 如实转报，不代为处理。
