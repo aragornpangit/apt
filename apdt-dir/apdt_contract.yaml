@@ -371,8 +371,16 @@ core_scripts:
   # 打印 APDT_ROOT / APDT_SCRIPTS / APDT_SKILLS 的绝对路径解析器（2026-11-17）：
   # worktree 内没有 apdt-dir/，相对路径必然失效，角色按此解析。
   - apdt-paths.sh
+  # 公告板：只追加索引 + 全项目唯一序号（2026-11-21 吸收 agy /swarm）
+  - board-append.sh
+  - board-tail.sh
+  - board-verify.sh
 
 optional_scripts:
+  # 哨兵：静默卡住的兜底（2026-11-21 吸收 agy /swarm 的 @monitor）
+  - monitor-tick.sh
+  - monitor-install.sh
+  - monitor-stop.sh
   - launch.sh
   - setup-team.sh
   - spawn-helper.sh

@@ -46,3 +46,23 @@
 - 工具不可用时说明影响，并采用可验证的替代方法；需要用户授权的能力不能自行放开。
 - 加载技能后先按 [`02-runtime.md`](02-runtime.md) 第 1 步探测两轴环境；平台特定的调用方式见 [`../harness/README.md`](../harness/README.md)，只在实际使用时读取。
 - 多写者共享文件时可启用 [`../ops/file-claim.md`](../ops/file-claim.md) 的占用协调；单写者工作区无需额外仪式。
+
+## 公告板与序号交接（吸收 agy /swarm 的公告板）
+
+交接**不再复制整篇汇报**，只传序号。板是索引，inbox 是事实源。
+
+```bash
+bash apdt-dir/scripts/board-append.sh --role <角色> --type claim|change|test|done|block \
+     --summary "一句话" [--ref "commit SHA/路径"]      # 追加，打印分配的 #序号
+bash apdt-dir/scripts/board-tail.sh --from <序号>       # 被压缩后补读
+bash apdt-dir/scripts/board-tail.sh --last 8            # 只看最近 8 条
+bash apdt-dir/scripts/board-verify.sh                   # 连续性自检（必须能红）
+```
+
+纪律：
+
+- **序号全项目唯一、单调递增、绝不重用**；由 `board-append.sh` 在 `flock` 内分配，**不许手写板**。
+- 交接写法：`详见 #000012`（改动）＋ `#000015`（测试），不贴正文。
+- `msg-done.sh` 收口时**自动**落一条 `done`（旧的 `msg-done.sh <role> <file>` 调用方式不变）。
+- 板写失败**不阻断**收口：索引坏了不能让人办不完活；但 `board-verify.sh` 报红时必须立刻修。
+- 与 `04-naming.md` 的票号/验收号是**两套序号**，见该文件「序号空间」一节。
