@@ -41,7 +41,8 @@ for e in entries:
         print(f'FAIL\t{f} 判 warn 但未写 why')
     neg = e.get('negative')
     if neg in (None, '', 'pending'):
-        print(f'WARN\t{f} 负控未补（negative=pending）')
+        why = str(e.get('why_pending', '')).strip()
+        print(f"WARN\t{f} 负控未补（pending）{('：' + why) if why else ''}")
 print(f'OK\tregistry 条目 {len(entries)} 条 / 检查文件 {len(files)} 个')
 PYREG
 )"
