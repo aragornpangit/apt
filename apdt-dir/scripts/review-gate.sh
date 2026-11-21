@@ -27,15 +27,15 @@
 # 空门必须显式报「无法判定」，不能与真跑过且全过混为一谈。
 set -u
 
-ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; BASELINE_DIR_OVERRIDE=""
+ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; STRICT_CLI=""; BASELINE_DIR_OVERRIDE=""
 declare -A OVERRIDE=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) ROOT="${2:?missing dir}"; shift ;;
     --lang) LANG_SEL="${2:?missing lang}"; shift ;;
     --json) JSON=1 ;;
-    --strict) STRICT=1 ;;
-    --no-strict) STRICT=0 ;;
+    --strict) STRICT=1; STRICT_CLI=1 ;;
+    --no-strict) STRICT=0; STRICT_CLI=0 ;;
     --baseline-dir) BASELINE_DIR_OVERRIDE="${2:?missing dir}"; shift ;;
     --timeout) TIMEOUT="${2:?missing seconds}"; shift ;;
     --cmd) k="${2:?missing stage=command}"; shift
@@ -46,6 +46,51 @@ while [ $# -gt 0 ]; do
   shift
 done
 ROOT="$(cd -P "$ROOT" 2>/dev/null && pwd -P)" || { echo "review-gate: 目录不存在" >&2; exit 2; }
+# 项目级门配置：<root>/.apdt/gate.yml（优先级：命令行 > 项目配置 > 内置默认）
+#   strict: true|false           —— 等同于 --strict / --no-strict
+#   allow_skip: [typecheck, lint] —— 这些段的 SKIP **不算**证据缺口（该段工具本机未装时才需要）
+# 纪律：allow_skip 只影响 SKIP，**绝不放过 FAIL**（FAIL 永远是 CRITICAL，有负控钉住）；
+#       未知键一律 rc=2 报错，避免打错一个字母就静默把门关掉。
+ALLOW_SKIP=" "
+GATE_CONF="$ROOT/.apdt/gate.yml"
+if [ -f "$GATE_CONF" ]; then
+  parsed="$(GATE_CONF="$GATE_CONF" python3 - <<'PYEOF' 2>&1
+import os,sys
+try:
+    import yaml
+except ImportError:
+    print("ERR 需要 PyYAML 才能读 .apdt/gate.yml", file=sys.stderr); sys.exit(3)
+p=os.environ['GATE_CONF']
+try:
+    d=yaml.safe_load(open(p,encoding='utf-8')) or {}
+except Exception as e:
+    print(f"ERR gate.yml 无法解析：{e}", file=sys.stderr); sys.exit(3)
+if not isinstance(d,dict):
+    print("ERR gate.yml 顶层必须是映射", file=sys.stderr); sys.exit(3)
+known={'strict','allow_skip'}
+unknown=sorted(set(d)-known)
+if unknown:
+    print("ERR gate.yml 未知键：" + ", ".join(unknown), file=sys.stderr); sys.exit(3)
+strict=d.get('strict', None)
+allow=d.get('allow_skip', []) or []
+if not isinstance(allow,list) or any(not isinstance(x,str) for x in allow):
+    print("ERR allow_skip 必须是字符串列表", file=sys.stderr); sys.exit(3)
+bad=[x for x in allow if x not in ('baseline','typecheck','lint','test')]
+if bad:
+    print("ERR allow_skip 含未知段：" + ", ".join(bad), file=sys.stderr); sys.exit(3)
+print(f"strict={'' if strict is None else ('1' if strict else '0')}")
+print("allow=" + " ".join(allow))
+PYEOF
+)"; prc=$?
+  if [ "$prc" != "0" ]; then echo "review-gate: $parsed" >&2; exit 2; fi
+  while IFS= read -r line; do
+    case "$line" in
+      strict=*) v="${line#strict=}"; [ -n "$v" ] && [ -z "$STRICT_CLI" ] && STRICT="$v" ;;
+      allow=*)  ALLOW_SKIP=" ${line#allow=} " ;;
+    esac
+  done <<< "$parsed"
+  [ "$JSON" = "1" ] || echo "CONFIG $GATE_CONF（strict=$STRICT，allow_skip=${ALLOW_SKIP# }）"
+fi
 [ -d "$ROOT" ] || { echo "review-gate: 目录不存在：$ROOT" >&2; exit 2; }
 
 DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -121,10 +166,13 @@ SEV_CRIT=0; SEV_HIGH=0; SEV_INFO=0
 emit() { # stage status cmd rc note
   local stage="$1" st="$2" cmd="$3" rc="$4" note="${5:-}"
   # 默认 strict：SKIP 是证据缺口，最终门判 FAIL；保留 SKIP 状态以区别于工具真实 FAIL。
-  local lvl="INFO"
-  if [ "$STRICT" = 1 ] && [ "$st" = SKIP ]; then
+  local lvl="INFO" allowed=0
+  case "$ALLOW_SKIP" in *" $stage "*) allowed=1 ;; esac
+  if [ "$STRICT" = 1 ] && [ "$st" = SKIP ] && [ "$allowed" = 0 ]; then
     STRICT_SKIPS=$((STRICT_SKIPS + 1)); note="strict：SKIP 是证据缺口${note:+（$note）}"
     lvl="HIGH"
+  elif [ "$st" = SKIP ] && [ "$allowed" = 1 ]; then
+    note="${note:+$note；}allow_skip 已声明本段缺工具（项目级豁免）"
   fi
   case "$st" in
     FAIL) FAILS=$((FAILS + 1)) ;;

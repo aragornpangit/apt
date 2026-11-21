@@ -117,3 +117,21 @@
 
 每份门输出末尾有 `SEVERITY CRITICAL=n HIGH=n MEDIUM=0 INFO=n`；`--json` 里是 `severity` 段。
 **分级只增加信息，不改判定口径**——退出码与 GATE PASS/FAIL 的语义一字未动（有自证钉住）。
+
+### 项目级门配置 `.apdt/gate.yml`
+
+工具缺失不该靠"记得加参数"来绕过——那是会忘的。把豁免写进项目、进 git：
+
+```yaml
+allow_skip: [typecheck, lint]   # 只对这些段的 SKIP 生效
+# strict: false                 # 整门放宽（等价 --no-strict，能不用就不用）
+```
+
+| 规则 | 说明 |
+|---|---|
+| 优先级 | **命令行 > 项目配置 > 内置默认（strict）**；`--strict` 可覆盖文件里的 `strict: false` |
+| 作用域 | `allow_skip` **只放过 SKIP**；该段真的 FAIL 仍是 `[CRITICAL]` + `GATE FAIL` |
+| 可审计 | 每次跑门会打印 `CONFIG <路径>（strict=…，allow_skip=…）`，被豁免的段在 note 里留痕 |
+| 拼错即报错 | 未知键（如 `strcit`）或未知段名 ⇒ **rc=2**，不许静默把门关掉 |
+
+模板：`apdt-dir/templates/apdt-gate.example.yml`。
