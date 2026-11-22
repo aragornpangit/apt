@@ -32,10 +32,20 @@ for fn in sorted(os.listdir(tdir)):
     # 只校验契约 names 里的技能：rea 之类未纳入安装清单的条目不在白名单要求内。
     want = [role] + [n for n in rs.get(role, []) if n in names]
     miss = [n for n in want if n not in listed]
+    # 反向：白名单里出现解析不到的条目（既不是角色名、也不在安装清单 names 里）⇒ 该条目在子代理
+    # 侧静默失效，属于「写了等于没写」（2026-11-22 实测：apt-ae 曾把 MCP 通道 `rea` 写进 skills）。
+    # 可解析集合 = 用户级安装清单 names ∪ 仓内 vendored 技能 ∪ 全部角色名（2026-11-22：
+    # 漏掉 vendored 会把 reverse-engineer-anything 误报成死条目）。
+    vend = [v.get("name") for v in (tp.get("vendored") or []) if isinstance(v, dict)]
+    resolvable = set(names) | set(n for n in vend if n) | set(rs.keys()) | {role}
+    dead = [x for x in listed if x not in resolvable]
     if miss:
         print("FAIL\t%s\t白名单缺 %s（现有 %s）" % (role, ",".join(miss), ",".join(listed) or "空"))
     else:
         print("OK\t%s\t%s" % (role, ",".join(listed)))
+    if dead:
+        print("WARN\t%s\t白名单含解析不到的条目 %s（技能名不存在；MCP 通道应写在 tools: mcp:<server>）"
+              % (role, ",".join(dead)))
 PYAG
 )"
 a6g_fail=0

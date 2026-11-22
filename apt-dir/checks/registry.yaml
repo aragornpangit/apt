@@ -98,7 +98,8 @@ checks:
   - A6g
   level: block
   desc: A6g pi 子代理模板白名单覆盖 role_skills
-  negative: 'sed -i ''s/^skills: apt-ae, research, reverse-engineer-anything, rea/skills: apt-ae/'' apt-dir/harness/pi-agents/apt-ae.md'
+  # 注入形态不绑定具体技能名：改白名单条目会让样例静默失效（2026-11-22 实测踩过）。
+  negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-agents/apt-ae.md'
 - file: 15-a6h-baseline.sh
   ids:
   - A6h

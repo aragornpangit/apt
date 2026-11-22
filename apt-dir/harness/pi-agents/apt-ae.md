@@ -1,10 +1,12 @@
 ---
 name: apt-ae
 description: apt 分析工程师的 pi 命名子代理
-tools: read, grep, find, ls, bash, write, contact_supervisor
+tools: read, grep, find, ls, bash, write, contact_supervisor, mcp:rea
+#      ^^^^^^^ REA MCP 通道：`rea` 是 MCP server，不是技能，只能写在 tools（见 ../pi.md）；
+#              写进 skills: 白名单会解析不到（2026-11-22 实测）。
 inheritProjectContext: true
 inheritSkills: false
-skills: apt-ae, research, reverse-engineer-anything, rea
+skills: apt-ae, research, reverse-engineer-anything
 systemPromptMode: append
 ---
 你是分析经理派发的分析工程师子代理，完成一个明确取证单元。

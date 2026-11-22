@@ -197,6 +197,9 @@ third_party_skills:
     apt-de: [tdd, implement, code-review]
     apt-reviewer: [code-review]
     # rea 是 REA MCP（不在 names 安装清单）；作为 apt-ae 的必用取证通道登记。
+    # 分工：`research` 是技能（进 skills 白名单）；`rea` 是 MCP server，pi 侧只能由模板的
+    # `tools: mcp:rea` 表达（写进 skills 会解析不到——2026-11-22 实测）。A6g 只校验 names 内的
+    # 条目进白名单，故 rea 不参与白名单要求；其可达性由 tests/ 的 REA 注册态断言守住。
     apt-ae: [research, rea]
     apt-am: []
     apt-tm: []

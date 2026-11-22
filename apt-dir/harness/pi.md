@@ -18,6 +18,9 @@ pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定
 - **回退通道（未装 pi-subagents）**：pi 自身**没有** `delegate` 工具（`pi --help` 无该工具，主会话工具集为 read/bash/edit/write/codemode + MCP），只能**另起一个 pi 进程**：模板正文作 system prompt（`--append-system-prompt`），显式注入 `--no-skills --skill <白名单各项路径>`，工具面按需收窄（只读用 `--tools read,bash,find,ls`），任务用 `-p` 下发。
   实测：这样起的子代理 `<available_skills>` = 白名单四项；对照实验只注入 `tdd` 时该目录里只有 `tdd`，说明白名单是真限制而非「全都可见」。
 - 两种通道下**都不要**假设技能会自动继承：`inheritSkills: false` 是设计，不是缺陷。
+- **MCP 通道（如 REA）不在 `skills:` 里**：MCP server 不是技能，`skills:` 白名单写它的名字解析不到任何东西。它写在模板的 `tools:` 上：`mcp:<server>` 选整个 server，或 `mcp:<server>/<tool>` 逐个收窄（子进程连接 Pi 全局 `mcp.json`（项目 `.pi/mcp.json` 仅当父级信任该项目）里注册的 server，**只拿到被选中的工具**，以 direct tool 形式出现）。前台子进程不加载环境扩展，但全局 `mcp.json` 注册的 server 可用；扩展注册的 server 只在后台子进程（`async: true`）里可用。**选中的工具名必须真实存在**，否则 pi-subagents 拒绝启动该子代理（不是降级）。
+  实测（2026-11-22，AE 取证通道）：修复前 `apt-ae` 模板把 `rea` 写在 `skills:` 里 ⇒ 子代理只拿到 3 个技能、`mcp__rea__*` 工具一个都没有；改成 `tools: …, mcp:rea` 后，子代理工具面出现 **255 个 `mcp__rea__*`** 并成功调用 `binary_session`（返回 `server_identity.package.version = rea-agents 6.9.0`）。
+  注意：REA 的**分析后端**是独立一层 —— 该机 ghidra/ida/kuna 未配置、hopper 可执行文件缺失，`list_documents`/`binary_overview` 属 `target_required`（需先 `open_binary`）；通道可达 ≠ 后端就绪。
 - 带 `disable-model-invocation: true` 的技能在注入环节被硬过滤（`buildSkillInjection` 直接丢弃），`skills-unlocked` 解锁副本已剥离该字段；白名单指向上游正本会得到空目录，不是报错。
 - 需要调用另一个技能而平台不支持时，读取其 `SKILL.md`，不要假设调用成功。
 
