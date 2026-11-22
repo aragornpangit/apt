@@ -24,8 +24,9 @@ APDT 是一个 agent-skills 形式的软件交付技能包：用常驻 pane 承�
 
 ## 脚本分层
 
-- 主流程保留：`install-skills.sh`、`check-apdt.sh`、`harness-matrix.sh`、`review-gate.sh`、`worktree.sh`、`init-project.sh`、`publish.sh`。
+- 主流程保留：`install-skills.sh`、`check-apdt.sh`、`check-closure.sh`、`harness-matrix.sh`、`review-gate.sh`、`worktree.sh`、`init-project.sh`、`publish.sh`。
 - 精简保留：`harness-detect.sh`、`runtime-detect.sh`（`apdt-dir/scripts/`）；仓级维护脚本 `scripts/install-third-party-skills.sh`、`scripts/fetch-style-baselines.sh`、`scripts/sync-mattpocock-codex-compat.sh`（不随安装分发）。
+- 完整脚本清单以契约 `apdt-dir/apdt_contract.yaml` 的 `core_scripts` / `optional_scripts` 为准（现 42 个），本段只列主流程与精简保留项；漏登记会被 A4/REG 门拦住。
 - 可选运行适配器：收件箱、helper、herdr/Orca 启动与回收、CodeBuddy 复核健康门、特定二进制兼容补丁；不作为角色开工前置，详见 [`apdt-dir/OPS.md`](apdt-dir/OPS.md)。
 
 ## 安装
@@ -72,7 +73,7 @@ APDT_SKILLS_DIR="$PWD" bash apdt-dir/scripts/check-apdt.sh "$PWD"  # 维护本�
 
 ## 静态门与路径
 
-- `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。
+- `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。全仓脚本的退出码语义以契约 `apdt-dir/apdt_contract.yaml` 的 `exit_codes` 表为准（`2`=用法错、`3`=依赖缺失、`5`=项目配置放行的 SKIP）。
   **INCONCLUSIVE 表示一段可执行检查都没真跑过**（工具全缺、语言未识别），
   不得据此判 PASS。默认 strict：应执行却 SKIP 即为证据缺口并判 FAIL；`--no-strict` 只作兼容旧行为的显式选项，独立评审不得用它凑 PASS。
 - **worktree 内脚本一律用绝对路径**：`worktree.sh add` 输出 `APDT_SCRIPTS=`，

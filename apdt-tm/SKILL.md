@@ -1,7 +1,7 @@
 ---
 name: apdt-tm
-version: 7.0.4
-description: 测试经理。负责 cross-tickets/cross-spec 测试设计，从交接文件读取集成 ref，为每个 TE 创建并回收独立 worktree，收口证据；不判 PASS、不改产品代码。
+version: 7.0.5
+description: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
 ---
 
 # 测试经理（apdt-tm · apdt）

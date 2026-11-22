@@ -1,6 +1,17 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.4`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.5`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.5 · 2026-11-21
+
+本版是**文档与副本一致性修复**（本仓 7.0.4 之后的审计遗留项），判据语义未改。
+
+- **`README` 脚本分层补正**：主流程补上 `check-closure.sh`（它是 CI 硬门却从未出现在 README），并注明完整清单以契约 `core_scripts`/`optional_scripts` 为准（现 42 个）。
+- **`harness/orca.md` 落点数量**：原文「三处落点」与实际不符，改为「四处 skills 落点（`.agents/`、`.claude/`、`.opencode/`、`.codebuddy/`，见矩阵 `install_all_dirs`）+ pi 另加 `.pi/agents/`」。
+- **pi 浓缩副本补回关键判据**：`pi-agents/apdt-reviewer.md` 增「GATE INCONCLUSIVE（无一段真跑过）不得判 PASS」；`pi-agents/apdt-ae.md` 的 REA 归属与正典相反（原写「由 AM 协调 clone/link」，正典是「REA 的安装、验证与回退只归 AE」），已改正。
+- **A6c 增内容断言**：pi 副本必须含各自的关键判据关键词（reviewer/INCONCLUSIVE、ae/REA 只归 AE、de/四权只属、te/不判 PASS）——副本缺判据从此会被门拦住，而不是等人读出来。
+- **退出码契约集中到契约文件**：新增 `exit_codes`（0 成功 / 1 判据失败 / 2 用法错 / 3 依赖缺失 / 4 INCONCLUSIVE / 5 放行的 SKIP），README 与 `ops/runtime.md` 不再各写一段。
+- **SKILL.md description 收敛**：5 份超 60 字符（am 85、dir 69、reviewer 90、te 75、tm 96）压到 37–53 字符，适配 Hermes 技能索引的截断约定；9 份现全在 60 以内。
 
 ## 7.0.4 · 2026-11-21
 

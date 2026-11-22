@@ -1,7 +1,7 @@
 ---
 name: apdt-dir
-version: 7.0.4
-description: 多角色协作的需求入口与总协调者。用于需求澄清、PRD 拟制、SPEC 审批、任务分派与跨域裁决；可独立使用，也可协调开发、分析与审核角色。
+version: 7.0.5
+description: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
 ---
 
 # 总监（apdt-dir · apdt）

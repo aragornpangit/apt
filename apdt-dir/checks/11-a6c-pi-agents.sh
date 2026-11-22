@@ -55,4 +55,15 @@ while IFS=$'\t' read -r st who what extra; do
 done <<< "$A6C_OUT"
 [ "$a6c_fail" = 0 ] || fail=1
 
+# 内容断言（2026-11-21 加）：pi 副本是 pi 实际执行的正文，浓缩时不许丢掉关键判据。
+# 背景：apdt-ae 的副本原写「由 AM 协调 clone/link」，与正典「REA 只归 AE」正好相反；
+# 副本缺判据无人拦，直到有人读出来才被发现。
+assert_contains() {
+  grep -qF "$2" "$1" && ok "pi 副本 $3 含关键判据" || bad "pi 副本 $3 缺关键判据：$2"
+}
+assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-reviewer.md" "GATE INCONCLUSIVE" "reviewer/无一段真跑过不得判 PASS"
+assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-ae.md"        "只归 AE"           "ae/REA 只归 AE"
+assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-de.md"        "四权只属"          "de/四权只属 apdt-dm"
+assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-te.md"        "不判 PASS"         "te/不判 PASS"
+
 exit "$fail"

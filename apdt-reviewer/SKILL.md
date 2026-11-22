@@ -1,7 +1,7 @@
 ---
 name: apdt-reviewer
-version: 7.0.4
-description: 独立评审工程师。由 apdt-dm 以子代理加载，先取本地规范基线，再跑 review-gate 静态门与功能检查，按 ticket 逐项给出 PASS/FAIL，不参与被审实现。
+version: 7.0.5
+description: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。
 ---
 
 # 独立评审工程师（apdt-reviewer · apdt）

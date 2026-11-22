@@ -1,7 +1,7 @@
 ---
 name: apdt-te
-version: 7.0.4
-description: 测试执行工程师。在 TM 分配的独立集成 worktree 按域执行用例，产出退出码、日志与复现命令，只向 TM 回报；不改产品代码、不判 PASS。
+version: 7.0.5
+description: 测试执行工程师。在独立集成 worktree 按域跑用例，只产证据不判 PASS。
 ---
 # 测试执行工程师（apdt-te · apdt）
 
