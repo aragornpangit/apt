@@ -98,19 +98,30 @@ if [ -n "$argv" ]; then
   note "argv=$argv 未命中已知 harness，继续下一判据"
 fi
 
-# ③ 环境标记（精确变量；不用 `*_*` 通配，见文件头）
-if [ -n "${PI_CODING_AGENT:-}" ]; then h=pi
-elif [ "${CLAUDECODE:-}" = "1" ]; then h=claude
-elif [ -n "${CODEBUDDY_SETTINGS:-}" ] || [ -n "${CODEBUDDY_CODE_MAX_CONCURRENT_SUBAGENTS:-}" ]; then h=codebuddy
-elif [ -n "${CODEX_HOME:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_THREAD_ID:-}" ]; then h=codex
-elif [ -n "${HERMES_SESSION_ID:-}" ] || [ -n "${HERMES_HOME:-}" ]; then h=hermes
-elif [ -n "${OPENCODE:-}" ] || [ -n "${OPENCODE_CONFIG:-}" ] || [ -n "${OPENCODE_CONFIG_CONTENT:-}" ]; then h=opencode
+# 判定对象是不是「本会话」：环境标记与父进程链描述的是**调用者自己**，
+# 只有判定本会话时才能用。--pane 查的是别的 pane，那些标记与它无关：
+# 2026-11-22 实测——裸 bash pane（argv=/bin/bash）被调用者的 HERMES_* 判成 hermes，
+# 于是「角色 pane 的 harness」在跨 pane 诊断里是错的。
+SELF=1
+if [ -n "$PANE" ] && [ "$PANE" != "${HERDR_PANE_ID:-}" ]; then SELF=0; fi
+
+# ③ 环境标记（精确变量；不用 `*_*` 通配，见文件头）—— 仅本会话有效（见上 SELF）
+if [ "$SELF" = 1 ]; then
+  if [ -n "${PI_CODING_AGENT:-}" ]; then h=pi
+  elif [ "${CLAUDECODE:-}" = "1" ]; then h=claude
+  elif [ -n "${CODEBUDDY_SETTINGS:-}" ] || [ -n "${CODEBUDDY_CODE_MAX_CONCURRENT_SUBAGENTS:-}" ]; then h=codebuddy
+  elif [ -n "${CODEX_HOME:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_THREAD_ID:-}" ]; then h=codex
+  elif [ -n "${HERMES_SESSION_ID:-}" ] || [ -n "${HERMES_HOME:-}" ]; then h=hermes
+  elif [ -n "${OPENCODE:-}" ] || [ -n "${OPENCODE_CONFIG:-}" ] || [ -n "${OPENCODE_CONFIG_CONTENT:-}" ]; then h=opencode
+  fi
+  if [ -n "$h" ]; then note "源=环境标记 ⇒ $h"; printf '%s\n' "$h"; exit 0; fi
+else
+  note "判定对象是外部 pane（$PANE ≠ 本会话 ${HERDR_PANE_ID:-none}），跳过环境标记与父进程链"
 fi
-if [ -n "$h" ]; then note "源=环境标记 ⇒ $h"; printf '%s\n' "$h"; exit 0; fi
 
 # ④ 父进程链（$APT_DETECT_NO_PARENT=1 跳过 —— 仅机检自测要一个稳定 unknown 用例）
 pid="${PPID:-}"; i=0
-while [ -z "${APT_DETECT_NO_PARENT:-}" ] && [ -n "$pid" ] && [ "$pid" != "0" ] && [ "$pid" != "1" ] && [ "$i" -lt 5 ]; do
+while [ "$SELF" = 1 ] && [ -z "${APT_DETECT_NO_PARENT:-}" ] && [ -n "$pid" ] && [ "$pid" != "0" ] && [ "$pid" != "1" ] && [ "$i" -lt 5 ]; do
   cmd="$(ps -o args= -p "$pid" 2>/dev/null | head -1 || true)"
   if [ -n "$cmd" ] && h="$(harness_of_cmdline "$cmd")" && [ -n "$h" ]; then
     note "源=父进程链（pid=$pid，cmd=$cmd）⇒ $h"; printf '%s\n' "$h"; exit 0
