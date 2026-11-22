@@ -9,3 +9,18 @@
 - 需要 herdr 状态上报时启用 `cbc-herdr`；进程检测同时识别可执行名 `cbc` 与 `codebuddy`。
 - 并发实际上限读取矩阵或当前环境配置，不要求开满。
 - 无法调用技能时读取对应 `SKILL.md`；无法使用子代理时报告能力缺口。
+- **角色工具面**（2026-11-22）：派 teammate 时必须带 `--tools`，取值由契约 `role_tools` × `harness_tool_aliases.codebuddy` 生成（`gen-role-agents.sh --write`）。这是 cbc 侧把「只读角色不改文件」从散文变成权限面的唯一办法 —— `auto` 权限档不限制工具集。
+
+<!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->
+派 teammate 时带的 `--tools`（由契约 `role_tools` 生成）：
+
+| 角色 | `--tools` |
+|---|---|
+| `apt-ae` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
+| `apt-de` | `Read,Grep,Glob,Bash,Edit,Write,Skill,ToolSearch` |
+| `apt-pde` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
+| `apt-reviewer` | `Read,Grep,Glob,Bash,Skill,ToolSearch` |
+| `apt-te` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
+
+（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。）
+<!-- /gen:role-tools:codebuddy -->

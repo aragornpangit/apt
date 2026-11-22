@@ -33,6 +33,20 @@ def registry_levels():
     reg = yaml.safe_load(open(p, encoding="utf-8")) or {}
     return {str(e.get("file")): e.get("level") for e in (reg.get("checks") or [])}
 
+def cbc_tools(role):
+    """cbc 侧工具面 = role_tools × harness_tool_aliases.codebuddy + always（与生成器同算法）。"""
+    al = (c.get("harness_tool_aliases") or {}).get("codebuddy") or {}
+    aw = (c.get("harness_tool_always") or {}).get("codebuddy") or []
+    out = []
+    for tok in [x.strip() for x in (c.get("role_tools") or {}).get(role, "").split(",") if x.strip()]:
+        m = al.get(tok, tok)
+        if m and m not in out:
+            out.append(m)
+    for a in aw:
+        if a not in out:
+            out.append(a)
+    return out
+
 LEVELS = registry_levels()
 debt = enforced = 0
 
@@ -55,6 +69,12 @@ for role in sorted(rp):
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tpi 模板 tools 仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("cbc_tools_exclude:"):
+            need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
+            got = cbc_tools(role)
+            bad = [t for t in need if t in got]
+            if bad:
+                print("FAIL\t%s\tcbc 工具面仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
         elif chk.startswith("ci_job_exists:"):
             want = chk.split(":", 1)[1].strip()
             if want not in ci_text():

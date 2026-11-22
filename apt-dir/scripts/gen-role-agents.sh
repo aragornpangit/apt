@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# 生成 pi 子代理模板的 frontmatter（单一来源 = apt-dir/apt_contract.yaml）。
+# 生成「角色→harness 启动参数」的产物（单一来源 = apt-dir/apt_contract.yaml）：
+#   ① pi：子代理模板的 frontmatter（tools/skills/description）
+#   ② codebuddy：派 teammate 时要带的 --tools（标记块写进 harness/codebuddy.md）
 #
-# 用法：bash apt-dir/scripts/gen-pi-agents.sh [--write|--check]   （默认 --check）
+# 用法：bash apt-dir/scripts/gen-role-agents.sh [--write|--check]   （默认 --check）
 #   --check 只比对，不一致打印 DRIFT 并以 rc=1 退出（A6g 门用它抓漂移）
 #   --write 就地重写 frontmatter，正文本体原样保留
 #
@@ -14,18 +16,19 @@ case "$MODE" in --write|--check) ;; *) echo "usage: $0 [--write|--check]" >&2; e
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 CONTRACT="$REPO/apt-dir/apt_contract.yaml"
 OUTDIR="$REPO/apt-dir/harness/pi-agents"
+CBC_DOC="$REPO/apt-dir/harness/codebuddy.md"
 
 # 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
 PY=""
 for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
   if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
 done
-[ -n "$PY" ] || { echo "gen-pi-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
+[ -n "$PY" ] || { echo "gen-role-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 
-"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" <<'PYGEN'
+"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" <<'PYGEN'
 import os, re, sys, yaml
 
-mode, contract, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
+mode, contract, outdir, cbc_doc = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 tp = c.get("third_party_skills") or {}
 shapes = c.get("skills") or {}          # 角色形态：kind / pane / dispatch（这里的 skills 是角色形态块）
@@ -35,6 +38,8 @@ tools = c.get("role_tools") or {}
 mcp = c.get("mcp_channels") or {}
 extra = c.get("pi_agent_extra_skills") or {}
 index = c.get("hermes_index") or {}
+aliases = (c.get("harness_tool_aliases") or {}).get("codebuddy") or {}
+always = (c.get("harness_tool_always") or {}).get("codebuddy") or []
 
 def quote(s):
     s = s.strip()
@@ -64,6 +69,29 @@ def render(role):
         "---",
     ]
 
+def cbc_tools(role):
+    """pi 工具名 → cbc 内置工具名（null 丢弃），再补必带工具。"""
+    out = []
+    for tok in [x.strip() for x in tools.get(role, "").split(",") if x.strip()]:
+        m = aliases.get(tok, tok)
+        if m and m not in out:
+            out.append(m)
+    for a in always:
+        if a not in out:
+            out.append(a)
+    return ",".join(out)
+
+def cbc_block():
+    lines = ["<!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->",
+             "派 teammate 时带的 `--tools`（由契约 `role_tools` 生成）：", "",
+             "| 角色 | `--tools` |", "|---|---|"]
+    for role in sorted(r for r in shapes if (shapes[r] or {}).get("dispatch") == "subagent"):
+        lines.append("| `%s` | `%s` |" % (role, cbc_tools(role)))
+    lines.append("")
+    lines.append("（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。）")
+    lines.append("<!-- /gen:role-tools:codebuddy -->")
+    return "\n".join(lines)
+
 rc = 0
 for role in sorted(shapes):
     if (shapes[role] or {}).get("dispatch") != "subagent":
@@ -87,7 +115,25 @@ for role in sorted(shapes):
         if cur == new:
             print("OK\t%s" % role)
         else:
-            print("DRIFT\t%s\trun: bash apt-dir/scripts/gen-pi-agents.sh --write" % role)
+            print("DRIFT\t%s\trun: bash apt-dir/scripts/gen-role-agents.sh --write" % role)
+            rc = 1
+# ② codebuddy 的 --tools 块（标记块替换；标记不存在则跳过并提示）
+if os.path.isfile(cbc_doc):
+    txt = open(cbc_doc, encoding="utf-8").read()
+    m = re.search(r"<!-- gen:role-tools:codebuddy.*?-->.*?<!-- /gen:role-tools:codebuddy -->", txt, re.S)
+    new_blk = cbc_block()
+    if not m:
+        print("SKIP\tcodebuddy\t缺标记块（<!-- gen:role-tools:codebuddy -->）")
+    else:
+        new_txt = txt[:m.start()] + new_blk + txt[m.end():]
+        if mode == "--write":
+            if new_txt != txt:
+                open(cbc_doc, "w", encoding="utf-8").write(new_txt)
+            print("WROTE\tcodebuddy --tools 块")
+        elif new_txt == txt:
+            print("OK\tcodebuddy --tools 块")
+        else:
+            print("DRIFT\tcodebuddy\trun: bash apt-dir/scripts/gen-role-agents.sh --write")
             rc = 1
 sys.exit(rc)
 PYGEN

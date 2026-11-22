@@ -26,7 +26,7 @@ esac
 
 # pi 子代理 agent 定义模板：**哪几个角色要有模板由契约决定**（形态块 dispatch: subagent），
 # 门里不再手抄清单（2026-11-22：旧清单手抄四份 + README，漏了 apt-te，删 README 后又误报）。
-# install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-pi-agents.sh 从契约生成。
+# install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-role-agents.sh 从契约生成。
 PI_AG="$HARNESS_DIR/pi-agents"
 if [ -d "$PI_AG" ]; then
   WANT_AG="$(python3 -c '

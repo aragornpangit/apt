@@ -58,13 +58,13 @@ while IFS=$'\t' read -r st who what; do
   esac
 done <<< "$A6G_OUT"
 
-# 生成物一致性（2026-11-22）：模板 frontmatter 由契约生成（scripts/gen-pi-agents.sh），
+# 生成物一致性（2026-11-22）：模板 frontmatter 由契约生成（scripts/gen-role-agents.sh），
 # 手改模板即漂移 —— 这里不重述规则，只比对生成物，避免门与生成器各写一套。
-GEN_OUT="$(bash "$REPO/apt-dir/scripts/gen-pi-agents.sh" --check 2>&1)"; GEN_RC=$?
+GEN_OUT="$(bash "$REPO/apt-dir/scripts/gen-role-agents.sh" --check 2>&1)"; GEN_RC=$?
 if [ "$GEN_RC" = 0 ]; then
   ok "pi 模板 frontmatter 由契约生成且一致（$(printf '%s\n' "$GEN_OUT" | grep -c '^OK') 个角色）"
 else
-  bad "pi 模板 frontmatter 与契约不一致：$(printf '%s\n' "$GEN_OUT" | grep '^DRIFT' | cut -f2 | tr '\n' ' ')——跑 bash apt-dir/scripts/gen-pi-agents.sh --write"
+  bad "pi 模板 frontmatter 与契约不一致：$(printf '%s\n' "$GEN_OUT" | grep '^DRIFT' | cut -f2 | tr '\n' ' ')——跑 bash apt-dir/scripts/gen-role-agents.sh --write"
   a6g_fail=1
 fi
 [ "$a6g_fail" = 0 ] || fail=1

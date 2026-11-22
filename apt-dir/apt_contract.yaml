@@ -72,7 +72,7 @@ skills:
   apt-te:  { run_id: "apt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
 # 角色工具面（单一来源，2026-11-22）：pi 子代理模板的 `tools:` 由此**生成**
-# （scripts/gen-pi-agents.sh），不再手抄到 5 个模板里；cbc 的 `--tools` 亦从此读。
+# （scripts/gen-role-agents.sh），不再手抄到 5 个模板里；cbc 的 `--tools` 亦从此读。
 # 原则：只读角色不给 edit/write；写手给 write（仅 de 给 edit）。MCP 通道不是技能，
 # 只能挂在 tools 上（`mcp:<server>`）——写进 `skills:` 白名单解析不到（实测踩过）。
 role_tools:
@@ -86,6 +86,24 @@ role_tools:
 mcp_channels:
   apt-ae: rea
 
+# pi 工具名 → 各 harness 内置工具名（生成派发命令用）。null = 该 harness 无对应工具（丢弃）。
+# 只有 harness 真的提供该工具时才映射；不要为了"看起来齐"而编名字（cbc 的工具名来自实测清单）。
+harness_tool_aliases:
+  codebuddy:
+    read: Read
+    grep: Grep
+    find: Glob
+    ls: null            # cbc 无 LS；Read/Glob 覆盖
+    bash: Bash
+    edit: Edit
+    write: Write
+    contact_supervisor: null   # pi-subagents 专有工具；cbc teammate 用最终回报代替
+    "mcp:rea": null            # MCP 由 .mcp.json 注册，不走 --tools
+# 每个 harness 的角色启动必须额外带的工具：技能调用（Skill）+ 工具发现（ToolSearch）。
+# 漏带 Skill ⇒ 角色"能读技能但调不动"，这是实测过的能力缺口。
+harness_tool_always:
+  codebuddy: [Skill, ToolSearch]
+
 # 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
 #   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
 # enforced_by 取值：pi_tools（pi 模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
@@ -96,6 +114,9 @@ role_permissions:
     - rule: 只读评审：不得改产品代码、测试与断言
       enforced_by: pi_tools
       check: "pi_tools_exclude: edit, write"
+    - rule: 只读评审（cbc 侧同一约束）
+      enforced_by: cbc_flags
+      check: "cbc_tools_exclude: Edit, Write"
     - rule: GATE 判 INCONCLUSIVE 时不得判 PASS
       enforced_by: none
       gap: 只有散文与 A6c 文本断言，没有行为侧执行者
@@ -103,11 +124,17 @@ role_permissions:
     - rule: 只产证据：不改产品代码与断言
       enforced_by: pi_tools
       check: "pi_tools_exclude: edit"
-      gap: pi 的 write 仍可改文件（只在同目录约定内收窄）；cbc 侧未按角色收窄 --tools
+      gap: pi 的 write 仍可改文件（只在同目录约定内收窄）
+    - rule: 只产证据（cbc 侧同一约束）
+      enforced_by: cbc_flags
+      check: "cbc_tools_exclude: Edit"
   apt-ae:
     - rule: 只做取证：不改产品代码
       enforced_by: pi_tools
       check: "pi_tools_exclude: edit"
+    - rule: 只做取证（cbc 侧同一约束）
+      enforced_by: cbc_flags
+      check: "cbc_tools_exclude: Edit"
     - rule: REA 取证通道只归 AE，其它角色不引用
       enforced_by: gate
       check: "gate_exists: 14-a6g-pi-whitelist.sh"
@@ -516,7 +543,7 @@ core_scripts:
   - lib-apt.sh
   - harness-matrix.sh
   # A6g 门用它抓 pi 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
-  - gen-pi-agents.sh
+  - gen-role-agents.sh
   - init-project.sh
   - publish.sh
   - install-skills.sh
