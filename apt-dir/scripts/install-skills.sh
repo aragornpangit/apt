@@ -70,9 +70,17 @@ VENDORED="$(awk '
   inv && /^[[:space:]]+path:/ { print $2 }
 ' "$REPO/apt-dir/apt_contract.yaml")"
 # 历史改名遗留：旧技能名不会自动消失（软链会变断链、副本会变孤儿目录），安装时显式清理。
-# 含 apt-rve/apt-pm/apt-dtl/apt-atl 等旧名，以及本轮改名前的 apt-director / apt-devl。
-# 2026-11-22 项目改名 APDT→APT：旧项目名前缀一并登记为旧技能名，避免已安装的旧技能残留。
-LEGACY_SKILLS="apt-rve apt-pm apt-dtl apt-atl apt-director apt-devl apt-dl apdt-rve apdt-pm apdt-dtl apdt-atl apdt-director apdt-devl apdt-dl apdt-dir apdt-dm apdt-de apdt-reviewer apdt-am apdt-ae apdt-pde apdt-tm apdt-te"
+# 名单不写死在这里：由契约 naming 段生成「当前前缀×历史短名 + 旧前缀×全部短名」，
+# 因此项目改名只需改契约数据（2026-11-22 项目改名时收拢；用 awk 读契约，不引入新的 python3 依赖）。
+LEGACY_SKILLS="$(awk '
+  /^naming:/ { f=1; next }
+  f && /^[a-zA-Z_]+:/ { f=0 }
+  f && /^  role_prefix:/ { cur=$2 }
+  f && /^  role_prefix_previous:/ { old=$2 }
+  f && /^  roles:/ { gsub(/[][,]/, ""); n=split($0, a, " "); for (i=2;i<=n;i++) roles[++nr]=a[i] }
+  f && /^  legacy_role_names:/ { gsub(/[][,]/, ""); n=split($0, a, " "); for (i=2;i<=n;i++) leg[++nl]=a[i] }
+  END { out=""; for (i=1;i<=nl;i++) out=out " " cur leg[i]; for (i=1;i<=nr;i++) out=out " " old roles[i]; for (i=1;i<=nl;i++) out=out " " old leg[i]; print out }
+' "$REPO/apt-dir/apt_contract.yaml")"
 for rel in $DIRS; do
   mkdir -p "$TARGET/$rel"
   for s in $LEGACY_SKILLS; do rm -rf "$TARGET/$rel/$s"; done

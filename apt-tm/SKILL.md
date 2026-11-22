@@ -1,6 +1,6 @@
 ---
 name: apt-tm
-version: 7.0.5
+version: 7.0.6
 description: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
 ---
 

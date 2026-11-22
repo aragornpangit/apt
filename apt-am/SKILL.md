@@ -1,6 +1,6 @@
 ---
 name: apt-am
-version: 7.0.5
+version: 7.0.6
 description: 分析经理。拆调研任务、并行派 AE、复核证据并汇总含 Proposal 的报告。
 ---
 

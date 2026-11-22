@@ -1,6 +1,15 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.0.5`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.6`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.6 · 2026-11-22
+
+本版是**项目改名 + 命名事实入库**：项目名 APDT → APT，9 个角色目录 / 技能名 / run_id / 环境变量前缀（`APDT_*` → `APT_*`）一并改名。判据语义未改。
+
+- **命名进契约**：新增 `naming:`（project / project_previous / role_prefix / role_prefix_previous / roles / legacy_allowlist）。改名或换品牌只改这一段。
+- **新增门 NAME**（`checks/23-naming.sh`，带负控样本）：断言契约 `naming:` 与磁盘一致 —— `skills:` 键集合 = `role_prefix`+`roles`、角色目录与 SKILL.md frontmatter `name` 同名、`version_sources` 齐备、全仓无旧名前缀/旧项目名（历史载体走 `legacy_allowlist`）。
+- **新增 `scripts/rename-project.sh`**：按契约数据执行改名（路径 + 内容，`--dry-run` / `--check`），改名不再是「grep 全仓手改」。
+- **旧项目名登记为旧技能名**：`install-skills.sh` 的 `LEGACY_SKILLS` 收入旧前缀名，避免已安装的旧技能残留。
 
 ## 7.0.5 · 2026-11-21
 

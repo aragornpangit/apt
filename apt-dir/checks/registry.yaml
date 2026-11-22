@@ -141,3 +141,9 @@ checks:
   level: block
   desc: 引用闭包预算（must-read / on-demand，按形态定上限）
   negative: 'sed -i ''s/^  pane_max: 350/  pane_max: 200/'' apt-dir/apt_contract.yaml'
+- file: 23-naming.sh
+  ids:
+  - NAME
+  level: block
+  desc: '项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）'
+  negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'

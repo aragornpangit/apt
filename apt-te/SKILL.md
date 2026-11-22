@@ -1,6 +1,6 @@
 ---
 name: apt-te
-version: 7.0.5
+version: 7.0.6
 description: 测试执行工程师。在独立集成 worktree 按域跑用例，只产证据不判 PASS。
 ---
 # 测试执行工程师（apt-te · apt）

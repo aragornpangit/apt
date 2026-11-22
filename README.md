@@ -94,6 +94,7 @@ Codex 默认使用 yolo：`codex --dangerously-bypass-approvals-and-sandbox`（�
 - 新增脚本必须登记进契约 `core_scripts` / `optional_scripts`；仓级维护脚本登记进 `repo_scripts`（A6d 校验），否则机检 A4/A6d 判 FAIL（CI 会拦）。
 - 自动启动档必须登记进契约 `harness_authorizations`（`auto_mode_authorized` + `scope`），
   否则机检 A5 判 FAIL —— 危险档不能默认成合规项。
+- 项目改名 / 换品牌：只改契约 `naming:` 段（项目名、角色前缀、角色集合、旧名白名单），再跑 `bash apt-dir/scripts/rename-project.sh --check`；旧名前缀或旧项目名有残留会被门 NAME 拦住。
 - CHANGELOG 仅用于维护，不属于运行时阅读清单。
 
 ## 许可证

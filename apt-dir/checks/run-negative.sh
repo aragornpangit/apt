@@ -20,6 +20,17 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+# 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
+PY="${APT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+command -v "${PY:-python3}" >/dev/null 2>&1 && "${PY:-python3}" -c 'import yaml' >/dev/null 2>&1 \
+  || { echo "run-negative: 需要 python3 + PyYAML（apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
+
 CHECKS_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd -P "$CHECKS_DIR/../.." && pwd -P)"
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/apt-neg.XXXXXX")"
@@ -52,7 +63,7 @@ while IFS=$'\t' read -r file neg; do
     printf 'OK       %-26s 注入违规后按预期变红\n' "$file"
     pass=$((pass+1))
   fi
-done < <(python3 - "$CHECKS_DIR/registry.yaml" <<'PYNEG'
+done < <("$PY" - "$CHECKS_DIR/registry.yaml" <<'PYNEG'
 import sys, yaml
 reg = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
 for e in reg.get('checks') or []:

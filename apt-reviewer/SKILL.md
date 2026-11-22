@@ -1,6 +1,6 @@
 ---
 name: apt-reviewer
-version: 7.0.5
+version: 7.0.6
 description: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。
 ---
 

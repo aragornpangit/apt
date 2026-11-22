@@ -1,6 +1,6 @@
 ---
 name: apt-dir
-version: 7.0.5
+version: 7.0.6
 description: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
 ---
 
