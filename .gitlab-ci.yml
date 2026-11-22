@@ -35,8 +35,17 @@ check:
   script:
     - bash apdt-dir/scripts/check-apdt.sh --verbose .
     - bash apdt-dir/scripts/check-closure.sh --verbose .
+    # 发布卫生：打了 vX.Y.Z tag 时，tag 必须与契约版本一致（下游靠 tag pin 版本）
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        want="${CI_COMMIT_TAG#v}"
+        grep -qE "^version: ${want}$" apdt-dir/apdt_contract.yaml \
+          || { echo "tag $CI_COMMIT_TAG 与契约版本不一致（期望 $want）"; exit 1; }
+        echo "tag $CI_COMMIT_TAG 与契约版本一致"
+      fi
   rules:
     - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 # 回归测试：覆盖 worktree 增删、静态门真退出码、link/copy 安装与检查闭环。
