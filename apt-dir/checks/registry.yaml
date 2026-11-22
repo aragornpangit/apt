@@ -152,3 +152,11 @@ checks:
   level: block
   desc: '项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）'
   negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
+
+- file: 24-hardrules.sh
+  ids:
+  - A8
+  level: block
+  desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）
+  # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
+  negative: 'sed -i ''s/^      enforced_by: pi_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'

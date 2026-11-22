@@ -86,6 +86,58 @@ role_tools:
 mcp_channels:
   apt-ae: rea
 
+# 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
+#   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
+# enforced_by 取值：pi_tools（pi 模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
+#   none = 目前**没有**执行者，只是散文里的"必须" ⇒ A8 门报 WARN 并计入 debt，不许当"已保证"讲。
+# check 字段声明「怎么验证执行者真的在执行」，A8 会真去核（声明为假即 FAIL）。
+role_permissions:
+  apt-reviewer:
+    - rule: 只读评审：不得改产品代码、测试与断言
+      enforced_by: pi_tools
+      check: "pi_tools_exclude: edit, write"
+    - rule: GATE 判 INCONCLUSIVE 时不得判 PASS
+      enforced_by: none
+      gap: 只有散文与 A6c 文本断言，没有行为侧执行者
+  apt-te:
+    - rule: 只产证据：不改产品代码与断言
+      enforced_by: pi_tools
+      check: "pi_tools_exclude: edit"
+      gap: pi 的 write 仍可改文件（只在同目录约定内收窄）；cbc 侧未按角色收窄 --tools
+  apt-ae:
+    - rule: 只做取证：不改产品代码
+      enforced_by: pi_tools
+      check: "pi_tools_exclude: edit"
+    - rule: REA 取证通道只归 AE，其它角色不引用
+      enforced_by: gate
+      check: "gate_exists: 14-a6g-pi-whitelist.sh"
+  apt-de:
+    - rule: 不得改断言/测试以迁就实现
+      enforced_by: none
+    - rule: 不得 push；push/merge 归 DM 按授权执行
+      enforced_by: none
+      gap: 本地 hook 可 --no-verify 绕过，形状上不算执行者
+  apt-pde:
+    - rule: 只写 SPEC 与文档，不写产品代码
+      enforced_by: none
+      gap: pi 的 write 是路径无关的，按目录收窄需要路径级权限（当前平台没有）
+  apt-dm:
+    - rule: merge/push 必须按授权范围执行
+      enforced_by: none
+  apt-dir:
+    - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
+      enforced_by: none
+  apt-tm:
+    - rule: 只做编排与证据收口，不改产品代码
+      enforced_by: none
+  apt-am:
+    - rule: 只做调研编排与汇总，不改产品代码
+      enforced_by: none
+  _repo:
+    - rule: 合入前必须全门禁绿（check-apt / 负控 / 闭包 / 自证 / evals）
+      enforced_by: ci_gate
+      check: "ci_job_exists: check-apt.sh"
+
 # pi 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi 子代理只认得白名单，
 # 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design、te 的只读参考 code-review 都踩过）。
 pi_agent_extra_skills:

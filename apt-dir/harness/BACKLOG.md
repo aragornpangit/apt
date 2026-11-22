@@ -42,3 +42,26 @@ pi 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；�
 影响：`tdd` 正文让它「call the Skill tool with "codebase-design" for the vocabulary」；Skill 工具会报未知技能，
 直读 `SKILL.md` 也拿不到。已把降级要求写进点名表（`ops/optional-skills.md`）。
 **已定（2026-11-22）**：选 ① 铺上它 —— 契约 `names` → 11，`scripts/install-third-party-skills.sh` 已铺到 5 个 harness 用户级落点、`--check` ALL_LINKED，CodeBuddy 侧 Skill 通道实测可直接加载 `codebase-design`；文档里「10 个」的口径已同步为 11。
+
+## 硬规则的确定性分层与 debt 清单（2026-11-22）
+
+一条约束的确定性 = **它最靠前那个执行者的确定性**，顺序是：
+
+```
+平台工具面（引擎拒绝） > 服务端 CI（不可绕过） > 本地 hook（可 --no-verify） > 门（跑了才有效）
+                        > 数据 + 生成器（0，是放大器） > 散文 md（0，概率性）
+```
+
+载体不决定强弱，**消费者**决定：同一份 yml，被平台读 > 被 CI 读 > 被门读 > 没人读（=0）；
+被门断言的 md 其确定性等于那道门。
+
+`role_permissions:` 把每条硬规则的执行者登记在案，A8 门（`checks/24-hardrules.sh`）校验
+①类型合法 ②声明的执行者**真在执行**（`pi_tools_exclude:` 会去读模板 tools 行、`ci_job_exists:`
+会去读 `.gitlab-ci.yml`、`gate_exists:` 会去读 registry 级别）；无执行者（`enforced_by: none`）
+一律 WARN 并计入 debt。
+
+当前 13 条硬规则：**有执行者 5 条**（3 × pi_tools 只读面、1 × 门、1 × CI），**debt 8 条** —— 主要是
+「de 不得改断言 / 不得 push」「pde/am/tm 不写产品代码」「dm 按授权 merge/push」「dir 未批 SPEC 不得进实现」
+「reviewer INCONCLUSIVE 不得判 PASS」。debt 不是"已保证"，讲的时候不要按保证讲。
+收口方向：① 把 pi 的工具面收窄**同样应用到 cbc**（`--tools` 由契约 `role_tools` 生成）；
+② 把「不得改断言 / 不得 push」定义成 diff 级判据放进 CI（按路径 / 分支的机检），而不是继续写在 md 里。

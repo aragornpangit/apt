@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# A8 硬规则执行者映射（确定性审计，2026-11-22 新增）
+#
+# 为什么需要：md 正文里的「必须/不得」是**概率性**的——模型服从与否没人管。一条约束的确定性
+# 等于它最靠前那个执行者的确定性：平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
+# 这条门把「散文里的硬规则」逼到台面上：每条都要声明执行者，且声明的执行者会被**真去核**；
+# 没有执行者的（enforced_by: none）一律 WARN 并计数为 debt，不许当"已保证"讲。
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+echo
+echo "== A8) 硬规则 → 执行者映射（确定性审计；无执行者计 debt） =="
+
+A8_OUT="$(python3 - "$REPO" "$CONTRACT_YAML" <<'PYA8'
+import os, re, sys, yaml
+
+repo, contract = sys.argv[1], sys.argv[2]
+c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
+rp = c.get("role_permissions") or {}
+kinds = {"pi_tools", "cbc_flags", "ci_gate", "gate", "hook", "none"}
+
+def tools_of(role):
+    p = os.path.join(repo, "apt-dir", "harness", "pi-agents", role + ".md")
+    if not os.path.isfile(p):
+        return None
+    m = re.search(r"^tools:\s*(.+)$", open(p, encoding="utf-8").read(), re.M)
+    return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else None
+
+def ci_text():
+    p = os.path.join(repo, ".gitlab-ci.yml")
+    return open(p, encoding="utf-8").read() if os.path.isfile(p) else ""
+
+def registry_levels():
+    p = os.path.join(repo, "apt-dir", "checks", "registry.yaml")
+    reg = yaml.safe_load(open(p, encoding="utf-8")) or {}
+    return {str(e.get("file")): e.get("level") for e in (reg.get("checks") or [])}
+
+LEVELS = registry_levels()
+debt = enforced = 0
+
+for role in sorted(rp):
+    for ent in (rp[role] or []):
+        if not isinstance(ent, dict) or not ent.get("rule") or not ent.get("enforced_by"):
+            print("FAIL\t%s\t条目缺 rule/enforced_by：%r" % (role, ent)); continue
+        kind = str(ent["enforced_by"])
+        chk = str(ent.get("check") or "")
+        label = "%s: %s" % (role, ent["rule"][:38])
+        if kind not in kinds:
+            print("FAIL\t%s\t执行者类型非法：%s（want %s）" % (role, kind, "/".join(sorted(kinds))))
+            continue
+        # 声明了 check 就必须真核到；核不到 = 声明是假的。
+        if chk.startswith("pi_tools_exclude:"):
+            need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
+            got = tools_of(role)
+            if got is None:
+                print("FAIL\t%s\t声明 pi_tools 强制，但 %s.md 没有 tools 行" % (label, role)); continue
+            bad = [t for t in need if t in got]
+            if bad:
+                print("FAIL\t%s\tpi 模板 tools 仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("ci_job_exists:"):
+            want = chk.split(":", 1)[1].strip()
+            if want not in ci_text():
+                print("FAIL\t%s\tCI 未跑 %s（声明 ci_gate 但 CI 里没有）" % (label, want)); continue
+        elif chk.startswith("gate_exists:"):
+            f = chk.split(":", 1)[1].strip()
+            if LEVELS.get(f) != "block":
+                print("FAIL\t%s\t门 %s 不存在或不是 block 级" % (label, f)); continue
+        elif chk:
+            print("FAIL\t%s\t未知 check 类型：%s" % (label, chk)); continue
+        if kind == "none":
+            debt += 1
+            print("WARN\t%s\t无执行者（debt）%s" % (label, ("｜" + ent["gap"]) if ent.get("gap") else ""))
+        else:
+            enforced += 1
+            print("OK\t%s\t%s%s" % (label, kind, ("｜" + chk) if chk else ""))
+print("SUMMARY\t硬规则 %d 条：有执行者 %d / 无执行者 %d（debt）" % (debt + enforced, enforced, debt))
+PYA8
+)"
+a8_fail=0
+while IFS=$'\t' read -r st who what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    OK)      ok "$who — $what" ;;
+    WARN)    echo "WARN $who：$what" ;;
+    SUMMARY) echo "---  $who $what" ;;
+    FAIL)    bad "$who：$what"; a8_fail=1 ;;
+  esac
+done <<< "$A8_OUT"
+[ "$a8_fail" = 0 ] || fail=1
+
+exit "$fail"
