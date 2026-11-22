@@ -15,7 +15,9 @@ docs/dev/tickets/  开发工单
 docs/analyst/      调研报告、Proposal 与证据索引（AM 写入）
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
-docs/handoff/      交接与验收结论（共享；integration 文件例外：DM 单写、TM 只读）
+docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
+                   ＋ 集成交接/验收结论件（`{seq}-integration-*.md`：DM 单写、TM 只读，字段由契约与 A6k 校验）
+                   ※ 跨角色**通信**不走这里：走 `inbox/` + 门铃（ops/comms.md）或平台原生回报通道。
 docs/test/plan/    测试计划（TM 写入，含接缝清单与用例表）
 docs/test/case/    测试用例（可选：复杂用例单文件；用例清单以计划内表格为准）
 docs/test/report/  测试报告与隔离清单（TM 写入）
