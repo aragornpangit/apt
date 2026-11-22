@@ -67,13 +67,18 @@ def line_count(path):
         return 0
 
 def refs_of(skill_dir, text):
-    """SKILL.md 里出现的 .md 引用，解析成仓内相对路径。"""
+    """SKILL.md 里出现的 .md 引用，解析成仓内相对路径（自身除外，避免双算）。"""
     out = set()
+    self_md = os.path.normpath(os.path.join(skill_dir, 'SKILL.md'))
     for a, b in re.findall(r'`([^`]*?\.md)`|\[[^\]]*\]\(([^)]*\.md)\)', text):
         raw = (a or b).strip()
         if not raw or raw.startswith(('http://', 'https://')):
             continue
         for cand in (os.path.normpath(os.path.join(skill_dir, raw)), os.path.normpath(raw)):
+            if cand == self_md:
+                # 角色正文里裸写 `SKILL.md` 会解析成它自己；自身行数已在 must_lines 里算过一次，
+                # 再算就是双算（2026-11-22 修：实测 dir 301 = 27 + 274，其中 274 里含 +27 自身）。
+                continue
             full = os.path.join(repo, cand)
             if os.path.exists(full):
                 out.add(cand)

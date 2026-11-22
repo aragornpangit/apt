@@ -32,7 +32,8 @@
 
 ### REA 用户级缺失处理
 
-AM 收到 AE 的 REA `[SKILL_UNAVAILABLE]` 时，协调执行或显式运行维护仓 bootstrap：
+REA 的安装、验证与回退**只归 AE**（`apt-ae/SKILL.md` 正典）；AM 收到 AE 的 REA `[SKILL_UNAVAILABLE]` 时
+只负责**准备依赖**（显式运行维护仓 bootstrap），不代为安装验证、不透传、不引用 vendored 目录：
 
 ```bash
 git clone https://github.com/morluto/rea.git ~/.agents/skills/rea

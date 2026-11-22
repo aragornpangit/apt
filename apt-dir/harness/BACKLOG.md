@@ -7,3 +7,11 @@
 | # | 项 | 判据 | 状态 |
 |---|---|---|---|
 | X3 | codex `spawn_agent` 载荷不送达（0.166 历史复测失败；0.167 未复测；本机现为 0.170.0，尚未做功能复测） | 用当前版本执行最小载荷派发→wait_agent→核对完整 prompt 与回报并留证据；通过前不改判 | **WATCH**（待复测；当前记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行） |
+
+## 运行适配器私有退出码未统一文档化（2026-11-22 审计遗留）
+
+门禁类脚本的退出码由契约 `exit_codes` 统一（0/1/2/3/4/5）。运行适配器另有私有码，
+但并非每个都写进了自己的 usage 头：`send-msg.sh`、`orca-resolve.sh`、`orca-reap.sh`、
+`setup-team.sh` 等至少一处 `exit 4/5` 未在头部声明含义。
+处置：逐脚本补 usage 头的「退出码」段（`board-append` / `monitor-tick` / `switch-model` 已有）；
+补完前不要把契约表当成全仓口径（README 已收窄为「门禁类脚本」）。

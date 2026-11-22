@@ -1,7 +1,9 @@
 # checks/registry.yaml —— 门目录（P1）。单一来源：id → 文件 / 级别 / 说明 / 负控。
 # 级别：block=变红即阻断；warn=只报告（必须在 why 说明原因）。
-# negative：在仓库副本里制造违规的 shell 片段；跑完再跑该门必须变红。
+# negative：在仓库副本里制造违规的 shell 片段；跑完再跑该门必须按声明失败。
 #           pending = 尚未补负控（run-negative.sh 只报 PENDING，不算通过）。
+# expect：  按什么形态算「负控通过」。缺省 = rc=1（判据失败）；`warn` = rc=0 且输出含 WARN
+#           （warn 级门的正确断言不是「变红」）；数字 = 该退出码。rc=2/3/4 一律不算通过。
 version: 1
 checks:
 - file: 01-a1-version.sh
@@ -79,9 +81,11 @@ checks:
   - A6e
   level: warn
   desc: A6e 第三方技能落点（缺失只 WARN）
-  negative: pending
+  # warn 级门的负控 = 「必须出现 WARN」：把矩阵里的用户级落点改成不存在的路径，
+  # 门必须报出 not linked 的 WARN（且仍 rc=0）。样本只改副本里的矩阵，不碰真实 HOME。
+  negative: 'sed -i ''s#^      dir_user: .agents/skills$#      dir_user: .agents/skills-does-not-exist#'' apt-dir/harness_matrix.yaml'
+  expect: warn
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
-  why_pending: 该项设计为只 WARN，负控应为「必须出现 WARN」而非「必须变红」，待扩展 run-negative 的 expect=warn 模式
 - file: 13-a6f-role-skills.sh
   ids:
   - A6e

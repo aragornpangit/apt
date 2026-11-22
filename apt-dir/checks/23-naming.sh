@@ -104,6 +104,16 @@ for src in missing:
 if not missing:
     print('OK\tversion_sources 全部可解析')
 
+# ④ 覆盖性：契约声明的每个角色都必须出现在 version_sources 里。
+# 这条堵的是 A1 的自证循环 —— A1 的待检清单取自被测契约自身，把某个角色从清单里删掉，
+# A1 仍绿；NAME 门在这里交叉断言「skills 键 ⊆ version_sources 的顶层目录」。
+vs_dirs = {str(s).split('/')[0] for s in (contract.get('version_sources') or [])}
+uncovered = sorted(want - vs_dirs)
+for key in uncovered:
+    print(f'FAIL\tversion_sources 未覆盖角色：{key}')
+if not uncovered:
+    print(f'OK\tversion_sources 覆盖全部 {len(roles)} 个角色')
+
 # ④ 旧名残留扫描：维护模式扫整仓；被服务项目只扫技能落点，不扫项目业务代码
 needles = [x for x in (old_prefix, old_project) if x]
 if not needles:

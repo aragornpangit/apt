@@ -76,7 +76,7 @@ APT_SKILLS_DIR="$PWD" bash apt-dir/scripts/check-apt.sh "$PWD"  # 维护本仓
 
 ## 静态门与路径
 
-- `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。全仓脚本的退出码语义以契约 `apt-dir/apt_contract.yaml` 的 `exit_codes` 表为准（`2`=用法错、`3`=依赖缺失、`5`=项目配置放行的 SKIP）。
+- `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。**门禁类脚本**（`checks/*.sh`、`check-*.sh`、`review-gate.sh`、`run-negative.sh`）的退出码以契约 `apt-dir/apt_contract.yaml` 的 `exit_codes` 表为准（`2`=用法错、`3`=依赖缺失、`5`=项目配置放行的 SKIP）；运行适配器另有私有码，见各自 usage。
   **INCONCLUSIVE 表示一段可执行检查都没真跑过**（工具全缺、语言未识别），
   不得据此判 PASS。默认 strict：应执行却 SKIP 即为证据缺口并判 FAIL；`--no-strict` 只作兼容旧行为的显式选项，独立评审不得用它凑 PASS。
 - **worktree 内脚本一律用绝对路径**：`worktree.sh add` 输出 `APT_SCRIPTS=`，

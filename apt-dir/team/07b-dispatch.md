@@ -16,7 +16,7 @@
 
 回报给产物，不给观测通道。启用第三方适配器时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 和契约逐项点名；不可用标 `[SKILL_UNAVAILABLE]`，不静默跳过。产物约定压过上游外部 tracker / `.scratch/` / ADR 指令。
 
-第三方来源直接使用契约中的公开 URL；需要准备依赖时显式运行 `scripts/install-third-party-skills.sh --bootstrap`，普通派发不隐式联网。REA 缺失时由 AM 协调安装并验证 `~/.agents/skills/reverse-engineer-anything/SKILL.md`，失败再用仓内 vendored 副本。
+第三方来源直接使用契约中的公开 URL；需要准备依赖时显式运行 `scripts/install-third-party-skills.sh --bootstrap`，普通派发不隐式联网。REA 的安装、验证与回退**只归 AE**（AM 不代办、不透传、不验证）；AE 缺 REA 时标 `[SKILL_UNAVAILABLE]` 回报，AM 只按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 显式准备依赖，失败时 AE 走仓内 vendored 直读回退。
 
 调研派发附需求摘要、允许来源、时间/版本窗口与脱敏要求；AM 拆 8 渠道给 AE，AE 留痕回报，AM 复核分三档并写唯一含 Proposal 报告。
 

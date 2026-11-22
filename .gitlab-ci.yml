@@ -8,7 +8,7 @@
 #   check        —— 结构与行为自检（契约 / 矩阵 / 脚本分层 / 链接 / 流程口径）
 #   negative     —— 每道门注入一条违规必须变红（无负控的门视为未实现）
 #   test         —— 回归测试（真实 worktree 增删、静态门退出码、安装与检查闭环）
-#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（42 个脚本原先无人做语法检查）
+#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（`git ls-files '*.sh'`，现 84 个；此前无人做过语法检查）
 #   shell-tests  —— tests/test_*.sh 自证套件（11 个套件原先没有任何 job 调用，红着也能进 master）
 #
 # 与 pre-commit hook 的分工：pre-commit 拦「误提交内网地址 / 凭证」，只查暂存内容；
@@ -72,7 +72,7 @@ test:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-# shell 语法门：42 个脚本此前没有任何 job 做过语法检查；坏语法只会在跑到时炸。
+# shell 语法门：全部 shell 脚本此前没有任何 job 做过语法检查；坏语法只会在跑到时炸。
 shell-syntax:
   stage: verify
   script:

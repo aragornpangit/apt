@@ -5,7 +5,9 @@
 version: 7.1.0
 date: "2026-11-22"
 
-# 脚本退出码契约（跨脚本统一，文档只引用这一张表，避免各写一段而漂移）。
+# 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
+# run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
+# 另有私有码，在各自 usage 头里声明，不并入本表（未文档化的见 harness/BACKLOG.md）。
 # 0=成功/PASS；1=判据失败（GATE FAIL / HAS_FAIL）；2=用法或输入错误（参数错、未知键、
 # 目录不存在）；3=依赖缺失（缺 python3、PyYAML，或矩阵/契约文件不存在）；
 # 4=INCONCLUSIVE（无一段可执行检查真跑过，判据无法成立，不得当 PASS）；
@@ -370,9 +372,9 @@ workflow_contract:
   git_remote: gitlab
   hardware_exit_required_after_test: true
 
-  # 产物归属：每个产物目录的**唯一权威写者**。机检据此做「谁必须提到、谁不许提到」
-  # 的结构断言（提到 = 承接该职责；不许提到 = 不越权代写）。这比匹配固定中文句子稳：
-  # 措辞会变，归属不会。
+  # 产物归属：每个产物目录的**唯一权威写者**。机检据此做**正向**结构断言：写者必须点名该目录。
+  # 反向断言（其他角色不许提到）刻意不做——交接时引用上游产物路径是合法的（DIR 批 SPEC、
+  # DM 收 SPEC 路径），反向断言会把正常交接判成越权。这比匹配固定中文句子稳：措辞会变，归属不会。
   # 例外：docs/handoff 是交接件目录，换 harness / 换会话时任一交接方都可能写，
   # 不设唯一写者；显式列在 shared_artifact_dirs，避免被误判为「无主目录」。
   shared_artifact_dirs: [docs/handoff]
@@ -498,8 +500,8 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
   baseline_date: "2026-11-21"
-  pane_max: 350         # 按需化后现状：dir 301 / dm 288 / am 143 / tm 71
-  subagent_max: 600     # 子代理现状：reviewer 374 / pde 308 / de 289 / ae 288(REA 豁免) / te 216
+  pane_max: 350         # 实测（2026-11-22，已排除「自身引用双算」）：dir 274 / dm 259 / am 143 / tm 71
+  subagent_max: 600     # 实测：reviewer 159 / pde 96 / de 74 / ae 100 / te 28（REA references 计 on-demand）
   # 原 target_pane_max=350 已于 2026-11-21 由 P3「按需化」达成，直接作为 pane_max 生效。
   on_demand:
     # 按需化（2026-11-21 P3）：下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：

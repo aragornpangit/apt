@@ -44,11 +44,18 @@ if not os.path.isfile(rv):
     print("FAIL\treviewer 技能缺失\t%s" % rv)
 else:
     t = open(rv, encoding="utf-8").read()
-    miss = [k for k in ("review-gate.sh", "references/") if k not in t]
+    # 「可执行门」不是「正文里出现过这个词」：必须出现**调用形态**（同一行里 review-gate.sh 带 --root），
+    # 以及本地 references/ 路径。2026-11-22 收紧：原实现只做子串匹配，删掉调用只留提及也能过。
+    gate_lines = [l for l in t.splitlines() if "review-gate.sh" in l]
+    miss = []
+    if not any("--root" in l for l in gate_lines):
+        miss.append("review-gate.sh --root 调用形态")
+    if "references/" not in t:
+        miss.append("references/")
     if miss:
         print("FAIL\treviewer 未接可执行门\t缺 %s" % "、".join(miss))
     else:
-        print("OK\t可执行门\treviewer 调用 review-gate.sh + 本地 references/")
+        print("OK\t可执行门\treviewer 以 --root 调用 review-gate.sh + 本地 references/")
 
 if sec:
     sp = os.path.join(repo, "apt-dir", sec)
