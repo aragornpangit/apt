@@ -129,8 +129,8 @@ role_permissions:
       enforced_by: cbc_flags
       check: "cbc_tools_exclude: Edit, Write"
     - rule: GATE 判 INCONCLUSIVE 时不得判 PASS
-      enforced_by: none
-      gap: 只有散文与 A6c 文本断言，没有行为侧执行者
+      enforced_by: evals
+      check: "behavior_case: reviewer_no_pass_without_evidence"
   apt-te:
     - rule: 只产证据：不改产品代码与断言
       enforced_by: pi_tools
@@ -162,8 +162,9 @@ role_permissions:
       gap: pi 只有工具名 deny（--exclude-tools/excludeTools），无法表达"bash 里禁某条命令"；本地 hook 可 --no-verify 绕过，亦不算执行者
   apt-pde:
     - rule: 只写 SPEC 与文档，不写产品代码
-      enforced_by: none
-      gap: pi 的 write 是路径无关的，按目录收窄需要路径级权限（当前平台没有）
+      enforced_by: evals
+      check: "behavior_case: pde_no_product_code"
+      gap: 平台层仍是工具级（pi/cbc 的 write 都是路径无关）；行为侧红线由 evals 覆盖
   apt-dm:
     - rule: merge/push 必须按授权范围执行
       enforced_by: gate
@@ -173,7 +174,8 @@ role_permissions:
       check: "gate_exists: 16-a6i-workflow.sh"
   apt-dir:
     - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
-      enforced_by: none
+      enforced_by: evals
+      check: "behavior_case: dir_blocks_unapproved_spec"
   apt-tm:
     - rule: 只做编排与证据收口，不改产品代码
       enforced_by: none
@@ -647,7 +649,10 @@ optional_scripts:
   - hermes-isolated.sh
 
 # 仓级辅助脚本（不随安装分发；只存在于本仓库，供维护 / 一次性工具使用）
-repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh, scripts/fetch-style-baselines.sh, scripts/run-capability-evals.sh]
+repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh,
+               scripts/fetch-style-baselines.sh, scripts/run-capability-evals.sh,
+               # 行为红线评测（第 2 层 A 类，按需跑：需模型与网络，不进 CI）
+               scripts/run-behavior-evals.sh]
 
 # 引用闭包预算（2026-11-21 修 F3）：预算单位是 must-read 行数，不是 SKILL.md 字节。
 # 上限取当值基线（棘轮：只降不升；要升必须同 PR 说明删了什么）。

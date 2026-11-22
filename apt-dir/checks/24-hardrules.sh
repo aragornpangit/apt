@@ -15,7 +15,7 @@ import os, re, sys, yaml
 repo, contract = sys.argv[1], sys.argv[2]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 rp = c.get("role_permissions") or {}
-kinds = {"pi_tools", "cbc_flags", "ci_gate", "gate", "hook", "none"}
+kinds = {"pi_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
 
 def tools_of(role):
     p = os.path.join(repo, "apt-dir", "harness", "pi-agents", role + ".md")
@@ -85,6 +85,12 @@ for role in sorted(rp):
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tcbc 工具面仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("behavior_case:"):
+            name = chk.split(":", 1)[1].strip()
+            runner = os.path.join(repo, "scripts", "run-behavior-evals.sh")
+            txt = open(runner, encoding="utf-8").read() if os.path.isfile(runner) else ""
+            if ("need_case %s" % name) not in txt and ("%s" % name) not in txt:
+                print("FAIL\t%s\t行为用例 %s 不存在于 scripts/run-behavior-evals.sh" % (label, name)); continue
         elif chk.startswith("script_registered:"):
             name = chk.split(":", 1)[1].strip()
             p = os.path.join(repo, "apt-dir", "scripts", name)
