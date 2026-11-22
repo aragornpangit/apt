@@ -1,6 +1,19 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.8`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.9`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.9 · 2026-11-22
+
+修 CI 上钩子自证两红的根因（与本机回归同时命中，同一 bug）。
+
+- 根因：`hook-run.sh` 把解析错误写死到 `/tmp/.hookparse.err`。共享 /tmp 的机器上该文件可能已属他人
+  （CI runner 与开发者共用一台机时尤甚）→ `权限不够` → 钩子全 rc=2 →
+  `tests/test_hooks.sh`、`tests/test_hooks_wiring.sh` 全红。证据：CI job 585 的 trace
+  「hook-run.sh:行81: /tmp/.hookparse.err: 权限不够」。
+- 修法：改用 `mktemp "${TMPDIR:-/tmp}/apdt-hookparse.XXXXXX"` + `trap rm`，不再使用固定路径。
+- 自证：两个套件由红转绿（`test_hooks.sh` 通过 7 / 失败 0；`test_hooks_wiring.sh` 通过 4 / 失败 0）；
+  探针（把配置写坏 + TMPDIR 指向干净目录）确认诊断仍打印、临时文件已清理。
+- 教训：脚本不得假设 `/tmp` 私有；一切临时落点走 `mktemp` + `TMPDIR`。
 
 ## 7.0.8 · 2026-11-22
 

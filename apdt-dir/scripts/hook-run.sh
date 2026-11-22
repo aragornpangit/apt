@@ -61,7 +61,11 @@ if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
 fi
 PY="${PY:-${APDT_PYTHON:-python3}}"
 [ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
-TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>/tmp/.hookparse.err
+# 解析错误的落点用 mktemp：写死 /tmp/.hookparse.err 在共享 /tmp 的机器上会撞权限
+# （CI runner 与别人共用一个 /tmp 时：/tmp/.hookparse.err: 权限不够 → 钩子全 rc=2）。
+ERRLOG="$(mktemp "${TMPDIR:-/tmp}/apdt-hookparse.XXXXXX" 2>/dev/null || echo "${TMPDIR:-/tmp}/apdt-hookparse.$$.err")"
+trap 'rm -f "$ERRLOG"' EXIT
+TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>"$ERRLOG"
 import os,sys,yaml
 cfg=os.environ['CFG']; stage=os.environ['STAGE']
 try:
@@ -80,7 +84,7 @@ for h in hooks:
 PY
 )"; PRC=$?
 if [ "$PRC" != "0" ]; then
-  sed 's/^/  /' /tmp/.hookparse.err 2>/dev/null | head -3 >&2
+  sed 's/^/  /' "$ERRLOG" 2>/dev/null | head -3 >&2
   exit 2
 fi
 [ -n "$TSV" ] || { [ "$VERBOSE" = "1" ] && echo "ok  stage=$STAGE 无钩子"; exit 0; }
