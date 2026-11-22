@@ -31,3 +31,15 @@ pi 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；�
 `list_documents` / `binary_overview` 均为 `target_required`（需先 `open_binary`）。
 即：通道与工具面已就绪，真实取证要先装/指一个分析后端，否则 AE 只能做静态文件级取证（`inspect_binary` 等）。
 建议在 AE 的验收标准里区分「通道可达」与「后端可用」，别把后者当前者的前置。
+
+## `tdd` 引用的 `codebase-design` 不在任何落点（2026-11-22 实测）
+
+扫描全部已落地技能正文的交叉引用，唯一的悬空引用是 `tdd` → `codebase-design`
+（`~/.codebuddy/skills/{grill-me,grill-with-docs,implement}` 的转发目标 `grilling` / `domain-modeling` /
+`code-review` / `tdd` 都在）。`codebase-design` 只存在于上游源克隆 `~/.agents/skills-src/mattpocock-skills/skills/engineering/`，
+5 个 harness 的用户级落点与项目级落点均无（契约 `names` 是 10 个，它没进）。
+
+影响：`tdd` 正文让它「call the Skill tool with "codebase-design" for the vocabulary」；Skill 工具会报未知技能，
+直读 `SKILL.md` 也拿不到。已把降级要求写进点名表（`ops/optional-skills.md`）。
+二选一（未定）：① 铺上它（契约 `names` → 11，文档里的「10 个」口径与 explicit-only 清单需同步，落点 +1）；
+② 保留条件引用并明确降级（本次选此）。
