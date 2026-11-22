@@ -37,6 +37,11 @@ TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/apt-neg.XXXXXX")"
 cleanup() { [ "$KEEP" = 1 ] || rm -rf "$TMPROOT"; }
 trap cleanup EXIT
 
+# 样本命令里的裸 `python3` 必须落在带 PyYAML 的解释器上（同 checks/_lib.sh 的 PATH shim 思路）。
+PY_SHIM="$(mktemp -d "${TMPDIR:-/tmp}/apt-neg-py.XXXXXX")"
+ln -sf "$(command -v "$PY")" "$PY_SHIM/python3" 2>/dev/null || true
+trap 'rm -rf "$PY_SHIM"; cleanup' EXIT
+
 pass=0; failn=0; pending=0
 while IFS=$'\t' read -r file neg; do
   [ -n "$file" ] || continue
@@ -50,13 +55,16 @@ while IFS=$'\t' read -r file neg; do
   mkdir -p "$work"
   # 仓库副本（排除 .git 与 node_modules 之外的重量目录，保持检查可跑）
   ( cd "$REPO" && tar --exclude=.git -cf - . ) | ( cd "$work" && tar -xf - )
-  # 制造违规
-  if ! ( cd "$work" && bash -c "$neg" ) >/dev/null 2>&1; then
+  # 制造违规（样本里可能直接写 `python3 -c`，用 shim 把 python3 钉到带 PyYAML 的解释器）
+  if ! ( cd "$work" && PATH="$PY_SHIM:$PATH" bash -c "$neg" ) >/dev/null 2>&1; then
     printf 'FAIL     %-26s 负控样本本身执行失败：%s\n' "$file" "$neg"
     failn=$((failn+1)); continue
   fi
   # 跑该门，期望变红（退出码非 0）
-  if ( cd "$work" && APT_CHECK_VERBOSE=0 bash "apt-dir/checks/$file" ) >/dev/null 2>&1; then
+  # 必须显式清空 APT_SKILLS_DIR / APT_CHECK_ROOT / APT_CONTRACT_YAML：调用者若按
+  # 「检查被服务项目」的用法导出过它们，门会去校验那个项目而不是本副本 —— 注入无效、负控假绿。
+  if ( cd "$work" && APT_CHECK_VERBOSE=0 APT_SKILLS_DIR= APT_CHECK_ROOT= APT_CONTRACT_YAML= \
+         bash "apt-dir/checks/$file" ) >/dev/null 2>&1; then
     printf 'FAIL     %-26s 注入违规后仍然全绿（这条门抓不到）\n' "$file"
     failn=$((failn+1))
   else
