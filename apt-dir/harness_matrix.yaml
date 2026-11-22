@@ -90,12 +90,19 @@ harnesses:
       # 2026-11-06 实测 pi 实现（collectAncestorAgentsSkillDirs）：项目级只沿祖先链扫
       # `.agents/skills`，**不扫** `.pi/skills` ⇒ 该项目不再铺（铺了也不生效）。
       dir_project_extra: null
-    # pane 角色用 /skill:<name>；子代理 delegate / 自定义 agent 无 Skill 工具，走 skills: 白名单 + read SKILL.md
+    # pane 角色用 /skill:<name>；子代理一律无 Skill 工具，技能面由 `.pi/agents/*.md` 的
+    # `inheritSkills: false` + `skills:` 白名单决定（2026-11-22 改成与实测一致，见 required_extensions）。
     slash_prefix: "/skill:"
     # pi --help 没有 yolo / 审批开关：工具调用本身不逐次审批，--approve 是其最宽松档（信任项目文件）。
     start_cmd: "pi --approve"
     skill_prefix: null
     subagent_skill: read
+    # 子代理通道（2026-11-22 实测 pi 1.5.2）：装了 npm:pi-subagents 才有原生 `subagent` 工具，
+    # 它原生消费项目 `.pi/agents/**/*.md`；未装则回退「另起 pi 进程 + --no-skills --skill <白名单>」。
+    subagent_channel: "pi-subagents.subagent → .pi/agents/<role>.md（inheritSkills: false + skills: 白名单）；未装扩展时回退另起 pi 进程"
+    # 本机实测已装（`pi list` 可查）；角色能力依赖它们，缺哪个就少一块能力面：
+    #   pi-subagents 子代理派发、billion-context 上下文管理、pi-web-access 联网取证（AM/AE/评审）。
+    required_extensions: [npm:pi-subagents, npm:billion-context, npm:pi-web-access]
     first_prompt: false
     tree_mode: full
     doorbell: pi

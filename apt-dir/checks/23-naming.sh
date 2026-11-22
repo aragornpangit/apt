@@ -121,7 +121,10 @@ if not needles:
 else:
     maintenance = os.path.realpath(repo) == os.path.realpath(skills_dir)
     scan_roots = [repo] if maintenance else [skills_dir]
-    skip_dirs = {'.git', '.worktrees', '__pycache__', 'node_modules'}
+    # 跳过本地运行时状态：worktree 台账 .apt/（原名 .apdt/）里记的是**历史**工作树的路径与分支，
+    # 属于已被 gitignore 的机器状态、不是随仓分发的内容；残留扫描管的是技能/脚本/文档。
+    # （2026-11-22 实测：台账里的旧名会让门在主工作树里假红。）
+    skip_dirs = {'.git', '.worktrees', '.apt', '.apdt', '__pycache__', 'node_modules'}
     hits = []
     for scan_root in scan_roots:
         for root, dirs, files in os.walk(scan_root):

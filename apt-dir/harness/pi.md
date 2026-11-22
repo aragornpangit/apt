@@ -10,12 +10,14 @@
 
 ## 子代理
 
-pi 没有通用 Skill 工具，子代理默认也不一定继承技能。项目 `.pi/agents/` 下的命名定义（[`pi-agents/`](pi-agents/)）在本版本**不是平台自动消费的执行入口**，而是「怎么起这个子代理」的规格：
+pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定：项目 `.pi/agents/<role>.md`（[`pi-agents/`](pi-agents/)）的 frontmatter 里 `inheritSkills: false` + `skills:` 就是那份白名单，必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。**两条派发通道，按本机是否装了子代理扩展二选一**（机器事实见矩阵 `harnesses.pi.required_extensions` / `subagent_channel`）：
 
-- `skills:` 是**白名单**：子代理必须以 `--no-skills` 启动，再由调用方显式 `--skill <路径>` 注入白名单里的每一项，只有列出的技能进入其 `<available_skills>`。必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。模板见 [`pi-agents/`](pi-agents/)。
-- **派发形态（2026-11-22 实测 pi 1.5.2）**：本版本**没有 `delegate` 子代理工具**（`pi --help` 无该工具，主会话工具集是 read/bash/edit/write/codemode + MCP）。派发只能是**另起一个 pi 进程**：把模板正文作为 system prompt（`--append-system-prompt`），按上一条注入 `--no-skills --skill …`，工具面按需要收窄（如只读用 `--tools read,bash,find,ls`），任务用 `-p` 下发。
-  实测回报（apt-de）：`tdd / 在白名单内 / ~/.agents/skills/tdd/SKILL.md`（implement、code-review 同）；对照实验：只注入 `tdd` 时 `<available_skills>` 里只有 `tdd`，说明白名单是真限制而非「全都可见」。
-  **不要**再按旧文档假设存在 `delegate`；也不要假设 `.pi/agents/*.md` 的 frontmatter 会被平台自动读取。
+- **原生通道（装了 `npm:pi-subagents`，推荐）**：该扩展给 pi 加上 `subagent` 工具，并**原生消费**项目 `.pi/agents/**/*.md`（frontmatter：`name` / `description` / `tools` / `inheritSkills` / `skills`，`agentScope` 默认 `both`，项目定义优先于内置 agent）。DM 直接 `subagent({ agent: "apt-de", task: … })` 即可，白名单由扩展在子会话启动时注入。
+  实测（2026-11-22，pi 1.5.2 + pi-subagents 0.89.2）：`apt-de` 子代理回报 `<available_skills>` = `apt-de, tdd, implement, code-review` 四项，tdd/implement/code-review 三个技能各自读到了 SKILL.md 并回报了其 frontmatter 原文。
+  注意：新会话首次可能只暴露 `subagents_enable` 加载器，需要请求/项目指令里**明确授权委派**（apt 的角色技能本身就授权「按任务择角色派发」），下一次模型请求才会出现完整的 `subagent` 工具；这是扩展的省 token 行为，不是缺能力。
+- **回退通道（未装 pi-subagents）**：pi 自身**没有** `delegate` 工具（`pi --help` 无该工具，主会话工具集为 read/bash/edit/write/codemode + MCP），只能**另起一个 pi 进程**：模板正文作 system prompt（`--append-system-prompt`），显式注入 `--no-skills --skill <白名单各项路径>`，工具面按需收窄（只读用 `--tools read,bash,find,ls`），任务用 `-p` 下发。
+  实测：这样起的子代理 `<available_skills>` = 白名单四项；对照实验只注入 `tdd` 时该目录里只有 `tdd`，说明白名单是真限制而非「全都可见」。
+- 两种通道下**都不要**假设技能会自动继承：`inheritSkills: false` 是设计，不是缺陷。
 - 带 `disable-model-invocation: true` 的技能在注入环节被硬过滤（`buildSkillInjection` 直接丢弃），`skills-unlocked` 解锁副本已剥离该字段；白名单指向上游正本会得到空目录，不是报错。
 - 需要调用另一个技能而平台不支持时，读取其 `SKILL.md`，不要假设调用成功。
 
