@@ -263,13 +263,18 @@ case "$LANG_SEL" in
     else skip_stage lint - "ruff/flake8 未安装"; fi
     # 探测与执行必须一致（2026-11-17 修）：此前探测 `pytest` 二进制、执行 `python3 -m pytest`
     # ——两者可指向不同解释器，探测说有、执行报 "No module named pytest" ⇒ 假 FAIL。
-    # 现在：模块可导入 ⇒ 用 python3 -m pytest；否则回退 pytest 二进制。
+    # 2026-11-21 再修：$PY_GATE 只为「能读 gate.yml（要 PyYAML）」挑解释器，未必带 pytest
+    # （多解释器机器上极易挑到 /usr/bin/python3）⇒ test 段被 SKIP、整门变 rc=4 INCONCLUSIVE。
+    # 现在 test 段单独解析一个「同时有 pytest」的解释器，探测与执行都用它；找不到再回退二进制。
+    PY_TEST="$PY_GATE"
+    if ! "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
+      for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+        if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import pytest' >/dev/null 2>&1; then PY_TEST="$c"; break; fi
+      done
+    fi
     if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
-    elif "$PY_GATE" -c 'import pytest' >/dev/null 2>&1; then
-      # 2026-11-21 修：探测原先走 `bash -lc python3`（登录 shell 会重排 PATH，可能换掉解释器），
-      # 与后面的执行不是同一个 python ⇒ 同一用例单独跑 PASS、在套件里跑成 INCONCLUSIVE（rc=4）。
-      # 现在探测与执行都用读 gate.yml 时解析出的 $PY_GATE，两者必然是同一个解释器。
-      ALLOW_SKIP_RC=5; run_stage test "$PY_GATE" -m pytest -q || true; ALLOW_SKIP_RC=""
+    elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
+      ALLOW_SKIP_RC=5; run_stage test "$PY_TEST" -m pytest -q || true; ALLOW_SKIP_RC=""
     elif has pytest; then
       ALLOW_SKIP_RC=5; run_stage test pytest -q || true; ALLOW_SKIP_RC=""
     else skip_stage test - "pytest 未安装"; fi

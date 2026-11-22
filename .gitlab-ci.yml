@@ -27,7 +27,7 @@ default:
   before_script:
     - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
     - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
-    - python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --user --quiet -r apdt-dir/requirements.txt
+    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apdt-dir/requirements.txt
 
 # 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
 check:

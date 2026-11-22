@@ -16,6 +16,17 @@ G="$HERE/../apdt-dir/scripts/review-gate.sh"
 pass=0; fail=0
 ok()  { printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
 bad() { printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
+skip() { printf 'SKIP  %s\n' "$1"; }
+
+# pytest 可用性：P1/P2/N4 依赖 test 段真的跑过；本机一个带 pytest 的解释器都没有时，
+# 门按设计判 rc=4 INCONCLUSIVE，这三题无法成立 —— 记 SKIP，不算失败（CI 装了
+# apdt-dir/requirements.txt 后自然转为 PASS）。
+HAVE_PYTEST=0
+for c in ${APDT_PYTHON:-} python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+  [ -n "$c" ] || continue
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import pytest' >/dev/null 2>&1; then HAVE_PYTEST=1; break; fi
+done
+[ "$HAVE_PYTEST" = 1 ] || echo "提示：本机没有带 pytest 的解释器，依赖 test 段的 P1/P2/N4 将 SKIP"
 
 mkpy() { # 造 python 项目（有真测试，保证 test 段能跑绿）
   local r; r="$(mktemp -d)"
@@ -30,17 +41,25 @@ mkpy() { # 造 python 项目（有真测试，保证 test 段能跑绿）
 R="$(mkpy)"
 printf 'allow_skip: [typecheck, lint]\n' > "$R/.apdt/gate.yml"
 out="$(bash "$G" --root "$R" 2>&1)"; rc=$?
+if [ "$HAVE_PYTEST" = 1 ]; then
 { [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'GATE PASS'; } \
   && ok "P1 allow_skip 两段 ⇒ SKIP 不再阻断，GATE PASS（rc=0）" || bad "P1 rc=$rc $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
 printf '%s' "$out" | grep -q 'allow_skip 已声明' && ok "P1b 豁免在输出里留痕（可审计）" || bad "P1b 未留痕"
+else
+skip "P1/P1b（本机无 pytest ⇒ test 段必 SKIP，门判 INCONCLUSIVE）"
+fi
 rm -rf "$R"
 
 # ---------- P2：strict: false ----------
 R="$(mkpy)"
 printf 'strict: false\n' > "$R/.apdt/gate.yml"
 out="$(bash "$G" --root "$R" 2>&1)"; rc=$?
+if [ "$HAVE_PYTEST" = 1 ]; then
 { [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'CONFIG '; } \
   && ok "P2 strict: false ⇒ 门 PASS 且打印 CONFIG 行" || bad "P2 rc=$rc"
+else
+skip "P2（本机无 pytest）"
+fi
 
 # ---------- N1：allow_skip 不许放过真实失败 ----------
 cat > "$R/.apdt/gate.yml" <<'EOF'
@@ -71,7 +90,11 @@ bash "$G" --root "$R" >/dev/null 2>&1; rc=$?
 # ---------- N4：命令行 --strict 覆盖文件 ----------
 printf 'strict: false\n' > "$R/.apdt/gate.yml"
 bash "$G" --root "$R" --strict >/dev/null 2>&1; rc=$?
+if [ "$HAVE_PYTEST" = 1 ]; then
 [ "$rc" = 1 ] && ok "N4 命令行 --strict 覆盖文件 strict:false ⇒ 仍按 strict 判（rc=1）" || bad "N4 rc=$rc"
+else
+skip "N4（本机无 pytest）"
+fi
 rm -rf "$R"
 
 echo "---"
