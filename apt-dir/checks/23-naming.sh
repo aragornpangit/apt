@@ -121,14 +121,14 @@ if not needles:
 else:
     maintenance = os.path.realpath(repo) == os.path.realpath(skills_dir)
     scan_roots = [repo] if maintenance else [skills_dir]
-    # 跳过本地运行时状态：worktree 台账目录（`.apt/`，改名前的旧名见契约 naming 段）里记的是
-    # **历史**工作树的路径与分支，属于已被 gitignore 的机器状态、不是随仓分发的内容；
-    # 残留扫描管的是技能/脚本/文档。（2026-11-22 实测：台账里的旧名会让门在主工作树里假红。）
-    skip_dirs = {'.git', '.worktrees', '.apt', '.apdt', '__pycache__', 'node_modules'}
+    # 跳过本地状态目录。**不点名**目录名：点名会把旧名的字面量写进本文件，门会扫到自己
+    # （2026-11-22 实测踩过）。规则：以 `.` 开头的目录都是客户端/工具的本地状态（版本库、
+    # worktree 台账、缓存），不是随仓分发的内容；点开头的**文件**（如 .gitignore）仍然扫描。
+    skip_dirs = {'__pycache__', 'node_modules'}
     hits = []
     for scan_root in scan_roots:
         for root, dirs, files in os.walk(scan_root):
-            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            dirs[:] = [d for d in dirs if d not in skip_dirs and not d.startswith('.')]
             for filename in files:
                 if filename == '.git':   # worktree 的 .git 是指向主仓的指针文件，路径不属于项目内容
                     continue
