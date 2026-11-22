@@ -7,7 +7,7 @@
 5. **测试设计与执行**：TM 只建 `cross-tickets`（单 SPEC）或 `cross-spec`（PRD + 至少两个 SPEC）计划，含接缝与用例表。DIR 给 DM/TM 同一 integration handoff 路径；DM merge 后原子写完整 SHA 和 READY，TM 只读校验。TM 为每个 TE 建独立集成 worktree，TE 校验路径与 SHA、在主树写证据；TM 汇总后逐个销毁 worktree。TM 不判 PASS，缺口经 DIR 交 DM 签收。
 6. **实施**：DM 建开发 worktree，DE 最小充分改动、跑相关测试并保留真实结果和 commit。
 7. **评审**：未参与实现者读本地基线，跑 `review-gate.sh`（默认 strict：应执行却 SKIP 是证据缺口），再按 ticket 审核 commit/diff；INCONCLUSIVE 不得 PASS，不得用 `--no-strict` 凑通过。`tests/e2e/` 通用自动化代码与产品代码同标准评审。
-8. **整合**：仅 DM 按授权执行 merge、push、回滚、发布；失败不得标 DONE。测试代码写权归 TM，提交仍归 DM。
+8. **整合**：仅 DM 按授权执行 merge、push（**只推 GitLab 远程**，契约 `push_policy`）、回滚、发布；失败不得标 DONE。测试代码写权归 TM，提交仍归 DM。
 9. **收口**：向派发者交付产物、证据、摘要和未决项。
 
 ## 产物最小字段

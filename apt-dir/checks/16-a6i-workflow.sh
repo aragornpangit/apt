@@ -108,7 +108,7 @@ if flow.get("hardware_exit_required_after_test"):
 
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
 # 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
-# token 出现在 AM 正文（AM 负责把 8 个渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；
+# token 出现在 AM 正文（AM 负责把契约声明的渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；
 # 「现成可用 / 接近可借鉴 / 仅思路」三档由 AM 复核后给出，纳入覆盖断言。
 # 走关键词集合与 token 精确匹配，不锁定整句 —— 措辞可变，渠道与分档不可省。
 chans = flow.get("research_channels") or []
@@ -119,6 +119,11 @@ for ch in chans:
     tok = ch.get("token") or ""
     checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
 checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "检索式" in ae)))
+# ---- ③b 推送远端策略（2026-11-22 用户裁定：只推项目远程 GitLab）----
+# 数据在 workflow_contract.push_policy；DM 正文必须与之一致（避免 agent 自行新增远端）。
+pp = flow.get("push_policy") or {}
+checks.append(("推送远端策略已声明", pp.get("remotes") == ["gitlab"] and pp.get("authority") == "apt-dm"))
+checks.append(("DM 正文写明只推 GitLab", "GitLab" in dm))
 for tier in (kw.get("reuse_tiers") or []):
     checks.append(("可复用分档 %s" % tier, tier in am))
 

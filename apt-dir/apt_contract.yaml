@@ -150,7 +150,11 @@ role_permissions:
       gap: pi 的 write 是路径无关的，按目录收窄需要路径级权限（当前平台没有）
   apt-dm:
     - rule: merge/push 必须按授权范围执行
-      enforced_by: none
+      enforced_by: gate
+      check: "gate_exists: 16-a6i-workflow.sh"
+    - rule: 只推项目远程（GitLab），不新增/不改远端
+      enforced_by: gate
+      check: "gate_exists: 16-a6i-workflow.sh"
   apt-dir:
     - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
       enforced_by: none
@@ -370,6 +374,7 @@ workflow_contract:
   research_channels:
     - { name: GitHub,         token: "GitHub",         grade: primary }
     - { name: Stack Overflow, token: "Stack Overflow", grade: secondary }
+    - { name: Stack Exchange, token: "Stack Exchange", grade: secondary }   # 站群（Super User / Ask Ubuntu / Server Fault …）
     - { name: Reddit,         token: "Reddit",         grade: lead }
     - { name: Medium,         token: "Medium",         grade: lead }
     - { name: Hacker News,    token: "Hacker News",    grade: lead }
@@ -381,6 +386,12 @@ workflow_contract:
     # 属「二手带版本」；关键结论仍回仓库或论文核实。
     - { name: learnopencv.com, token: "learnopencv.com", grade: secondary, when: vision }
     - { name: pyimagesearch.com, token: "pyimagesearch.com", grade: secondary, when: vision }
+
+  # 推送远端策略（2026-11-22 用户裁定）：只推项目远程（GitLab），不追加/不推其它远端。
+  push_policy:
+    remotes: [gitlab]
+    authority: apt-dm
+    note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url。
 
   # ---- 测试线契约（2026-11-19：文件交接 + 每 TE 独立集成 worktree）----
   # TM/TE 只产证据；reviewer 判票，DM 独占 merge/push/回滚/发布。
