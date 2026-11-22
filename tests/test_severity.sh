@@ -8,7 +8,7 @@
 #   P2 空输入                                           ⇒ rc=0 且全零
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-S="$HERE/../apdt-dir/scripts/severity-classify.sh"
+S="$HERE/../apt-dir/scripts/severity-classify.sh"
 [ -f "$S" ] || { echo "缺 $S"; exit 1; }
 
 pass=0; fail=0

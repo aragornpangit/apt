@@ -1,8 +1,8 @@
-# APDT × spec-kit 吸收建议（v2）
+# APT × spec-kit 吸收建议（v2）
 
 > 状态：**建议稿（未实施）**。只写设计，不改任何 SKILL.md、脚本与判据。
 > 对照对象：`github/spec-kit` `a4d5712`（2026-11-21，本地实读，非 README 转述）。
-> 定位差异（结论先行）：**spec-kit 管「需求有没有写清楚」，APDT 管「活干完了有没有证据」**。
+> 定位差异（结论先行）：**spec-kit 管「需求有没有写清楚」，APT 管「活干完了有没有证据」**。
 > 本文只吸收**三项**（钩子、并行标记、严重度分级），并**明确拒绝两项**（见 §5）。
 
 ## 0 对照证据（实读，可复查）
@@ -19,43 +19,43 @@
 
 ## 1 吸收项 A：生命周期钩子（价值最高）
 
-### 1.1 现状（APDT 的事实）
+### 1.1 现状（APT 的事实）
 - 想加一道检查，只能**改脚本本体**或让角色"记得去调"。
 - 2026-11-21 落地的哨兵与公告板正是这类东西：它们本该是"收口时自动触发"，现在靠文档提醒人去跑。
 - 规矩散落在 `team/07-discipline.md` 与各 `ops/*.md`，**没有统一的触发点**。
 
 ### 1.2 设计
-新建 `<项目根>/.apdt/hooks.yml`：
+新建 `<项目根>/.apt/hooks.yml`：
 
 ```yaml
 hooks:
   before_claim:            # 认领消息前
     - name: board-ready
-      script: apdt-dir/scripts/board-verify.sh
+      script: apt-dir/scripts/board-verify.sh
       optional: false      # 必选：失败即阻断认领
   before_done:             # 收口前
     - name: gate-still-green
-      script: apdt-dir/scripts/review-gate.sh
+      script: apt-dir/scripts/review-gate.sh
       optional: false
     - name: board-log
-      script: apdt-dir/scripts/board-append.sh
+      script: apt-dir/scripts/board-append.sh
       optional: true       # 可选：索引失败不阻断收口
   before_merge:            # dm 合流前（只有 dm 能触发）
     - name: monitor-silent
-      script: apdt-dir/scripts/monitor-tick.sh
+      script: apt-dir/scripts/monitor-tick.sh
       optional: true
 ```
 
-执行器 `apdt-dir/scripts/hook-run.sh <阶段> [--root DIR]`：
+执行器 `apt-dir/scripts/hook-run.sh <阶段> [--root DIR]`：
 
 | 规则 | 内容 |
 |---|---|
 | **fail-closed** | `optional: false` 的 hook 非零退出 ⇒ 主流程**阻断**，退出码透传（不吞） |
 | **fail-open 但留痕** | `optional: true` 失败 ⇒ 继续，但必须在公告板落一条 `block` 记录（带 seq） |
 | **不 eval 条件** | `condition` 字段**一律不交给 shell**；只支持白名单形式 `status=<状态词>` / `role=<角色>`，由执行器比对，其余一律视为"无法判定 ⇒ 跳过并告警"（防注入） |
-| **只认仓内脚本** | hook 的 `script` 必须是仓内相对路径、存在、可执行，且在 `apdt_contract.yaml` 的 `core_scripts`/`optional_scripts` 里登记；否则拒绝执行（rc=2） |
+| **只认仓内脚本** | hook 的 `script` 必须是仓内相对路径、存在、可执行，且在 `apt_contract.yaml` 的 `core_scripts`/`optional_scripts` 里登记；否则拒绝执行（rc=2） |
 | **不许改判据** | hook **不得**替代 `review-gate.sh`；gate 在 hooks 之后仍必须独立跑一次（防"用 hook 把红变绿"） |
-| **权限归属** | `before_merge` 只允许 `apdt-dm` 触发；其它角色触发即 rc=2（对应 `team.md` 原则 4 最小写权） |
+| **权限归属** | `before_merge` 只允许 `apt-dm` 触发；其它角色触发即 rc=2（对应 `team.md` 原则 4 最小写权） |
 
 ### 1.3 负控（缺一条就不算验过）
 - **N1** 必选 hook 故意 `exit 1` ⇒ 主流程必须阻断，rc≠0，且**无副作用**（目标文件 sha 不变）
@@ -71,7 +71,7 @@ hooks:
 ## 2 吸收项 B：`[P]` 并行标记显式化
 
 ### 2.1 现状
-- 并发度靠 `apdt-dm` 临场判断；判错要到评审才暴露（两个 de 改了同一文件）。
+- 并发度靠 `apt-dm` 临场判断；判错要到评审才暴露（两个 de 改了同一文件）。
 - `team.md` 原则 3 写了"共享文件须协调写者"，但没有**记号**可查。
 
 ### 2.2 设计
@@ -120,7 +120,7 @@ touches:                # 允许改动的路径前缀（越界即红）
 
 | 序 | 项 | 触及 | 估时 | 先做的理由 |
 |---|---|---|---|---|
-| 1 | **钩子**（§1） | `hook-run.sh`＋`.apdt/hooks.yml` 模板＋`team/07-discipline.md` | 4–5 h | 哨兵/公告板/门都需要统一触发点，越早越省 |
+| 1 | **钩子**（§1） | `hook-run.sh`＋`.apt/hooks.yml` 模板＋`team/07-discipline.md` | 4–5 h | 哨兵/公告板/门都需要统一触发点，越早越省 |
 | 2 | **严重度分级**（§3） | `review-gate.sh` 输出前缀＋汇总脚本 | 3–4 h | 钩子阻断时要靠级别决定"硬停还是记录" |
 | 3 | **`[P]` 标记**（§2） | 票面 front-matter＋`ticket-parallel-check.sh` | 2–3 h | 独立项，不阻塞前两项 |
 
@@ -128,9 +128,9 @@ touches:                # 允许改动的路径前缀（越界即红）
 
 | 机制 | 拒绝理由 |
 |---|---|
-| **`Tests are OPTIONAL`** | 与"门必须能红"根本冲突。optional 在验收压力下的实际结果是**永远不写**；APDT 走相反方向：测试是默认，SKIP 要解释。 |
-| **constitution 当唯一权威** | 把"不可协商"放在文档里靠模型自觉，等价于自律。APDT 的权威必须落在**可机检的判据 + 状态词**上。补充：可以借它的**书写格式**（原则编号＋版本＋修订记录），但不借它的**约束力来源**。 |
-| **43 个 integration 的广度** | 不是能力问题而是成本问题：每加一个宿主就要维护技能发现目录、斜杠前缀、启动参数、并发上限。APDT 保持 6 个，加新宿主必须先在 `harness_matrix.yaml` 里有实测字段。 |
+| **`Tests are OPTIONAL`** | 与"门必须能红"根本冲突。optional 在验收压力下的实际结果是**永远不写**；APT 走相反方向：测试是默认，SKIP 要解释。 |
+| **constitution 当唯一权威** | 把"不可协商"放在文档里靠模型自觉，等价于自律。APT 的权威必须落在**可机检的判据 + 状态词**上。补充：可以借它的**书写格式**（原则编号＋版本＋修订记录），但不借它的**约束力来源**。 |
+| **43 个 integration 的广度** | 不是能力问题而是成本问题：每加一个宿主就要维护技能发现目录、斜杠前缀、启动参数、并发上限。APT 保持 6 个，加新宿主必须先在 `harness_matrix.yaml` 里有实测字段。 |
 
 ## 6 与现有纪律的冲突检查
 
@@ -147,7 +147,7 @@ touches:                # 允许改动的路径前缀（越界即红）
 
 | 项 | 状态 | 提交 | 自证 |
 |---|---|---|---|
-| A 生命周期钩子 | **已落地** `hook-run.sh` + `templates/apdt-hooks.example.yml` | `58acdf3` | `test_hooks.sh` 7/7 |
+| A 生命周期钩子 | **已落地** `hook-run.sh` + `templates/apt-hooks.example.yml` | `58acdf3` | `test_hooks.sh` 7/7 |
 | C 严重度分级 | **已落地** `severity-classify.sh`（UNCLASSIFIED ⇒ rc=3，不许默认放行） | `58acdf3` | `test_severity.sh` 5/5 |
 | B `[P]` 并行标记 | **已落地** `ticket-parallel-check.sh` + `07b-dispatch.md` 纪律 | 见本提交 | `test_parallel.sh` 5/5 |
 

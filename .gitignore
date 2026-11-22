@@ -15,7 +15,7 @@ __pycache__/
 .archify/
 
 # Orca 终端巡检快照（运行时产物）
-.apdt/
+.apt/
 
 # 测试执行证据（日志/截图/trace）：报告只链路径，大件不入库
 artifacts/test/

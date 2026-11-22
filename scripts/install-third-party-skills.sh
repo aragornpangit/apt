@@ -3,8 +3,8 @@
 set -euo pipefail
 
 REPO="$(cd -P "$(dirname "$0")/.." && pwd -P)"
-MATRIX="$REPO/apdt-dir/scripts/harness-matrix.sh"
-CONTRACT="$REPO/apdt-dir/apdt_contract.yaml"
+MATRIX="$REPO/apt-dir/scripts/harness-matrix.sh"
+CONTRACT="$REPO/apt-dir/apt_contract.yaml"
 HOME_DIR="${HOME:?HOME unset}"
 UNLOCKED="$HOME_DIR/.agents/skills-unlocked"
 MATT_ROOT="$HOME_DIR/.agents/skills/mattpocock-skills"
@@ -20,7 +20,7 @@ usage() {
     "  --dry-run       只打印动作，不联网、不写文件" \
     "  --check         只读校验全部落点、解锁来源和 REA 可发现性" \
     "  --harness       只处理指定 harness（默认 all）" \
-    "  --prune-broken  删除落点内断链的 apdt-* 软链"
+    "  --prune-broken  删除落点内断链的 apt-* 软链"
 }
 
 MODE=link; HARNESS=all; PRUNE=0; BOOTSTRAP=0
@@ -40,19 +40,19 @@ done
 [ -x "$MATRIX" ] || { echo "install-third-party-skills: 缺 $MATRIX" >&2; exit 3; }
 [ -f "$CONTRACT" ] || { echo "install-third-party-skills: 缺 $CONTRACT" >&2; exit 3; }
 
-# 解释器解析：与 apdt-dir 侧同一套规则（APDT_PYTHON 优先，否则挑一个真能 import yaml 的 python3）。
+# 解释器解析：与 apt-dir 侧同一套规则（APT_PYTHON 优先，否则挑一个真能 import yaml 的 python3）。
 # 为什么需要：PATH 上第一个 python3 未必带 PyYAML（miniconda / Hermes venv / 系统 python3 并存），
 # 写死 python3 会在别的机器上直接 traceback「No module named yaml」。
-PY="${APDT_PYTHON:-}"
+PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
   for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
     if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
   done
 fi
-PY="${PY:-${APDT_PYTHON:-python3}}"
-[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+PY="${PY:-${APT_PYTHON:-python3}}"
+[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
 command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
-  echo "install-third-party-skills: 需要 python3 + PyYAML（python3 -m pip install -r apdt-dir/requirements.txt，或设 APDT_PYTHON）" >&2; exit 3; }
+  echo "install-third-party-skills: 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 
 NAMES="$("$PY" - "$CONTRACT" <<'PY'
 import sys, yaml
@@ -78,8 +78,8 @@ c = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
 print((c.get("third_party_skills") or {}).get("rea_source_url") or "https://github.com/morluto/rea.git")
 PY
 )"
-MATT_URL="${APDT_MATTPOCOCK_SOURCE_URL:-$DEFAULT_MATT_URL}"
-REA_URL="${APDT_REA_SOURCE_URL:-$DEFAULT_REA_URL}"
+MATT_URL="${APT_MATTPOCOCK_SOURCE_URL:-$DEFAULT_MATT_URL}"
+REA_URL="${APT_REA_SOURCE_URL:-$DEFAULT_REA_URL}"
 [ -n "$NAMES" ] || { echo "契约 third_party_skills.names 为空" >&2; exit 3; }
 
 if [ "$HARNESS" = all ]; then HS="$(bash "$MATRIX" list)"; else HS="$(printf '%s' "$HARNESS" | tr ',' '\n')"; fi
@@ -255,7 +255,7 @@ done
 if [ "$PRUNE" = 1 ]; then
   for rel in $TARGETS .codex/skills; do
     dir="$HOME_DIR/$rel"; [ -d "$dir" ] || continue
-    for l in "$dir"/apdt-*; do
+    for l in "$dir"/apt-*; do
       [ -L "$l" ] && [ ! -e "$l" ] || continue
       echo "PRUNE $l"
       if [ "$MODE" != dry ] && [ "$MODE" != check ]; then rm -- "$l"; fi
@@ -266,5 +266,5 @@ fi
 if [ "$MODE" = check ]; then
   if [ "${bad:-0}" = 0 ]; then echo "ALL_LINKED"; else echo "HAS_GAP" >&2; exit 1; fi
 else
-  echo "第三方适配器已链接；前缀以 apdt-dir/harness_matrix.yaml 为准。"
+  echo "第三方适配器已链接；前缀以 apt-dir/harness_matrix.yaml 为准。"
 fi

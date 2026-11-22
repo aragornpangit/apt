@@ -1,0 +1,93 @@
+# 可选：herdr pane 运行适配器
+
+仅在多 pane 部署时使用。识别链固定为 **paneLabel → paneID → agent**：角色身份取唯一 pane label，paneID 只用于本次操作，agent 以该 pane 内前台进程为准；不依赖 tab 位置，也不缓存 pane id。
+
+## 布局与容量
+
+默认开发线为两级（`apt-dm` 直接派 `apt-de`，独立评审由其另派临时子代理），只需要 `apt-dm` pane；**不把 `apt-dir` 与 `apt-am` 合并到一个 pane**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
+
+- 常驻 pane：`apt-dir` / `apt-am` / `apt-dm` / `apt-tm` 各一个，按 herdr pane label 识别。
+- **一个常驻角色一个 pane**：总监/经理各自独占一个 pane；不把两个常驻角色塞进同一个 pane，也不在常驻 pane 内再 split（helper 为临时例外，完成即回收）。
+- tab 只作终端展示分组，**不作为角色身份或布局判据**；不要为「一角色一 tab」去新建、移动或重命名 tab。
+- 关闭前核实在办任务与工作区状态，避免连带关闭其他角色的 pane。
+
+## 启动
+
+`setup-team.sh` 用于显式部署完整 APT 团队，不是技能加载步骤：
+
+```bash
+bash apt-dir/scripts/setup-team.sh --harness <name>
+```
+
+`setup-team.sh` 部署上述布局。启动命令和就绪方式以 harness 矩阵为准。
+
+角色启动后先正名：herdr pane label 是角色身份；Orca `paneTitle` 只是**意图锚点**，不是会话身份。Orca 每次发送前用 `orca-resolve.sh <paneName> [worktree名]` 唯一重解析当次 handle，撞名/缺失即停；会话连续性另验 `orcaSessionId` 与 agent show places，详见 [`../harness/orca.md`](../harness/orca.md)。
+
+启动档使用各 harness 的自动模式（参数见矩阵 `start_cmd`，以 `<harness> --help` 实测）。首次进入新项目仍有一次目录信任或 `hermes skills trust`，那是信任门槛。CodeBuddy 使用 `--permission-mode auto`，不默认全放行；Codex 当前矩阵的自动档会连沙箱一并放行，说明见 [`../harness/codex.md`](../harness/codex.md)。
+
+## 派生资源回收
+
+派生的 pane / terminal / 进程由派生者负责回收（规则见 [`../team/07-discipline.md`](../team/07-discipline.md)「派生资源的生命周期」）：
+
+- herdr：`herdr pane close <id>`；helper pane 用 `close-helper.sh`（带收件箱安检）。
+- Orca：`orca-launch.sh` 起终端并登记 `.apt/orca-terminals.tsv`，完成后用 `orca-reap.sh` 回收；手工起的终端用 `orca terminal close --terminal <handle>`。
+- 长期角色 pane（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）是部署设施，不在回收范围。
+
+helper 见 [`helper.md`](helper.md)，文件占用见 [`file-claim.md`](file-claim.md)。
+
+## 哨兵（静默卡住的兜底）
+
+常驻 pane 全部空闲但票还没关，是**静默**的卡住——没有报错、没有退出码，只有时间在流失。
+`monitor-tick.sh` 就是这条兜底：只报两种态，其余一律不说话。
+
+| 态 | 判定 | 处置 |
+|---|---|---|
+| `ALL-WAITING-BUT-OPEN` | 所有角色 inbox 空且 `.doing/` 空，但仍有开放票 | 点名对应角色；仍无响应则由人介入 |
+| `MISSED-MSG` | 某角色 inbox 有 `.md` 超过 `--stale-min` 分钟未认领 | 提醒该角色认领，或改派 |
+
+用法：
+
+```bash
+bash apt-dir/scripts/monitor-install.sh --root <项目根> --every 3   # 挂上（幂等）
+bash apt-dir/scripts/monitor-tick.sh --root <项目根> --dry-run -v   # 先看它会不会叫
+bash apt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口时撤掉
+```
+
+纪律：
+
+- **去重**：同一种告警在 `--window`（默认 30）分钟内只报一次；哨兵"总在响"等于没有哨兵。
+- **退出码**：`0`=本轮无告警；`3`=有告警（按告警处理，**不是脚本错误**）；`2`=用法错。
+- **角色白名单**默认 `apt-dir apt-dm apt-am apt-tm`；换项目换角色名用 `APT_MONITOR_ROLES` 覆盖，例如 `APT_MONITOR_ROLES="apt-dir apt-dm apt-am"`。
+- **自证必跑**：`bash tests/test_monitor.sh`（N1/N2/N3 三条负控 + P1 十条静默正控）。缺正控就会出现"每轮都叫"的假阳性哨兵。
+- 哨兵只发消息与记账，**不派活、不起 pane**——派发仍只走原生 subagent（`team.md` 原则 8）。
+
+## 休眠协议（waiting：空闲不烧上下文）
+
+常驻角色不是"开着就一直想事"。**两个收件箱都空就是该睡的信号**：
+
+| 条件 | 动作 |
+|---|---|
+| `inbox/<role>/` 无 `*.md` 且 `.doing/` 为空 | 进入 `waiting`：**不再自发轮询、不主动扫描仓库、不重复自检** |
+| 收到 `send-msg.sh` 点名 | 唤醒：先 `msg-take.sh` 认领，再干活 |
+| 想确认"有没有新活" | 用哨兵（`monitor-tick.sh`），**不要自己定时扫** |
+| 任务整体收口 | 哨兵由 `monitor-stop.sh` 撤掉；角色保持 waiting |
+
+纪律：
+
+- **禁群发**：`send-msg.sh --all` / 收件方 `all` / `*` 一律 exit 2。群发会同时唤醒全部常驻角色、把所有人的上下文一起烧掉；要通知多人就**逐条点名**。
+- **唤醒要回读**：`send` 返回 `input_accepted` 只表示键盘收到，**不等于已读**；发完必须回读屏幕确认动起来了。
+- **休眠不等于失联**：`waiting` 期间 `lib-apt.sh` 的 stale 检查与哨兵仍然生效，卡住会被点名。
+
+## 换模型（接力，不是热换）
+
+额度耗尽或需要交叉验证时用 `switch-model.sh`：
+
+```bash
+bash apt-dir/scripts/switch-model.sh <role> <model> [--harness H] [--check] [--dry-run]
+```
+
+- **能力边界**：正在跑的会话**不能热换模型**（那是宿主运行时能力）；本脚本改的是**下次启动**的模型。
+- 角色正忙（`.doing/` 有在办）一律拒绝（rc=3）：先把在办的收口，别一边办一边换。
+- 切换后脚本会打印**交接序号**（公告板最后一条）；新会话接上后先 `board-tail.sh --from <序号>` 补读。
+- **上下文可以丢，序号不能丢**——补读后再开工，别凭记忆推进。
+- 各 harness 落点：codebuddy/claude/pi/opencode 写 json、codex 写 toml、hermes 写 yaml（`model.default`）；写前一律留 `.bak`，写失败 rc=4。

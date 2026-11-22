@@ -1,6 +1,6 @@
-# apdt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
+# apt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
 #
-# 为什么需要（2026-11-17）：本仓的质量体系是 check-apdt.sh + tests/test_apdt.py，
+# 为什么需要（2026-11-17）：本仓的质量体系是 check-apt.sh + tests/test_apt.py，
 # 但此前没有任何 CI 强制它们跑过 —— 契约与磁盘漂移（新脚本未登记）就是这样直接进了 master，
 # 导致仓库自检 exit=1、16 个回归测试里 7 个失败。
 #
@@ -15,9 +15,9 @@
 # CI 跑全量自检与测试，两道门互补。
 #
 # 执行环境（2026-11-19 起）：本 GitLab 实例没有 docker runner，CI 由本机注册的
-# project runner（description=apdt-shell-local，executor=shell）执行。shell executor
+# project runner（description=apt-shell-local，executor=shell）执行。shell executor
 # 会忽略 image:，且构建用户没有 root，所以这里不做 apt-get；只在前置检查里确认
-# git / python3 / PyYAML（清单在 apdt-dir/requirements.txt）可用，缺了就装到 --user。
+# git / python3 / PyYAML（清单在 apt-dir/requirements.txt）可用，缺了就装到 --user。
 # 若将来换成 docker runner，把 default.image 与 apt-get 那行加回来即可。
 
 stages:
@@ -28,14 +28,14 @@ default:
   before_script:
     - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
     - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
-    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apdt-dir/requirements.txt
+    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apt-dir/requirements.txt
 
 # 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
 check:
   stage: verify
   script:
-    - bash apdt-dir/scripts/check-apdt.sh --verbose .
-    - bash apdt-dir/scripts/check-closure.sh --verbose .
+    - bash apt-dir/scripts/check-apt.sh --verbose .
+    - bash apt-dir/scripts/check-closure.sh --verbose .
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -47,7 +47,7 @@ check:
 negative:
   stage: verify
   script:
-    - bash apdt-dir/checks/run-negative.sh
+    - bash apt-dir/checks/run-negative.sh
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

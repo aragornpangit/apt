@@ -11,7 +11,7 @@
 # 退出码：0=全部通过；1=有用例失败
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-TICK="$HERE/../apdt-dir/scripts/monitor-tick.sh"
+TICK="$HERE/../apt-dir/scripts/monitor-tick.sh"
 [ -f "$TICK" ] || { echo "找不到 $TICK"; exit 1; }
 
 pass=0; fail=0
@@ -20,7 +20,7 @@ bad()  { printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
 
 mkfix() { # 造一个最小项目根：4 个角色收件箱 + 1 张开放票 + 1 张已关票
   local r; r="$(mktemp -d)"
-  mkdir -p "$r/inbox/apdt-dir/.doing" "$r/inbox/apdt-dm" "$r/inbox/apdt-am" "$r/inbox/apdt-tm"
+  mkdir -p "$r/inbox/apt-dir/.doing" "$r/inbox/apt-dm" "$r/inbox/apt-am" "$r/inbox/apt-tm"
   mkdir -p "$r/docs/dev/tickets" "$r/monitor"
   printf '# 200 工单 · 开放\n- 状态：**待派单**\n' > "$r/docs/dev/tickets/200-open.md"
   printf '# 201 工单 · 已关\n- 状态：**已完成**（2026-11-20）\n' > "$r/docs/dev/tickets/201-closed.md"
@@ -38,8 +38,8 @@ rm -rf "$R"
 
 # ---------- N2：超期未认领 ----------
 R="$(mkfix)"
-printf '一条很久没被认领的消息\n' > "$R/inbox/apdt-dm/200-201120-0900.md"
-touch -d '2 hours ago' "$R/inbox/apdt-dm/200-201120-0900.md"
+printf '一条很久没被认领的消息\n' > "$R/inbox/apt-dm/200-201120-0900.md"
+touch -d '2 hours ago' "$R/inbox/apt-dm/200-201120-0900.md"
 out="$(bash "$TICK" --root "$R" --window 0 --stale-min 10 2>&1)"; rc=$?
 case "$out" in
   *MISSED-MSG*) [ "$rc" = "3" ] && ok "N2 超期未认领 ⇒ 报警 rc=3" || bad "N2 rc=$rc（应为 3）";;
@@ -61,8 +61,8 @@ rm -rf "$R"
 # ---------- P1：正常推进，连续 10 轮静默 ----------
 R="$(mkfix)"
 printf '# 202 工单 · 在办\n- 状态：**待派单**\n' > "$R/docs/dev/tickets/202-open.md"
-mkdir -p "$R/inbox/apdt-dm/.doing"
-printf '在办消息\n' > "$R/inbox/apdt-dm/.doing/202-201120-0910.md"   # 有人认领了活
+mkdir -p "$R/inbox/apt-dm/.doing"
+printf '在办消息\n' > "$R/inbox/apt-dm/.doing/202-201120-0910.md"   # 有人认领了活
 noise=0
 for i in $(seq 1 10); do
   o="$(bash "$TICK" --root "$R" --window 30 2>&1)"; c=$?

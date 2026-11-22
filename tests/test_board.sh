@@ -9,7 +9,7 @@
 #   P2 board-tail --from 4 ⇒ 只回 #4 #5；--last 2 ⇒ 2 条；--role 过滤生效
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-S="$HERE/../apdt-dir/scripts"
+S="$HERE/../apt-dir/scripts"
 APP="$S/board-append.sh"; VER="$S/board-verify.sh"; TAIL="$S/board-tail.sh"
 for f in "$APP" "$VER" "$TAIL"; do [ -f "$f" ] || { echo "缺 $f"; exit 1; }; done
 
@@ -21,7 +21,7 @@ R="$(mktemp -d)"
 
 # ---------- P1：追加 5 条 ----------
 for i in 1 2 3 4 5; do
-  bash "$APP" --root "$R" --role apdt-dm --type claim --summary "认领 20$i" --ref "sha$i" >/dev/null || bad "append#$i 失败"
+  bash "$APP" --root "$R" --role apt-dm --type claim --summary "认领 20$i" --ref "sha$i" >/dev/null || bad "append#$i 失败"
 done
 out="$(bash "$VER" --root "$R" 2>&1)"; rc=$?
 if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'BOARD OK：5 条，最大 #000005'; then
@@ -33,8 +33,8 @@ fi
 # ---------- P2：补读 ----------
 t1="$(bash "$TAIL" --root "$R" --from 4 2>&1 | wc -l)"
 t2="$(bash "$TAIL" --root "$R" --last 2 2>&1 | wc -l)"
-bash "$APP" --root "$R" --role apdt-am --type test --summary "am 跑门" >/dev/null
-t3="$(bash "$TAIL" --root "$R" --role apdt-am 2>&1 | wc -l)"
+bash "$APP" --root "$R" --role apt-am --type test --summary "am 跑门" >/dev/null
+t3="$(bash "$TAIL" --root "$R" --role apt-am 2>&1 | wc -l)"
 if [ "$t1" = 2 ] && [ "$t2" = 2 ] && [ "$t3" = 1 ]; then
   ok "P2 补读：--from 4 回 2 条、--last 2 回 2 条、--role 过滤回 1 条"
 else
@@ -63,7 +63,7 @@ rm -rf "$R.n2"
 
 # ---------- N3：绕过脚本手写 ⇒ COUNTER-DRIFT ----------
 cp -a "$R" "$R.n3"
-printf -- '- #000009 | 2026-11-20 21:00 | apdt-dir | done | 手写行 | -\n' >> "$R.n3/board/board.md"
+printf -- '- #000009 | 2026-11-20 21:00 | apt-dir | done | 手写行 | -\n' >> "$R.n3/board/board.md"
 out="$(bash "$VER" --root "$R.n3" 2>&1)"; rc=$?
 case "$out" in
   *SEQ-COUNTER-DRIFT*|*SEQ-GAP*) [ "$rc" = 1 ] && ok "N3 绕过脚本手写 ⇒ verify 必红（$(printf '%s' "$out" | cut -c1-60)）" || bad "N3 rc=$rc（应 1）";;
@@ -85,7 +85,7 @@ out="$(bash "$VER" --root "$R2" 2>&1)"; rc=$?
 
 # ---------- N4：板被删但计数器还有数 ⇒ 必须红（防靠删板洗历史） ----------
 R3="$(mktemp -d)"
-bash "$APP" --root "$R3" --role apdt-dm --type claim --summary "x" >/dev/null
+bash "$APP" --root "$R3" --role apt-dm --type claim --summary "x" >/dev/null
 rm -f "$R3/board/board.md"
 out="$(bash "$VER" --root "$R3" 2>&1)"; rc=$?
 { [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'COUNTER-DRIFT'; } \

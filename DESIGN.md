@@ -1,7 +1,7 @@
-# APDT 设计（从 AI 软件工程角度重述）
+# APT 设计（从 AI 软件工程角度重述）
 
-> 本文是**设计**，不是现状说明。现状以 `apdt-dir/apdt_contract.yaml` 与 `apdt-dir/team/` 为准。
-> 版本 1 · 2026-11-21 · 依据：契约 7.0.3、`check-apdt.sh`（1228 行 / 20 个门标签 A1–A6m）、九角色 SKILL.md（25–32 行 / 闭包 216–1005 行）。
+> 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
+> 版本 1 · 2026-11-21 · 依据：契约 7.0.3、`check-apt.sh`（1228 行 / 20 个门标签 A1–A6m）、九角色 SKILL.md（25–32 行 / 闭包 216–1005 行）。
 
 ## 0. 三条设计立场
 
@@ -12,7 +12,7 @@
 ## 1. 分层
 
 ```
-┌ 契约层  apdt_contract.yaml          谁能做什么、产物落哪、阈值多少   （唯一事实源）
+┌ 契约层  apt_contract.yaml          谁能做什么、产物落哪、阈值多少   （唯一事实源）
 ├ 门层    checks/<id>.sh + registry   把契约变成可执行判定 + 负控
 ├ 角色层  9 × SKILL.md + 条件加载文档  只装当前阶段需要的上下文
 └ 适配层  harness_matrix.yaml + ops/   平台差异只在这两层出现
@@ -27,7 +27,7 @@
 | 形态 | 角色 | 契约字段 | 运行事实 |
 |---|---|---|---|
 | 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` / `tm` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；4 个 pane 常驻 |
-| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apdt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
+| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
 
 设计判据（本仓已执行，设计只负责守住它）：**形态由「是否持有跨任务状态」决定，不由平台能力决定**——dir 持授权、dm 持 merge/push 权、tm 持集成 worktree、am 持调研线编排，故必须常驻；pde/de/ae/reviewer/te 是单任务执行者，故只能是子代理。
 
@@ -44,7 +44,7 @@
 
 ## 3. 产物契约（schema 化）
 
-七类产物，每类一个 schema 文件 `apdt-dir/artifacts/<type>.schema.yaml`：
+七类产物，每类一个 schema 文件 `apt-dir/artifacts/<type>.schema.yaml`：
 
 | 产物 | 权威写者 | 必备证据块 |
 |---|---|---|
@@ -62,25 +62,25 @@
 
 ## 4. 门架构：单体 → registry
 
-现状：`check-apdt.sh` 1228 行、20 个标签（A1…A6m）、无 registry、无负控样本，任何新增都只能继续往里塞。
+现状：`check-apt.sh` 1228 行、20 个标签（A1…A6m）、无 registry、无负控样本，任何新增都只能继续往里塞。
 
 目标形态：
 
 ```
-apdt-dir/checks/
+apt-dir/checks/
   registry.yaml          # id → 描述 / 级别(block|warn) / 适用对象 / 负控样本
   A1_skills_layout.sh
   A6f_role_skills.sh
   ...
-apdt check --id A6f --negative   # 单跑 + 负控自检
-apdt check --all                 # CI 入口（保持现有退出码语义）
+apt check --id A6f --negative   # 单跑 + 负控自检
+apt check --all                 # CI 入口（保持现有退出码语义）
 ```
 
 硬规则：
 - 每个 check **必须**声明 `negative`：注入一个违规样本，必须变红；无负控的 check 视为未实现。
 - `block` 级 check 变红即阻断；`warn` 只出报告，但必须在 registry 里写明"为什么可以是 warn"。
 - 新增 check 必须在同一 PR 里附一条负控运行记录。
-- `check-apdt.sh` 保留为薄壳入口（向后兼容），不再承接新逻辑。
+- `check-apt.sh` 保留为薄壳入口（向后兼容），不再承接新逻辑。
 
 ## 5. 上下文经济：按形态的双预算 + 棘轮
 
@@ -106,12 +106,12 @@ apdt check --all                 # CI 入口（保持现有退出码语义）
 
 ## 7. 可观测：一条 trace
 
-`apdt trace <ticket>`：ticket → worktree/branch → commits → review verdict → handoff → test report → merge/push。
+`apt trace <ticket>`：ticket → worktree/branch → commits → review verdict → handoff → test report → merge/push。
 数据全部来自 git + artifacts 的事实，不靠人工台账；任一时刻可重建"这个 ticket 现在卡在哪一步"。
 
 ## 8. 演进规则
 
-- 契约 `version` 单调递增；破坏性变更必须带迁移脚本（`apdt-dir/scripts/migrate-NN.sh`）。
+- 契约 `version` 单调递增；破坏性变更必须带迁移脚本（`apt-dir/scripts/migrate-NN.sh`）。
 - 预算上调 = 在 PR 里同时给出"删掉/下沉了什么"，否则 CI 拒绝（棘轮）。
 - CHANGELOG 只记"为什么变"，不重述 diff（diff 本身在 git 里）。
 

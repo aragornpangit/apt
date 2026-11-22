@@ -13,7 +13,7 @@
 # 退出码：0=无 FAIL；1=有 FAIL；2=用法错
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-S="$HERE/../apdt-dir/scripts"
+S="$HERE/../apt-dir/scripts"
 TSV=""; LIVE=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -23,10 +23,10 @@ while [ $# -gt 0 ]; do
     *) echo "用法错：未知参数 $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$TSV" ] || TSV="/tmp/apdt-matrix-$(date +%Y%m%d-%H%M%S).tsv"
+[ -n "$TSV" ] || TSV="/tmp/apt-matrix-$(date +%Y%m%d-%H%M%S).tsv"
 
 ROLES="$(cd "$S/../.." && pwd -P)"
-ROLE_DIRS="$(cd "$ROLES" && ls -d apdt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
+ROLE_DIRS="$(cd "$ROLES" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
 HARNESSES="$(bash "$S/harness-matrix.sh" list | tr '\n' ' ')"
 RUNTIMES="herdr orca"
 

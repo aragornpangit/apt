@@ -1,7 +1,7 @@
-# APDT × agy `/swarm` 优点吸收建议（v1）
+# APT × agy `/swarm` 优点吸收建议（v1）
 
 > 状态：**建议稿（未实施）**。本文只写设计，不改任何 SKILL.md、脚本与判据。
-> 来源：Antigravity（agy）+ Gemini 4 Neon 的 `/swarm` 斜杠命令（公开文章转述，见 §0）；APDT 现行机制以本仓文件为准。
+> 来源：Antigravity（agy）+ Gemini 4 Neon 的 `/swarm` 斜杠命令（公开文章转述，见 §0）；APT 现行机制以本仓文件为准。
 > 结论先行：**吸收 4 条，明确拒绝 3 条**，理由见 §5、§6。
 
 ## 0 被吸收对象的机制事实（按原描述）
@@ -19,7 +19,7 @@
 ### 1.1 现状（本仓事实）
 - 消息通过 `inbox/<role>/*.md` 传递，认领走 `msg-take.sh`（移到 `.doing/`），办完走 `msg-done.sh`（删除）。
 - 汇报正文常落入 `*.md` 或临时路径，交接时**复制或指向整篇**；`04-naming.md:5` 已立规矩「消息序号不得重用」，但**没有全局唯一的板与序号空间**。
-- `lib-apdt.sh:411` 已有「未读 inbox 超过 N 分钟 / `.doing/` 有在办」的检查——说明"卡住"是可机检的，缺的是**可回放的流水**。
+- `lib-apt.sh:411` 已有「未读 inbox 超过 N 分钟 / `.doing/` 有在办」的检查——说明"卡住"是可机检的，缺的是**可回放的流水**。
 
 ### 1.2 适配设计
 1. 新增**只追加**的公告板 `board/<YYYYMMDD>.md`（主工作树根），每行一条记录：
@@ -34,7 +34,7 @@
 - **正控**：一次完整的 dir→dm→de→reviewer 流程跑完，板上的 seq 连续、每笔 claim 有对应 done。
 
 ### 1.4 风险
-- 与现有 inbox 双轨并存易出现"板上没记、箱里有活"。**控制**：先在 `apdt-dm` 单角色试点，验收通过再全域推行；期间以「inbox 为唯一事实源，板为可回放索引」定级，不许板反向覆盖 inbox。
+- 与现有 inbox 双轨并存易出现"板上没记、箱里有活"。**控制**：先在 `apt-dm` 单角色试点，验收通过再全域推行；期间以「inbox 为唯一事实源，板为可回放索引」定级，不许板反向覆盖 inbox。
 
 ## 2 吸收项 B：waiting 休眠 + 强唤醒纪律（优先级 P2）
 
@@ -43,21 +43,21 @@
 - `ctx-budget.sh` 只做「快满了」预警，**没有"该睡了"的动作**。
 
 ### 2.2 适配设计
-1. 在 `apdt-dir/ops/runtime.md` 增一节**休眠协议**：常驻角色在两个收件箱（`inbox/<role>/`、`.doing/`）皆空且无在办工单时，**不得**自发轮询；改为"被 `send-msg.sh` 点名即醒"。
+1. 在 `apt-dir/ops/runtime.md` 增一节**休眠协议**：常驻角色在两个收件箱（`inbox/<role>/`、`.doing/`）皆空且无在办工单时，**不得**自发轮询；改为"被 `send-msg.sh` 点名即醒"。
 2. `send-msg.sh` 增加 `--wake` 语义：送达后必须回读一次屏幕（现有 `input_accepted` 不等于已读），未变化则按现有门铃重试路径处理。
 3. **禁止 `@all`**：`send-msg.sh` 加 `--all` 时直接 exit 2 并打印"用逐个点名"，把 agy 的纪律变成机检。
-4. 频道概念（>8 人/跨模块）**暂不引入**：APDT 的角色数固定为 9，未达阈值。
+4. 频道概念（>8 人/跨模块）**暂不引入**：APT 的角色数固定为 9，未达阈值。
 
 ### 2.3 负控与验收
 - **负控**：对一个已 done 的 role 发 `--all`，必须 exit 2；对空 inbox 的 role 发普通消息，必须一次唤醒（对比实验：休眠开/关各跑一次 4 小时空转，比较宿主 token 增量）。
 
 ### 2.4 风险
-- 休眠过深导致"任务来了没人接"。**控制**：`lib-apdt.sh:411` 的 stale 检查保留并升级为**告警**（见 §3），由哨兵兜底。
+- 休眠过深导致"任务来了没人接"。**控制**：`lib-apt.sh:411` 的 stale 检查保留并升级为**告警**（见 §3），由哨兵兜底。
 
 ## 3 吸收项 C：`@monitor` 哨兵（优先级 P1，成本最低）
 
 ### 3.1 现状
-- `lib-apdt.sh:411` 已能算「inbox 有未读/`.doing/` 有在办」，但**没有定时触发者**，只能等人想起来查。
+- `lib-apt.sh:411` 已能算「inbox 有未读/`.doing/` 有在办」，但**没有定时触发者**，只能等人想起来查。
 - 今天（11-20）实测过一次代价：运行时 10:22 重启后三个 pane 全灭，**静默近两小时**才由人发现。
 
 ### 3.2 适配设计
@@ -65,8 +65,8 @@
    - `ALL-WAITING-BUT-OPEN`：所有常驻 role 的 inbox 空、`.doing/` 空，但存在 `status!=done` 的开放票；
    - `MISSED-MSG`：某 role 有 `.md` 在 inbox 超过 N 分钟未认领。
 2. 命中即在公告板追加一条 `block` 记录（带 seq）并点名相应 role；**不重复报**（同态 30 分钟内只报一次）。
-3. 任务关闭（无开放票）时 `monitor-stop.sh` 撤掉定时任务；重启宿主后由 `check-apdt.sh` 重挂。
-4. **`narrator` 不做**：APDT 无可视化层，公告板本身就是可读的"叙事"，再加一个整理器是纯开销。
+3. 任务关闭（无开放票）时 `monitor-stop.sh` 撤掉定时任务；重启宿主后由 `check-apt.sh` 重挂。
+4. **`narrator` 不做**：APT 无可视化层，公告板本身就是可读的"叙事"，再加一个整理器是纯开销。
 
 ### 3.3 负控与验收
 - **负控 1**：人为制造 `ALL-WAITING-BUT-OPEN`（把某 role 的 inbox 清空但票未关），哨兵必须在一轮内报出。
@@ -82,7 +82,7 @@
 ### 4.2 适配设计
 1. 在 `harness/` 增 `switch-model.sh <role> <model>`：**只换模型，不杀会话**；前置检查该 role 处于休眠/空闲（`.doing/` 为空）。
 2. 交接协议补一句：续跑前必须先 `board-tail.sh --from <last_seq>` 把公告板补读一遍——**上下文可以丢，序号不能丢**。
-3. 明确**不追求** agy 的"完整上下文迁移"：APDT 的事实源是仓库（commit SHA / diff / 日志路径），不依赖会话内存。这条差异要写进文档，避免以后有人以为能做上下文搬家。
+3. 明确**不追求** agy 的"完整上下文迁移"：APT 的事实源是仓库（commit SHA / diff / 日志路径），不依赖会话内存。这条差异要写进文档，避免以后有人以为能做上下文搬家。
 
 ### 4.3 负控与验收
 - **负控**：故意把模型名写错，`switch-model.sh` 必须 exit≠0 且**不改动**任何 harness 配置（比对改前改后 sha）。
@@ -92,17 +92,17 @@
 
 | 机制 | 拒绝理由 |
 |---|---|
-| **调度员自动验收** | agy 由 coordinator 自行判定交付；APDT 的 PASS 必须能追溯到判据与证据，且实现与评审分离（`team.md` 原则 5）。自动验收会把"能跑"当"合格"。 |
-| **`narrator` / UI 渲染** | APDT 无可视化层，公告板即叙事；多一层渲染器只增维护面。 |
+| **调度员自动验收** | agy 由 coordinator 自行判定交付；APT 的 PASS 必须能追溯到判据与证据，且实现与评审分离（`team.md` 原则 5）。自动验收会把"能跑"当"合格"。 |
+| **`narrator` / UI 渲染** | APT 无可视化层，公告板即叙事；多一层渲染器只增维护面。 |
 | **公告板反向覆盖 inbox** | 板是索引，inbox 是事实源。反过来会让"谁真的收到活了"变得不可判定。 |
 
 ## 6 落地顺序与工作量（估）
 
 | 序 | 项 | 触及文件 | 估时 | 验收门槛 |
 |---|---|---|---|---|
-| 1 | `monitor-tick.sh` + `monitor-stop.sh` | `apdt-dir/scripts/`、`ops/runtime.md` | 2–3 h | 两条负控 + 正控 10 轮静默 |
-| 2 | 公告板 `board-append.sh` / `board-tail.sh` / `board-verify.sh` | `apdt-dir/scripts/`、`team/03-comms.md`、`team/04-naming.md` | 4–6 h | 负控 SEQ-GAP/SEQ-DUP + 一次全链正控 |
-| 3 | `switch-model.sh` + 交接协议补句 | `apdt-dir/harness/`、`team/03-comms.md` | 2 h | 模型名错不改配置 + 跨模型续跑 |
+| 1 | `monitor-tick.sh` + `monitor-stop.sh` | `apt-dir/scripts/`、`ops/runtime.md` | 2–3 h | 两条负控 + 正控 10 轮静默 |
+| 2 | 公告板 `board-append.sh` / `board-tail.sh` / `board-verify.sh` | `apt-dir/scripts/`、`team/03-comms.md`、`team/04-naming.md` | 4–6 h | 负控 SEQ-GAP/SEQ-DUP + 一次全链正控 |
+| 3 | `switch-model.sh` + 交接协议补句 | `apt-dir/harness/`、`team/03-comms.md` | 2 h | 模型名错不改配置 + 跨模型续跑 |
 | 4 | `send-msg.sh --all` 拒绝 + 休眠协议 | `ops/runtime.md`、`scripts/send-msg.sh` | 1–2 h | `--all` exit 2 |
 
 **建议先做 1（哨兵）**：成本最低、今天刚被空转两小时教育过，收益立即可见；再做 2（公告板），因为 3、4 都依赖 seq 才能闭环。
