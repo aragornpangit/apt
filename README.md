@@ -69,6 +69,11 @@ APDT_SKILLS_DIR="$PWD" bash apdt-dir/scripts/check-apdt.sh "$PWD"  # 维护本�
 本仓用 `.gitlab-ci.yml` 强制跑这两条命令（`check-apdt.sh` 与 `tests/test_apdt.py`）——
 契约与磁盘漂移（新增脚本未登记）曾直接进 master，把仓库自检带红，故设门禁。
 
+三层门的分工：结构门（本节）管「契约与磁盘没漂移」；能力评测第 1 层
+（`bash scripts/run-capability-evals.sh`，CI `evals` job）管「判据抓不抓得住坏产物」
+（带标签语料的漏报/误报率）；第 2 层（真实任务 + 人/模型评分，`evals/README.md`）
+管「流程产不产出好产物」。三层都绿才谈得上可信。
+
 ## 静态门与路径
 
 - `review-gate.sh` 的退出码是结论的一部分：`0`=PASS、`1`=FAIL、`4`=INCONCLUSIVE。全仓脚本的退出码语义以契约 `apdt-dir/apdt_contract.yaml` 的 `exit_codes` 表为准（`2`=用法错、`3`=依赖缺失、`5`=项目配置放行的 SKIP）。

@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.0.6
+version: 7.0.7
 date: "2026-11-22"
 
 # 脚本退出码契约（跨脚本统一，文档只引用这一张表，避免各写一段而漂移）。
@@ -463,7 +463,7 @@ optional_scripts:
   - hermes-isolated.sh
 
 # 仓级辅助脚本（不随安装分发；只存在于本仓库，供维护 / 一次性工具使用）
-repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh, scripts/fetch-style-baselines.sh]
+repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh, scripts/fetch-style-baselines.sh, scripts/run-capability-evals.sh]
 
 # 引用闭包预算（2026-11-21 修 F3）：预算单位是 must-read 行数，不是 SKILL.md 字节。
 # 上限取当值基线（棘轮：只降不升；要升必须同 PR 说明删了什么）。
