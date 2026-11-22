@@ -16,7 +16,7 @@
 | `apt-reviewer` | `apt-reviewer, code-review` |
 | `apt-pde` | `apt-pde, to-spec` |
 | `apt-ae` | `apt-ae, research, reverse-engineer-anything`（REA 走 `tools: mcp:rea`） |
-| `apt-te` | `apt-te` |
+| `apt-te` | `apt-te, code-review`（`code-review` 是正文说的只读参考检查点） |
 
 `apt-ae` 契约里的 `rea` 是 **REA MCP server，不是技能**：它只能写在模板的 `tools:`（`mcp:rea` 选整个 server，
 或逐个 `mcp:rea/<tool>` 收窄），写进 `skills:` 白名单解析不到任何东西（2026-11-22 实测 AE 只拿到 3 个技能、
