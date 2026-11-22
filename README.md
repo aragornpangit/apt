@@ -54,7 +54,7 @@ bash scripts/install-third-party-skills.sh --bootstrap
 bash scripts/install-third-party-skills.sh --check
 ```
 
-`--bootstrap` 会把两个上游仓 clone 到 **`~/.agents/skills-src/`**（源克隆必须在技能扫描根之外：留在 `~/.agents/skills/` 里会让客户端把上游正本当候选技能，explicit-only 的锁定副本一旦赢得同名冲突，模型就看不到该技能）、生成 explicit-only 解锁副本，并把 10 个技能与 REA 以**自包含副本**铺到各 harness 落点（不再是软链）。普通安装与检查不隐式联网。Android 项目另需给 DM/DE/TM/TE 准备 Android skills 与 platform-tools，见 `apt-dir/ops/optional-skills.md`。
+`--bootstrap` 会把两个上游仓 clone 到 **`~/.agents/skills-src/`**（源克隆必须在技能扫描根之外：留在 `~/.agents/skills/` 里会让客户端把上游正本当候选技能，explicit-only 的锁定副本一旦赢得同名冲突，模型就看不到该技能）、生成 explicit-only 解锁副本，并把 11 个技能与 REA 以**自包含副本**铺到各 harness 落点（不再是软链）。普通安装与检查不隐式联网。Android 项目另需给 DM/DE/TM/TE 准备 Android skills 与 platform-tools，见 `apt-dir/ops/optional-skills.md`。
 
 ## 检查
 

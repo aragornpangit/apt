@@ -164,8 +164,11 @@ skill_budgets:
 # （codebuddy/claude/hermes/pi 不把它广告给模型）与 agents/openai.yaml 的
 # allow_implicit_invocation: false（仅 codex 读），必须指向已解锁副本。
 third_party_skills:
-  # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，故一并铺齐 10 个。
-  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, implement, code-review, to-tickets, research]
+  # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，
+  # codebase-design 是 tdd 条件引用的词汇表，三者故一并铺齐（共 11 个）。
+  # 2026-11-22 追加 codebase-design：tdd 正文条件引用它（"call the Skill tool with \"codebase-design\""），
+  # 不铺则 tdd 在这条路径上是死引用，且直读兜不住（实测：全落点缺失、只在上游源克隆里）。
+  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, code-review, to-tickets, research]
   explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets]
 
   # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，

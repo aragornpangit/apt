@@ -161,9 +161,17 @@ for h in $HARNESSES; do
       tpl="$REPO/apt-dir/harness/pi-agents/$role.md"
       if [ -f "$tpl" ]; then
         wl="$(sed -n 's/^skills:[[:space:]]*//p' "$tpl" | head -1)"
+        tl="$(sed -n 's/^tools:[[:space:]]*//p' "$tpl" | head -1)"
         for s in "${want[@]:-}"; do
           [ -n "$s" ] || continue
-          case ",$(echo "$wl" | tr -d ' ')," in *",$s,"*) ;; *) bad="${bad}PI-WHITELIST-MISS:$s " ;; esac
+          case ",$TP_NAMES," in
+            *",$s,"*)
+              case ",$(echo "$wl" | tr -d ' ')," in *",$s,"*) ;; *) bad="${bad}PI-WHITELIST-MISS:$s " ;; esac ;;
+            *)
+              # 不在安装清单里的必用项是 **MCP 通道**（如 rea）：它只能写在 tools: 上以 mcp:<名> 选中。
+              # 写进 skills: 白名单解析不到任何东西（2026-11-22 实测：apt-ae 曾这样，子代理零 mcp 工具）。
+              case ",$(echo "$tl" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI-MCP-UNSELECTED:$s " ;; esac ;;
+          esac
         done
       else
         notes="${notes}pi=无模板(pane 角色,用 /skill:<name>) "

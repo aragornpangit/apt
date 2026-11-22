@@ -41,5 +41,4 @@ pi 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；�
 
 影响：`tdd` 正文让它「call the Skill tool with "codebase-design" for the vocabulary」；Skill 工具会报未知技能，
 直读 `SKILL.md` 也拿不到。已把降级要求写进点名表（`ops/optional-skills.md`）。
-二选一（未定）：① 铺上它（契约 `names` → 11，文档里的「10 个」口径与 explicit-only 清单需同步，落点 +1）；
-② 保留条件引用并明确降级（本次选此）。
+**已定（2026-11-22）**：选 ① 铺上它 —— 契约 `names` → 11，`scripts/install-third-party-skills.sh` 已铺到 5 个 harness 用户级落点、`--check` ALL_LINKED，CodeBuddy 侧 Skill 通道实测可直接加载 `codebase-design`；文档里「10 个」的口径已同步为 11。
