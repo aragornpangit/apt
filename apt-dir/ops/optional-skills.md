@@ -36,7 +36,7 @@ REA 的安装、验证与回退**只归 AE**（`apt-ae/SKILL.md` 正典）；AM 
 只负责**准备依赖**（显式运行维护仓 bootstrap），不代为安装验证、不透传、不引用 vendored 目录：
 
 ```bash
-git clone https://github.com/morluto/rea.git ~/.agents/skills/rea
+git clone https://github.com/morluto/rea.git ~/.agents/skills-src/rea   # 源克隆放扫描根之外
 ln -s ~/.agents/skills/rea/.agents/skills/reverse-engineer-anything \
   ~/.agents/skills/reverse-engineer-anything
 test -f ~/.agents/skills/reverse-engineer-anything/SKILL.md

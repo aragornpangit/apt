@@ -44,7 +44,13 @@ fi
 
 # 本机是否准备过第三方技能源：没准备过就 SKIP 整轮（缺的不是代码，是这台机器的安装态；
 # 先跑 scripts/install-third-party-skills.sh --bootstrap）。装了就必须过，缺一个角色技能就 FAIL。
-TP_SRC="${APT_TP_SRC:-$HOME/.agents/skills/mattpocock-skills}"
+# 源克隆位置（2026-11-22 起在扫描根之外）；旧位置只作为「尚未迁移」的提示
+TP_SRC="${APT_TP_SRC:-$HOME/.agents/skills-src/mattpocock-skills}"
+TP_SRC_LEGACY="$HOME/.agents/skills/mattpocock-skills"
+if [ -d "$TP_SRC_LEGACY" ] && [ ! -d "$TP_SRC" ]; then
+  echo "FAIL：源克隆仍在技能扫描根内（$TP_SRC_LEGACY）——跑一次 scripts/install-third-party-skills.sh 迁移到 $TP_SRC"
+  exit 1
+fi
 if [ ! -d "$TP_SRC" ]; then
   echo "SKIP：本机未准备第三方技能源（$TP_SRC 不存在）——先跑 scripts/install-third-party-skills.sh --bootstrap"
   exit 0
@@ -60,6 +66,7 @@ c = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
 t = c.get('third_party_skills') or {}
 for role, skills in (t.get('role_skills') or {}).items():
     print('role\t%s\t%s' % (role, ','.join(skills or [])))
+print('names\t-\t%s' % ','.join(t.get('names') or []))
 print('explicit\t-\t%s' % ','.join(t.get('explicit_only') or []))
 print('vendored\t-\t%s' % ','.join(v.get('name', '') for v in (t.get('vendored') or [])))
 PY
@@ -85,6 +92,22 @@ for h in $HARNESSES; do
 done
 
 EXPLICIT="$(ks explicit -)"
+TP_NAMES="$(ks names -)"
+
+# 扫描根卫生（2026-11-22）：落点目录里不许出现源克隆（含 .git），explicit-only 的落点不许是软链。
+# 理由：源克隆若留在技能扫描根里，客户端会把**上游正本**当候选技能目录；explicit-only 的
+# 正本带 disable-model-invocation，一旦赢得同名冲突，模型就看不到该技能（文件系统上却一切正常），
+# 谁赢还取决于扫描顺序。这条断言把「源放错地方」变成可机检的失败。
+HYGIENE=""
+for ud in $(for h in $HARNESSES; do bash "$S/harness-matrix.sh" get "$h" skills.dir_user 2>/dev/null; done | sort -u); do
+  d="$HOME/$ud"; [ -d "$d" ] || continue
+  while IFS= read -r g; do
+    [ -n "$g" ] && HYGIENE="$HYGIENE 扫描根内有源克隆:${g%/.git}"
+  done < <(find "$d" -maxdepth 2 -name .git 2>/dev/null)
+  for s in $TP_NAMES; do
+    [ -L "$d/$s" ] && HYGIENE="$HYGIENE 落点是软链($ud/$s→$(readlink "$d/$s"))"
+  done
+done
 printf 'role\tharness\truntime\tstatus\treason\n' > "$TSV"
 pass=0; skip=0; fail=0
 
@@ -156,6 +179,7 @@ for h in $HARNESSES; do
         esac
       done
       if [ -n "$bad" ]; then st=FAIL; reason="$(echo $bad)"
+      elif [ -n "$HYGIENE" ]; then st=FAIL; reason="$(echo $HYGIENE)"
       elif [ -n "$found_pane" ]; then st=PASS; reason="herdr pane $found_pane 前台判为 $h"
       else st=SKIP; reason="本机 herdr 无 $h pane（接线已验，真会话未起）"
       fi

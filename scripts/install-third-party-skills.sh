@@ -7,9 +7,16 @@ MATRIX="$REPO/apt-dir/scripts/harness-matrix.sh"
 CONTRACT="$REPO/apt-dir/apt_contract.yaml"
 HOME_DIR="${HOME:?HOME unset}"
 UNLOCKED="$HOME_DIR/.agents/skills-unlocked"
-MATT_ROOT="$HOME_DIR/.agents/skills/mattpocock-skills"
+# 源克隆目录：**必须在技能扫描根之外**（2026-11-22 实测教训）。
+# 旧位置 $HOME/.agents/skills/… 落在扫描根里，客户端会把上游正本当成候选技能目录：
+# explicit-only 的 5 个技能在那里带 disable-model-invocation，一旦它赢得同名冲突，
+# 模型就看不到该技能，而文件系统上看起来一切正常（谁赢还取决于扫描顺序）。
+SRC_ROOT="$HOME_DIR/.agents/skills-src"
+MATT_ROOT="$SRC_ROOT/mattpocock-skills"
 CANONICAL="$MATT_ROOT/skills"
-REA_ROOT="$HOME_DIR/.agents/skills/rea"
+REA_ROOT="$SRC_ROOT/rea"
+LEGACY_MATT_ROOT="$HOME_DIR/.agents/skills/mattpocock-skills"   # 旧位置（扫描根内），启动时迁移
+LEGACY_REA_ROOT="$HOME_DIR/.agents/skills/rea"
 REA_SKILL_SRC="$REA_ROOT/.agents/skills/reverse-engineer-anything"
 REA_LINK="$HOME_DIR/.agents/skills/reverse-engineer-anything"
 
@@ -114,6 +121,19 @@ resolve_src() {
   canonical_src "$n"
 }
 
+# 把旧位置（扫描根内）的源克隆搬到 SRC_ROOT。幂等；新位置已存在则删旧。
+migrate_sources() {
+  [ "$MODE" = check ] && return 0
+  local pair old new
+  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT" "$LEGACY_REA_ROOT:$REA_ROOT"; do
+    old="${pair%%:*}"; new="${pair#*:}"
+    [ -e "$old" ] || continue
+    if [ "$MODE" = dry ]; then echo "  would move $old -> $new"; continue; fi
+    if [ -e "$new" ]; then echo "  RM 旧位置的源克隆（新位置已存在）：$old"; rm -rf -- "$old"; continue; fi
+    mkdir -p "$(dirname "$new")"; mv -- "$old" "$new"; echo "  MOVE $old -> $new"
+  done
+}
+
 fetch_repo() {
   local url="$1" dst="$2"
   if [ -d "$dst/.git" ]; then echo "SKIP clone $dst（已存在，不自动 pull）"; return 0; fi
@@ -151,16 +171,17 @@ PY
 
 ensure_rea_link() {
   [ -f "$REA_SKILL_SRC/SKILL.md" ] || { echo "REA 真正技能目录缺失：$REA_SKILL_SRC" >&2; return 1; }
-  if [ -L "$REA_LINK" ]; then
-    [ "$(readlink -f "$REA_LINK")" = "$(readlink -f "$REA_SKILL_SRC")" ] && [ -f "$REA_LINK/SKILL.md" ] && {
-      echo "OK REA $REA_LINK"; return 0; }
-    echo "REA 链接已存在但指向错误：$REA_LINK" >&2; return 1
+  # 落点做成自包含副本（不是指向根外的软链）：软链指向技能根之外会被 hermes 的
+  # skills_guard 判 symlink_escape，指向根内的源克隆又会与上游正本撞名。
+  if [ -L "$REA_LINK" ] && [ "$MODE" = check ]; then
+    echo "FAIL REA 落点是软链（应为自包含副本）：$REA_LINK" >&2; return 1
   fi
-  if [ -e "$REA_LINK" ]; then
-    [ -f "$REA_LINK/SKILL.md" ] && { echo "OK REA 使用现有实体技能：$REA_LINK"; return 0; }
-    echo "REA 落点已存在但无 SKILL.md：$REA_LINK" >&2; return 1
+  if [ "$MODE" = dry ]; then echo "  would copy $REA_SKILL_SRC -> $REA_LINK"; return 0; fi
+  if [ -d "$REA_LINK" ] && [ ! -L "$REA_LINK" ] && cmp -s "$REA_LINK/SKILL.md" "$REA_SKILL_SRC/SKILL.md"; then
+    echo "OK REA 已是自包含副本：$REA_LINK"; return 0
   fi
-  ln -s "$REA_SKILL_SRC" "$REA_LINK"; echo "LINK REA -> $REA_SKILL_SRC"
+  rm -rf -- "$REA_LINK"; mkdir -p "$(dirname "$REA_LINK")"
+  cp -a "$REA_SKILL_SRC" "$REA_LINK"; echo "COPY REA -> $REA_LINK（自包含）"
 }
 
 if [ "$BOOTSTRAP" = 1 ] && [ "$MODE" = dry ]; then
@@ -172,6 +193,7 @@ if [ "$BOOTSTRAP" = 1 ] && [ "$MODE" = dry ]; then
 fi
 
 if [ "$BOOTSTRAP" = 1 ]; then
+  migrate_sources
   command -v git >/dev/null 2>&1 || { echo "bootstrap 需要 git" >&2; exit 3; }
   fetch_repo "$MATT_URL" "$MATT_ROOT"
   fetch_repo "$REA_URL" "$REA_ROOT"
@@ -182,9 +204,18 @@ if [ "$BOOTSTRAP" = 1 ]; then
   for n in $EXPLICIT; do src="$(canonical_src "$n")"; unlock_copy "$n" "$src"; done
 fi
 
+migrate_sources
+
 # --check 对 REA 只读；link/bootstrap 建立真正技能目录的可发现链接。
 if [ "$MODE" = check ]; then
   bad=0
+  # 源克隆还在扫描根里 ⇒ 直接点出来并给可执行解法（这是本项要防的回归）。
+  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT" "$LEGACY_REA_ROOT:$REA_ROOT"; do
+    old="${pair%%:*}"; new="${pair#*:}"
+    if [ -e "$old" ] && [ ! -e "$new" ]; then
+      echo "FAIL 源克隆仍在技能扫描根内：$old（先跑 --bootstrap 或 --link 迁移到 $new）" >&2; bad=1
+    fi
+  done
   if [ ! -f "$REA_LINK/SKILL.md" ]; then echo "MISS REA $REA_LINK/SKILL.md"; bad=1; else echo "OK REA $REA_LINK"; fi
 else
   ensure_rea_link
@@ -209,8 +240,10 @@ prune_legacy_pi_links() {
     [ -L "$dir/$n" ] || continue
     real="$(readlink -f "$dir/$n" 2>/dev/null || true)"
     case "$real" in
-      "$MATT_ROOT"/*|"$UNLOCKED"/*) ;;
-      *) continue ;;
+      # 迁移前铺的旧链指向 LEGACY_MATT_ROOT（源搬走后成为断链）；新的指向 MATT_ROOT/UNLOCKED。
+      # 断链一并清掉：它加载不到任何技能，留着只会让客户端报 name collision。
+      "$MATT_ROOT"/*|"$UNLOCKED"/*|"$LEGACY_MATT_ROOT"/*|"$LEGACY_REA_ROOT"/*) ;;
+      *) [ -e "$dir/$n" ] && continue ;;
     esac
     if [ "$MODE" = dry ]; then
       echo "  would unlink $dir/$n（pi 已从 .agents/skills 读到）"
@@ -229,24 +262,27 @@ for rel in $TARGETS; do
     dst="$dir/$n"
     case "$MODE" in
       check)
-        if [ ! -f "$dst/SKILL.md" ]; then echo "  MISS $n"; bad=1; continue; fi
-        real="$(readlink -f "$dst")"
-        if is_explicit "$n"; then
-          case "$real" in "$UNLOCKED"/*) ;; *) echo "  FAIL $n 未指向 $UNLOCKED：$real"; bad=1; continue ;; esac
+        if [ -L "$dst" ]; then
+          echo "  FAIL $n 落点是软链（应为自包含副本）：$(readlink -f "$dst")"; bad=1; continue
         fi
-        oa="$real/agents/openai.yaml"
+        if [ ! -f "$dst/SKILL.md" ]; then echo "  MISS $n"; bad=1; continue; fi
+        oa="$dst/agents/openai.yaml"
         if is_explicit "$n" && [ -f "$oa" ] && grep -q 'allow_implicit_invocation: false' "$oa"; then
           echo "  FAIL $n 仍带 allow_implicit_invocation: false"; bad=1; continue
         fi
-        if skill_hidden "$real"; then echo "  FAIL $n 仍带隐藏标记"; bad=1; continue; fi
+        if skill_hidden "$dst"; then echo "  FAIL $n 仍带隐藏标记（模型看不到）"; bad=1; continue; fi
         echo "  OK   $n"
         ;;
-      dry) echo "  would link $n -> $src" ;;
+      dry) echo "  would copy $n -> $dst（自包含）" ;;
       link)
         mkdir -p "$dir"
-        if [ -L "$dst" ] && [ "$(readlink -f "$dst")" = "$src" ]; then echo "  SKIP $n"; continue; fi
-        if [ -L "$dst" ] || [ -e "$dst" ]; then rm -rf -- "$dst"; fi
-        ln -s "$src" "$dst"; echo "  LINK $n -> $src"
+        # 落点 = 自包含副本。软链形态有两个坏处：指向根外被 hermes 判 symlink_escape；
+        # 指向根内的源克隆则会与同名上游正本冲突（锁定副本可能赢，模型看不到技能）。
+        if [ -d "$dst" ] && [ ! -L "$dst" ] && cmp -s "$dst/SKILL.md" "$src/SKILL.md"; then
+          echo "  SKIP $n"; continue
+        fi
+        rm -rf -- "$dst"
+        cp -a "$src" "$dst"; echo "  COPY $n（自包含）"
         ;;
     esac
   done
@@ -260,6 +296,19 @@ if [ "$PRUNE" = 1 ]; then
       echo "PRUNE $l"
       if [ "$MODE" != dry ] && [ "$MODE" != check ]; then rm -- "$l"; fi
     done
+  done
+fi
+
+# 扫描根卫生：落点目录里不许出现源克隆（含 .git）。这正是「锁定副本赢」的根因，
+# 也是唯一能机检「源没放错地方」的断言。
+if [ "$MODE" != dry ]; then
+  for rel in $TARGETS; do
+    dir="$HOME_DIR/$rel"; [ -d "$dir" ] || continue
+    while IFS= read -r g; do
+      [ -n "$g" ] || continue
+      echo "FAIL 扫描根内有源克隆：${g%/.git}"
+      [ "$MODE" = check ] && bad=1
+    done < <(find "$dir" -maxdepth 2 -name .git 2>/dev/null)
   done
 fi
 
