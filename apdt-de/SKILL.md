@@ -1,7 +1,7 @@
 ---
 name: apdt-de
-version: 7.0.5
-description: 开发工程师。用于在指定 worktree 功能分支按需求与工单实施、测试、自审并 commit。
+version: 7.0.6
+description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、自测、自审并 commit 时。边界：不 merge/push/发布/回滚，不改共享分支。
 ---
 
 # 开发工程师（apdt-de · apdt）

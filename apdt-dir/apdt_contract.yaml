@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.0.5
-date: "2026-11-21"
+version: 7.0.6
+date: "2026-11-22"
 
 # 脚本退出码契约（跨脚本统一，文档只引用这一张表，避免各写一段而漂移）。
 # 0=成功/PASS；1=判据失败（GATE FAIL / HAS_FAIL）；2=用法或输入错误（参数错、未知键、
@@ -17,6 +17,40 @@ exit_codes:
   "3": 依赖缺失（python3 / PyYAML / 矩阵或契约文件）
   "4": INCONCLUSIVE（无一段真跑过）
   "5": 项目配置放行的 SKIP（allow_skip）
+
+# 短索引（≤60 字符）：给下游「索引型」消费方（如 Hermes 的技能列表按 60 字符截断）用。
+# 正典语义在 SKILL.md 的 description（含「何时使用」触发句），不要为了短索引去削正典。
+hermes_index:
+  apdt-dir: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
+  apdt-dm: 开发经理。拆工单、建 worktree、派实现与评审、按授权 merge/push。
+  apdt-de: 开发工程师。在指定 worktree 分支实施、自测、自审并 commit。
+  apdt-reviewer: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。
+  apdt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
+  apdt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
+  apdt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
+  apdt-tm: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
+  apdt-te: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。
+
+# pi 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi 实际执行的正文：
+# 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
+# reviewer 副本丢掉「GATE INCONCLUSIVE 不得判 PASS」。这两句都在 pi 侧决定行为，丢了就是另一套流程。
+# 每句都要求「正典有 ∧ 副本有」：正典删句也会红，防止只改一边。
+pi_agent_invariants:
+  apdt-reviewer:
+    - GATE INCONCLUSIVE
+    - 不执行 merge
+  apdt-ae:
+    - 只归 AE
+    - 一手来源
+  apdt-de:
+    - 四权只属 apdt-dm
+    - 不 merge、不 push
+  apdt-pde:
+    - 用户已批准
+    - 不替
+  apdt-te:
+    - 不判 PASS
+
 
 # dispatch：该角色以什么形态存在。pane = 常驻角色（人开、长期在线）；subagent = 被派发角色
 # （由上游角色按需派生，只向派发者回报）。判据不是「平台有没有 pane 能力」，而是角色形态：

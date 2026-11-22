@@ -8,9 +8,9 @@ while IFS= read -r skill; do
   skill="${skill% }"; [ -n "$skill" ] || continue
   f="$SKILLS_DIR/$skill/SKILL.md"
   if [ ! -f "$f" ]; then bad "技能缺失 $skill（$f）"; continue; fi
-  err="$(python3 - "$f" "$skill" <<'PYFM'
+  err="$(python3 - "$f" "$skill" "$CONTRACT_YAML" <<'PYFM'
 import re, sys, yaml
-path, want = sys.argv[1:]
+path, want, contract_path = sys.argv[1:4]
 text = open(path, encoding="utf-8").read()
 m = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
 if not m:
@@ -26,8 +26,25 @@ else:
             errors.append(f"name={data.get('name')!r}，应为 {want!r}")
         if not isinstance(data.get("version"), (str, int, float)):
             errors.append("version 缺失或类型错误")
-        if not isinstance(data.get("description"), str) or not data.get("description", "").strip():
+        desc = data.get("description")
+        if not isinstance(desc, str) or not desc.strip():
             errors.append("description 缺失或为空")
+        else:
+            # 触发面（2026-11-22 加）：Claude 等按 description 选技能，缺「何时使用」就不只是信息少，
+            # 而是会选错/不选；同时别为了下游短索引去削正典（短索引在契约 hermes_index）。
+            if "何时使用" not in desc:
+                errors.append("description 缺「何时使用」触发句")
+            if len(desc) > 250:
+                errors.append(f"description 过长（{len(desc)} 字符 > 250）")
+        try:
+            contract = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
+        except Exception:
+            contract = {}
+        hi = (contract.get("hermes_index") or {}).get(want)
+        if not isinstance(hi, str) or not hi.strip():
+            errors.append("契约 hermes_index 缺该角色的短索引")
+        elif len(hi) > 60:
+            errors.append(f"hermes_index 超 60 字符（{len(hi)}）")
         print("；".join(errors))
 PYFM
 )"

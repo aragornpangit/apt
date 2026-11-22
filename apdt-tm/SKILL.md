@@ -1,7 +1,7 @@
 ---
 name: apdt-tm
-version: 7.0.5
-description: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
+version: 7.0.6
+description: 测试经理。何时使用：需要为 cross-tickets（单个已批准 SPEC）或 cross-spec（PRD + 至少两个已批准 SPEC）做测试设计与用例、编排 TE、汇总证据时。边界：不判 PASS、不改产品代码、不判合并或发布。
 ---
 
 # 测试经理（apdt-tm · apdt）

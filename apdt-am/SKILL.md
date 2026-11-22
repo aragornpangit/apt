@@ -1,7 +1,7 @@
 ---
 name: apdt-am
-version: 7.0.5
-description: 分析经理。拆调研任务、并行派 AE、复核证据并汇总含 Proposal 的报告。
+version: 7.0.6
+description: 分析经理。何时使用：收到调研需求、需要拆分取证单元、并行派发分析工程师、复核证据并汇总含 Proposal 的报告时。边界：不改需求、工单或业务实现，不复制候选代码。
 ---
 
 # 分析经理（apdt-am · apdt）
