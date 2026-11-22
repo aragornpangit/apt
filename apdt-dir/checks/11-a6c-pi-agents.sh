@@ -124,16 +124,29 @@ assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-de.md"        "四权只�
 assert_contains "$REPO/apdt-dir/harness/pi-agents/apdt-te.md"        "不判 PASS"         "te/不判 PASS"
 
 # 契约声明的不变量：正典与副本两边都必须有（任一边删句即红）
-A6C_INV="$(python3 - "$REPO" "$CONTRACT_YAML" <<'PYINV'
+# 注意：安装到项目后（copy/link），正典在 $SKILLS_DIR 下，不在 $REPO（$REPO 只保证有 apdt-dir/）。
+# 只认 REPO 会让「装出来的项目」全红——本轮实测被 5 个回归用例抓出。
+A6C_INV="$(python3 - "$SKILLS_DIR" "$REPO" "$CONTRACT_YAML" <<'PYINV'
 import os, sys, yaml
-repo, contract_path = sys.argv[1:3]
+skills_dir, repo, contract_path = sys.argv[1:4]
 c = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
 inv = c.get("pi_agent_invariants") or {}
 if not inv:
     print("FAIL\t-\t契约缺 pi_agent_invariants（副本一致性判据没有单一来源）")
+
+
+def pick(*cands):
+    for p in cands:
+        if os.path.isfile(p):
+            return p
+    return cands[0]
+
+
 for role, phrases in inv.items():
-    copy = os.path.join(repo, "apdt-dir", "harness", "pi-agents", role + ".md")
-    canon = os.path.join(repo, role, "SKILL.md")
+    copy = pick(os.path.join(repo, "apdt-dir", "harness", "pi-agents", role + ".md"),
+                os.path.join(skills_dir, "apdt-dir", "harness", "pi-agents", role + ".md"))
+    canon = pick(os.path.join(skills_dir, role, "SKILL.md"),
+                 os.path.join(repo, role, "SKILL.md"))
     for ph in phrases:
         for label, path in (("正典", canon), ("副本", copy)):
             try: text = open(path, encoding="utf-8").read()

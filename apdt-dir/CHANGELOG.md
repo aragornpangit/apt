@@ -1,6 +1,20 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.7`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.8`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.8 · 2026-11-22
+
+修 A6c 在**安装出来的项目**里误判（本轮回归实测抓出：5 个用例一起红）。
+
+- 根因：`pi_agent_invariants` 的正典定位写死 `$REPO/<role>/SKILL.md`。项目里 `$REPO` 只保证有
+  `apdt-dir/`，角色 SKILL.md 在 `$SKILLS_DIR` 下（copy 装到 `.codebuddy/skills`、link 装到
+  `.agents/skills`），于是「装出来的项目」全部报「正典缺判据句」。
+- 修法：正典先取 `$SKILLS_DIR/<role>/SKILL.md`、回落 `$REPO/<role>/SKILL.md`；副本同理双路径落地。
+- 自证：`test_copy_install_is_self_contained` / `test_link_install_needs_no_fixed_project_directories`
+  / `test_launch_copy_skip_and_harness_dirs` / `test_launch_wires_hooks_to_target_repo`
+  / `test_repository_check_is_quiet` 5 例由红转绿。
+- 教训：断言「正典 vs 副本」时，路径来源必须与其它 check 一致（都走 `$SKILLS_DIR`），
+  否则只有「在仓库里跑」才绿——这类 bug 结构门抓不住，靠回归才暴露。
 
 ## 7.0.7 · 2026-11-22
 
