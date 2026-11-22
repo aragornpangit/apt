@@ -16,7 +16,7 @@
 - [`hermes.md`](hermes.md)
 - [`opencode.md`](opencode.md)
 
-技能目录、调用前缀、启动命令和并发能力以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为唯一机器事实。pi 的命名子代理模板在 [`pi-agents/`](pi-agents/README.md)。
+技能目录、调用前缀、启动命令和并发能力以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为唯一机器事实。pi 的命名子代理模板在 `pi-agents/`（frontmatter 由契约 `role_tools`/`role_skills` 生成，见 [`pi.md`](pi.md)）。
 
 ## 可选 harness 运行平台适配器
 

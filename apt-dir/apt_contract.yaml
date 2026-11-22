@@ -71,6 +71,28 @@ skills:
   apt-tm:  { run_id: apt-tm,       kind: pane,  pane: true,  dispatch: pane }
   apt-te:  { run_id: "apt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
+# 角色工具面（单一来源，2026-11-22）：pi 子代理模板的 `tools:` 由此**生成**
+# （scripts/gen-pi-agents.sh），不再手抄到 5 个模板里；cbc 的 `--tools` 亦从此读。
+# 原则：只读角色不给 edit/write；写手给 write（仅 de 给 edit）。MCP 通道不是技能，
+# 只能挂在 tools 上（`mcp:<server>`）——写进 `skills:` 白名单解析不到（实测踩过）。
+role_tools:
+  apt-pde: "read, grep, find, ls, bash, write, contact_supervisor"
+  apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
+  apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
+  apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
+  apt-te: "read, grep, find, ls, bash, write"
+
+# 角色必用的 MCP server（不是技能）：pi 侧生成 `mcp:<server>` 到模板 tools。
+mcp_channels:
+  apt-ae: rea
+
+# pi 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi 子代理只认得白名单，
+# 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design、te 的只读参考 code-review 都踩过）。
+pi_agent_extra_skills:
+  apt-ae: [reverse-engineer-anything]
+  apt-de: [codebase-design]
+  apt-te: [code-review]
+
 version_sources:
   - apt-dir/team.md
   - apt-dir/SKILL.md
@@ -441,6 +463,8 @@ harness_authorizations:
 core_scripts:
   - lib-apt.sh
   - harness-matrix.sh
+  # A6g 门用它抓 pi 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
+  - gen-pi-agents.sh
   - init-project.sh
   - publish.sh
   - install-skills.sh

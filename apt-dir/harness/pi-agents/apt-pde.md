@@ -1,6 +1,6 @@
 ---
 name: apt-pde
-description: apt 产品工程师的 pi 命名子代理
+description: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。（pi 命名子代理）
 tools: read, grep, find, ls, bash, write, contact_supervisor
 inheritProjectContext: true
 inheritSkills: false

@@ -1,6 +1,6 @@
 ---
 name: apt-reviewer
-description: apt 独立评审工程师的 pi 命名子代理
+description: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。（pi 命名子代理）
 tools: read, grep, find, ls, bash, contact_supervisor
 inheritProjectContext: true
 inheritSkills: false

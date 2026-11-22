@@ -1,9 +1,7 @@
 ---
 name: apt-ae
-description: apt 分析工程师的 pi 命名子代理
+description: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。（pi 命名子代理）
 tools: read, grep, find, ls, bash, write, contact_supervisor, mcp:rea
-#      ^^^^^^^ REA MCP 通道：`rea` 是 MCP server，不是技能，只能写在 tools（见 ../pi.md）；
-#              写进 skills: 白名单会解析不到（2026-11-22 实测）。
 inheritProjectContext: true
 inheritSkills: false
 skills: apt-ae, research, reverse-engineer-anything

@@ -1,12 +1,10 @@
 ---
 name: apt-te
-description: apt 测试执行工程师的 pi 命名子代理（按域执行用例，只产原始证据）
+description: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。（pi 命名子代理）
 tools: read, grep, find, ls, bash, write
 inheritProjectContext: true
 inheritSkills: false
 skills: apt-te, code-review
-#              ^^^^^^^^^^^ apt-te 正文把 code-review 当「定位失败时只读参考的检查点」；
-#                          pi 子代理只认得白名单，不列它则该参考在 pi 侧不可发现（2026-11-22）。
 systemPromptMode: append
 ---
 你是测试经理派发的执行子代理，只负责一个测试域。

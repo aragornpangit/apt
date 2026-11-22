@@ -24,11 +24,22 @@ case "$CODEX_CMD" in
   *) ok "codex 默认启动不含 danger-full-access" ;;
 esac
 
-# pi 子代理 agent 定义模板（四份 + README）；install-skills.sh 铺到 <target>/.pi/agents/
+# pi 子代理 agent 定义模板：**哪几个角色要有模板由契约决定**（形态块 dispatch: subagent），
+# 门里不再手抄清单（2026-11-22：旧清单手抄四份 + README，漏了 apt-te，删 README 后又误报）。
+# install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-pi-agents.sh 从契约生成。
 PI_AG="$HARNESS_DIR/pi-agents"
 if [ -d "$PI_AG" ]; then
-  for f in README.md apt-de.md apt-ae.md apt-pde.md apt-reviewer.md; do
-    if [ -s "$PI_AG/$f" ]; then ok "pi agent 定义 $f"; else bad "pi agent 定义缺失或为空：$f"; fi
+  WANT_AG="$(python3 -c '
+import os,yaml
+c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")) or {}
+print(" ".join(sorted(r for r,v in (c.get("skills") or {}).items() if (v or {}).get("dispatch")=="subagent")))')"
+  for r in $WANT_AG; do
+    if [ -s "$PI_AG/$r.md" ]; then ok "pi agent 定义 $r.md"; else bad "pi agent 定义缺失或为空：$r.md（契约标了 dispatch: subagent）"; fi
+  done
+  for f in "$PI_AG"/*.md; do
+    [ -e "$f" ] || continue
+    b="$(basename "$f" .md)"
+    case " $WANT_AG " in *" $b "*) ;; *) bad "pi-agents 有契约未标 subagent 的模板：$(basename "$f")" ;; esac
   done
   # 每份定义都必须用白名单形态（inheritSkills: false + skills:），否则「精确注入」退化为「全量继承」
   for f in "$PI_AG"/apt-*.md; do
