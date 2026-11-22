@@ -27,7 +27,15 @@ done
 REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
 [ -n "$ROOT" ] && REPO="$(cd -P "$ROOT" && pwd -P)"
 
-exec python3 - "$REPO" "$VERBOSE" <<'PY'
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+PY="${PY:-${APDT_PYTHON:-python3}}"
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+exec "$PY" - "$REPO" "$VERBOSE" <<'PY'
 import os, re, sys, glob, fnmatch
 
 repo, verbose = sys.argv[1], sys.argv[2] == '1'

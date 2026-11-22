@@ -53,8 +53,19 @@ ROOT="$(cd -P "$ROOT" 2>/dev/null && pwd -P)" || { echo "review-gate: 目录不�
 #       未知键一律 rc=2 报错，避免打错一个字母就静默把门关掉。
 ALLOW_SKIP=" "
 GATE_CONF="$ROOT/.apdt/gate.yml"
+# 解释器解析（只用于读 gate.yml，不动 test 段的 python3 -m pytest 探测）：
+# APDT_PYTHON 优先，否则挑一个真能 import yaml 的 python3 —— 多解释器机器上 PATH 第一个
+# python3 常常没有 PyYAML，此前会误报「需要 PyYAML」把整个门判成 rc=2。
+PY_GATE="${APDT_PYTHON:-}"
+if [ -z "$PY_GATE" ] || ! "$PY_GATE" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY_GATE="$c"; break; fi
+  done
+fi
+PY_GATE="${PY_GATE:-python3}"
+[ -n "${APDT_PYTHON:-}" ] && PY_GATE="$APDT_PYTHON"
 if [ -f "$GATE_CONF" ]; then
-  parsed="$(GATE_CONF="$GATE_CONF" python3 - <<'PYEOF' 2>&1
+  parsed="$(GATE_CONF="$GATE_CONF" "$PY_GATE" - <<'PYEOF' 2>&1
 import os,sys
 try:
     import yaml
@@ -254,8 +265,11 @@ case "$LANG_SEL" in
     # ——两者可指向不同解释器，探测说有、执行报 "No module named pytest" ⇒ 假 FAIL。
     # 现在：模块可导入 ⇒ 用 python3 -m pytest；否则回退 pytest 二进制。
     if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
-    elif bash -lc "python3 -c 'import pytest' >/dev/null 2>&1"; then
-      ALLOW_SKIP_RC=5; run_stage test python3 -m pytest -q || true; ALLOW_SKIP_RC=""
+    elif "$PY_GATE" -c 'import pytest' >/dev/null 2>&1; then
+      # 2026-11-21 修：探测原先走 `bash -lc python3`（登录 shell 会重排 PATH，可能换掉解释器），
+      # 与后面的执行不是同一个 python ⇒ 同一用例单独跑 PASS、在套件里跑成 INCONCLUSIVE（rc=4）。
+      # 现在探测与执行都用读 gate.yml 时解析出的 $PY_GATE，两者必然是同一个解释器。
+      ALLOW_SKIP_RC=5; run_stage test "$PY_GATE" -m pytest -q || true; ALLOW_SKIP_RC=""
     elif has pytest; then
       ALLOW_SKIP_RC=5; run_stage test pytest -q || true; ALLOW_SKIP_RC=""
     else skip_stage test - "pytest 未安装"; fi

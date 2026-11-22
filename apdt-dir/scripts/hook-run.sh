@@ -52,7 +52,16 @@ fi
 
 # ---- 解析配置 → TSV（python，输出 name/script/optional/enabled/condition）----
 PARSE_ERR=""
-TSV="$(CFG="$CFG" STAGE="$STAGE" python3 - <<'PY' 2>/tmp/.hookparse.err
+# 解释器解析：与 harness-matrix / checks 同一套规则（APDT_PYTHON 优先，否则挑一个带 PyYAML 的 python3）。
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+PY="${PY:-${APDT_PYTHON:-python3}}"
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>/tmp/.hookparse.err
 import os,sys,yaml
 cfg=os.environ['CFG']; stage=os.environ['STAGE']
 try:
@@ -78,7 +87,7 @@ fi
 
 # 已登记脚本白名单（只认仓内已登记，防越权执行）
 CONTRACT="$SELF_DIR/../apdt_contract.yaml"
-REGISTERED="$(CONTRACT="$CONTRACT" python3 - <<'PY' 2>/dev/null || true
+REGISTERED="$(CONTRACT="$CONTRACT" "$PY" - <<'PY' 2>/dev/null || true
 import os,yaml
 c=yaml.safe_load(open(os.environ['CONTRACT'],encoding='utf-8')) or {}
 for k in ('core_scripts','optional_scripts'):

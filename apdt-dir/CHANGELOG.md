@@ -1,6 +1,18 @@
 # apdt 团队契约 · 变更记录
 
-> 当前版本 `7.0.3`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.0.4`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.0.4 · 2026-11-21
+
+本版是**环境一致性修复**：把「同一份技能在不同机器上结果不同」的四类根因收掉，并把两个从未被 CI 调用的门补上。判据语义未改。
+
+- **解释器不再靠猜**（实测事故）：`PATH` 上第一个 `python3` 未必带 PyYAML（本机 miniconda / Hermes venv / 系统 python3 并存）。此前 `check-apdt.sh` 会刷 21 条相同的 `FAIL 需要 python3 + PyYAML`，`harness-matrix.sh` 直接空 stdout，回归套件里表现为 26 条互不相关的红。现在 `checks/_lib.sh` / `check-all.sh` / `harness-matrix.sh` / `hook-run.sh` / `bump-version.sh` / `check-closure.sh` 统一：`APDT_PYTHON` 优先，否则在常见 `python3` 里挑一个真能 `import yaml` 的，并用 PATH shim 钉住后续调用。
+- **缺依赖只报一次**：`check-all.sh` 前置依赖闸，缺 python3/PyYAML 时输出一条带修复命令的 FAIL 并 `rc=3`（缺依赖≠判据失败），不再让每个 check 各报一遍。
+- **依赖清单入仓**：新增 `apdt-dir/requirements.txt`（`PyYAML>=5.1`），并进 `install-skills.sh` 的 `CORE_ITEMS` 随技能分发。
+- **门禁探测与执行同源**：`review-gate.sh` 的 pytest 探测原走 `bash -lc python3`（登录 shell 会重排 PATH、换掉解释器），与后续执行不是同一个 python；同一用例单独跑 PASS、在套件里跑成 `rc=4 INCONCLUSIVE`。现探测与执行都用 `$PY_GATE`。
+- **回归套件解释器钉定**：`tests/test_apdt.py` 的 `run()` 注入 `APDT_PYTHON=sys.executable`——套件在哪个 python 上跑，被测脚本就用哪个。
+- **门禁补齐**（CI 新增两个 job）：`shell-syntax` 对全部 80 个 `*.sh` 跑 `bash -n`；`shell-tests` 跑 `tests/test_*.sh` 的 11 个自证套件——此前它们没有任何 job 调用，红着也能进 master。
+- **文档口径**：`ops/runtime.md` 的角色白名单示例从旧名 `dmt-*` 改回 `apdt-*`（照抄旧示例会让哨兵静默不响）；`DESIGN.md` 的 pane 上限历史叙述补注「现行以 `closure_budgets` 的 350 为准」。
 
 ## 7.0.3 · 2026-11-20
 

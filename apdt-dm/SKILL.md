@@ -1,6 +1,6 @@
 ---
 name: apdt-dm
-version: 7.0.3
+version: 7.0.4
 description: 开发经理。用于拆分工单、安排实现与独立评审，并按项目授权独占执行 merge、push、回滚与发布。
 ---
 

@@ -29,8 +29,21 @@ else
   DOCS_DIR="$ROOT/docs"
 fi
 
-if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; then
-  echo "FAIL 需要 python3 + PyYAML"; exit 3
+# 解释器解析：APDT_PYTHON 优先；否则挑一个真能 import yaml 的 python3，并用 PATH shim 钉住，
+# 让本目录下所有 `python3` 调用（21 个 check 文件、被调脚本）都落到同一个解释器。
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+if [ -n "$PY" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; }; then
+  _shim="$(mktemp -d "${TMPDIR:-/tmp}/apdt-py.XXXXXX")"
+  ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
+fi
+if ! command -v "${APDT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APDT_PYTHON:-python3}" -c 'import yaml' >/dev/null 2>&1; then
+  echo "FAIL 需要 python3 + PyYAML（python3 -m pip install -r apdt-dir/requirements.txt，或设 APDT_PYTHON 指向带 PyYAML 的解释器）"; exit 3
 fi
 [ -f "$CONTRACT_YAML" ] || { echo "FAIL 结构契约不存在：$CONTRACT_YAML" >&2; exit 2; }
 

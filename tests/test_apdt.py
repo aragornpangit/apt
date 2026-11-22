@@ -2,6 +2,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +24,10 @@ def run(*args, cwd=REPO, env=None):
     merged = os.environ.copy()
     if env:
         merged.update(env)
+    # 解释器钉定：套件跑在哪个 python 上，被测脚本就用哪个 —— 否则 PATH 上的
+    # python3 缺 PyYAML 时，checks / harness-matrix / hook-run 会成片假红
+    # （表现为「FAIL 需要 python3 + PyYAML」和空 stdout）。显式传的值优先。
+    merged.setdefault("APDT_PYTHON", sys.executable)
     return subprocess.run(
         [str(a) for a in args],
         cwd=cwd,

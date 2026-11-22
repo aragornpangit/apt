@@ -18,12 +18,23 @@
 set -eu
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 MATRIX="${APDT_HARNESS_MATRIX:-$DIR/../harness_matrix.yaml}"
-
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "harness-matrix: 需要 python3（读取 harness_matrix.yaml）" >&2; exit 3
+# 解释器解析：APDT_PYTHON 优先；否则在常见 python3 里挑一个真能 import yaml 的。
+# 为什么必须自动挑：多解释器机器（miniconda / hermes venv / 系统 python3）里 PATH 上第一个
+# python3 未必带 PyYAML，逐脚本手写 python3 会成片假红。
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
 fi
-if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-  echo "harness-matrix: 需要 PyYAML（pip install pyyaml）" >&2; exit 3
+PY="${PY:-${APDT_PYTHON:-python3}}"
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+
+if ! command -v "$PY" >/dev/null 2>&1; then
+  echo "harness-matrix: 需要 python3（读取 harness_matrix.yaml）；可用 APDT_PYTHON 指定解释器" >&2; exit 3
+fi
+if ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  echo "harness-matrix: 需要 PyYAML（python3 -m pip install -r apdt-dir/requirements.txt，或用 APDT_PYTHON 指向已装 PyYAML 的解释器）" >&2; exit 3
 fi
 [ -f "$MATRIX" ] || { echo "harness-matrix: 矩阵文件不存在：$MATRIX" >&2; exit 3; }
 
@@ -32,7 +43,7 @@ export APDT_MATRIX_PATH="$MATRIX"
 
 case "$CMD" in
   list)
-    python3 - <<'PY'
+    "$PY" - <<'PY'
 import os, yaml, sys
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 for h in m.get("harnesses", {}):
@@ -41,7 +52,7 @@ PY
     ;;
   get)
     H="${1:?usage: harness-matrix.sh get <harness>|<runtimes|ades>.<name> <field>}"; F="${2:?missing field}"
-    H="$H" F="$F" python3 - <<'PY'
+    H="$H" F="$F" "$PY" - <<'PY'
 import os, yaml
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 h = os.environ["H"]; f = os.environ["F"]
@@ -67,7 +78,7 @@ else:
 PY
     ;;
   platform-list)
-    python3 - <<'PY'
+    "$PY" - <<'PY'
 import os, yaml
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 for sec in ("runtimes", "ades"):
@@ -76,10 +87,10 @@ for sec in ("runtimes", "ades"):
 PY
     ;;
   json)
-    python3 -c 'import os,yaml,json;print(json.dumps(yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"],encoding="utf-8")),ensure_ascii=False))'
+    "$PY" -c 'import os,yaml,json;print(json.dumps(yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"],encoding="utf-8")),ensure_ascii=False))'
     ;;
   install-dirs)
-    python3 - <<'PY'
+    "$PY" - <<'PY'
 import os, yaml
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 for d in m.get("install_all_dirs", []):
@@ -88,7 +99,7 @@ PY
     ;;
   install-dirs-for)
     HS="${1:?usage: harness-matrix.sh install-dirs-for <h1,h2,…>}"
-    APDT_HS="$HS" python3 - <<'PY'
+    APDT_HS="$HS" "$PY" - <<'PY'
 import os, yaml
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 want = [x for x in os.environ["APDT_HS"].replace(" ", "").split(",") if x]
@@ -107,7 +118,7 @@ PY
     ;;
   doorbell)
     H="${1:?usage: harness-matrix.sh doorbell <harness>}"
-    H="$H" python3 - <<'PY'
+    H="$H" "$PY" - <<'PY'
 import os, yaml
 m = yaml.safe_load(open(os.environ["APDT_MATRIX_PATH"], encoding="utf-8"))
 n = m.get("harnesses", {}).get(os.environ["H"])

@@ -57,7 +57,7 @@ bash apdt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口
 
 - **去重**：同一种告警在 `--window`（默认 30）分钟内只报一次；哨兵"总在响"等于没有哨兵。
 - **退出码**：`0`=本轮无告警；`3`=有告警（按告警处理，**不是脚本错误**）；`2`=用法错。
-- **角色白名单**默认 `apdt-dir apdt-dm apdt-am apdt-tm`；换项目换角色名用 `APDT_MONITOR_ROLES` 覆盖，例如 `APDT_MONITOR_ROLES="dmt-dir dmt-dm dmt-am"`。
+- **角色白名单**默认 `apdt-dir apdt-dm apdt-am apdt-tm`；换项目换角色名用 `APDT_MONITOR_ROLES` 覆盖，例如 `APDT_MONITOR_ROLES="apdt-dir apdt-dm apdt-am"`。
 - **自证必跑**：`bash tests/test_monitor.sh`（N1/N2/N3 三条负控 + P1 十条静默正控）。缺正控就会出现"每轮都叫"的假阳性哨兵。
 - 哨兵只发消息与记账，**不派活、不起 pane**——派发仍只走原生 subagent（`team.md` 原则 8）。
 

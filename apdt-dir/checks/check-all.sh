@@ -27,6 +27,24 @@ elif [ "$ROOT" = "$REPO" ]; then DOCS_DIR="$REPO/apdt-dir"
 else DOCS_DIR="$ROOT/docs"; fi
 exec 3>&1
 if [ "$V" != 1 ]; then exec 1>/dev/null; fi
+# 依赖闸：缺 python3/PyYAML 只报一次并 rc=3（缺依赖≠判据失败；也不让 21 个 check 各报一遍）。
+# 解析规则同 _lib.sh：APDT_PYTHON 优先，否则挑一个带 PyYAML 的 python3 并用 PATH shim 钉住。
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+if [ -n "$PY" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; }; then
+  _shim="$(mktemp -d "${TMPDIR:-/tmp}/apdt-py.XXXXXX")"
+  ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
+fi
+if ! command -v "${APDT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APDT_PYTHON:-python3}" -c 'import yaml' >/dev/null 2>&1; then
+  echo "FAIL 需要 python3 + PyYAML：python3 -m pip install -r apdt-dir/requirements.txt，或用 APDT_PYTHON 指向带 PyYAML 的解释器" >&3
+  echo "check-all: 依赖缺失（rc=3），未检查任何判据" >&2
+  exit 3
+fi
 fail=0
 echo "项目根：    $ROOT"
 echo "技能目录：  $SKILLS_DIR"

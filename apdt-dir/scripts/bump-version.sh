@@ -15,8 +15,16 @@ DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 REPO="$(cd -P "$DIR/../.." && pwd -P)"
 YAML="$REPO/apdt-dir/apdt_contract.yaml"
 [ -f "$YAML" ] || { echo "bump-version: 缺 $YAML" >&2; exit 2; }
-command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1 || {
-  echo "bump-version: 需要 python3 + PyYAML" >&2; exit 3; }
+PY="${APDT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+PY="${PY:-${APDT_PYTHON:-python3}}"
+[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
+  echo "bump-version: 需要 python3 + PyYAML（python3 -m pip install -r apdt-dir/requirements.txt，或设 APDT_PYTHON）" >&2; exit 3; }
 
 VER=""; DATE=""; DRY=0; CHECK=0
 while [ $# -gt 0 ]; do
@@ -38,7 +46,7 @@ case "$VER" in *[!0-9.]*|.*|*.) echo "版本号格式应为 X.Y.Z：$VER" >&2; e
 [ -n "$DATE" ] || DATE="$(date +%F)"
 
 export VER DATE DRY YAML REPO
-python3 - <<'PY'
+"$PY" - <<'PY'
 import os, re, yaml
 yaml_path = os.environ["YAML"]; repo = os.environ["REPO"]
 ver = os.environ["VER"]; date = os.environ["DATE"]; dry = os.environ["DRY"] == "1"
