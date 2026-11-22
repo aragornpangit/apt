@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# 把 apt 技能装到目标项目（默认软链，--copy 则复制）
+# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claude,codebuddy,codex,hermes,opencode,pi] [--require-artifacts|--no-artifact-check]
+#
+# 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
+#   .agents/skills/    ← codex / opencode / pi / hermes（pi 的项目级 .agents/skills 需 --approve 才可见）
+#   .claude/skills/    ← claude
+#   .opencode/skills/  ← opencode 额外项目落点
+#   .codebuddy/skills/ ← codebuddy
+# 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；也可只装指定 harness 的落点。
+# 不必另装 codex / pi 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
+#
+# 契约与脚本只落在 <target>/apt-dir/，不再生成 docs/ 第二副本。
+# link 模式软链、copy 模式复制；两种布局使用相同的相对链接。
+set -eu
+
+TARGET=""
+MODE=link
+HARNESS="all"
+CHECK_ARTIFACTS="${APT_CHECK_ARTIFACTS:-auto}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --copy|copy) MODE=copy ;;
+    link) MODE=link ;;
+    --harness) HARNESS="${2:?missing harness list}"; shift ;;
+    --require-artifacts) CHECK_ARTIFACTS=1 ;;
+    --no-artifact-check) CHECK_ARTIFACTS=0 ;;
+    -*) echo "unknown arg: $1（只认 --copy、--harness 与 --require-artifacts）" >&2; exit 2 ;;
+    *) TARGET="$1" ;;
+  esac
+  shift
+done
+[ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--require-artifacts]" >&2; exit 2; }
+
+REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
+# 目标目录不存在时自动创建（2026-11-06：此前直接 `cd` 失败，报错落在 set -e 的 line 33，提示无用）
+if [ ! -d "$TARGET" ]; then
+  mkdir -p "$TARGET" || { echo "install-skills: 无法创建目标目录 $TARGET" >&2; exit 2; }
+fi
+TARGET="$(cd -P "$TARGET" && pwd -P)"
+# 防自引用：target 落在技能仓内时拒绝（否则会把软链建到自身，造出 <repo>/apt-dir/apt-dir 之类残留）
+case "$TARGET" in
+  "$REPO"|"$REPO"/*) echo "拒绝：target 落在技能仓内（$TARGET）—— 技能仓是维护地，不是安装目标" >&2; exit 2 ;;
+esac
+
+# harness → 技能落点目录：**单一来源＝harness_matrix.yaml**（经 harness-matrix.sh 读取），
+# 不再在脚本里写死 case 分支。`all` 取矩阵的 install_all_dirs。
+MATRIX="$REPO/apt-dir/scripts/harness-matrix.sh"
+[ -x "$MATRIX" ] || { echo "install-skills: 缺 harness-matrix.sh（无法解析落点）" >&2; exit 3; }
+if [ "$HARNESS" = "all" ]; then
+  out="$(bash "$MATRIX" install-dirs)" || exit 2
+else
+  out="$(bash "$MATRIX" install-dirs-for "$HARNESS")" || exit 2
+fi
+DIRS=""
+for d in $out; do
+  case " $DIRS " in *" $d "*) ;; *) DIRS="$DIRS $d" ;; esac
+done
+[ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
+
+CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks"
+SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer apt-tm apt-te"
+# 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
+# 为什么要跟着装：apt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，
+# 而 REA MCP 的注册与引擎安装不属技能层（技能正文自己写了这一点）。
+# 用 awk 直接读契约，不引入新的 python3 依赖。
+VENDORED="$(awk '
+  /^  vendored:/ { inv=1; next }
+  inv && /^  [a-zA-Z_]+:/ { inv=0 }
+  inv && /^[[:space:]]+path:/ { print $2 }
+' "$REPO/apt-dir/apt_contract.yaml")"
+# 历史改名遗留：旧技能名不会自动消失（软链会变断链、副本会变孤儿目录），安装时显式清理。
+# 名单不写死在这里：由契约 naming 段生成「当前前缀×历史短名 + 旧前缀×全部短名」，
+# 因此项目改名只需改契约数据（2026-11-22 项目改名时收拢；用 awk 读契约，不引入新的 python3 依赖）。
+LEGACY_SKILLS="$(awk '
+  /^naming:/ { f=1; next }
+  f && /^[a-zA-Z_]+:/ { f=0 }
+  f && /^  role_prefix:/ { cur=$2 }
+  f && /^  role_prefix_previous:/ { old=$2 }
+  f && /^  roles:/ { gsub(/[][,]/, ""); n=split($0, a, " "); for (i=2;i<=n;i++) roles[++nr]=a[i] }
+  f && /^  legacy_role_names:/ { gsub(/[][,]/, ""); n=split($0, a, " "); for (i=2;i<=n;i++) leg[++nl]=a[i] }
+  END { out=""; for (i=1;i<=nl;i++) out=out " " cur leg[i]; for (i=1;i<=nr;i++) out=out " " old roles[i]; for (i=1;i<=nl;i++) out=out " " old leg[i]; print out }
+' "$REPO/apt-dir/apt_contract.yaml")"
+for rel in $DIRS; do
+  mkdir -p "$TARGET/$rel"
+  for s in $LEGACY_SKILLS; do rm -rf "$TARGET/$rel/$s"; done
+  for s in $SKILLS; do
+    # 目标已存在且是实体目录（旧版复制/旧落点）时必须先删，否则 ln -sfn 会把软链建到目录里面
+    rm -rf "$TARGET/$rel/$s"
+    # copy 模式仍只复制 CORE_ITEMS（维护件如 CHANGELOG 不进项目）。
+    # link 模式必须整目录软链：hermes 的 skills_guard 把「真实技能目录 + 指向目录外的软链」
+    # 判 symlink_escape（critical/traversal）并隔离整个技能 —— 不进技能索引、不进斜杠命令，
+    # 实测 /apt 补全只有 7/9。整目录软链后目录内全是实体文件，扫描判 safe。
+    if [ "$s" = "apt-dir" ] && [ "$MODE" = "copy" ]; then
+      mkdir -p "$TARGET/$rel/$s"
+      for item in $CORE_ITEMS; do
+        [ -e "$REPO/$s/$item" ] || continue
+        cp -r "$REPO/$s/$item" "$TARGET/$rel/$s/$item"
+      done
+    elif [ "$MODE" = "copy" ]; then
+      cp -r "$REPO/$s" "$TARGET/$rel/$s"
+    else
+      ln -sfn "$REPO/$s" "$TARGET/$rel/$s"
+    fi
+  done
+  echo "skills -> $TARGET/$rel ($MODE)"
+  # vendored 第三方技能：与角色技能同层落点，但**不是** apt 角色（不参与 A2 的 skills 断言）。
+  # 同样先删再建：软链模式整目录软链（hermes skills_guard 不跟目录外软链）。
+  for v in $VENDORED; do
+    [ -d "$REPO/$v" ] || { echo "WARN: 契约登记的 vendored 技能缺目录 $v" >&2; continue; }
+    rm -rf "$TARGET/$rel/$v"
+    if [ "$MODE" = "copy" ]; then cp -r "$REPO/$v" "$TARGET/$rel/$v"; else ln -sfn "$REPO/$v" "$TARGET/$rel/$v"; fi
+    echo "vendored -> $TARGET/$rel/$v ($MODE)"
+  done
+done
+
+# 只分发运行所需文件；CHANGELOG、维护日志与仓级事故记录不进入目标项目。
+# 脚本目录固定为 <target>/apt-dir/scripts/，与契约命令一致。
+# link 模式下 apt-dir 是「真实目录 + 逐项软链」的布局，复跑时逐项刷新即可；
+# 不要整体 rm -rf，也不要因目录存在就跳过（否则新增条目永远铺不进去）。
+if [ "$MODE" = "link" ]; then
+  mkdir -p "$TARGET/apt-dir"
+  for item in $CORE_ITEMS; do
+    [ -e "$REPO/apt-dir/$item" ] || continue
+    rm -rf "$TARGET/apt-dir/$item"
+    ln -sfn "$REPO/apt-dir/$item" "$TARGET/apt-dir/$item"
+  done
+else
+  rm -rf "$TARGET/apt-dir"
+  mkdir -p "$TARGET/apt-dir"
+  for item in $CORE_ITEMS; do
+    [ -e "$REPO/apt-dir/$item" ] || continue
+    cp -r "$REPO/apt-dir/$item" "$TARGET/apt-dir/$item"
+  done
+fi
+chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
+
+# 清理旧版 APT 文档镜像；项目自己的其他 docs 内容不动。
+# 唯一入口为 <target>/apt-dir/team.md 与 OPS.md，避免双源和重复上下文。
+# 只删 apt 自己铺过且未被 git 跟踪的：软链（旧布局）或标题确为 apt 契约的文件。
+# 其他工具链的同名文件（如 pda-team）与已被 git 跟踪的旧 apt 副本一律保留并告警 ——
+# 无条件 rm 会删掉别人的受跟踪文件，或替用户制造未预期的删除改动。
+for f in "$TARGET/docs/team.md" "$TARGET/docs/OPS.md" "$TARGET/docs/CHANGELOG.md"; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
+  if [ -L "$f" ]; then rm -f "$f"; continue; fi
+  if ! head -3 "$f" 2>/dev/null | grep -qE "^# apt "; then
+    echo "WARN: $f 不是 apt 副本，保留（可能是其他工具链的契约）" >&2
+    continue
+  fi
+  if git -C "$TARGET" ls-files --error-unmatch "${f#"$TARGET"/}" >/dev/null 2>&1; then
+    echo "WARN: $f 是 apt 旧副本但已被 git 跟踪，保留（需要时自行 git rm）" >&2
+    continue
+  fi
+  rm -f "$f"
+done
+for d in ops team changelog harness; do
+  [ -L "$TARGET/docs/$d" ] && rm -f "$TARGET/docs/$d"
+done
+
+# pi 子代理 agent 定义（.pi/agents/）：只装给 pi（或 all）。
+# 为什么单列：pi 的 delegate 默认 inheritSkills: false ⇒ 子代理无技能清单；
+# 这些定义用 inheritSkills: false + skills: 精确白名单把角色技能注入子代理（见 harness/pi.md「子代理」）。
+case " $HARNESS " in
+  *" all "*|*" pi "*)
+    mkdir -p "$TARGET/.pi/agents"
+    # 清理源模板中已不存在的旧 agent 定义（改名遗留不会自动消失，不写死旧名）
+    for f in "$TARGET/.pi/agents/"*.md; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      b="$(basename "$f")"
+      [ -f "$REPO/apt-dir/harness/pi-agents/$b" ] || rm -f "$f"
+    done
+    for f in "$REPO/apt-dir/harness/pi-agents/"*.md; do
+      b="$(basename "$f")"
+      [ "$b" = "README.md" ] && continue
+      rm -f "$TARGET/.pi/agents/$b"
+      if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.pi/agents/$b"; else ln -sfn "$f" "$TARGET/.pi/agents/$b"; fi
+    done
+    echo "pi agents -> $TARGET/.pi/agents ($MODE)"
+    ;;
+esac
+
+# 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
+# APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
+FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
+if [ "$CHECK_ARTIFACTS" = 1 ]; then
+  # 2026-11-20 修：此前 else 分支只传 APT_SKILLS_DIR，check-apt.sh 缺省按 0 处理 ⇒
+  # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。
+  APT_CHECK_ARTIFACTS=1 APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET" \
+    || { echo "install-skills: 产物目录校验失败（--require-artifacts）；先跑 init-project.sh 建目录" >&2; exit 1; }
+else
+  # auto / --no-artifact-check：只校验技能落点，产物目录由 init-project.sh 负责。
+  APT_CHECK_ARTIFACTS=0 APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET"
+fi
+echo "installed ($MODE, --harness $HARNESS) into $TARGET"

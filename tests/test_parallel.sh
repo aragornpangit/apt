@@ -9,7 +9,7 @@
 #   P3 跨批（089.x vs 090.x）相交            ⇒ 不报（只在同 SPEC 内判）
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-S="$HERE/../apdt-dir/scripts/ticket-parallel-check.sh"
+S="$HERE/../apt-dir/scripts/ticket-parallel-check.sh"
 [ -f "$S" ] || { echo "缺 $S"; exit 1; }
 
 pass=0; fail=0

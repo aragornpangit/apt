@@ -8,7 +8,7 @@
 #   P2 --json 里必须有 severity 段且 CRITICAL/HIGH/INFO 为整数
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
-G="$HERE/../apdt-dir/scripts/review-gate.sh"
+G="$HERE/../apt-dir/scripts/review-gate.sh"
 [ -f "$G" ] || { echo "缺 $G"; exit 1; }
 
 pass=0; fail=0

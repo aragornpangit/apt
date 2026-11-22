@@ -1,11 +1,12 @@
-# apdt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
+# apt 技能库 CI —— 把「契约与磁盘不许漂移」变成硬门禁。
 #
-# 为什么需要（2026-11-17）：本仓的质量体系是 check-apdt.sh + tests/test_apdt.py，
+# 为什么需要（2026-11-17）：本仓的质量体系是 check-apt.sh + tests/test_apt.py，
 # 但此前没有任何 CI 强制它们跑过 —— 契约与磁盘漂移（新脚本未登记）就是这样直接进了 master，
 # 导致仓库自检 exit=1、16 个回归测试里 7 个失败。
 #
-# 四条门禁：
+# 五条门禁：
 #   check        —— 结构与行为自检（契约 / 矩阵 / 脚本分层 / 链接 / 流程口径）
+#   negative     —— 每道门注入一条违规必须变红（无负控的门视为未实现）
 #   test         —— 回归测试（真实 worktree 增删、静态门退出码、安装与检查闭环）
 #   shell-syntax —— 全部 shell 脚本 bash -n 语法门（42 个脚本原先无人做语法检查）
 #   shell-tests  —— tests/test_*.sh 自证套件（11 个套件原先没有任何 job 调用，红着也能进 master）
@@ -14,9 +15,9 @@
 # CI 跑全量自检与测试，两道门互补。
 #
 # 执行环境（2026-11-19 起）：本 GitLab 实例没有 docker runner，CI 由本机注册的
-# project runner（description=apdt-shell-local，executor=shell）执行。shell executor
+# project runner（description=apt-shell-local，executor=shell）执行。shell executor
 # 会忽略 image:，且构建用户没有 root，所以这里不做 apt-get；只在前置检查里确认
-# git / python3 / PyYAML（清单在 apdt-dir/requirements.txt）可用，缺了就装到 --user。
+# git / python3 / PyYAML（清单在 apt-dir/requirements.txt）可用，缺了就装到 --user。
 # 若将来换成 docker runner，把 default.image 与 apt-get 那行加回来即可。
 
 stages:
@@ -27,22 +28,35 @@ default:
   before_script:
     - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
     - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
-    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apdt-dir/requirements.txt
+    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apt-dir/requirements.txt
 
 # 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
 check:
   stage: verify
   script:
-    - bash apdt-dir/scripts/check-apdt.sh --verbose .
-    - bash apdt-dir/scripts/check-closure.sh --verbose .
+    - bash apt-dir/scripts/check-apt.sh --verbose .
+    - bash apt-dir/scripts/check-closure.sh --verbose .
     # 发布卫生：打了 vX.Y.Z tag 时，tag 必须与契约版本一致（下游靠 tag pin 版本）
     - |
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         want="${CI_COMMIT_TAG#v}"
-        grep -qE "^version: ${want}$" apdt-dir/apdt_contract.yaml \
+        grep -qE "^version: ${want}$" apt-dir/apt_contract.yaml \
           || { echo "tag $CI_COMMIT_TAG 与契约版本不一致（期望 $want）"; exit 1; }
         echo "tag $CI_COMMIT_TAG 与契约版本一致"
       fi
+  rules:
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# 负控：registry 里每道门都带一段「制造违规」的样本，跑完该门必须变红。
+# 为什么必须进 CI（2026-11-22 修）：此前只跑 check/test，负控从未被执行 ——
+# A1 的样本把版本写死在 7.0.3，契约升到 7.0.5 后 sed 变成空操作，门照样全绿而无人发现。
+# pending 不算通过也不阻断（见 registry.yaml 的 why_pending），但会逐条打印出来。
+negative:
+  stage: verify
+  script:
+    - bash apt-dir/checks/run-negative.sh
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG

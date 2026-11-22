@@ -1,0 +1,1394 @@
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+CHECK = REPO / "apt-dir/scripts/check-apt.sh"
+INSTALL = REPO / "apt-dir/scripts/install-skills.sh"
+SEND = REPO / "apt-dir/scripts/send-msg.sh"
+GATE = REPO / "apt-dir/scripts/review-gate.sh"
+WORKTREE = REPO / "apt-dir/scripts/worktree.sh"
+INIT = REPO / "apt-dir/scripts/init-project.sh"
+LAUNCH = REPO / "apt-dir/scripts/launch.sh"
+THIRD_PARTY = REPO / "scripts/install-third-party-skills.sh"
+ORCA_RESOLVE = REPO / "apt-dir/scripts/orca-resolve.sh"
+HOOKS = REPO / "apt-dir/scripts/install-git-hooks.sh"
+PUBLISH = REPO / "apt-dir/scripts/publish.sh"
+
+
+def run(*args, cwd=REPO, env=None):
+    merged = os.environ.copy()
+    if env:
+        merged.update(env)
+    # 解释器钉定：套件跑在哪个 python 上，被测脚本就用哪个 —— 否则 PATH 上的
+    # python3 缺 PyYAML 时，checks / harness-matrix / hook-run 会成片假红
+    # （表现为「FAIL 需要 python3 + PyYAML」和空 stdout）。显式传的值优先。
+    merged.setdefault("APT_PYTHON", sys.executable)
+    return subprocess.run(
+        [str(a) for a in args],
+        cwd=cwd,
+        env=merged,
+        text=True,
+        capture_output=True,
+        timeout=120,
+    )
+
+
+class AptRegressionTests(unittest.TestCase):
+    def assert_pass(self, result):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines()[-1], "ALL_PASS")
+
+    def install(self, target, copy=False):
+        # 产物目录由 init-project.sh 显式建立；技能安装只负责技能与检查。
+        init = run("bash", INIT, target, "--no-check")
+        self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
+        args = ["bash", INSTALL, target, "--harness", "codebuddy"]
+        if copy:
+            args.append("--copy")
+        result = run(*args)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ALL_PASS", result.stdout.splitlines())
+        return target / ".codebuddy/skills"
+
+    def installed_check(self, target, skills):
+        return run(
+            "bash",
+            target / "apt-dir/scripts/check-apt.sh",
+            target,
+            env={"APT_SKILLS_DIR": str(skills)},
+        )
+
+    def test_repository_check_is_quiet(self):
+        result = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(REPO)})
+        self.assert_pass(result)
+        self.assertEqual(result.stdout.strip(), "ALL_PASS")
+        self.assertEqual(result.stderr, "")
+
+    def test_verbose_check_shows_ok_details(self):
+        result = run(
+            "bash", CHECK, "--verbose", REPO, env={"APT_SKILLS_DIR": str(REPO)}
+        )
+        self.assert_pass(result)
+        self.assertIn("OK ", result.stdout)
+        self.assertGreater(len(result.stdout.splitlines()), 10)
+
+    def test_skill_entries_are_small_and_have_no_forced_startup(self):
+        # 角色清单从契约读，不 glob 磁盘：磁盘上未登记的 WIP 技能目录（如尚未纳入契约的
+        # 新角色）会把这个断言变成“谁先建目录谁弄红 CI”，而登记与否由契约 A2 管。
+        import yaml
+        declared = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text()
+        )["skills"]
+        entries = sorted(REPO / role / "SKILL.md" for role in declared)
+        self.assertEqual(len(entries), len(declared))
+        self.assertLessEqual(sum(len(p.read_text().splitlines()) for p in entries), 260)
+        self.assertLessEqual(len((REPO / "apt-dir/SKILL.md").read_text().splitlines()), 32)
+        for path in entries:
+            text = path.read_text()
+            self.assertNotIn("每次加载先做", text)
+            self.assertIn("harness-detect.sh", text)
+            self.assertIn("runtime-detect.sh", text)
+            self.assertNotRegex(text, r"bash\s+\S*init-project\.sh")
+            # B 增强版：每个角色自带必用技能要求、降级标记与分平台调用引用
+            self.assertIn("[SKILL_UNAVAILABLE]", text)
+            self.assertIn("07b-dispatch.md", text)
+
+    def test_role_skills_from_contract_are_declared_in_each_skill(self):
+        # 与 check-apt.sh A6f 同源：从契约读映射，不在测试里另写一份角色表
+        import yaml
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        role_skills = contract["third_party_skills"]["role_skills"]
+        for role, names in role_skills.items():
+            text = (REPO / role / "SKILL.md").read_text()
+            for name in names:
+                self.assertIn(name, text, f"{role}/SKILL.md 缺必用技能 {name}")
+
+    def test_link_install_needs_no_fixed_project_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "generic-project"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            self.assertFalse((target / "docs/pd").exists())
+            skills = target / ".codebuddy/skills"
+            self.assertFalse((target / "docs/pd").exists())
+            self.assertFalse((target / "inbox").exists())
+            self.assertFalse((target / "apt-dir/CHANGELOG.md").exists())
+            # link 模式下 apt-dir 也是整目录软链（与其余角色一致）：hermes 的 skills_guard 把
+            # 「真实目录 + 指向目录外的软链」判 symlink_escape 并隔离整个技能。
+            self.assertTrue((skills / "apt-dir").is_symlink())
+            result = self.installed_check(target, skills)
+            self.assert_pass(result)
+            self.assertEqual(result.stdout.strip(), "ALL_PASS")
+
+    def test_copy_install_is_self_contained(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "copy-project"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            self.assertFalse((target / "apt-dir/CHANGELOG.md").exists())
+            # copy 模式仍按 CORE_ITEMS 裁剪：技能落点里也不带维护件
+            self.assertFalse((skills / "apt-dir/CHANGELOG.md").exists())
+            result = self.installed_check(target, skills)
+            self.assert_pass(result)
+            self.assertEqual(result.stdout.strip(), "ALL_PASS")
+
+    def test_vendored_skills_align_contract_disk_and_installer(self):
+        """仓内 vendored 第三方技能必须三处对齐：契约 ∈ 磁盘 ∈ 安装器。
+
+        典型失效（本次新增的反向锁）：`apt-ae` 正文引用
+        `../reverse-engineer-anything/SKILL.md` 作为 `rea` 不可用时的直读回退，
+        但目标项目根本没铺这个目录 —— 引用悬空、AE 静默降级，且机检不会报错（A2 只遍历角色）。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        vendored = (contract.get("third_party_skills") or {}).get("vendored") or []
+        self.assertTrue(vendored, "契约 third_party_skills.vendored 为空")
+        installer = (REPO / "apt-dir/scripts/install-skills.sh").read_text(encoding="utf-8")
+        self.assertIn("VENDORED", installer)
+        for item in vendored:
+            name = item["name"]
+            rel = item.get("path") or name
+            src = REPO / rel
+            self.assertTrue((src / "SKILL.md").is_file(), rel)
+            text = (src / "SKILL.md").read_text(encoding="utf-8")
+            front = re.match(r"\A---\s*\n(.*?)\n---", text, re.S)
+            self.assertIsNotNone(front, "%s 缺 frontmatter" % rel)
+            names = [l.strip() for l in front.group(1).splitlines() if l.strip().startswith("name:")]
+            self.assertEqual(names, ["name: %s" % name], "目录名与 frontmatter name 不一致")
+            self.assertTrue(list((src / "references").glob("*.md")), "%s 缺 references/*.md" % rel)
+            self.assertTrue((src / "LICENSE").is_file(), "%s 缺 LICENSE" % rel)
+            for role in item.get("used_by") or []:
+                self.assertIn(role, contract["skills"])
+                self.assertIn(
+                    "../%s/SKILL.md" % rel,
+                    (REPO / role / "SKILL.md").read_text(encoding="utf-8"),
+                    "%s 未给出可解析的仓内路径" % role,
+                )
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "vendored-project"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            rel = vendored[0].get("path") or vendored[0]["name"]
+            self.assertTrue((skills / rel / "SKILL.md").is_file(), "%s 未随安装铺到目标" % rel)
+            # 角色正文里的相对引用必须在落点解析成功（与 A7 同口径）
+            for role in vendored[0].get("used_by") or []:
+                self.assertTrue((skills / role / ".." / rel / "SKILL.md").resolve().is_file())
+
+    def test_broken_relative_link_fails_from_source_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "broken-link-project"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            (target / "docs").mkdir()
+            (target / "docs/broken.md").write_text(
+                "[missing](../definitely-not-present.md)\n", encoding="utf-8"
+            )
+            result = self.installed_check(target, skills)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("断链", result.stderr)
+            self.assertIn("definitely-not-present.md", result.stderr)
+            self.assertEqual(result.stdout.strip(), "HAS_FAIL")
+
+    def test_message_sequence_padding_and_growth(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
+            box = root / "inbox/apt-dir"
+            box.mkdir(parents=True)
+            for current, expected in ((9, "010"), (99, "100"), (999, "1000")):
+                with self.subTest(current=current):
+                    (box / ".seq").write_text(f"{current}\n", encoding="utf-8")
+                    result = run(
+                        "bash",
+                        SEND,
+                        "apt-dir",
+                        "apt-dir-helper",
+                        "sequence-test",
+                        body,
+                        cwd=root,
+                        env={"APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")},
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue(result.stdout.strip().startswith(expected + "-"))
+                    self.assertEqual((box / ".seq").read_text().strip(), str(int(expected)))
+
+    def test_message_direction_allows_dir_to_tm(self):
+        """测试线挂 DIR：DIR→TM 合法；DM/TM 横向直连仍拒绝。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
+            ok = run("bash", SEND, "apt-tm", "apt-dir", "dispatch", body, "--check-dir", cwd=root)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertEqual(ok.stdout.strip(), "OK")
+            bad = run("bash", SEND, "apt-tm", "apt-dm", "cross", body, "--check-dir", cwd=root)
+            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+
+    def _runtime_detect(self, env):
+        return subprocess.run(
+            ["bash", str(REPO / "apt-dir/scripts/runtime-detect.sh")],
+            cwd=REPO,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+
+    def test_harness_and_platform_are_separate_axes(self):
+        matrix = REPO / "apt-dir/scripts/harness-matrix.sh"
+        listed = run("bash", matrix, "list")
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        names = set(listed.stdout.split())
+        self.assertEqual(names, {"pi", "codebuddy", "claude", "codex", "hermes", "opencode"})
+        self.assertFalse({"herdr", "orca"} & names)
+
+        platforms = run("bash", matrix, "platform-list")
+        self.assertEqual(platforms.returncode, 0, platforms.stderr)
+        kinds = dict(
+            line.split("\t")
+            for line in platforms.stdout.strip().splitlines()
+            if "\t" in line
+        )
+        self.assertEqual(kinds.get("runtimes/herdr"), "pane-runtime")
+        self.assertEqual(kinds.get("ades/orca"), "ade")
+
+        got = run("bash", matrix, "get", "runtimes.herdr", "kind")
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(got.stdout.strip(), "pane-runtime")
+
+        detected = run(
+            "bash",
+            REPO / "apt-dir/scripts/harness-detect.sh",
+            env={"APT_HARNESS": "hermes"},
+        )
+        self.assertEqual(detected.returncode, 0, detected.stderr)
+        self.assertEqual(detected.stdout.strip(), "hermes")
+
+    def test_runtime_detect_is_fail_closed(self):
+        base = {"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"}
+        cases = [
+            ({"HERDR_PANE_ID": "1-1"}, "herdr", 0),
+            ({"ORCA_TERMINAL_HANDLE": "t-1"}, "orca", 0),
+            ({}, "none", 0),
+            ({"HERDR_PANE_ID": "1-1", "ORCA_TERMINAL_HANDLE": "t-1"}, "unknown", 1),
+            ({"APT_PLATFORM": "bogus"}, "", 2),
+        ]
+        for extra, want, rc in cases:
+            with self.subTest(extra=extra):
+                result = self._runtime_detect({**base, **extra})
+                self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(), want)
+
+    def test_reviewer_has_local_style_baselines(self):
+        """规范基线必须离线可读、带来源与许可证；评审不再联网检索规范。"""
+        refs = REPO / "apt-reviewer/references"
+        for name in ("python", "java", "javascript", "typescript", "cpp"):
+            with self.subTest(lang=name):
+                f = refs / f"{name}.md"
+                self.assertTrue(f.is_file(), f"缺基线 {f}")
+                self.assertGreater(f.stat().st_size, 8000, f"基线过小：{f}")
+                head = f.read_text(encoding="utf-8")[:1200]
+                self.assertIn("来源: http", head)
+                self.assertRegex(head, r"获取日期: \d{4}-\d{2}-\d{2}")
+                self.assertIn("许可证:", head)
+        self.assertTrue((refs / "CHECKLIST.md").is_file())
+        reviewer = (REPO / "apt-reviewer/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("review-gate.sh", reviewer)
+        self.assertIn("references/", reviewer)
+        self.assertNotIn("联网核对编码规范", reviewer)
+
+    def test_review_gate_blocks_lint_failure(self):
+        """静态门是真实退出码：lint 失败必须判 FAIL，修好后必须判 PASS。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            # 门的默认 test 段是 `python3 -m pytest -q`；夹具里若没有可收集用例，
+            # pytest 返回 rc=5（no tests collected），strict 会把它算成「证据缺口」⇒ GATE FAIL。
+            # 放一个真会跑的最小用例，让「test 段能绿」这件事本身有证据（2026-11-21）。
+            (root / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+            bindir = root / "bin"
+            bindir.mkdir()
+            for name, body in (("mypy", "exit 0"), ("pytest", "exit 0"),
+                               ("ruff", "echo 'E501 line too long'; exit 1")):
+                p = bindir / name
+                p.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                p.chmod(0o755)
+            env = {"PATH": f"{bindir}:{os.environ.get('PATH', '')}"}
+            bad = run("bash", GATE, "--root", root, env=env)
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn("FAIL lint", bad.stdout)
+            self.assertIn("GATE FAIL", bad.stdout)
+
+            (bindir / "ruff").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            good = run("bash", GATE, "--root", root, env=env)
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            self.assertIn("GATE PASS", good.stdout)
+
+    def test_review_gate_override_runs_without_installed_default_tool(self):
+        """--cmd 是项目自定义命令，不能被“默认工具未安装”提前吞成 SKIP。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            bad = run("bash", GATE, "--root", root, "--cmd", "lint=false",
+                      "--cmd", "test=true")
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertRegex(bad.stdout, r"FAIL lint\s+false")
+            self.assertIn("GATE FAIL", bad.stdout)
+
+            good = run("bash", GATE, "--root", root, "--cmd", "typecheck=true",
+                       "--cmd", "lint=true", "--cmd", "test=true")
+            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+            self.assertRegex(good.stdout, r"PASS lint\s+true")
+            self.assertIn("GATE PASS", good.stdout)
+
+    def test_init_project_creates_research_and_product_dirs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            result = run("bash", INIT, root, "--no-check")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for rel in ("docs/analyst", "docs/pd/prd", "docs/pd/spec",
+                        "docs/dev/tickets", "docs/handoff"):
+                self.assertTrue((root / rel).is_dir(), rel)
+            self.assertFalse((root / "research").exists())
+            ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+            for rel in (".codebuddy/", ".agents/skills/", ".claude/skills/", ".opencode/skills/"):
+                self.assertIn(rel, ignored)
+
+    # ---- 2026-11-20 新增：四项审计修复的回归锁 ----
+
+    def test_install_require_artifacts_checks_product_dirs(self):
+        """--require-artifacts 必须真的校验产物目录：空目标安装要失败，建好目录后通过。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "empty"
+            root.mkdir()
+            failed = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+            self.assertIn("产物目录校验失败", failed.stdout + failed.stderr)
+            self.assertIn("目录缺失 docs/pd/prd", failed.stdout + failed.stderr)
+
+            init = run("bash", INIT, root, "--no-check")
+            self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
+            ok = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn("ALL_PASS", ok.stdout)
+
+    def _restore_repo_hooks_path(self, before):
+        """回归失败时也可能改写技能仓配置；cleanup 负责还原。"""
+        def restore():
+            if before.strip():
+                run("git", "-C", str(REPO), "config", "--local", "core.hooksPath", before.strip())
+            else:
+                run("git", "-C", str(REPO), "config", "--local", "--unset", "core.hooksPath")
+        self.addCleanup(restore)
+
+    def test_git_hooks_install_targets_given_root_not_script_repo(self):
+        """软链安装时脚本目录会解析回技能仓；hooks 必须装到 --root 指定的目标仓。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            (root / "apt-dir/hooks").mkdir(parents=True)
+            hook = root / "apt-dir/hooks/pre-commit"
+            hook.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            hook.chmod(0o755)
+            run("git", "init", "-q", ".", cwd=root)
+
+            def local_hooks(path):
+                return run("git", "-C", str(path), "config", "--local", "--get", "core.hooksPath")
+
+            before = local_hooks(REPO).stdout
+            self._restore_repo_hooks_path(before)
+            result = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "apt-dir/hooks")
+            # 技能仓不能被顺手改写（旧实现 cd "$REPO" 的副作用）
+            self.assertEqual(local_hooks(REPO).stdout, before)
+
+            removed = run("bash", HOOKS, "--root", str(root), "--uninstall")
+            self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "")
+
+    def test_launch_wires_hooks_to_target_repo(self):
+        """launch 必须把 --root 传给 hooks 安装器，不能装到技能仓。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            run("git", "init", "-q", ".", cwd=root)
+
+            def local_hooks(path):
+                return run("git", "-C", str(path), "config", "--local", "--get", "core.hooksPath")
+
+            before = local_hooks(REPO).stdout
+            self._restore_repo_hooks_path(before)
+            result = run("bash", LAUNCH, root, "--skip-team")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(local_hooks(root).stdout.strip(), "apt-dir/hooks")
+            self.assertEqual(local_hooks(REPO).stdout, before)
+
+    def test_role_read_docs_use_absolute_script_paths(self):
+        """reviewer / DE 在 worktree 里按文档执行命令；文档不得给相对脚本路径。"""
+        cases = {
+            "apt-dir/team/02-runtime.md": ("harness-detect.sh", "runtime-detect.sh"),
+            "apt-dir/team/07-discipline.md": ("review-gate.sh",),
+            "apt-reviewer/references/CHECKLIST.md": ("review-gate.sh",),
+        }
+        for rel, names in cases.items():
+            text = (REPO / rel).read_text(encoding="utf-8")
+            for name in names:
+                self.assertIn(f"$APT_SCRIPTS/{name}", text, rel)
+                self.assertNotIn(f"`apt-dir/scripts/{name}`", text, rel)
+                self.assertNotIn(f"bash apt-dir/scripts/{name}", text, rel)
+
+    def test_startup_docs_match_actual_start_cmd(self):
+        """lib-apt 不得声称「未被启动链调用的健康门」已经生效。"""
+        lib = (REPO / "apt-dir/scripts/lib-apt.sh").read_text(encoding="utf-8")
+        matrix = REPO / "apt-dir/scripts/harness-matrix.sh"
+        harnesses = run("bash", matrix, "list").stdout.split()
+        self.assertTrue(harnesses)
+        wired = any(
+            "auto-review-model.sh" in run("bash", matrix, "get", h, "start_cmd").stdout
+            for h in harnesses
+        )
+        if wired:
+            self.assertIn("auto-review-model.sh", lib)
+        else:
+            self.assertIn("未接入启动链", lib)
+            self.assertFalse("启动前做两件事" in lib, "lib-apt 仍声称健康门是启动前步骤")
+        # 真实在启动链里的超时预算必须仍在矩阵里
+        self.assertIn(
+            "CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS",
+            run("bash", matrix, "get", "codebuddy", "start_cmd").stdout,
+        )
+
+    # ---- 2026-11-17 新增：审计发现项的回归锁 ----
+
+    def test_every_script_on_disk_is_registered_in_contract(self):
+        """磁盘上的每个脚本都必须登记进契约分层 —— 漂移会让 check-apt.sh 自身变红。
+
+        这条是「契约与磁盘不许漂移」的硬锁：新增脚本忘了登记 ⇒ 直接失败，
+        而不是像 2026-11-17 那样让漂移进 master、把 7 个回归测试带红。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        registered = set(contract.get("core_scripts") or [])
+        registered |= set(contract.get("optional_scripts") or [])
+        on_disk = {p.name for p in (REPO / "apt-dir/scripts").glob("*.sh")}
+        self.assertEqual(
+            on_disk - registered, set(),
+            "未登记进契约的脚本：%s" % sorted(on_disk - registered),
+        )
+
+    def test_gate_reports_inconclusive_when_nothing_actually_ran(self):
+        """工具全缺 ⇒ 静态门必须报 INCONCLUSIVE（退出码 4），不得给空门 PASS。
+
+        审计发现：此前三段全 SKIP 却输出 GATE PASS，等于「没跑过」被当成「跑过了」。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            # 干净的 PATH：确保 mypy/ruff/pytest 都找不到（未安装或被 PATH 屏蔽）。
+            env = {"PATH": "/usr/bin:/bin"}
+            for flag in ([], ["--strict"], ["--no-strict"]):
+                result = run("bash", GATE, "--root", root, *flag, env=env)
+                self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+                self.assertIn("GATE INCONCLUSIVE", result.stdout)
+                self.assertNotIn("GATE PASS", result.stdout)
+
+    def test_gate_strict_turns_skip_into_failure(self):
+        """默认/--strict：一段真跑、其余 SKIP 必须 FAIL；--no-strict 仅兼容旧行为。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            bindir = root / "bin"; bindir.mkdir()
+            (bindir / "mypy").write_text("#!/bin/sh\nexit 0\n")
+            (bindir / "mypy").chmod(0o755)
+            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+            for flag in ([], ["--strict"]):
+                result = run("bash", GATE, "--root", root, *flag, env=env)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("GATE FAIL", result.stdout)
+            legacy = run("bash", GATE, "--root", root, "--no-strict", env=env)
+            self.assertEqual(legacy.returncode, 0, legacy.stdout + legacy.stderr)
+            as_json = run("bash", GATE, "--root", root, "--json", env=env)
+            data = json.loads(as_json.stdout)
+            self.assertEqual(data["fails"], 0)
+            self.assertGreater(data["strict_skips"], 0)
+            self.assertEqual(data["ran"], 1)
+
+    def test_gate_probe_and_execution_use_same_interpreter(self):
+        """探测与执行必须一致：`pytest` 二进制存在但 python3 无该模块时不得假 FAIL。
+
+        审计发现：原先探测 `pytest` 二进制、执行 `python3 -m pytest` ——
+        二者指向不同解释器时会报 "No module named pytest" 假失败。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            bindir = root / "bin"
+            bindir.mkdir()
+            # 伪造一个 pytest 二进制，但它不是当前 python3 的模块 —— 正是原先假 FAIL 的场景。
+            (bindir / "pytest").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            (bindir / "pytest").chmod(0o755)
+            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
+            result = run("bash", GATE, "--root", root, env=env)
+            self.assertNotIn("No module named pytest", result.stdout + result.stderr)
+            self.assertNotIn("FAIL test", result.stdout)
+
+    def test_gate_finds_baseline_in_copy_install_from_worktree_root(self):
+        """copy 模式安装 + worktree 根 ⇒ 基线必须被找到（曾静默 SKIP 掉 ⇒ 空门给绿）。
+
+        基线目录在 <install-root>/.codebuddy/skills/apt-reviewer/references，
+        而评审的 --root 指向 worktree（不含技能目录）—— 两者不一致。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "copy-proj"
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            run("git", "init", "-q", ".", cwd=target)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=target)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", target)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            wt = target / ".worktrees/089.01"
+            (wt / "a.py").write_text("x=1\n", encoding="utf-8")
+            result = run("bash", target / "apt-dir/scripts/review-gate.sh",
+                         "--root", wt)
+            self.assertIn("PASS baseline", result.stdout,
+                          "基线未找到：" + result.stdout + result.stderr)
+
+    def test_apt_paths_resolves_scripts_dir_inside_worktree(self):
+        """worktree 内必须能解析出 apt 脚本目录（相对路径 apt-dir/ 在此必然失效）。
+
+        审计发现：所有角色 SKILL.md 让子代理跑相对路径 `apt-dir/scripts/*.sh`，
+        而 DE 的工作目录是独立 checkout，里面没有 apt-dir/ ⇒ 开工第一条命令就失败。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            # worktree.sh 必须把脚本目录的绝对路径交给派发者。
+            self.assertIn("APT_SCRIPTS=", added.stdout)
+            wt = root / ".worktrees/089.01"
+            paths = run("bash", REPO / "apt-dir/scripts/apt-paths.sh", cwd=wt)
+            self.assertEqual(paths.returncode, 0, paths.stdout + paths.stderr)
+            self.assertIn("APT_SCRIPTS=", paths.stdout)
+            scripts = next(l.split("=", 1)[1] for l in paths.stdout.splitlines()
+                           if l.startswith("APT_SCRIPTS="))
+            self.assertTrue(Path(scripts).is_dir(), scripts)
+            # 从 worktree 里用解析出的绝对路径必须真的能跑起两轴探测。
+            for probe in ("harness-detect.sh", "runtime-detect.sh"):
+                r = run("bash", str(Path(scripts) / probe), cwd=wt)
+                self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
+
+    def test_role_skills_do_not_use_unresolvable_relative_script_path(self):
+        """worktree 内的角色不得再用裸相对路径调脚本 —— 那必然失效。
+
+        审计发现：所有角色 SKILL.md 让子代理跑相对路径 `apt-dir/scripts/*.sh`，
+        而 DE 的工作目录是独立 checkout，里面没有 apt-dir/ ⇒ 开工第一条命令就失败。
+
+        判据只针对**在 worktree 内工作**的角色（de / reviewer）：它们的 CWD 不含 apt-dir/。
+        apt-dm / apt-dir 等在项目根工作的角色，相对路径可用，不在此断言范围内。
+        """
+        worktree_roles = ("apt-de", "apt-reviewer", "apt-te")
+        for role in worktree_roles:
+            path = REPO / role / "SKILL.md"
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(
+                text, r"bash\s+apt-dir/scripts/",
+                "%s 仍用裸相对路径调脚本" % path,
+            )
+        # 所有角色都必须说明绝对路径从哪来。
+        for path in sorted(REPO.glob("apt-*/SKILL.md")):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("APT_SCRIPTS", text, "%s 未说明绝对路径来源" % path)
+
+    def test_a6f_requires_declaration_not_mention(self):
+        """A6f 必须按「必用声明行」判定，不能被任意提及（含否定句）顶替。
+
+        审计发现：原先 `name not in text` 是裸子串匹配 —— 写「本角色不需要
+        code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
+        """
+        import re
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        role_skills = contract["third_party_skills"]["role_skills"]
+        source = REPO / "apt-de/SKILL.md"
+        backup = source.read_text(encoding="utf-8")
+        # 把必用声明里的 implement / code-review 去掉（保留别处提及）。
+        stripped = backup.replace(
+            "- 必用 `tdd` / `implement` / `code-review`",
+            "- 必用 `tdd`",
+        ).replace(
+            "`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用",
+            "转发链随角色约定",
+        )
+        self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
+        # 不修改工作树里的受跟踪文件：在临时技能目录里放一份被改坏的 apt-de，
+        # 其余角色用软链。并发跑测试时不会互相看到中间态，也不会因中断留下半成品。
+        with tempfile.TemporaryDirectory() as tmp:
+            skills = Path(tmp) / "skills"
+            skills.mkdir()
+            for role_dir in REPO.glob("apt-*"):
+                if not role_dir.is_dir() or role_dir.name == "apt-de":
+                    continue
+                (skills / role_dir.name).symlink_to(
+                    role_dir, target_is_directory=True
+                )
+            de = skills / "apt-de"
+            de.mkdir()
+            (de / "SKILL.md").write_text(stripped, encoding="utf-8")
+            result = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(skills)})
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("必用声明行缺", result.stderr)
+        # 工作树从未被改写；原仓检查必须保持绿灯
+        again = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(REPO)})
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+
+    def test_a6i_does_not_rely_on_fixed_chinese_sentences(self):
+        """A6i 的断言不得用固定中文句子 —— 换个说法就假 FAIL 是坏门禁。
+
+        判据：
+        ① 契约里声明了 flow_keywords（职责关键词集合）与 artifact_owners（产物唯一写者）；
+        ② 机检脚本的**可执行代码**里不再有旧的整句断言（注释里提及「原先用过什么」
+            是允许的 —— 那是在解释改动，不是在断言）。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        flow = contract["workflow_contract"]
+        self.assertIn("flow_keywords", flow)
+        self.assertIn("artifact_owners", flow)
+        self.assertTrue(flow["artifact_owners"], "artifact_owners 不得为空")
+        # 剥掉注释行与行内注释后再查「是否仍在断言这些整句」。
+        # P1 门拆分后：A6i 的实现在 checks/ 的切片里，scripts/check-apt.sh 已退化为薄壳。
+        a6i_path = REPO / "apt-dir/checks/16-a6i-workflow.sh"
+        self.assertTrue(a6i_path.exists(), "A6i 检查文件缺失：%s" % a6i_path)
+        code_lines = []
+        for line in a6i_path.read_text(
+            encoding="utf-8"
+        ).splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            code_lines.append(line.split("  #")[0])
+        code = "\n".join(code_lines)
+        for phrase in ("不撰写最终调研报告", "起草 PRD", "已批准的 PRD",
+                       "DE 不自建 worktree"):
+            self.assertNotIn(
+                phrase, code,
+                "A6i 仍在用固定中文句子做断言：%s" % phrase,
+            )
+        # 关键词集合必须真的被用到（否则等于把断言删了）。
+        self.assertIn("flow_keywords", code)
+        self.assertIn("artifact_owners", code)
+
+    def test_harness_auto_mode_requires_explicit_authorization(self):
+        """自动档必须显式登记授权与范围 —— 不能把危险档默认成合规项。
+
+        审计发现：机检原先硬性要求每条 start_cmd 都带自动档参数，
+        而 team/11-security.md 说自动档以用户授权为前提 —— 两者自相矛盾且无人校验。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        auth = contract.get("harness_authorizations") or {}
+        matrix = yaml.safe_load(
+            (REPO / "apt-dir/harness_matrix.yaml").read_text(encoding="utf-8")
+        )
+        for name, spec in (matrix.get("harnesses") or {}).items():
+            cmd = spec.get("start_cmd") or ""
+            auto = bool(re.search(
+                r"(^|[ ;])(--dangerously-skip-permissions|"
+                r"--dangerously-bypass-approvals-and-sandbox|--yolo|--auto|"
+                r"--approve|--permission-mode[ =]auto)( |;|$)", cmd))
+            entry = auth.get(name) or {}
+            self.assertTrue(
+                entry.get("auto_mode_authorized") is True,
+                "%s 用自动档但未登记 auto_mode_authorized" % name,
+            )
+            self.assertTrue(
+                (entry.get("scope") or "").strip(),
+                "%s 未登记授权范围 scope" % name,
+            )
+
+    def test_ci_runs_structure_check_and_tests(self):
+        """必须有 CI 强制跑自检与回归测试 —— 否则契约漂移会再次进 master。
+
+        审计发现：仓库把 check-apt.sh + unittest 当作质量体系，却没有任何 CI 强制，
+        于是「4 个脚本未登记」这类漂移直接进了 master。
+        """
+        ci = REPO / ".gitlab-ci.yml"
+        self.assertTrue(ci.is_file(), "缺 .gitlab-ci.yml")
+        text = ci.read_text(encoding="utf-8")
+        self.assertIn("check-apt.sh", text)
+        self.assertIn("unittest discover", text)
+        # 负控也必须由 CI 执行：2026-11-22 修 A1 样本写死 7.0.3 时发现，
+        # 负控从 P1 起就没有任何 job 调用，门抓不到违规也无人知道。
+        self.assertIn("run-negative.sh", text)
+
+    def test_registry_check_fails_when_entry_is_malformed(self):
+        """REG 门的 FAIL 必须真的让退出码非 0。
+
+        回归：21-registry.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
+        传不回来 —— 屏幕打印「缺键」但 rc=0，check-all 照样 ALL_PASS。
+        """
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            reg = copy / "apt-dir/checks/registry.yaml"
+            text = reg.read_text(encoding="utf-8")
+            self.assertIn("  desc: A2 技能 frontmatter 与声明清单\n", text)
+            reg.write_text(
+                text.replace("  desc: A2 技能 frontmatter 与声明清单\n", "", 1),
+                encoding="utf-8",
+            )
+            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, combined)
+            self.assertIn("缺键：desc", combined)
+
+    def test_pre_commit_ip_regex_has_word_boundary(self):
+        """内网地址正则必须带词边界 —— 否则 1.10.1.2 这类普通内容被误拦。"""
+        hook = (REPO / "apt-dir/hooks/pre-commit").read_text(encoding="utf-8")
+        self.assertIn("IP_RE", hook)
+        self.assertIn("[^0-9.]", hook)
+
+    def test_research_to_spec_workflow_contract(self):
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text()
+        )
+        flow = contract["workflow_contract"]
+        self.assertEqual(flow["research_dir"], "docs/analyst")
+        self.assertEqual(flow["research_report_heading"], "Proposal")
+        self.assertEqual(flow["spec_owner"], "apt-pde")
+        self.assertEqual(flow["spec_approver"], "apt-dir")
+        self.assertEqual(flow["worktree_creator"], "apt-dm")
+        self.assertEqual(flow["prd_approver"], "user")
+        for op in ("merge", "push", "rollback", "release"):
+            self.assertEqual(flow[op + "_owner"], "apt-dm")
+        android = contract["third_party_skills"]["conditional_skills"]["android_project"]
+        self.assertEqual(set(android["roles"]), {"apt-dm", "apt-de", "apt-tm", "apt-te"})
+        for role in android["roles"]:
+            body = (REPO / role / "SKILL.md").read_text()
+            for token in ("android-cli", "Android skills", "platform-tools"):
+                self.assertIn(token, body)
+        self.assertTrue(flow["hardware_exit_required_after_test"])
+
+        am = (REPO / "apt-am/SKILL.md").read_text()
+        self.assertIn("docs/analyst/", am)
+        self.assertIn("Proposal", am)
+        self.assertIn("apt-ae", am)
+        # 调研渠道（2026-11-18）：渠道清单是契约数据，AM 正文必须逐 channel 覆盖（分配职责）。
+        chans = flow.get("research_channels") or []
+        self.assertGreaterEqual(len(chans), 6, "调研渠道清单过少")
+        self.assertTrue(flow.get("research_channels_required"))
+        for ch in chans:
+            self.assertIn(ch["token"], am, f"AM 缺渠道 {ch['name']}")
+            self.assertIn(ch["grade"], {"primary", "secondary", "lead", "index"})
+        # 执行职责归 AE：AM 拆任务，AE 逐渠道扫描并留痕后回报 AM。
+        ae = (REPO / "apt-ae/SKILL.md").read_text()
+        self.assertIn("渠道", ae)
+        self.assertIn("留痕", ae)
+        self.assertIn("AM", ae)
+        for tier in flow["flow_keywords"]["reuse_tiers"]:
+            self.assertIn(tier, am, f"AM 缺可复用分档 {tier}")
+        self.assertIn("脱敏", am)
+        for role, phrase in (
+            ("apt-dir", "亲自拟制 PRD"),
+            ("apt-pde", "用户已批准的 PRD"),
+            ("apt-dm", "DE 不自建 worktree"),
+            ("apt-dm", "gitlab"),
+            ("apt-de", "测试结束"),
+            ("apt-reviewer", "不得判 PASS"),
+        ):
+            self.assertIn(phrase, (REPO / role / "SKILL.md").read_text())
+        self.assertIn(
+            "测试结束必须退出",
+            (REPO / "apt-dir/team/07-discipline.md").read_text(),
+        )
+
+    def test_test_line_is_registered_across_contract_and_installers(self):
+        """测试线（apt-tm / apt-te）必须是登记过的角色，不能只是目录里躺着的草稿。"""
+        import yaml
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        for role in ("apt-tm", "apt-te"):
+            self.assertIn(role, contract["skills"])
+            self.assertIn(f"{role}/SKILL.md", contract["version_sources"])
+            self.assertIn(role, contract["skill_budgets"])
+            self.assertIn(role, contract["third_party_skills"]["role_skills"])
+            text = (REPO / role / "SKILL.md").read_text()
+            self.assertLessEqual(len(text.encode()), contract["skill_budgets"][role], role)
+            self.assertIn("不判 PASS", text)
+        install = (REPO / "apt-dir/scripts/install-skills.sh").read_text()
+        self.assertIn("apt-tm apt-te", install)
+
+        # TM 要派多个 TE、跨 T1/T2 持续协调：必须是 pane，不能是 subagent。
+        self.assertEqual(contract["skills"]["apt-tm"]["kind"], "pane")
+        self.assertTrue(contract["skills"]["apt-tm"]["pane"])
+        self.assertEqual(contract["skills"]["apt-te"]["kind"], "agent")
+        self.assertFalse((REPO / "apt-dir/harness/pi-agents/apt-tm.md").exists())
+
+        tc = contract["workflow_contract"]["test_contract"]
+        self.assertEqual(tc["design_owner"], "apt-tm")
+        self.assertEqual(tc["exec_owner"], "apt-te")
+        self.assertEqual(tc["line_dispatcher"], "apt-dir")
+        self.assertEqual(tc["te_dispatcher"], "apt-tm")
+        self.assertEqual(tc["default_tier"], "cross-tickets")
+        self.assertEqual(set(tc["tiers"]), {"cross-tickets", "cross-spec"})
+        self.assertEqual(tc["tiers"]["cross-tickets"]["derived_from"], "spec")
+        self.assertEqual(tc["tiers"]["cross-spec"]["derived_from"], "prd")
+        self.assertEqual(set(tc["naming"]["tier_values"]), {"cross-tickets", "cross-spec"})
+        self.assertTrue(tc["case_list_in_plan"])
+        self.assertTrue(tc["case_dir_optional"])
+        self.assertTrue(tc["traceability"]["report_cases_from_plan"])
+        self.assertEqual(tc["gate"]["judge"], "apt-dm")
+        self.assertEqual(tc["gate"]["default"], "advisory")
+        self.assertIn(tc["gate"]["default"], tc["gate"]["allowed"])
+        handoff = tc["integration_handoff"]
+        self.assertEqual((handoff["writer"], handoff["reader"]), ("apt-dm", "apt-tm"))
+        self.assertFalse(handoff["direct_dm_tm_allowed"])
+        execution = tc["execution"]
+        self.assertEqual(execution["worktree"], "per_te")
+        self.assertEqual(execution["worktree_creator"], "apt-tm")
+        self.assertEqual(tc["dirs"], {
+            "plan": "docs/test/plan",
+            "case": "docs/test/case",
+            "report": "docs/test/report",
+        })
+        self.assertEqual(tc["code_dir"], "tests/e2e")
+        self.assertIn("artifacts/test", tc["evidence_dir"])
+        self.assertIn("ac", tc["naming"]["prd_acceptance_kind"])
+        matrix = yaml.safe_load((REPO / "apt-dir/harness_matrix.yaml").read_text())
+        for path in list(tc["dirs"].values()) + [tc["code_dir"]]:
+            self.assertIn(path, matrix["artifact_dirs"], path)
+
+        naming = (REPO / "apt-dir/team/04-naming.md").read_text()
+        for token in ("{seq}.tp{NN}", "{seq}.tc{NN}", "{seq}.tr{NN}", "{seq}.ac{NN}"):
+            self.assertIn(token, naming)
+        self.assertIn("保留字集合仅", naming)
+
+        tpl = (REPO / "apt-dir/harness/pi-agents/apt-te.md").read_text()
+        self.assertIn("inheritSkills: false", tpl)
+        self.assertIn("\nskills: apt-te\n", tpl)
+
+    def test_pane_roles_identify_by_pane_not_tab(self):
+        """常驻角色按 pane 识别：Orca paneName→handle→agent，herdr paneLabel→paneID→agent；tab 不参与。"""
+        for role in ("apt-dir", "apt-dm", "apt-am", "apt-tm"):
+            text = (REPO / role / "SKILL.md").read_text()
+            self.assertIn("一个常驻角色一个 pane", text, role)
+            self.assertIn("不以 tab 为判据", text, role)
+            # 识别链必须写在角色正文里：模型只读这一份就开始找人
+            self.assertIn("paneName → terminalHandle → agent", text, role)
+            self.assertIn("paneLabel → paneID → agent", text, role)
+        runtime = (REPO / "apt-dir/team/02-runtime.md").read_text()
+        self.assertIn("paneName → terminalHandle → agent", runtime)
+        self.assertIn("paneLabel → paneID → agent", runtime)
+        setup = (REPO / "apt-dir/scripts/setup-team.sh").read_text()
+        for role in ("apt-am", "apt-dm", "apt-tm"):
+            self.assertIn(f"--label {role}", setup)
+        self.assertNotIn("pane split", setup)
+
+    def test_a6k_flags_test_artifact_drift(self):
+        """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。
+
+        10 个状态共用一份已安装的基线，各自复制成独立目录后并行检查。此前逐状态串行
+        跑全量 check-apt，单条用例独占 180s（每次约 16s，占全量测试三分之一）。
+        """
+        import shutil
+        from concurrent.futures import ThreadPoolExecutor
+
+        spec = "docs/pd/spec/089-spec-checkout-260118-1100-V1.md"
+        case = "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
+        plan = "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md"
+        report = "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md"
+        old = "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
+        spec_ts = "tests/e2e/checkout.spec.ts"
+        spec_py = "tests/e2e/test_089.tc01_checkout.py"
+        prd089 = "docs/pd/prd/089-prd-checkout-260118-1100-V1.md"
+        cross = "docs/test/plan/100.tp01-cross-spec-checkout-260118-1100-V1.md"
+        prd100 = "docs/pd/prd/100-prd-checkout-260118-1100-V1.md"
+        spec090 = "docs/pd/spec/090-spec-other-260118-1100-V1.md"
+        extra = "docs/test/plan/089.tp02-cross-tickets-支付对账-260118-1100-V1.md"
+        handoff = "docs/handoff/089-integration-260118-1100-V1.md"
+
+        # (名称, 相对上一状态的增量改动, 是否应 PASS, 必须出现的报错片段)
+        steps = [
+            ("用例清单", {spec: "# 089 spec\n", case: "# 089.tc01\n", plan: "# 089.tp01\n"},
+             False, ["用例引用闭环"]),
+            ("报告实跑 ref", {plan: "# 089.tp01\n覆盖 089.tc01\n",
+                          report: "# 089.tr01\n覆盖 089.tc01\n"},
+             False, ["报告实跑 ref"]),
+            ("旧计划与用例代码命名",
+             {report: "# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n",
+              old: "# old\n覆盖 089.tc01\n", spec_ts: "// no id\n"},
+             False, ["089.tp02-e2e-old", "checkout.spec.ts"]),
+            ("清理后应通过", {old: None, spec_ts: None, spec_py: "# ok\n"}, True, []),
+            ("派生源", {spec: None, prd089: "# PRD\n"}, False, ["计划派生源"]),
+            ("cross-spec 引用不足",
+             {spec: "# restored\n", prd100: "# PRD 100\n",
+              cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089\n"},
+             False, ["真实 SPEC 引用"]),
+            ("cross-spec 两个 SPEC",
+             {spec090: "# 090\n", cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089 SPEC-090\n"},
+             True, []),
+            ("中文 slug 与可选 case",
+             {extra: "# 089.tp02\n覆盖 089.tc01\n", case: None}, True, []),
+            ("handoff SHA",
+             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: bad\n---\n"},
+             False, ["integration handoff"]),
+            ("handoff 完整 SHA",
+             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\n"
+                       "merge_commit: 0123456789abcdef0123456789abcdef01234567\n---\n"},
+             True, []),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "base"
+            self.install(base)
+
+            cur, states = {}, []
+            for name, changes, ok, needles in steps:
+                cur.update(changes)
+                states.append((name, dict(cur), ok, needles))
+
+            cases = []
+            for i, (name, files, ok, needles) in enumerate(states):
+                d = Path(tmp) / f"s{i}"
+                shutil.copytree(base, d, symlinks=True)
+                for rel, content in files.items():
+                    p = d / rel
+                    if content is None:
+                        p.unlink(missing_ok=True)
+                    else:
+                        p.parent.mkdir(parents=True, exist_ok=True)
+                        p.write_text(content, encoding="utf-8")
+                cases.append((name, d, ok, needles))
+
+            def check(item):
+                return run("bash", CHECK, item[1], "--verbose",
+                           env={"APT_SKILLS_DIR": str(item[1] / ".codebuddy/skills"),
+                                "APT_CHECK_ARTIFACTS": "1"})
+
+            with ThreadPoolExecutor(max_workers=min(10, len(cases))) as pool:
+                results = list(pool.map(check, cases))
+
+            for (name, _, ok, needles), result in zip(cases, results):
+                text = result.stdout + result.stderr
+                if ok:
+                    self.assertEqual(result.returncode, 0, f"{name}: {text}")
+                    self.assertEqual(result.stdout.strip().splitlines()[-1], "ALL_PASS", name)
+                else:
+                    self.assertNotEqual(result.returncode, 0, f"{name}: {text}")
+                    for needle in needles:
+                        self.assertIn(needle, text, name)
+
+    def test_worktree_add_remove_roundtrip(self):
+        """实施单元拿到独立 worktree + 分支；主工作树保持干净；分支默认保留。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            self.assertIn("WORKTREE=", added.stdout)
+            self.assertIn("BRANCH=apt/089.01", added.stdout)
+            wt = root / ".worktrees/089.01"
+            self.assertTrue(wt.exists())
+            self.assertEqual(run("git", "status", "--porcelain", cwd=root).stdout.strip(), "")
+            self.assertIn("089.01", run("bash", WORKTREE, "list", "--root", root).stdout)
+
+            removed = run("bash", WORKTREE, "remove", "089.01", "--root", root)
+            self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+            self.assertFalse(wt.exists())
+            self.assertIn("apt/089.01", run("git", "branch", "--list", "apt/089.01", cwd=root).stdout)
+    def test_launch_copy_skip_and_harness_dirs(self):
+        """launch 独占安装决策；OpenCode/Claude 落点不再混用 .claude。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks")
+            self.assertEqual(copied.returncode, 0, copied.stdout + copied.stderr)
+            for rel in (".agents/skills", ".claude/skills", ".opencode/skills", ".codebuddy/skills"):
+                role = root / "copy" / rel / "apt-dir"
+                self.assertTrue(role.is_dir(), role)
+                self.assertFalse(role.is_symlink(), role)
+
+            skipped = run("bash", LAUNCH, root / "skip", "--skip-skills", "--skip-team", "--skip-hooks")
+            self.assertEqual(skipped.returncode, 0, skipped.stdout + skipped.stderr)
+            self.assertTrue((root / "skip/docs/pd/spec").is_dir())
+            self.assertFalse((root / "skip/.codebuddy/skills/apt-dir").exists())
+            self.assertFalse((root / "skip/apt-dir/scripts").exists())
+
+            matrix = REPO / "apt-dir/scripts/harness-matrix.sh"
+            oc = run("bash", matrix, "install-dirs-for", "opencode")
+            self.assertEqual(set(oc.stdout.split()), {".agents/skills", ".opencode/skills"})
+            cl = run("bash", matrix, "install-dirs-for", "claude")
+            self.assertEqual(cl.stdout.split(), [".claude/skills"])
+
+    def test_third_party_bootstrap_offline_and_rea_discoverable(self):
+        """bootstrap 用本地 fixture 验证解锁、链接和 REA 真正技能目录，不访问网络。"""
+        import yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+            names = contract["third_party_skills"]["names"]
+            explicit = set(contract["third_party_skills"]["explicit_only"])
+            matt = home / ".agents/skills/mattpocock-skills"
+            (matt / ".git").mkdir(parents=True)
+            for name in names:
+                d = matt / "skills/engineering" / name
+                d.mkdir(parents=True)
+                hidden = "disable-model-invocation: true\n" if name in explicit else ""
+                (d / "SKILL.md").write_text(f"---\nname: {name}\n{hidden}---\n# {name}\n")
+                if name in explicit:
+                    (d / "agents").mkdir()
+                    (d / "agents/openai.yaml").write_text("policy:\n  allow_implicit_invocation: false\n")
+            rea = home / ".agents/skills/rea"
+            (rea / ".git").mkdir(parents=True)
+            skill = rea / ".agents/skills/reverse-engineer-anything"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n")
+
+            env = {"HOME": str(home)}
+            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "codebuddy", env=env)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            self.assertTrue((home / ".agents/skills/reverse-engineer-anything/SKILL.md").is_file())
+            for name in explicit:
+                unlocked = (home / ".agents/skills-unlocked" / name / "SKILL.md").read_text()
+                self.assertNotIn("disable-model-invocation: true", unlocked)
+                original = (matt / "skills/engineering" / name / "SKILL.md").read_text()
+                self.assertIn("disable-model-invocation: true", original)
+                oa = (home / ".agents/skills-unlocked" / name / "agents/openai.yaml").read_text()
+                self.assertNotIn("allow_implicit_invocation: false", oa)
+            checked = run("bash", THIRD_PARTY, "--check", "--harness", "codebuddy", env=env)
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            self.assertIn("ALL_LINKED", checked.stdout)
+
+            dry_home = Path(tmp) / "dry-home"
+            dry = run("bash", THIRD_PARTY, "--bootstrap", "--dry-run", "--harness", "codebuddy",
+                      env={"HOME": str(dry_home)})
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            self.assertIn("https://github.com/mattpocock/skills.git", dry.stdout)
+            self.assertFalse((dry_home / ".agents").exists())
+
+    def _fake_orca(self, root):
+        bindir = root / "bin"; bindir.mkdir()
+        state = root / "orca-state.json"; log = root / "orca-sent.log"
+        fake = bindir / "orca"
+        fake.write_text("""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+state_path = os.environ['FAKE_ORCA_STATE']
+with open(state_path) as f: state = json.load(f)
+if args[:2] == ['terminal', 'list']:
+    terms = state.get('terminals', [])
+    if '--worktree' in args:
+        want = args[args.index('--worktree') + 1].split(':', 1)[-1]
+        terms = [t for t in terms if str(t.get('worktreeId', '')).split('::')[-1] == want]
+    print(json.dumps({'result': {'terminals': terms}}))
+elif args[:2] == ['terminal', 'send']:
+    with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write(args[args.index('--terminal') + 1] + '\\n')
+    print('{}')
+elif args[:2] == ['agent', 'show']:
+    places = state.get('sessions', {}).get(args[2], [])
+    print(json.dumps({'result': {'places': places}}))
+else:
+    sys.exit(2)
+""")
+        fake.chmod(0o755)
+        return state, log, {"PATH": f"{bindir}:/usr/bin:/bin", "FAKE_ORCA_STATE": str(state),
+                            "FAKE_ORCA_LOG": str(log), "APT_ORCA_TERMINAL": "stale-handle",
+                            "ORCA_CLI_COMMAND": str(fake)}
+
+    def test_orca_resolve_unique_worktree_and_session(self):
+        """paneTitle/worktree 是意图；handle 是当次地址；session+places 才验证身份。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            terms = [{"paneTitle": "apt-am", "handle": "h1", "worktreeId": "wt::proj",
+                      "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1", "title": "摘要"}]
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            got = run("bash", ORCA_RESOLVE, "apt-am", env=env)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn("HANDLE=h1", got.stdout)
+            identified = run("bash", ORCA_RESOLVE, "apt-am", "--expect-session", "s1", env=env)
+            self.assertEqual(identified.returncode, 0, identified.stdout + identified.stderr)
+            wrong = run("bash", ORCA_RESOLVE, "apt-am", "--expect-session", "s2", env=env)
+            self.assertNotEqual(wrong.returncode, 0)
+
+            terms.append({"paneTitle": "apt-am", "handle": "h2", "worktreeId": "wt::other",
+                          "tabId": "t2", "leafId": "l2", "orcaSessionId": "s2"})
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            ambiguous = run("bash", ORCA_RESOLVE, "apt-am", env=env)
+            self.assertNotEqual(ambiguous.returncode, 0)
+            filtered = run("bash", ORCA_RESOLVE, "apt-am", "other", env=env)
+            self.assertEqual(filtered.returncode, 0, filtered.stdout + filtered.stderr)
+            self.assertIn("HANDLE=h2", filtered.stdout)
+
+    def test_orca_send_re_resolves_handle_and_stops_on_ambiguity(self):
+        """连续发送不得复用旧 handle、台账或 APT_ORCA_TERMINAL；撞名不得发送。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            terms = [{"paneTitle": "apt-tm", "handle": "old", "worktreeId": "wt::proj",
+                      "tabId": "t", "leafId": "l", "orcaSessionId": "s"}]
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            body = root / "body.md"; body.write_text("test\n")
+            args = ("bash", SEND, "apt-tm", "apt-dir", "test", body, "--worktree", "proj")
+            first = run(*args, cwd=root, env=env)
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            terms[0]["handle"] = "new"
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            second = run(*args, cwd=root, env=env)
+            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["old", "new"])
+
+            terms.append(dict(terms[0], handle="other"))
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
+            blocked = run(*args, cwd=root, env=env)
+            self.assertEqual(blocked.returncode, 5, blocked.stdout + blocked.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["old", "new"])
+
+    def test_tm_te_worktrees_share_sha_and_are_destroyed(self):
+        """TM 可为多个 TE 串行建/收同 SHA 的独立 worktree，主树证据保留。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            sha = run("git", "rev-parse", "HEAD", cwd=root).stdout.strip()
+            for unit in ("it-089-tr01-te01", "it-089-tr01-te02"):
+                added = run("bash", WORKTREE, "add", unit, "--root", root, "--base", sha)
+                self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+                wt = root / ".worktrees" / unit
+                self.assertEqual(run("git", "rev-parse", "HEAD", cwd=wt).stdout.strip(), sha)
+            evidence = root / "artifacts/test/089.tr01/te01.log"
+            evidence.parent.mkdir(parents=True); evidence.write_text("ok\n")
+            for unit in ("it-089-tr01-te01", "it-089-tr01-te02"):
+                removed = run("bash", WORKTREE, "remove", unit, "--root", root, "--delete-branch")
+                self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+                self.assertFalse((root / ".worktrees" / unit).exists())
+            self.assertTrue(evidence.is_file())
+            self.assertEqual(run("git", "branch", "--list", "apt/it-*", cwd=root).stdout.strip(), "")
+
+    # ---- 2026-11-20 审计修复：四条缺陷的回归锁 ----
+
+    def test_init_project_keeps_gitignore_rule_boundaries(self):
+        """.gitignore 末尾无换行时，追加规则不能粘到最后一行（曾产出 node_modulesinbox/*/）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            root.mkdir()
+            # 故意不写结尾换行：真实项目里极常见
+            (root / ".gitignore").write_text("node_modules", encoding="utf-8")
+            result = run("bash", INIT, root, "--no-check")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+            self.assertIn("node_modules", lines)
+            self.assertIn("inbox/*/", lines)
+            self.assertNotIn("node_modulesinbox/*/", lines)
+
+    def test_gate_json_survives_pipe_in_command(self):
+        """--json 的字段分隔不能被命令里的管道切碎：曾抛 ValueError 且仍退出 0。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("x=1\n", encoding="utf-8")
+            result = run("bash", GATE, "--root", root, "--lang", "python", "--json",
+                         "--cmd", "typecheck=true",
+                         "--cmd", "lint=echo hi | cat",
+                         "--cmd", "test=true")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertEqual(payload["gate"], "PASS")
+            self.assertIn("echo hi | cat", [s["command"] for s in payload["stages"]])
+
+    def test_git_hooks_backup_and_restore_existing_hookspath(self):
+        """覆盖已有 core.hooksPath 前必须备份，--uninstall 恢复原值（husky 不能被顶掉后丢失）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "project"
+            (root / "apt-dir/hooks").mkdir(parents=True)
+            hook = root / "apt-dir/hooks/pre-commit"
+            hook.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            hook.chmod(0o755)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-C", str(root), "config", "--local", "core.hooksPath", ".husky")
+
+            def hooks_path():
+                return run("git", "-C", str(root), "config", "--local", "--get",
+                           "core.hooksPath").stdout.strip()
+
+            def backup():
+                return run("git", "-C", str(root), "config", "--local", "--get",
+                           "apt.hooksPathBackup")
+
+            first = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            self.assertEqual(hooks_path(), "apt-dir/hooks")
+            self.assertIn("WARN", first.stderr)
+            self.assertEqual(backup().stdout.strip(), ".husky")
+
+            # 幂等复跑：不能把备份覆盖成 apt-dir/hooks，否则原值就丢了
+            again = run("bash", HOOKS, "--root", str(root))
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            self.assertEqual(backup().stdout.strip(), ".husky")
+
+            removed = run("bash", HOOKS, "--root", str(root), "--uninstall")
+            self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
+            self.assertEqual(hooks_path(), ".husky")
+            self.assertEqual(backup().returncode, 1)
+
+    def test_third_party_links_pi_skills_once(self):
+        """pi 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""
+        import yaml
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+            names = contract["third_party_skills"]["names"]
+            matt = home / ".agents/skills/mattpocock-skills"
+            (matt / ".git").mkdir(parents=True)
+            for name in names:
+                d = matt / "skills/engineering" / name
+                d.mkdir(parents=True)
+                (d / "SKILL.md").write_text(f"---\nname: {name}\n---\n# {name}\n", encoding="utf-8")
+            rea = home / ".agents/skills/rea"
+            (rea / ".git").mkdir(parents=True)
+            rea_skill = rea / ".agents/skills/reverse-engineer-anything"
+            rea_skill.mkdir(parents=True)
+            (rea_skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n",
+                                                encoding="utf-8")
+            # 旧版遗留：同一技能被链到 pi 的私有用户目录
+            legacy = home / ".pi/agent/skills"
+            legacy.mkdir(parents=True)
+            (legacy / names[0]).symlink_to(matt / "skills/engineering" / names[0])
+
+            env = {"HOME": str(home)}
+            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "pi", env=env)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            self.assertTrue((home / ".agents/skills" / names[0] / "SKILL.md").is_file())
+            self.assertFalse((legacy / names[0]).is_symlink())
+            self.assertIn("UNLINK", made.stdout)
+
+    def test_dispatch_roles_are_pane_or_subagent_only(self):
+        """常驻角色 pane、被派发角色 subagent：契约与四个派发角色正文必须一致。
+
+        审计发现（2026-11-20）：TM 在 Orca 下用 `terminal create` 起了 TE —— 正文只有
+        「默认用原生 subagent」，既没有禁令，也没有失败后的回退阶梯，于是 worker-start
+        报 selector_not_found 后被降级成 pane。
+        """
+        import yaml
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
+        pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-tm"}
+        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-reviewer", "apt-te"}
+        skills = contract.get("skills") or {}
+        self.assertEqual(set(skills), pane_roles | sub_roles)
+        for role, spec in skills.items():
+            want = "pane" if role in pane_roles else "subagent"
+            self.assertEqual(spec.get("dispatch"), want, role)
+            self.assertEqual(spec.get("pane"), role in pane_roles, role)
+
+        # 四个派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
+        for role, target in (("apt-dir", "apt-dm"), ("apt-dm", "apt-de"),
+                             ("apt-am", "apt-ae"), ("apt-tm", "apt-te")):
+            body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("subagent", body, role)
+            self.assertIn("terminal create", body, role)
+            self.assertIn(target, body, role)
+
+        team = (REPO / "apt-dir/team.md").read_text(encoding="utf-8")
+        for token in ("subagent", "terminal create", "apt-te", "apt-reviewer"):
+            self.assertIn(token, team)
+
+    def test_dispatch_wording_has_no_default_escape_hatch(self):
+        """通用文档不得再写「默认用 subagent」——那正是 TE 被 pane 派发的原始措辞。"""
+        for rel in ("README.md", "apt-dir/OPS.md", "apt-dir/team/01-org.md",
+                    "apt-dir/team/02-runtime.md", "apt-dir/team/10-pane-role.md"):
+            text = (REPO / rel).read_text(encoding="utf-8")
+            self.assertNotIn("默认用 harness 原生 subagent", text, rel)
+            self.assertNotIn("默认使用 harness 原生 subagent", text, rel)
+
+    def test_parallelism_is_scoped_by_resource_not_by_role(self):
+        """并行判据是资源冲突：worktree 单写者不构成任务级串行；不占设备的单元必须并行。"""
+        discipline = (REPO / "apt-dir/team/07-discipline.md").read_text(encoding="utf-8")
+        self.assertIn("并行判据是资源冲突", discipline)
+        self.assertIn("worktree 级约束", discipline)
+        dm = (REPO / "apt-dm/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("worktree 级约束", dm)
+        tm = (REPO / "apt-tm/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("并行判据是资源", tm)
+        self.assertIn("不占设备", tm)
+
+    # ---- publish.sh：core_scripts 里唯一零覆盖的脚本（commit + push）----
+
+    def _publish_repo(self, tmp):
+        root = Path(tmp)
+        run("git", "init", "-q", ".", cwd=root)
+        run("git", "-C", str(root), "config", "user.email", "t@t")
+        run("git", "-C", str(root), "config", "user.name", "t")
+        (root / "a.txt").write_text("a\n", encoding="utf-8")
+        (root / "b.txt").write_text("b\n", encoding="utf-8")
+        run("git", "-C", str(root), "add", "-A")
+        run("git", "-C", str(root), "commit", "-q", "-m", "seed")
+        return root
+
+    def test_publish_auto_records_deletions_without_push(self):
+        """--auto 必须收进删除项；--no-push 不触远端。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            (root / "a.txt").write_text("a2\n", encoding="utf-8")
+            (root / "b.txt").unlink()
+            result = run("bash", PUBLISH, "-m", "auto", "--auto", "--no-push", cwd=root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            names = run("git", "-C", str(root), "show", "--name-status", "--format=", "HEAD").stdout
+            self.assertIn("M\ta.txt", names)
+            self.assertIn("D\tb.txt", names)
+            self.assertEqual(
+                run("git", "-C", str(root), "status", "--porcelain").stdout.strip(), "")
+
+    def test_publish_rejects_index_entries_outside_paths(self):
+        """索引里有本次未列出的改动时必须拒绝，避免把别人的暂存内容一起提交。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            (root / "c.txt").write_text("c\n", encoding="utf-8")
+            run("git", "-C", str(root), "add", "c.txt")
+            (root / "a.txt").write_text("a2\n", encoding="utf-8")
+            result = run("bash", PUBLISH, "-m", "x", "--no-push", "--", "a.txt", cwd=root)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("索引里还有未列入本次提交的改动", result.stderr)
+            self.assertIn("c.txt", result.stderr)
+
+    def test_publish_no_push_ignores_broken_remote(self):
+        """--no-push 不得触远端：远端不可达也应 rc=0。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._publish_repo(tmp)
+            run("git", "-C", str(root), "remote", "add", "origin", str(Path(tmp) / "nope.git"))
+            (root / "a.txt").write_text("a3\n", encoding="utf-8")
+            result = run("bash", PUBLISH, "-m", "x", "--auto", "--no-push", cwd=root)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

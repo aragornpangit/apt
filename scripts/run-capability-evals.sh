@@ -3,7 +3,7 @@
 #
 # 为什么需要（2026-11-22 评估发现 B4）：本仓此前只有「结构是否漂移」的检查，
 # 没有一条度量**判据本身的检出质量**。这里把「已知有缺陷的产物」做成带标签语料，
-# 逐例跑产物门（APDT_CHECK_ARTIFACTS=1）并统计：
+# 逐例跑产物门（APT_CHECK_ARTIFACTS=1）并统计：
 #   - 判定正确率：该 PASS 的 PASS、该 FAIL 的 FAIL
 #   - 漏报 recall：注入的每个缺陷都出现在报错里（目标 1.0）
 #   - 误报：正向用例里出现无关 FAIL 行（精确率代理，目标 0）
@@ -17,25 +17,25 @@ KEEP=0
 
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 REPO="$(cd -P "$HERE/.." && pwd -P)"
-INIT="$REPO/apdt-dir/scripts/init-project.sh"
-INSTALL="$REPO/apdt-dir/scripts/install-skills.sh"
-CHECK="$REPO/apdt-dir/scripts/check-apdt.sh"
+INIT="$REPO/apt-dir/scripts/init-project.sh"
+INSTALL="$REPO/apt-dir/scripts/install-skills.sh"
+CHECK="$REPO/apt-dir/scripts/check-apt.sh"
 
-# 解释器解析：与 apdt-dir 侧同一套规则（APDT_PYTHON 优先，否则挑带 PyYAML 的 python3）
-PY="${APDT_PYTHON:-}"
+# 解释器解析：与 apt-dir 侧同一套规则（APT_PYTHON 优先，否则挑带 PyYAML 的 python3）
+PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
   for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
     if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
   done
 fi
-PY="${PY:-${APDT_PYTHON:-python3}}"
-[ -n "${APDT_PYTHON:-}" ] && PY="$APDT_PYTHON"
+PY="${PY:-${APT_PYTHON:-python3}}"
+[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
 command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
-  echo "capability-evals: 需要 python3 + PyYAML（pip install -r apdt-dir/requirements.txt，或设 APDT_PYTHON）" >&2
+  echo "capability-evals: 需要 python3 + PyYAML（pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2
   exit 3
 }
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/apdt-evals.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/apt-evals.XXXXXX")"
 cleanup() { [ "$KEEP" = 1 ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
@@ -106,8 +106,8 @@ for name, patch, want, defects, allow in CASES:
     case_dir = os.path.join(work, name)
     build(case_dir, patch)
     env = dict(os.environ)
-    env["APDT_SKILLS_DIR"] = os.path.join(case_dir, ".codebuddy/skills")
-    env["APDT_CHECK_ARTIFACTS"] = "1"
+    env["APT_SKILLS_DIR"] = os.path.join(case_dir, ".codebuddy/skills")
+    env["APT_CHECK_ARTIFACTS"] = "1"
     proc = subprocess.run(["bash", check, "--verbose", case_dir],
                           capture_output=True, text=True, env=env, timeout=600)
     out = proc.stdout + proc.stderr
