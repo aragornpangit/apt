@@ -106,10 +106,20 @@ for h in $HARNESSES; do
     for s in "${want[@]:-}"; do
       [ -n "$s" ] || continue
       if [ "$s" = "rea" ]; then
+        # 离线回退：仓内 vendored 技能必须随项目铺到落点（MCP 不可用时直读它）
         found=0
         for d in $PROJ_DIRS; do [ -f "$PROJ/$d/reverse-engineer-anything/SKILL.md" ] && found=1; done
         [ "$found" = 1 ] || bad="${bad}REA-VENDORED-MISSING "
-        notes="${notes}rea=MCP(注册态未验) "
+        # MCP 注册态：REA 是 MCP（不是用户级技能目录），查各 client 的配置里有没有 rea server。
+        # 注册了但起不来（Node 版本等）在这里看不出来，用 client 自己的 `mcp list` 才验得到，故只报「配置已声明」。
+        clients=""
+        grep -qs '"rea"' "$HOME/.pi/agent/mcp.json" && clients="$clients pi"
+        grep -qs '"rea"' "$HOME/.codebuddy/.mcp.json" && clients="$clients cbc"
+        grep -qs '"rea"' "$HOME/.claude.json" && clients="$clients claude"
+        grep -qs 'rea' "$HOME/.codex/config.toml" && clients="$clients codex"
+        grep -qs 'rea' "$HOME/.config/opencode/opencode.json" && clients="$clients opencode"
+        if [ -n "$clients" ]; then notes="${notes}rea=MCP已声明:$clients ";
+        else bad="${bad}REA-MCP-NOT-REGISTERED "; notes="${notes}rea=仅 vendored 回退 "; fi
         continue
       fi
       hit=0
