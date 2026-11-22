@@ -140,7 +140,9 @@ role_permissions:
       check: "gate_exists: 14-a6g-pi-whitelist.sh"
   apt-de:
     - rule: 不得改断言/测试以迁就实现
-      enforced_by: none
+      enforced_by: gate
+      check: "script_registered: assert-guard.sh"
+      gap: 判据是机械初筛（净放松断言行）；语义级放松仍靠 reviewer 评审兜底
     - rule: 不得 push；push/merge 归 DM 按授权执行
       enforced_by: none
       gap: 本地 hook 可 --no-verify 绕过，形状上不算执行者
@@ -393,6 +395,22 @@ workflow_contract:
     authority: apt-dm
     note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url。
 
+  # 断言守卫（2026-11-22）：把「de 不得改断言/测试以迁就实现」变成可机检的 diff 判据。
+  # `scripts/assert-guard.sh` 在 base..head 上统计断言路径的净断言行变化；净放松且区间内
+  # 无授权标记 ⇒ rc=1。判据是机械初筛（不做语义分析），误报用授权标记解除，漏报由评审兜底。
+  assertion_guard:
+    paths: ["tests/", "test/", "spec/", "*_test.*", "*_spec.*", "*Test.*", "*Tests.*"]
+    trailer: AUTHORIZED-BY
+    allow_values: [apt-tm, apt-reviewer]
+    patterns: ["assert", "expect(", "should", "toBe", "assertEquals", "skip", "xfail", "@Ignore"]
+
+  # 第 15 步（2026-11-22 用户补）：工作流是**闭环**，收口后按情况回到相应步骤。
+  flow_loop:
+    on_missing_coverage: "未覆盖项经 DIR 交 DM 开票修复（回到拆票→实施→评审）"
+    on_new_requirement: "新需求回到第 1 步澄清（DIR）"
+    publisher: apt-dm
+    terminus: "发布后再进入下一轮"
+
   # ---- 测试线契约（2026-11-19：文件交接 + 每 TE 独立集成 worktree）----
   # TM/TE 只产证据；reviewer 判票，DM 独占 merge/push/回滚/发布。
   test_contract:
@@ -580,6 +598,8 @@ core_scripts:
   - board-verify.sh
 
 optional_scripts:
+  # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）
+  - assert-guard.sh
   # 换模型接力（2026-11-21 吸收 agy /swarm 的额度弹性；改配置不改运行中进程）
   - switch-model.sh
   # 哨兵：静默卡住的兜底（2026-11-21 吸收 agy /swarm 的 @monitor）

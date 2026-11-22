@@ -75,6 +75,12 @@ for role in sorted(rp):
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tcbc 工具面仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("script_registered:"):
+            name = chk.split(":", 1)[1].strip()
+            p = os.path.join(repo, "apt-dir", "scripts", name)
+            tiers = (c.get("core_scripts") or []) + (c.get("optional_scripts") or [])
+            if not os.path.isfile(p) or name not in tiers:
+                print("FAIL\t%s\t脚本 %s 不存在或未在 core/optional_scripts 登记" % (label, name)); continue
         elif chk.startswith("ci_job_exists:"):
             want = chk.split(":", 1)[1].strip()
             if want not in ci_text():

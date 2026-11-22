@@ -124,6 +124,14 @@ checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "�
 pp = flow.get("push_policy") or {}
 checks.append(("推送远端策略已声明", pp.get("remotes") == ["gitlab"] and pp.get("authority") == "apt-dm"))
 checks.append(("DM 正文写明只推 GitLab", "GitLab" in dm))
+# ---- ③c 第 15 步=再循环（2026-11-22 用户补）：契约声明闭环 + 工作流文档写明 ----
+fl = flow.get("flow_loop") or {}
+checks.append(("闭环已声明", bool(fl.get("on_missing_coverage")) and bool(fl.get("on_new_requirement"))))
+try:
+    wf = open(os.path.join(os.path.dirname(contract_path), "team", "06-workflow.md"), encoding="utf-8").read()
+except OSError:
+    wf = ""
+checks.append(("工作流文档写明循环", "循环" in wf or "回到第 1 步" in wf))
 for tier in (kw.get("reuse_tiers") or []):
     checks.append(("可复用分档 %s" % tier, tier in am))
 
