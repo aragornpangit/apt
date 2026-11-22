@@ -51,7 +51,10 @@ if [ ! -f "$CFG" ]; then
 fi
 
 # ---- 解析配置 → TSV（python，输出 name/script/optional/enabled/condition）----
-PARSE_ERR=""
+# 解析用的临时文件必须 mktemp：写死 /tmp/.hookparse.err 会与别的用户/进程撞车
+# （2026-11-22 实测：同名文件属主是另一用户且 644 → 重定向失败，rc=2，三处 hook 测试全红）。
+PARSE_ERR="$(mktemp "${TMPDIR:-/tmp}/apt-hookparse.XXXXXX")"
+trap 'rm -f "$PARSE_ERR"' EXIT
 # 解释器解析：与 harness-matrix / checks 同一套规则（APT_PYTHON 优先，否则挑一个带 PyYAML 的 python3）。
 PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
@@ -61,7 +64,7 @@ if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
 fi
 PY="${PY:-${APT_PYTHON:-python3}}"
 [ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
-TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>/tmp/.hookparse.err
+TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>"$PARSE_ERR"
 import os,sys,yaml
 cfg=os.environ['CFG']; stage=os.environ['STAGE']
 try:
@@ -80,7 +83,7 @@ for h in hooks:
 PY
 )"; PRC=$?
 if [ "$PRC" != "0" ]; then
-  sed 's/^/  /' /tmp/.hookparse.err 2>/dev/null | head -3 >&2
+  sed 's/^/  /' "$PARSE_ERR" 2>/dev/null | head -3 >&2
   exit 2
 fi
 [ -n "$TSV" ] || { [ "$VERBOSE" = "1" ] && echo "ok  stage=$STAGE 无钩子"; exit 0; }
