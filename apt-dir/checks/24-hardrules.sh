@@ -69,6 +69,16 @@ for role in sorted(rp):
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tpi 模板 tools 仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("cbc_deny:"):
+            tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
+            if not tpl:
+                print("FAIL\t%s\t契约缺 harness_deny_map.codebuddy" % label); continue
+            cmds = (c.get("role_denied_commands") or {}).get(role) or []
+            got = [tpl.format(cmd=x) for x in cmds]
+            need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
+            bad = [x for x in need if x not in got]
+            if bad:
+                print("FAIL\t%s\tcbc deny 未声明 %s（现为 %s）" % (label, ",".join(bad), ",".join(got) or "空")); continue
         elif chk.startswith("cbc_tools_exclude:"):
             need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
             got = cbc_tools(role)

@@ -104,6 +104,17 @@ harness_tool_aliases:
 harness_tool_always:
   codebuddy: [Skill, ToolSearch]
 
+# 角色禁止的命令（语义层）+ 各 harness 能表达到的层级。
+# 实测（2026-11-22）：cbc 的 `--disallowedTools 'Bash(git push:*)'` 是**引擎级拒绝**
+# （原样报错：Permission to use Bash with command ... has been denied by deny rule）；
+# pi 只有**工具名** deny（`--exclude-tools` / 子代理 frontmatter `excludeTools`），
+# 表达不了「bash 里除 git push 之外都允许」⇒ pi 侧该规则仍是请求，不是权限。
+role_denied_commands:
+  apt-de: ["git push", "git merge"]
+harness_deny_map:
+  codebuddy: "Bash({cmd}:*)"
+  pi: null
+
 # 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
 #   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
 # enforced_by 取值：pi_tools（pi 模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
@@ -143,9 +154,12 @@ role_permissions:
       enforced_by: gate
       check: "script_registered: assert-guard.sh"
       gap: 判据是机械初筛（净放松断言行）；语义级放松仍靠 reviewer 评审兜底
-    - rule: 不得 push；push/merge 归 DM 按授权执行
+    - rule: 不得 push/merge（cbc 侧）
+      enforced_by: cbc_flags
+      check: "cbc_deny: Bash(git push:*), Bash(git merge:*)"
+    - rule: 不得 push/merge（pi 侧）
       enforced_by: none
-      gap: 本地 hook 可 --no-verify 绕过，形状上不算执行者
+      gap: pi 只有工具名 deny（--exclude-tools/excludeTools），无法表达"bash 里禁某条命令"；本地 hook 可 --no-verify 绕过，亦不算执行者
   apt-pde:
     - rule: 只写 SPEC 与文档，不写产品代码
       enforced_by: none

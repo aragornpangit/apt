@@ -12,15 +12,15 @@
 - **角色工具面**（2026-11-22）：派 teammate 时必须带 `--tools`，取值由契约 `role_tools` × `harness_tool_aliases.codebuddy` 生成（`gen-role-agents.sh --write`）。这是 cbc 侧把「只读角色不改文件」从散文变成权限面的唯一办法 —— `auto` 权限档不限制工具集。
 
 <!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->
-派 teammate 时带的 `--tools`（由契约 `role_tools` 生成）：
+派 teammate 时带的参数（由契约 `role_tools` / `role_denied_commands` 生成）：
 
-| 角色 | `--tools` |
-|---|---|
-| `apt-ae` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
-| `apt-de` | `Read,Grep,Glob,Bash,Edit,Write,Skill,ToolSearch` |
-| `apt-pde` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
-| `apt-reviewer` | `Read,Grep,Glob,Bash,Skill,ToolSearch` |
-| `apt-te` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` |
+| 角色 | `--tools` | `--disallowedTools` |
+|---|---|---|
+| `apt-ae` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
+| `apt-de` | `Read,Grep,Glob,Bash,Edit,Write,Skill,ToolSearch` | `Bash(git push:*),Bash(git merge:*)` |
+| `apt-pde` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
+| `apt-reviewer` | `Read,Grep,Glob,Bash,Skill,ToolSearch` | `（无）` |
+| `apt-te` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
 
-（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。）
+（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。`--disallowedTools` 是**引擎级**拒绝：实测 `Bash(git push:*)` 直接报 deny rule，命令根本跑不出去。）
 <!-- /gen:role-tools:codebuddy -->

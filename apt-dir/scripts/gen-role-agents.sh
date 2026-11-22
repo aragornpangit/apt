@@ -40,6 +40,8 @@ extra = c.get("pi_agent_extra_skills") or {}
 index = c.get("hermes_index") or {}
 aliases = (c.get("harness_tool_aliases") or {}).get("codebuddy") or {}
 always = (c.get("harness_tool_always") or {}).get("codebuddy") or []
+denied = c.get("role_denied_commands") or {}
+deny_tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
 
 def quote(s):
     s = s.strip()
@@ -81,14 +83,21 @@ def cbc_tools(role):
             out.append(a)
     return ",".join(out)
 
+def cbc_deny(role):
+    """cbc 命令级 deny 参数；没有映射（或该 harness 表达不了）时返回空串。"""
+    if not deny_tpl:
+        return ""
+    return ",".join(deny_tpl.format(cmd=c) for c in (denied.get(role) or []))
+
 def cbc_block():
     lines = ["<!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->",
-             "派 teammate 时带的 `--tools`（由契约 `role_tools` 生成）：", "",
-             "| 角色 | `--tools` |", "|---|---|"]
+             "派 teammate 时带的参数（由契约 `role_tools` / `role_denied_commands` 生成）：", "",
+             "| 角色 | `--tools` | `--disallowedTools` |", "|---|---|---|"]
     for role in sorted(r for r in shapes if (shapes[r] or {}).get("dispatch") == "subagent"):
-        lines.append("| `%s` | `%s` |" % (role, cbc_tools(role)))
+        lines.append("| `%s` | `%s` | `%s` |" % (role, cbc_tools(role), cbc_deny(role) or "（无）"))
     lines.append("")
-    lines.append("（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。）")
+    lines.append("（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。"
+                 "`--disallowedTools` 是**引擎级**拒绝：实测 `Bash(git push:*)` 直接报 deny rule，命令根本跑不出去。）")
     lines.append("<!-- /gen:role-tools:codebuddy -->")
     return "\n".join(lines)
 
