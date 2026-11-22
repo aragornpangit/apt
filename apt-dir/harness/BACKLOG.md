@@ -15,3 +15,11 @@
 `setup-team.sh` 等至少一处 `exit 4/5` 未在头部声明含义。
 处置：逐脚本补 usage 头的「退出码」段（`board-append` / `monitor-tick` / `switch-model` 已有）；
 补完前不要把契约表当成全仓口径（README 已收窄为「门禁类脚本」）。
+
+## pi 派发没有平台原生通道（2026-11-22 实测 pi 1.5.2）
+
+pi 本版本无 `delegate` 工具、也不自动消费 `.pi/agents/*.md` 的 `inheritSkills/skills` frontmatter：
+子代理派发只能「另起 pi 进程 + `--no-skills --skill <白名单>` + 模板正文作 system prompt」
+（`harness/pi.md` 已按实测改写）。后果：pi 侧的派发是**调用方按规格手工执行**，漏注入白名单
+即静默降级为「技能不存在」。可选收口方向：给 pi 加一个薄封装脚本（读 `.pi/agents/<role>.md`
+的 frontmatter 自动拼 `--no-skills --skill …` 与 `-p`），把「规格」变成「可执行命令」。

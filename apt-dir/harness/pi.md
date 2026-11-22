@@ -10,10 +10,12 @@
 
 ## 子代理
 
-pi 没有通用 Skill 工具，子代理默认也不一定继承技能。优先使用项目 `.pi/agents/` 或用户级命名 agent 定义：
+pi 没有通用 Skill 工具，子代理默认也不一定继承技能。项目 `.pi/agents/` 下的命名定义（[`pi-agents/`](pi-agents/)）在本版本**不是平台自动消费的执行入口**，而是「怎么起这个子代理」的规格：
 
-- `inheritSkills: false` + `skills:` 是**白名单**：子代理以 `--no-skills` 启动，只有列出的技能进入其 `<available_skills>` 目录。必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。模板见 [`pi-agents/`](pi-agents/)。
-- 未安装命名定义时，用内置 `delegate` 并在 prompt 中给出角色技能的绝对路径。
+- `skills:` 是**白名单**：子代理必须以 `--no-skills` 启动，再由调用方显式 `--skill <路径>` 注入白名单里的每一项，只有列出的技能进入其 `<available_skills>`。必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。模板见 [`pi-agents/`](pi-agents/)。
+- **派发形态（2026-11-22 实测 pi 1.5.2）**：本版本**没有 `delegate` 子代理工具**（`pi --help` 无该工具，主会话工具集是 read/bash/edit/write/codemode + MCP）。派发只能是**另起一个 pi 进程**：把模板正文作为 system prompt（`--append-system-prompt`），按上一条注入 `--no-skills --skill …`，工具面按需要收窄（如只读用 `--tools read,bash,find,ls`），任务用 `-p` 下发。
+  实测回报（apt-de）：`tdd / 在白名单内 / ~/.agents/skills/tdd/SKILL.md`（implement、code-review 同）；对照实验：只注入 `tdd` 时 `<available_skills>` 里只有 `tdd`，说明白名单是真限制而非「全都可见」。
+  **不要**再按旧文档假设存在 `delegate`；也不要假设 `.pi/agents/*.md` 的 frontmatter 会被平台自动读取。
 - 带 `disable-model-invocation: true` 的技能在注入环节被硬过滤（`buildSkillInjection` 直接丢弃），`skills-unlocked` 解锁副本已剥离该字段；白名单指向上游正本会得到空目录，不是报错。
 - 需要调用另一个技能而平台不支持时，读取其 `SKILL.md`，不要假设调用成功。
 
