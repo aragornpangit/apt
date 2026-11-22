@@ -46,11 +46,16 @@ for e in entries:
 print(f'OK\tregistry 条目 {len(entries)} 条 / 检查文件 {len(files)} 个')
 PYREG
 )"
-echo "$REG_OUT" | while IFS=$'\t' read -r tag msg; do
+# 用 here-string 而不是管道：管道里的 while 跑在子 shell，bad 改的 fail 传不回本进程，
+# 门会「打印 FAIL 但 rc=0」。曾经就是这样：registry 缺键、指向不存在的文件都静默通过。
+while IFS=$'\t' read -r tag msg; do
+  [ -n "${tag:-}" ] || continue
   case "$tag" in
     OK)   ok "$msg" ;;
     WARN) echo "WARN $msg" ;;   # 只报告，不阻断
     FAIL) bad "$msg" ;;
   esac
-done
+done <<< "$REG_OUT"
+# 解析成功至少会产出一条 OK；空输出说明 python 段异常退出，不能当通过。
+[ -n "$REG_OUT" ] || bad "registry 检查未产出结果（解析段异常）"
 exit "$fail"

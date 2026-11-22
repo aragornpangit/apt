@@ -9,7 +9,7 @@ checks:
   - A1
   level: block
   desc: A1 版本同号（含公共引言）
-  negative: 'sed -i ''0,/^version: 7\.0\.3/s//version: 9.9.9/'' apdt-de/SKILL.md'
+  negative: 'sed -i ''0,/^version: /s//version: 9.9.9/'' apdt-de/SKILL.md'
 - file: 02-a2-frontmatter.sh
   ids:
   - A2

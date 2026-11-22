@@ -66,7 +66,7 @@ APDT_SKILLS_DIR="$PWD" bash apdt-dir/scripts/check-apdt.sh "$PWD"  # 维护本�
 
 默认只输出失败和摘要。结构事实由 `apdt_contract.yaml` 与 `harness_matrix.yaml` 驱动；不使用固定中文句子替代行为验证。
 
-本仓用 `.gitlab-ci.yml` 强制跑这两条命令（`check-apdt.sh` 与 `tests/test_apdt.py`）——
+本仓用 `.gitlab-ci.yml` 强制跑结构自检、负控、回归测试与 shell 语法/自证套件——
 契约与磁盘漂移（新增脚本未登记）曾直接进 master，把仓库自检带红，故设门禁。
 
 ## 静态门与路径

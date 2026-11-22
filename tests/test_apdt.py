@@ -741,6 +741,35 @@ class ApdtRegressionTests(unittest.TestCase):
         text = ci.read_text(encoding="utf-8")
         self.assertIn("check-apdt.sh", text)
         self.assertIn("unittest discover", text)
+        # 负控也必须由 CI 执行：2026-11-22 修 A1 样本写死 7.0.3 时发现，
+        # 负控从 P1 起就没有任何 job 调用，门抓不到违规也无人知道。
+        self.assertIn("run-negative.sh", text)
+
+    def test_registry_check_fails_when_entry_is_malformed(self):
+        """REG 门的 FAIL 必须真的让退出码非 0。
+
+        回归：21-registry.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
+        传不回来 —— 屏幕打印「缺键」但 rc=0，check-all 照样 ALL_PASS。
+        """
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            reg = copy / "apdt-dir/checks/registry.yaml"
+            text = reg.read_text(encoding="utf-8")
+            self.assertIn("  desc: A2 技能 frontmatter 与声明清单\n", text)
+            reg.write_text(
+                text.replace("  desc: A2 技能 frontmatter 与声明清单\n", "", 1),
+                encoding="utf-8",
+            )
+            result = run("bash", copy / "apdt-dir/checks/21-registry.sh", cwd=copy)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, combined)
+            self.assertIn("缺键：desc", combined)
 
     def test_pre_commit_ip_regex_has_word_boundary(self):
         """内网地址正则必须带词边界 —— 否则 1.10.1.2 这类普通内容被误拦。"""
