@@ -12,7 +12,7 @@
 
 | 模板 | `skills:` |
 |---|---|
-| `apt-de` | `apt-de, tdd, implement, code-review` |
+| `apt-de` | `apt-de, tdd, implement, code-review, codebase-design`（末项是 `tdd` 条件引用的词汇表） |
 | `apt-reviewer` | `apt-reviewer, code-review` |
 | `apt-pde` | `apt-pde, to-spec` |
 | `apt-ae` | `apt-ae, research, reverse-engineer-anything`（REA 走 `tools: mcp:rea`） |
