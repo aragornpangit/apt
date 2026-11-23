@@ -122,6 +122,21 @@ pre-commit 已强制；`SELFPROOF_SKIP=1` 必须在消息里写 `SELFPROOF-SKIP:
 
 **为什么**：今晚我把「DANGLING 1773 sha」当结论报出，真值 43 —— 错因是短 sha 与 `rev-list --all` 的 40 位全长直接比较（永远不等）。那错数看起来完全合理（88%），我当时只觉得"这仓历史真乱"。**护栏不是提醒审慎，是把"口径不一致"变成机器可判。**
 
+### IR-1e 分支基线落后一格（可机检，DIR 104④）
+
+```bash
+# 分支落后 master 多少
+git rev-list --count <branch>..master; echo "rc=$?"
+# 若 >0 且评审项是「某个门红了」，先判这是不是基线问题
+git merge-base --is-ancestor <fix-commit> <branch> && echo IN_BRANCH || echo NOT
+```
+
+**判据**：`<branch>..master` 计数 **> 0** ⇒ 分支基线落后。此时若某个门在分支上红、在 master 上绿，**责任不在被审的提交**——但也不等于「可以放过」：要求 rebase 后重跑，把「红」消掉再判 PASS。
+
+**为什么**：235/236 两票的阻断项（`ticket-id-unique` 红）都是同一个成因——改名提交 `A`（只加新名不删旧名）落在 master，补删除的 `B` 也在 master，但分支是从 `A` 之前拉的。**分支没带 `B`，于是「改名前」的状态在分支上一直成立。** 靠人看出来很贵（要想到「去查 master 上有没有补的一笔」），靠两条命令很便宜。
+
+**注意**：`git rev-list --count branch..master` 与 `--is-ancestor` 不是一回事。前者告诉你「落后几笔」，后者告诉你某个具体修复在不在分支里。两个都要跑。
+
 ## 通用
 
 - 先跑 `$APT_SCRIPTS/review-gate.sh`，拿到逐段退出码；它判 FAIL 的段不再人工复核。
