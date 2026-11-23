@@ -9,7 +9,7 @@ HOME_DIR="${HOME:?HOME unset}"
 UNLOCKED="$HOME_DIR/.agents/skills-unlocked"
 # 源克隆目录：**必须在技能扫描根之外**（2026-11-22 实测教训）。
 # 旧位置 $HOME/.agents/skills/… 落在扫描根里，客户端会把上游正本当成候选技能目录：
-# explicit-only 的 5 个技能在那里带 disable-model-invocation，一旦它赢得同名冲突，
+# explicit-only 的 6 个技能（含 2026-11-23 加入的 handoff）在那里带 disable-model-invocation，一旦它赢得同名冲突，
 # 模型就看不到该技能，而文件系统上看起来一切正常（谁赢还取决于扫描顺序）。
 SRC_ROOT="$HOME_DIR/.agents/skills-src"
 MATT_ROOT="$SRC_ROOT/mattpocock-skills"

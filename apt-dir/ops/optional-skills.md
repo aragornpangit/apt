@@ -4,14 +4,14 @@
 
 | 角色技能 | 派发者必须点名 / 角色必用 | 用途 |
 |---|---|---|
-| `apt-dir` | `grill-me`、`grill-with-docs` | 需求问穿、方案与文档交叉拷问 |
+| `apt-dir` | `grill-me`、`grill-with-docs`、`handoff` | 需求问穿、方案与文档交叉拷问；会话状态交接 |
 | `apt-pde` | `to-spec` | SPEC 落笔 |
-| `apt-dm` | `to-tickets` | 评估输入并拆成多张 ticket |
+| `apt-dm` | `to-tickets`、`handoff` | 评估输入并拆成多张 ticket；拆单后交接 |
 | `apt-de` | `tdd`、`implement`、`code-review` | TDD 实施、按 SPEC 落地、提交前自审 |
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apt-am` | 无点名项 | 拆调研任务（含渠道扫描）、复核与汇总整合；派发 `apt-ae` 时透传 `research`（`rea` 由 AE 自持） |
-| `apt-tm` | 无点名项（只读复用 `code-review` 检查点作设计输入） | 测试设计与证据收口；派发 `apt-te` 时透传执行纪律 |
+| `apt-am` | `handoff` | 拆调研任务（含渠道扫描）、复核与汇总整合后交接；派发 `apt-ae` 时透传 `research`（`rea` 由 AE 自持） |
+| `apt-tm` | `handoff`（另只读复用 `code-review` 检查点作设计输入） | 测试设计与证据收口后交接；派发 `apt-te` 时透传执行纪律 |
 | `apt-te` | 无点名项 | 单域执行；定位失败时只读参考 `code-review` 检查点 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。
@@ -70,7 +70,7 @@ adb --version
 
 ## 产物适配（优先级 1 · A 方案）
 
-`to-spec` / `to-tickets` / `grill-with-docs` 上游默认把产物发布到外部 issue tracker、写 `.scratch/`、套用 ADR/triage 约定，与 apt 的目录/命名约定冲突。约束（契约 `third_party_skills.artifact_adaptation`）：
+`to-spec` / `to-tickets` / `grill-with-docs` 上游默认把产物发布到外部 issue tracker、写 `.scratch/`、套用 ADR/triage 约定；`handoff` 上游默认写 OS 临时目录。四者与 apt 的目录/命名约定冲突。约束（契约 `third_party_skills.artifact_adaptation`）：
 
 > 产物按 [`../team/04-naming.md`](../team/04-naming.md) 与 [`../team/05-dirs.md`](../team/05-dirs.md) 落盘（`docs/pd/spec/`、`docs/dev/tickets/`、`docs/handoff/`），不发布到外部 issue tracker、不写 `.scratch/`、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。
 
@@ -84,15 +84,15 @@ adb --version
   - **层 1 纪律同构（首要）**：`verification-before-completion`（Evidence before claims）、`systematic-debugging`（先找根因）、`using-git-worktrees`（先探测已有隔离）、`dispatching-parallel-agents`（独立上下文、精确构造、不继承会话）已作为判据并入 [`../team/07-discipline.md`](../team/07-discipline.md)，apt 自带、可机检、跨 6 harness 一致，不依赖 plugin。
   - **层 2 条件加载（按角色）**：仅 claude 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
   - **层 3 禁入与排除**：`using-superpowers`（自动路由，与「按需加载」冲突）、`executing-plans` / `subagent-driven-development`（自带子代理拓扑，绕过两级开发线）、`finishing-a-development-branch`（含 merge/push，给 de 会越权）一律不点名；superpowers 不进 `role_skills` / A6f 硬机检（只有 1/6 harness 可用，写进硬保证即成假保证）。
-- **handoff**（交接）：explicit-only 且 `skills-unlocked` 无解锁副本。标准交接产物按 `05-dirs.md` 的 `docs/handoff/` 落盘；要加载 mattpocock `handoff` 技能需先生成解锁副本，否则标 `[SKILL_UNAVAILABLE]`。
+- **handoff 已提升（2026-11-23）**：原先因 explicit-only 且 `skills-unlocked` 无解锁副本而列在条件层；现解锁副本 `~/.agents/skills-unlocked/handoff` 已铺齐全 harness，登记在上表（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）与契约 `role_skills`，受 A6f 硬校验，不再走条件层。产物仍按 `05-dirs.md` 的 `docs/handoff/` 落盘，不写上游默认的 OS 临时目录。
 - **herdr / orca**：是 harness 运行平台（pane-runtime / ADE），其 CLI 控制说明与内置 guides 不是可点名的 SKILL.md，走 [`../team/02-runtime.md`](../team/02-runtime.md) 适配器路径，不进点名表。
 
 ## 落点与前缀
 
-- 11 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode 另含 `dir_project_extra`）推导。`grilling` 是 `grill-me` / `grill-with-docs` 的转发目标，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；两者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 已随适配器铺设（2026-11-22 补：此前全落点缺失、只在上游源克隆里，`tdd` 的那条引用是死引用；现 5 个 harness 用户级落点齐备，实测 CodeBuddy 侧 Skill 通道可直接加载）。
-- 11 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
+- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode 另含 `dir_project_extra`）推导。`grilling` 是 `grill-me` / `grill-with-docs` 的转发目标，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；两者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 已随适配器铺设（2026-11-22 补：此前全落点缺失、只在上游源克隆里，`tdd` 的那条引用是死引用；现 5 个 harness 用户级落点齐备，实测 CodeBuddy 侧 Skill 通道可直接加载）。
+- 12 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
-- 5 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
+- 6 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`、`handoff`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
   - **`SKILL.md` 的 `disable-model-invocation: true`** —— codebuddy / claude / hermes / pi 据此把技能移出模型可见列表，只剩手敲 `/<name>` 一条路。`install-third-party-skills.sh --check` 逐落点硬校验这条。
   - **`agents/openai.yaml` 的 `policy.allow_implicit_invocation: false`** —— 只有 codex 读这个文件（codebuddy 完全不读 `agents/openai.yaml`），表现为列得出却不加载。
   解锁副本同时剥离两者；explicit-only 缺解锁副本时脚本直接报错，不再静默回退上游正本。
@@ -100,6 +100,6 @@ adb --version
 
 ## 已知限制（实证）
 
-- 上游正本的 5 个 explicit-only 技能带 `disable-model-invocation: true`；`install-third-party-skills.sh` 铺的 `skills-unlocked` 解锁副本已剥离该字段，可被模型自动调用、也可被 `skills:` 白名单注入。`sync-mattpocock-codex-compat.sh` 生成的 codex 兼容副本只剥离 `allow_implicit_invocation: false`，仍带 `disable-model-invocation`；若该字段导致选中不加载，按直读 `SKILL.md` 处理。
+- 上游正本的 6 个 explicit-only 技能（含 `handoff`）带 `disable-model-invocation: true`；`install-third-party-skills.sh` 铺的 `skills-unlocked` 解锁副本已剥离该字段，可被模型自动调用、也可被 `skills:` 白名单注入。`sync-mattpocock-codex-compat.sh` 生成的 codex 兼容副本只剥离 `allow_implicit_invocation: false`，仍带 `disable-model-invocation`；若该字段导致选中不加载，按直读 `SKILL.md` 处理。
 - Codex 0.166 曾出现“列得出但选中不加载”；0.167 未复测，本机虽为 0.170.0 也尚未做当前功能复测。复测前保留 `sync-mattpocock-codex-compat.sh` 兼容副本与直读回退，不宣称已修复。
 - 转发式技能（`grill-with-docs` / `grill-me` / `implement` / `tdd`）依赖 Skill 工具二次调用；无 Skill 工具的平台降级为直读子技能文件。

@@ -300,7 +300,8 @@ skill_budgets:
   # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
   # 2026-11-20 上调 4500→4800：写入派发禁令（AE 只走 subagent、平台不决定派发机制）。
   # 2026-11-21 裁定：REA 只归 AE 使用（used_by 去掉 apt-am，AM 不再透传/验证/引用 vendored 目录）。
-  apt-am: 4800
+  # 2026-11-23 上调 4800→5000：AM 必用 handoff（调研汇总后交接）declaration + 产物改写 docs/handoff/。
+  apt-am: 5000
   apt-pde: 3000
   apt-de: 3200
   # 2026-11-19 上调 3000→3400：新增仓内 vendored reverse-engineer-anything 的取证入口。
@@ -310,7 +311,8 @@ skill_budgets:
   apt-reviewer: 3600
   # 测试线（2026-11-18）：tm 含设计 + 编排 + 证据收口 + 纪律（环境/flake/不判票），
   # 比纯设计大；te 只做单域执行与回报，留小。
-  apt-tm: 4500
+  # 2026-11-23 上调 4500→4700：TM 必用 handoff（测试收口后交接）declaration + 产物改写 docs/handoff/。
+  apt-tm: 4700
   # te 与其它子代理角色同量级：两轴探测 + 执行纪律 + 回报格式，实测正文 2668 B。
   apt-te: 2800
 
@@ -321,11 +323,12 @@ skill_budgets:
 # allow_implicit_invocation: false（仅 codex 读），必须指向已解锁副本。
 third_party_skills:
   # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，
-  # codebase-design 是 tdd 条件引用的词汇表，三者故一并铺齐（共 11 个）。
+  # codebase-design 是 tdd 条件引用的词汇表，三者故一并铺齐。
   # 2026-11-22 追加 codebase-design：tdd 正文条件引用它（"call the Skill tool with \"codebase-design\""），
   # 不铺则 tdd 在这条路径上是死引用，且直读兜不住（实测：全落点缺失、只在上游源克隆里）。
-  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, code-review, to-tickets, research]
-  explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets]
+  # 2026-11-23 追加 handoff（共 12 个）：四位总监/经理的交接技能，解锁后全 harness 可加载。
+  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, code-review, to-tickets, research, handoff]
+  explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets, handoff]
 
   # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，
   # 与上面的「用户级安装」清单分开——names 由 install-third-party-skills.sh 从
@@ -350,9 +353,11 @@ third_party_skills:
   # A6f 正向机检与 tests/ 从此读，不在脚本里写死角色映射；每个角色 SKILL.md 必须含
   # 下列技能名 + 分平台调用方式 + [SKILL_UNAVAILABLE] 降级，缺一即 FAIL。
   role_skills:
-    apt-dir: [grill-me, grill-with-docs]
+    # 2026-11-23：handoff 加入四位总监/经理的必用层——DIR 统筹交接、DM 拆单后交接、
+    # AM 调研汇总后交接、TM 测试收口后交接；解锁副本已铺齐全 harness，不再是条件加载项。
+    apt-dir: [grill-me, grill-with-docs, handoff]
     apt-pde: [to-spec]
-    apt-dm: [to-tickets]
+    apt-dm: [to-tickets, handoff]
     apt-de: [tdd, implement, code-review]
     apt-reviewer: [code-review]
     # rea 是 REA MCP（不在 names 安装清单）；作为 apt-ae 的必用取证通道登记。
@@ -360,19 +365,19 @@ third_party_skills:
     # `tools: mcp:rea` 表达（写进 skills 会解析不到——2026-11-22 实测）。A6g 只校验 names 内的
     # 条目进白名单，故 rea 不参与白名单要求；其可达性由 tests/ 的 REA 注册态断言守住。
     apt-ae: [research, rea]
-    apt-am: []
-    apt-tm: []
+    apt-am: [handoff]
+    apt-tm: [handoff]
     apt-te: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这三个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
   artifact_adaptation:
-    skills: [to-spec, to-tickets, grill-with-docs]
-    rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/spec、docs/dev/tickets、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。"
+    skills: [to-spec, to-tickets, grill-with-docs, handoff]
+    rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/spec、docs/dev/tickets、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须改写 docs/handoff/。"
 
-  # 优先级 3 + 交接「条件加载层」：不进 role_skills、不进 A6f 硬机检。
+  # 优先级 3「条件加载层」：不进 role_skills、不进 A6f 硬机检。
   # superpowers 仅 claude 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）；
-  # handoff 是 explicit-only 且 skills-unlocked 无解锁副本。写进「必须加载」会让 4/5 平台必然失败。
+  # handoff 已于 2026-11-23 解锁并铺齐全 harness，提升为四位总监/经理的必用技能（见 role_skills）。
   conditional_skills:
     # 层 1「纪律同构」：superpowers 的方法论原则已按判据并入 team/07-discipline.md，
     # apt 自带、可机检、跨 6 harness 一致，不依赖任何外部 plugin。这是首要结合方式。
@@ -389,10 +394,8 @@ third_party_skills:
       excluded: [using-superpowers, executing-plans, subagent-driven-development, finishing-a-development-branch]
       note: "仅 claude plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
     # 层 3：ECC / pstack 整套不引入；superpowers 不进 role_skills / A6f 硬机检。
-    handoff:
-      skill: handoff
-      state: "explicit-only，skills-unlocked 暂无解锁副本"
-      note: "标准交接产物按 05-dirs.md 的 docs/handoff/ 落盘；加载 mattpocock handoff 需先解锁副本，否则标 [SKILL_UNAVAILABLE]"
+    # handoff 已移除条件层（2026-11-23）：解锁副本 ~/.agents/skills-unlocked/handoff 已铺齐，
+    # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am/tm），受 A6f 硬校验。
     android_project:
       roles: [apt-dm, apt-de, apt-tm, apt-te]
       required: [android-cli, android-skills, platform-tools]

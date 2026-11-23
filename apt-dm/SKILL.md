@@ -26,4 +26,4 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 - 硬件测试须收 DE 退出证据；缺失不得判测试完成或 merge。
 - Android 项目开工前，提醒并确认本角色及 DE/TM/TE 已按 `apt-dir/ops/optional-skills.md` 安装 `android-cli`、Android skills 集合与 platform-tools（`adb --version` 可验）；缺失标 `[SKILL_UNAVAILABLE]` 并协调安装，不静默跳过。
 - 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-de` / `apt-reviewer` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用时标 `[UNK]` 回报、不降级为 pane。采用 herdr/Orca 适配时只派生 helper/常驻终端并承担回收责任（见 `apt-dir/team/07-discipline.md`）。
-- 必用 `to-tickets`（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用）；不可用标 `[SKILL_UNAVAILABLE]` 回报，改用直读该技能 `SKILL.md` 绝对路径；产物按 `apt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不写外部 tracker / `.scratch/`、不套上游 ADR。
+- 必用 `to-tickets` 拆单、`handoff` 落会话交接文档（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用）；不可用标 `[SKILL_UNAVAILABLE]` 回报，改用直读该技能 `SKILL.md` 绝对路径；产物按 `apt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不写外部 tracker / `.scratch/`、不套上游 ADR；`handoff` 产物改写 `docs/handoff/`，不写 OS 临时目录。
