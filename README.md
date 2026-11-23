@@ -32,7 +32,7 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 ```bash
 bash apt-dir/scripts/install-skills.sh <项目根>
 bash apt-dir/scripts/install-skills.sh <项目根> --copy
-bash apt-dir/scripts/install-skills.sh <项目根> --harness claude,codebuddy
+bash apt-dir/scripts/install-skills.sh <项目根> --harness claudecode,codebuddy
 ```
 
 默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。安装器负责技能落点与结构检查，不创建产品目录；维护日志和变更历史不进入核心安装。

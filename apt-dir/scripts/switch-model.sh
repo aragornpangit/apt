@@ -47,8 +47,8 @@ if [ -z "$HARNESS" ]; then
   HARNESS="codebuddy"   # 与 lib-apt.sh 的默认一致；显式给出便于审计
 fi
 case "$HARNESS" in
-  codebuddy|claude|codex|hermes|pi|opencode) ;;
-  *) echo "用法错：未知 harness：$HARNESS（允许 codebuddy|claude|codex|hermes|pi|opencode）" >&2; exit 2 ;;
+  codebuddy|claudecode|codex|hermes|pi-coding-agent|opencode2) ;;
+  *) echo "用法错：未知 harness：$HARNESS（允许 codebuddy|claudecode|codex|hermes|pi-coding-agent|opencode2）" >&2; exit 2 ;;
 esac
 
 # ---- 2. 忙则拒（在办消息存在就是有人正在用这个角色的上下文）--------------------
@@ -66,11 +66,11 @@ fi
 cfg_for() {
   case "$HARNESS" in
     codebuddy) printf '%s' "${CODEBUDDY_SETTINGS:-$HOME/.codebuddy/settings.json}|json|model" ;;
-    claude)    printf '%s' "${CLAUDE_SETTINGS:-$HOME/.claude/settings.json}|json|model" ;;
+    claudecode) printf '%s' "${CLAUDE_SETTINGS:-$HOME/.claude/settings.json}|json|model" ;;
     codex)     printf '%s' "${CODEX_CONFIG:-$HOME/.codex/config.toml}|toml|model" ;;
     hermes)    printf '%s' "${HERMES_CONFIG:-$HOME/.hermes/config.yaml}|yaml|model.default" ;;
-    pi)        printf '%s' "${PI_CONFIG:-$HOME/.pi/config.json}|json|model" ;;
-    opencode)  printf '%s' "${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}|json|model" ;;
+    pi-coding-agent) printf '%s' "${PI_CONFIG:-$HOME/.pi/config.json}|json|model" ;;
+    opencode2)  printf '%s' "${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}|json|model" ;;
   esac
 }
 IFS='|' read -r CFG FMT KEY <<EOF

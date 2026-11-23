@@ -47,7 +47,7 @@ for f in "$HOME/.codebuddy/settings.json" "$HOME/.claude/settings.json"; do
   [ "$now" = "${BEFORE[$f]}" ]; chk $? "用户级 $f 未被改动（$now）"
 done
 
-say "⑤ pi 的角色白名单在项目级（.pi/agents/*.md）"
+say "⑤ pi-coding-agent 的角色白名单在项目级（.pi/agents/*.md）"
 [ -f "$T/.pi/agents/apt-de.md" ] && grep -q '^skills:' "$T/.pi/agents/apt-de.md"
 chk $? ".pi/agents/apt-de.md 存在且带 skills 白名单"
 

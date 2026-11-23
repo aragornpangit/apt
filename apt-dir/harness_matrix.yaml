@@ -9,12 +9,12 @@
 #
 # 启动档使用各 harness 的自动模式，减少逐次审批阻塞；仍是显式权限选择，不等于无限权限。
 # 参数一律以 `<harness> --help` 实测为准，逐项写在 start_cmd：
-#   codebuddy  --permission-mode auto + --subagent-permission-mode auto
-#   claude     --dangerously-skip-permissions
-#   codex      --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
-#   hermes     --yolo
-#   opencode   --auto
-#   pi         --approve（pi --help 无 yolo/审批开关，--approve 是其最宽松档）
+#   codebuddy       --permission-mode auto + --subagent-permission-mode auto（CLI: codebuddy/cbc）
+#   claudecode      --dangerously-skip-permissions（CLI: claude）
+#   codex           --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
+#   hermes          --yolo
+#   opencode2       --auto（CLI: opencode）
+#   pi-coding-agent --approve（CLI: pi；pi --help 无 yolo/审批开关，--approve 是其最宽松档）
 harnesses:
   codebuddy:
     skills:
@@ -28,7 +28,7 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: codebuddy
-  claude:
+  claudecode:
     skills:
       dir_project: .claude/skills
       dir_user: .claude/skills
@@ -38,7 +38,7 @@ harnesses:
     subagent_skill: unknown
     first_prompt: false
     tree_mode: full
-    doorbell: claude
+    doorbell: claudecode
   codex:
     skills:
       dir_project: .agents/skills
@@ -52,7 +52,7 @@ harnesses:
     first_prompt: true
     tree_mode: herdr
     doorbell: codex
-  opencode:
+  opencode2:
     skills:
       dir_project: .agents/skills
       dir_user: .agents/skills
@@ -64,7 +64,7 @@ harnesses:
     subagent_skill: invoke
     first_prompt: false
     tree_mode: full
-    doorbell: opencode
+    doorbell: opencode2
   hermes:
     skills:
       dir_project: .agents/skills
@@ -80,7 +80,7 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: hermes
-  pi:
+  pi-coding-agent:
     skills:
       dir_project: .agents/skills
       # 2026-11-20 修：pi 同时扫 `~/.pi/agent/skills`（agentDir/skills）与 `~/.agents/skills`
@@ -105,7 +105,7 @@ harnesses:
     required_extensions: [npm:pi-subagents, npm:billion-context, npm:pi-web-access]
     first_prompt: false
     tree_mode: full
-    doorbell: pi
+    doorbell: pi-coding-agent
 
 # harness 运行平台（harness-runtime-platform）：都不是 harness，是承载 harness 运行的环境；其中运行的仍是上面 harnesses 里的某个 agent CLI。
 # 按职责分两段，成员各带 kind 标明所属层（供机检与脚本消费，不靠段名猜）：
@@ -152,8 +152,8 @@ ades:
     max_subagents_conc: null
 
 # install-skills.sh --harness all 时铺设的落点（去重后的项目级目录）。
-# 覆盖六个 harness：.agents/skills（codex/opencode/pi/hermes）+ .claude/skills（claude）
-# + .opencode/skills（opencode 额外落点）+ .codebuddy/skills（codebuddy）。
+# 覆盖六个 harness：.agents/skills（codex/opencode2/pi-coding-agent/hermes）+ .claude/skills（claudecode）
+# + .opencode/skills（opencode2 额外落点）+ .codebuddy/skills（codebuddy）。
 # codex 同时发现 .codex/skills，但安装只用 .agents/skills，避免同一技能登记两次。
 install_all_dirs:
   - .agents/skills

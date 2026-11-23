@@ -4,7 +4,7 @@
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
 #   --reload       对已在跑的 pane 补发技能命令（重载技能，不重发启动命令；codex 在新会话重开）
-#   --harness      harness 名：codebuddy（默认）| pi | opencode | codex | claude | hermes（亦可 $APT_HARNESS；$APT_HARNESS_CMD 整体覆盖）
+#   --harness      harness 名：codebuddy（默认）| pi-coding-agent | opencode2 | codex | claudecode | hermes（亦可 $APT_HARNESS；$APT_HARNESS_CMD 整体覆盖）
 #   需要环境变量 HERDR_ENV=1、HERDR_PANE_ID、HERDR_TAB_ID、HERDR_WORKSPACE_ID
 set -eu
 DRY=0; START=1; FORCE=0; RELOAD=0; HARNESS_ARG=""

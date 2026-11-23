@@ -1,4 +1,4 @@
-# harness 差异：opencode
+# harness 差异：opencode2
 
 共性见 [`COMMON.md`](COMMON.md)，机器事实见 [`../harness_matrix.yaml`](../harness_matrix.yaml)。
 

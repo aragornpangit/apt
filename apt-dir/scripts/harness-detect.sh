@@ -5,7 +5,7 @@
 #   无参        = 判定本进程所在会话
 #   --pane      = 判定指定 pane（诊断 / 机检自测用；不进 pane 也能查）
 #   --explain   = 把判定来源打到 stderr（stdout 仍只有一行 harness 名）
-# 输出：stdout 一行 harness 名（pi|codebuddy|claude|codex|hermes|opencode|unknown）
+# 输出：stdout 一行 harness 名（pi-coding-agent|codebuddy|claudecode|codex|hermes|opencode2|unknown）
 # rc：0 = 已判定；1 = unknown（**调用方必须显式处理，不得默认成某个 harness**）；2 = 参数错
 #
 # 判据优先级（首个命中为准，越靠前越硬）：
@@ -15,9 +15,9 @@
 #   ④ 父进程链            逐级 ps（最多 5 层，argv 取前 3 个 token）；$APT_DETECT_NO_PARENT=1 跳过（仅机检自测用）
 #   ⑤ unknown             rc=1
 #
-# 为什么 argv 先于环境标记（2026-11-05 实测）：pi 会话会带上继承来的
+# 为什么 argv 先于环境标记（2026-11-05 实测）：pi-coding-agent 会话（CLI pi）会带上继承来的
 # `CLAUDE_CODE_*` 兼容变量（本机实测：pi pane 里有 CLAUDE_CODE_DISABLE_*），
-# 若用 `CLAUDE_CODE_*` 通配判 claude，就会把 pi 会话**误判成 claude**。
+# 若用 `CLAUDE_CODE_*` 通配判 claudecode，就会把 pi-coding-agent 会话**误判成 claudecode**。
 # 故环境标记一律用**精确变量**，且 argv（进程事实）优先。
 # 另一实测：codebuddy pane 的前台 argv 是 `node …/bin/cbc -c`（basename `cbc`），
 # 不是 `codebuddy` —— 两个名字都必须认。
@@ -44,12 +44,18 @@ if [ -f "$SELF_DIR/lib-apt.sh" ]; then . "$SELF_DIR/lib-apt.sh"; else
 fi
 
 norm() {
+  # canonical harness ID 只在 stdout 输出右侧值；左侧是进程 argv / 兼容别名 / 旧名。
+  # 注意 claudecode 现在是 canonical，claude/claude-code 都归一到它；pi 会话继承的
+  # CLAUDE_CODE_* 兼容变量不参与这里（env 标记在下方，且 argv 优先）。
   case "${1:-}" in
-    pi|claude|codex|hermes|opencode) printf '%s' "$1" ;;
-    codebuddy|cbc)            printf 'codebuddy' ;;
-    hermes-agent)             printf 'hermes' ;;
-    claude-code|claudecode)   printf 'claude' ;;
-    *)                        printf '' ;;
+    pi)                              printf 'pi-coding-agent' ;;
+    pi-coding-agent)                 printf 'pi-coding-agent' ;;
+    claude|claude-code|claudecode)   printf 'claudecode' ;;
+    codebuddy|cbc)                   printf 'codebuddy' ;;
+    codex)                           printf 'codex' ;;
+    hermes|hermes-agent)             printf 'hermes' ;;
+    opencode|opencode2)              printf 'opencode2' ;;
+    *)                               printf '' ;;
   esac
 }
 
@@ -65,13 +71,12 @@ pane_argv() {
 
 # 从一段命令行里按 token 认 harness（跳过解释器与路径）
 harness_of_cmdline() {
-  local tok n i=0
+  local tok n m i=0
   for tok in $1; do
     i=$((i + 1)); [ "$i" -gt 3 ] && break
     n="$(basename "$tok" 2>/dev/null || printf '%s' "$tok")"
-    case "$n" in
-      pi|claude|cbc|codebuddy|codex|hermes|opencode) norm "$n"; return 0 ;;
-    esac
+    m="$(norm "$n")"
+    [ -n "$m" ] && { printf '%s' "$m"; return 0; }
   done
   return 1
 }
@@ -81,7 +86,7 @@ h=""
 # ① 显式覆盖
 if [ -n "${APT_HARNESS:-}" ]; then
   h="$(norm "$APT_HARNESS")"
-  [ -n "$h" ] || { echo "bad APT_HARNESS: $APT_HARNESS（want pi|codebuddy|claude|codex|hermes|opencode）" >&2; exit 2; }
+  [ -n "$h" ] || { echo "bad APT_HARNESS: $APT_HARNESS（want pi-coding-agent|codebuddy|claudecode|codex|hermes|opencode2）" >&2; exit 2; }
   note "源=$APT_HARNESS（显式覆盖）"; printf '%s\n' "$h"; exit 0
 fi
 
@@ -107,12 +112,12 @@ if [ -n "$PANE" ] && [ "$PANE" != "${HERDR_PANE_ID:-}" ]; then SELF=0; fi
 
 # ③ 环境标记（精确变量；不用 `*_*` 通配，见文件头）—— 仅本会话有效（见上 SELF）
 if [ "$SELF" = 1 ]; then
-  if [ -n "${PI_CODING_AGENT:-}" ]; then h=pi
-  elif [ "${CLAUDECODE:-}" = "1" ]; then h=claude
+  if [ -n "${PI_CODING_AGENT:-}" ]; then h=pi-coding-agent
+  elif [ "${CLAUDECODE:-}" = "1" ]; then h=claudecode
   elif [ -n "${CODEBUDDY_SETTINGS:-}" ] || [ -n "${CODEBUDDY_CODE_MAX_CONCURRENT_SUBAGENTS:-}" ]; then h=codebuddy
   elif [ -n "${CODEX_HOME:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ -n "${CODEX_THREAD_ID:-}" ]; then h=codex
   elif [ -n "${HERMES_SESSION_ID:-}" ] || [ -n "${HERMES_HOME:-}" ]; then h=hermes
-  elif [ -n "${OPENCODE:-}" ] || [ -n "${OPENCODE_CONFIG:-}" ] || [ -n "${OPENCODE_CONFIG_CONTENT:-}" ]; then h=opencode
+  elif [ -n "${OPENCODE:-}" ] || [ -n "${OPENCODE_CONFIG:-}" ] || [ -n "${OPENCODE_CONFIG_CONTENT:-}" ]; then h=opencode2
   fi
   if [ -n "$h" ]; then note "源=环境标记 ⇒ $h"; printf '%s\n' "$h"; exit 0; fi
 else

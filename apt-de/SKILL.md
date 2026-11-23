@@ -19,7 +19,7 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 ## 边界
 
 - 形态：子代理（`run_id apt-de{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
 - 不修改分配范围外的文件，不擅自改变需求或判据。
 - 共享工作区存在其他写者时先停下协调；不覆盖他人改动。
 - 不执行 merge、push、发布或回滚（四权只属 apt-dm）；共享设备写操作须经授权并记录。

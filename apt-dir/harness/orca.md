@@ -14,7 +14,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 - `orca skills installed --json` 列出用户安装的技能（含 apt-\*，各带 selector id）；项目级 `.agents/skills` 优先于用户级同名技能。
 - `orca skills list/get` 只服务 Orca 自带的版本匹配指南，`skills get apt-dir` 报 `Unknown skill topic`，不是缺陷。
 - `orca skills share` 会发布外链，需 Settings → Share Skills 与用户显式授权，不作为团队通信默认前提。
-- 终端里的 agent 若无 Skill 工具（如 pi），按 [`pi.md`](pi.md) 降级为直接读取 `SKILL.md`，不要假设斜杠命令可用。
+- 终端里的 agent 若无 Skill 工具（如 pi-coding-agent），按 [`pi-coding-agent.md`](pi-coding-agent.md) 降级为直接读取 `SKILL.md`，不要假设斜杠命令可用。
 
 ## 工作区与派发
 

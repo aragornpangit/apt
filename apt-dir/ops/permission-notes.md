@@ -19,10 +19,10 @@
 |---|---|---|---|
 | codebuddy | `.codebuddy/settings.json` | `permissions.deny`（并集） | ✅ 引擎拒绝：`git push` 报 deny rule，`git status` 照常 |
 | codebuddy | `.apt/role-settings/<role>.json` | 每角色一份，派发时 `--settings` 指定 | ✅（同 deny 语法） |
-| claude | `.claude/settings.json` | `permissions.deny` | ✅ 引擎拒绝 |
-| pi | `.pi/agents/<role>.md` | `tools:` / `skills:` 白名单（不列=看不见） | ✅（命令级 deny 表达不了，见 [`../harness/pi.md`](../harness/pi.md)） |
+| claudecode | `.claude/settings.json` | `permissions.deny` | ✅ 引擎拒绝 |
+| pi-coding-agent | `.pi/agents/<role>.md` | `tools:` / `skills:` 白名单（不列=看不见） | ✅（命令级 deny 表达不了，见 [`../harness/pi-coding-agent.md`](../harness/pi-coding-agent.md)） |
 | codex | —（沙箱与审批是 CLI/profile 级） | 无项目级载具 | 未验证 |
-| opencode | `opencode.json`（permission 概念） | — | 未验证 |
+| opencode2 | `opencode.json`（permission 概念） | — | 未验证 |
 | hermes | —（审批在 profile） | 无项目级载具 | 未验证 |
 
 派发 teammate 时的参数（`--tools` / `--disallowedTools`）由契约生成，见 [`../harness/codebuddy.md`](../harness/codebuddy.md) 的生成块。

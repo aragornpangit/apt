@@ -22,7 +22,7 @@ REA_LINK="$HOME_DIR/.agents/skills/reverse-engineer-anything"
 
 usage() {
   printf '%s\n' \
-    "Usage: $0 [--bootstrap] [--dry-run|--check] [--harness all|pi,codex,...] [--prune-broken]" \
+    "Usage: $0 [--bootstrap] [--dry-run|--check] [--harness all|pi-coding-agent,codex,...] [--prune-broken]" \
     "  --bootstrap     显式 clone mattpocock/REA、生成 explicit-only 解锁副本并链接" \
     "  --dry-run       只打印动作，不联网、不写文件" \
     "  --check         只读校验全部落点、解锁来源和 REA 可发现性" \
@@ -94,7 +94,7 @@ DIRS=""
 for h in $HS; do
   d="$(bash "$MATRIX" get "$h" skills.dir_user)"
   [ -n "$d" ] && DIRS="$DIRS $d"
-  if [ "$h" = opencode ]; then
+  if [ "$h" = opencode2 ]; then
     e="$(bash "$MATRIX" get "$h" skills.dir_project_extra)"
     [ -n "$e" ] && DIRS="$DIRS $e"
   fi
@@ -227,11 +227,11 @@ skill_hidden() {
   grep -qE '^[[:space:]]*(disable-model-invocation|disable)[[:space:]]*:[[:space:]]*true[[:space:]]*$' "$f"
 }
 
-# 2026-11-20 修：pi 同时扫 `~/.pi/agent/skills`（agentDir/skills）与 `~/.agents/skills`
-# （userAgentsSkillsDir）。旧版把同一批技能同时链进两处 ⇒ 同名技能重复登记（pi 报
-# name collision）并多占上下文。pi 的用户级落点已统一到 .agents/skills，这里顺手清掉
+# 2026-11-20 修：pi-coding-agent 同时扫 `~/.pi/agent/skills`（agentDir/skills）与 `~/.agents/skills`
+# （userAgentsSkillsDir）。旧版把同一批技能同时链进两处 ⇒ 同名技能重复登记（pi-coding-agent 报
+# name collision）并多占上下文。pi-coding-agent 的用户级落点已统一到 .agents/skills，这里顺手清掉
 # 旧版铺在 ~/.pi/agent/skills 的链接 —— 只删本脚本建的（软链且指向 $MATT_ROOT/$UNLOCKED）。
-prune_legacy_pi_links() {
+prune_legacy_pi_coding_agent_links() {
   [ "$MODE" = check ] && return 0
   case " $TARGETS " in *" .agents/skills "*) ;; *) return 0 ;; esac
   local dir="$HOME_DIR/.pi/agent/skills" n real
@@ -246,14 +246,14 @@ prune_legacy_pi_links() {
       *) [ -e "$dir/$n" ] && continue ;;
     esac
     if [ "$MODE" = dry ]; then
-      echo "  would unlink $dir/$n（pi 已从 .agents/skills 读到）"
+      echo "  would unlink $dir/$n（pi-coding-agent 已从 .agents/skills 读到）"
       continue
     fi
     rm -- "$dir/$n"
-    echo "  UNLINK $dir/$n（pi 已从 .agents/skills 读到）"
+    echo "  UNLINK $dir/$n（pi-coding-agent 已从 .agents/skills 读到）"
   done
 }
-prune_legacy_pi_links
+prune_legacy_pi_coding_agent_links
 
 for rel in $TARGETS; do
   dir="$HOME_DIR/$rel"; echo "--- $rel ---"

@@ -36,8 +36,8 @@ case "${TO:-}" in
 esac
 # 发方白名单：apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper（helper 成果单向汇报主体）；收方不含 helper
 # helper 是纯分身（用户裁定）：无自己的 inbox、不接受输入框内容 —— 任务随 spawn-helper 一次性下发
-# 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apt-dir-pi / apt-dm-pi）。
-# 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apt-dir-pi 会被截成 apt）。
+# 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apt-dir-pi-coding-agent / apt-dm-pi-coding-agent）。
+# 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apt-dir-pi-coding-agent 会被截成 apt）。
 role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再各脚本各写一遍）
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
 #   apt-dir → apt-dm / apt-am / apt-tm      apt-dm → apt-dir

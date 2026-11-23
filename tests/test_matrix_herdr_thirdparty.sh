@@ -4,25 +4,25 @@
 # 为什么需要：矩阵是单一来源、门 A6e/A6f/A6g 只查**仓内文本**是否登记，没人验过
 #   「装到这台机器之后，某个 harness 下的某个角色 agent 到底能不能看到它要用的第三方技能」。
 #   真正的失效点全在**机器安装态**：用户级落点缺技能、或落到上游带 disable-model-invocation
-#   的锁定副本（模型看不到）、或 pi 子代理白名单漏列。这些组合缺一，角色就静默降级。
+#   的锁定副本（模型看不到）、或 pi-coding-agent 子代理白名单漏列。这些组合缺一，角色就静默降级。
 #
 # 判据（角色→技能映射一律从契约读，不在此写死）：
 #   ① 项目级落点：该 harness 的每个落点目录下都有该角色的 SKILL.md，且 frontmatter name == 目录名
 #   ② 用户级落点：契约 role_skills 要求的第三方技能在该 harness 的 skills.dir_user 下存在
 #   ③ 解锁副本：explicit_only 的技能不得带 disable-model-invocation: true（带了模型就不会看到它）
-#   ④ pi：子代理模板 skills: 白名单必须覆盖 role_skills（pane 角色无模板 ⇒ N/A）
+#   ④ pi-coding-agent：子代理模板 skills: 白名单必须覆盖 role_skills（pane 角色无模板 ⇒ N/A）
 #   ⑤ herdr：能寻址 pane；若本机真有该 harness 的 pane，harness-detect 必须判出同名
 #      （没有该 harness 的真实 pane ⇒ SKIP，不假装通过）
 #   ⑥ rea 是 REA MCP（不在用户级技能清单）：只验项目级 vendored 离线回退在；MCP 注册状态标 UNKNOWN
 #
-# 用法：bash tests/test_matrix_herdr_thirdparty.sh [--tsv <路径>] [--harnesses "pi codebuddy"]
+# 用法：bash tests/test_matrix_herdr_thirdparty.sh [--tsv <路径>] [--harnesses "pi-coding-agent codebuddy"]
 # 退出码：0 = 无 FAIL；1 = 有 FAIL；2 = 用法错；3 = 缺依赖（python3+PyYAML / 矩阵）
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 S="$HERE/../apt-dir/scripts"
 REPO="$(cd -P "$S/../.." && pwd -P)"
 CONTRACT="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
-TSV=""; HARNESSES="pi codebuddy"
+TSV=""; HARNESSES="pi-coding-agent codebuddy"
 while [ $# -gt 0 ]; do
   case "$1" in
     --tsv) TSV="${2:?missing path}"; shift ;;
@@ -136,11 +136,11 @@ for h in $HARNESSES; do
         # MCP 注册态：REA 是 MCP（不是用户级技能目录），查各 client 的配置里有没有 rea server。
         # 注册了但起不来（Node 版本等）在这里看不出来，用 client 自己的 `mcp list` 才验得到，故只报「配置已声明」。
         clients=""
-        grep -qs '"rea"' "$HOME/.pi/agent/mcp.json" && clients="$clients pi"
+        grep -qs '"rea"' "$HOME/.pi/agent/mcp.json" && clients="$clients pi-coding-agent"
         grep -qs '"rea"' "$HOME/.codebuddy/.mcp.json" && clients="$clients cbc"
-        grep -qs '"rea"' "$HOME/.claude.json" && clients="$clients claude"
+        grep -qs '"rea"' "$HOME/.claude.json" && clients="$clients claudecode"
         grep -qs 'rea' "$HOME/.codex/config.toml" && clients="$clients codex"
-        grep -qs 'rea' "$HOME/.config/opencode/opencode.json" && clients="$clients opencode"
+        grep -qs 'rea' "$HOME/.config/opencode/opencode.json" && clients="$clients opencode2"
         if [ -n "$clients" ]; then notes="${notes}rea=MCP已声明:$clients ";
         else bad="${bad}REA-MCP-NOT-REGISTERED "; notes="${notes}rea=仅 vendored 回退 "; fi
         continue
@@ -156,9 +156,9 @@ for h in $HARNESSES; do
       done
       [ "$hit" = 1 ] || bad="${bad}TP-MISSING:$s@[$USER_DIRS] "
     done
-    # ④ pi：子代理白名单必须覆盖 role_skills
-    if [ "$h" = pi ]; then
-      tpl="$REPO/apt-dir/harness/pi-agents/$role.md"
+    # ④ pi-coding-agent：子代理白名单必须覆盖 role_skills
+    if [ "$h" = pi-coding-agent ]; then
+      tpl="$REPO/apt-dir/harness/pi-coding-agent-agents/$role.md"
       if [ -f "$tpl" ]; then
         wl="$(sed -n 's/^skills:[[:space:]]*//p' "$tpl" | head -1)"
         tl="$(sed -n 's/^tools:[[:space:]]*//p' "$tpl" | head -1)"
@@ -166,15 +166,15 @@ for h in $HARNESSES; do
           [ -n "$s" ] || continue
           case ",$TP_NAMES," in
             *",$s,"*)
-              case ",$(echo "$wl" | tr -d ' ')," in *",$s,"*) ;; *) bad="${bad}PI-WHITELIST-MISS:$s " ;; esac ;;
+              case ",$(echo "$wl" | tr -d ' ')," in *",$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_WHITELIST_MISS:$s " ;; esac ;;
             *)
               # 不在安装清单里的必用项是 **MCP 通道**（如 rea）：它只能写在 tools: 上以 mcp:<名> 选中。
               # 写进 skills: 白名单解析不到任何东西（2026-11-22 实测：apt-ae 曾这样，子代理零 mcp 工具）。
-              case ",$(echo "$tl" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI-MCP-UNSELECTED:$s " ;; esac ;;
+              case ",$(echo "$tl" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_MCP_UNSELECTED:$s " ;; esac ;;
           esac
         done
       else
-        notes="${notes}pi=无模板(pane 角色,用 /skill:<name>) "
+        notes="${notes}pi-coding-agent=无模板(pane 角色,用 /skill:<name>) "
       fi
     fi
     # ⑤ herdr 寻址 + 该 harness 的真实 pane

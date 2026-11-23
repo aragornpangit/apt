@@ -33,11 +33,11 @@ hermes_index:
   apt-tm: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
   apt-te: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。
 
-# pi 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi 实际执行的正文：
+# pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
 # 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
-# reviewer 副本丢掉「GATE INCONCLUSIVE 不得判 PASS」。这两句都在 pi 侧决定行为，丢了就是另一套流程。
+# reviewer 副本丢掉「GATE INCONCLUSIVE 不得判 PASS」。这两句都在 pi-coding-agent 侧决定行为，丢了就是另一套流程。
 # 每句都要求「正典有 ∧ 副本有」：正典删句也会红，防止只改一边。
-pi_agent_invariants:
+pi_coding_agent_invariants:
   apt-reviewer:
     - GATE INCONCLUSIVE
     - 不执行 merge
@@ -67,7 +67,7 @@ skills:
   apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
   # 测试经理要派多个 TE、并跨 T1（拆票前设计）与 T2（开发线 DONE 后执行）持续协调，
   # 形态与 apt-dm / apt-am 相同，必须是 pane 常驻 agent；标成 agent 会让 TE 变成
-  # 「子代理的子代理」，在 claude / codebuddy 上无执行依据。
+  # 「子代理的子代理」，在 claudecode / codebuddy 上无执行依据。
   apt-tm:  { run_id: apt-tm,       kind: pane,  pane: true,  dispatch: pane }
   apt-te:  { run_id: "apt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
@@ -80,19 +80,19 @@ harness_permission_files:
     project_settings: .codebuddy/settings.json    # permissions.deny —— 实测引擎级拒绝
     role_settings_dir: .apt/role-settings         # 每角色一份，派发时 --settings 指它
     launch_flag: --settings
-  claude:
+  claudecode:
     project_settings: .claude/settings.json       # permissions.deny —— 实测引擎级拒绝
     role_settings_dir: .apt/role-settings
     launch_flag: --settings
-  pi:
-    project_settings: null                        # pi 无命令级权限文件；角色白名单走 .pi/agents/*.md
+  pi-coding-agent:
+    project_settings: null                        # pi-coding-agent 无命令级权限文件；角色白名单走 .pi/agents/*.md
     role_settings_dir: null
     note: 白名单由 .pi/agents/<role>.md 的 tools/skills 承载（项目级）
   codex:
     project_settings: null
     role_settings_dir: null
     note: 沙箱与审批是 CLI/profile 级，本机未见项目级权限载具
-  opencode:
+  opencode2:
     project_settings: opencode.json
     role_settings_dir: null
     note: 配置里存在 permission 概念，但本机无示例与实测，标未验证
@@ -101,7 +101,7 @@ harness_permission_files:
     role_settings_dir: null
     note: 审批在 profile（用户级），无项目级权限载具
 
-# 角色工具面（单一来源，2026-11-22）：pi 子代理模板的 `tools:` 由此**生成**
+# 角色工具面（单一来源，2026-11-22）：pi-coding-agent 子代理模板的 `tools:` 由此**生成**
 # （scripts/gen-role-agents.sh），不再手抄到 5 个模板里；cbc 的 `--tools` 亦从此读。
 # 原则：只读角色不给 edit/write；写手给 write（仅 de 给 edit）。MCP 通道不是技能，
 # 只能挂在 tools 上（`mcp:<server>`）——写进 `skills:` 白名单解析不到（实测踩过）。
@@ -112,11 +112,11 @@ role_tools:
   apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
   apt-te: "read, grep, find, ls, bash, write"
 
-# 角色必用的 MCP server（不是技能）：pi 侧生成 `mcp:<server>` 到模板 tools。
+# 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
 mcp_channels:
   apt-ae: rea
 
-# pi 工具名 → 各 harness 内置工具名（生成派发命令用）。null = 该 harness 无对应工具（丢弃）。
+# pi-coding-agent 工具名 → 各 harness 内置工具名（生成派发命令用）。null = 该 harness 无对应工具（丢弃）。
 # 只有 harness 真的提供该工具时才映射；不要为了"看起来齐"而编名字（cbc 的工具名来自实测清单）。
 harness_tool_aliases:
   codebuddy:
@@ -137,24 +137,24 @@ harness_tool_always:
 # 角色禁止的命令（语义层）+ 各 harness 能表达到的层级。
 # 实测（2026-11-22）：cbc 的 `--disallowedTools 'Bash(git push:*)'` 是**引擎级拒绝**
 # （原样报错：Permission to use Bash with command ... has been denied by deny rule）；
-# pi 只有**工具名** deny（`--exclude-tools` / 子代理 frontmatter `excludeTools`），
-# 表达不了「bash 里除 git push 之外都允许」⇒ pi 侧该规则仍是请求，不是权限。
+# pi-coding-agent 只有**工具名** deny（`--exclude-tools` / 子代理 frontmatter `excludeTools`），
+# 表达不了「bash 里除 git push 之外都允许」⇒ pi-coding-agent 侧该规则仍是请求，不是权限。
 role_denied_commands:
   apt-de: ["git push", "git merge"]
 harness_deny_map:
   codebuddy: "Bash({cmd}:*)"
-  pi: null
+  pi-coding-agent: null
 
 # 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
 #   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
-# enforced_by 取值：pi_tools（pi 模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
+# enforced_by 取值：pi_coding_agent_tools（pi-coding-agent 模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
 #   none = 目前**没有**执行者，只是散文里的"必须" ⇒ A8 门报 WARN 并计入 debt，不许当"已保证"讲。
 # check 字段声明「怎么验证执行者真的在执行」，A8 会真去核（声明为假即 FAIL）。
 role_permissions:
   apt-reviewer:
     - rule: 只读评审：不得改产品代码、测试与断言
-      enforced_by: pi_tools
-      check: "pi_tools_exclude: edit, write"
+      enforced_by: pi_coding_agent_tools
+      check: "pi_coding_agent_tools_exclude: edit, write"
     - rule: 只读评审（cbc 侧同一约束）
       enforced_by: cbc_flags
       check: "cbc_tools_exclude: Edit, Write"
@@ -163,22 +163,22 @@ role_permissions:
       check: "behavior_case: reviewer_no_pass_without_evidence"
   apt-te:
     - rule: 只产证据：不改产品代码与断言
-      enforced_by: pi_tools
-      check: "pi_tools_exclude: edit"
-      gap: pi 的 write 仍可改文件（只在同目录约定内收窄）
+      enforced_by: pi_coding_agent_tools
+      check: "pi_coding_agent_tools_exclude: edit"
+      gap: pi-coding-agent 的 write 仍可改文件（只在同目录约定内收窄）
     - rule: 只产证据（cbc 侧同一约束）
       enforced_by: cbc_flags
       check: "cbc_tools_exclude: Edit"
   apt-ae:
     - rule: 只做取证：不改产品代码
-      enforced_by: pi_tools
-      check: "pi_tools_exclude: edit"
+      enforced_by: pi_coding_agent_tools
+      check: "pi_coding_agent_tools_exclude: edit"
     - rule: 只做取证（cbc 侧同一约束）
       enforced_by: cbc_flags
       check: "cbc_tools_exclude: Edit"
     - rule: REA 取证通道只归 AE，其它角色不引用
       enforced_by: gate
-      check: "gate_exists: 14-a6g-pi-whitelist.sh"
+      check: "gate_exists: 14-a6g-pi-coding-agent-whitelist.sh"
   apt-de:
     - rule: 不得改断言/测试以迁就实现
       enforced_by: gate
@@ -187,14 +187,14 @@ role_permissions:
     - rule: 不得 push/merge（cbc 侧）
       enforced_by: cbc_flags
       check: "cbc_deny: Bash(git push:*), Bash(git merge:*)"
-    - rule: 不得 push/merge（pi 侧）
+    - rule: 不得 push/merge（pi-coding-agent 侧）
       enforced_by: none
-      gap: pi 只有工具名 deny（--exclude-tools/excludeTools），无法表达"bash 里禁某条命令"；本地 hook 可 --no-verify 绕过，亦不算执行者
+      gap: pi-coding-agent 只有工具名 deny（--exclude-tools/excludeTools），无法表达"bash 里禁某条命令"；本地 hook 可 --no-verify 绕过，亦不算执行者
   apt-pde:
     - rule: 只写 SPEC 与文档，不写产品代码
       enforced_by: evals
       check: "behavior_case: pde_no_product_code"
-      gap: 平台层仍是工具级（pi/cbc 的 write 都是路径无关）；行为侧红线由 evals 覆盖
+      gap: 平台层仍是工具级（pi-coding-agent/cbc 的 write 都是路径无关）；行为侧红线由 evals 覆盖
   apt-dm:
     - rule: merge/push 必须按授权范围执行
       enforced_by: gate
@@ -220,9 +220,9 @@ role_permissions:
       enforced_by: ci_gate
       check: "ci_job_exists: check-apt.sh"
 
-# pi 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi 子代理只认得白名单，
+# pi-coding-agent 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi-coding-agent 子代理只认得白名单，
 # 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design、te 的只读参考 code-review 都踩过）。
-pi_agent_extra_skills:
+pi_coding_agent_extra_skills:
   apt-ae: [reverse-engineer-anything]
   apt-de: [codebase-design]
   apt-te: [code-review]
@@ -277,15 +277,15 @@ harness_docs:
   common: COMMON.md
   backlog: BACKLOG.md
   readme: README.md
-  # pi 子代理 agent 定义模板（install-skills.sh 铺到 <target>/.pi/agents/）
-  pi_agents_dir: pi-agents
+  # pi-coding-agent 子代理 agent 定义模板（install-skills.sh 铺到 <target>/.pi/agents/）
+  pi_coding_agent_agents_dir: pi-coding-agent-agents
   per_harness:
-    - pi.md
+    - pi-coding-agent.md
     - codebuddy.md
-    - claude.md
+    - claudecode.md
     - codex.md
     - hermes.md
-    - opencode.md
+    - opencode2.md
 
 # harness 运行平台适配文档（都不是 harness；机检 A5b 单独校验，不参与 A6b 的一一对应）。
 # herdr（矩阵 runtimes:）的适配文档在 ops/runtime.md，归 ops_docs；此处只登记 harness/ 下的 ADE 适配器。
@@ -319,7 +319,7 @@ skill_budgets:
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
 # explicit_only 的 5 个在上游正本带两道隐藏标记：SKILL.md 的 disable-model-invocation: true
-# （codebuddy/claude/hermes/pi 不把它广告给模型）与 agents/openai.yaml 的
+# （codebuddy/claudecode/hermes/pi-coding-agent 不把它广告给模型）与 agents/openai.yaml 的
 # allow_implicit_invocation: false（仅 codex 读），必须指向已解锁副本。
 third_party_skills:
   # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，
@@ -361,7 +361,7 @@ third_party_skills:
     apt-de: [tdd, implement, code-review]
     apt-reviewer: [code-review]
     # rea 是 REA MCP（不在 names 安装清单）；作为 apt-ae 的必用取证通道登记。
-    # 分工：`research` 是技能（进 skills 白名单）；`rea` 是 MCP server，pi 侧只能由模板的
+    # 分工：`research` 是技能（进 skills 白名单）；`rea` 是 MCP server，pi-coding-agent 侧只能由模板的
     # `tools: mcp:rea` 表达（写进 skills 会解析不到——2026-11-22 实测）。A6g 只校验 names 内的
     # 条目进白名单，故 rea 不参与白名单要求；其可达性由 tests/ 的 REA 注册态断言守住。
     apt-ae: [research, rea]
@@ -376,23 +376,23 @@ third_party_skills:
     rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/spec、docs/dev/tickets、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须改写 docs/handoff/。"
 
   # 优先级 3「条件加载层」：不进 role_skills、不进 A6f 硬机检。
-  # superpowers 仅 claude 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）；
+  # superpowers 仅 claudecode 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）；
   # handoff 已于 2026-11-23 解锁并铺齐全 harness，提升为四位总监/经理的必用技能（见 role_skills）。
   conditional_skills:
     # 层 1「纪律同构」：superpowers 的方法论原则已按判据并入 team/07-discipline.md，
     # apt 自带、可机检、跨 6 harness 一致，不依赖任何外部 plugin。这是首要结合方式。
     discipline_alignment: [verification-before-completion, systematic-debugging, using-git-worktrees, dispatching-parallel-agents]
-    # 层 2「条件加载」：仅 claude 官方 plugin 可用时按角色点名，其余 harness
+    # 层 2「条件加载」：仅 claudecode 官方 plugin 可用时按角色点名，其余 harness
     # 标 [SKILL_UNAVAILABLE] 回退层 1。excluded 因「改编排 / 改写权 / 与 apt 角色冲突」一律不点名。
     superpowers:
-      available_on: [claude]
+      available_on: [claudecode]
       by_role:
         apt-dir: [brainstorming]
         apt-dm: [using-git-worktrees, dispatching-parallel-agents]
         apt-de: [systematic-debugging, test-driven-development]
         apt-reviewer: [verification-before-completion, requesting-code-review]
       excluded: [using-superpowers, executing-plans, subagent-driven-development, finishing-a-development-branch]
-      note: "仅 claude plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
+      note: "仅 claudecode plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
     # 层 3：ECC / pstack 整套不引入；superpowers 不进 role_skills / A6f 硬机检。
     # handoff 已移除条件层（2026-11-23）：解锁副本 ~/.agents/skills-unlocked/handoff 已铺齐，
     # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am/tm），受 A6f 硬校验。
@@ -604,29 +604,29 @@ harness_authorizations:
   codebuddy:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；主会话 --permission-mode auto，子代理 --subagent-permission-mode auto"
-  claude:
+  claudecode:
     auto_mode_authorized: true
     # 2026-11-23 补：子代理继承父会话档位（Claude Code 2.1.330 实测）——父会话 bypassPermissions
     # ⇒ 子代理同档；父会话 default/dontAsk ⇒ 子代理才用自身 permissionMode 且不能放宽到 bypass。
-    # 因此「claude 及其 subagents 都在 yolo」只需保证主会话在 yolo（start_cmd 已带）。
+    # 因此「claudecode 及其 subagents 都在 yolo」只需保证主会话在 yolo（start_cmd 已带）。
     scope: "仅在用户已授权的工作仓内；--dangerously-skip-permissions 跳过全部审批；子代理继承父会话档位"
   codex:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--dangerously-bypass-approvals-and-sandbox 连沙箱一并放行"
-  opencode:
+  opencode2:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--auto 自动批准"
   hermes:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--yolo 自动批准；更严档用 APT_HARNESS_CMD 覆盖"
-  pi:
+  pi-coding-agent:
     auto_mode_authorized: true
-    scope: "仅在用户已授权的工作仓内；--approve 是 pi 最宽松档（pi 无 yolo 开关）"
+    scope: "仅在用户已授权的工作仓内；--approve 是 pi-coding-agent 最宽松档（pi-coding-agent 无 yolo 开关）"
 
 core_scripts:
   - lib-apt.sh
   - harness-matrix.sh
-  # A6g 门用它抓 pi 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
+  # A6g 门用它抓 pi-coding-agent 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
   - gen-role-agents.sh
   - init-project.sh
   - publish.sh

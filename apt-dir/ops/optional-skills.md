@@ -82,21 +82,21 @@ adb --version
 
 - **superpowers（三层结合）**：本机仅 claude 官方 plugin `superpowers@claude-plugins-official` v7.0.0 提供，技能在版本化 plugin cache 路径，**未铺到 6 个 harness 的技能发现目录**；ECC / pstack 整套不引入。结合方式按三层，契约登记在 `third_party_skills.conditional_skills`：
   - **层 1 纪律同构（首要）**：`verification-before-completion`（Evidence before claims）、`systematic-debugging`（先找根因）、`using-git-worktrees`（先探测已有隔离）、`dispatching-parallel-agents`（独立上下文、精确构造、不继承会话）已作为判据并入 [`../team/07-discipline.md`](../team/07-discipline.md)，apt 自带、可机检、跨 6 harness 一致，不依赖 plugin。
-  - **层 2 条件加载（按角色）**：仅 claude 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
+  - **层 2 条件加载（按角色）**：仅 claudecode 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
   - **层 3 禁入与排除**：`using-superpowers`（自动路由，与「按需加载」冲突）、`executing-plans` / `subagent-driven-development`（自带子代理拓扑，绕过两级开发线）、`finishing-a-development-branch`（含 merge/push，给 de 会越权）一律不点名；superpowers 不进 `role_skills` / A6f 硬机检（只有 1/6 harness 可用，写进硬保证即成假保证）。
 - **handoff 已提升（2026-11-23）**：原先因 explicit-only 且 `skills-unlocked` 无解锁副本而列在条件层；现解锁副本 `~/.agents/skills-unlocked/handoff` 已铺齐全 harness，登记在上表（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）与契约 `role_skills`，受 A6f 硬校验，不再走条件层。产物仍按 `05-dirs.md` 的 `docs/handoff/` 落盘，不写上游默认的 OS 临时目录。
 - **herdr / orca**：是 harness 运行平台（pane-runtime / ADE），其 CLI 控制说明与内置 guides 不是可点名的 SKILL.md，走 [`../team/02-runtime.md`](../team/02-runtime.md) 适配器路径，不进点名表。
 
 ## 落点与前缀
 
-- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode 另含 `dir_project_extra`）推导。`grilling` 是 `grill-me` / `grill-with-docs` 的转发目标，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；两者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 已随适配器铺设（2026-11-22 补：此前全落点缺失、只在上游源克隆里，`tdd` 的那条引用是死引用；现 5 个 harness 用户级落点齐备，实测 CodeBuddy 侧 Skill 通道可直接加载）。
+- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode2 另含 `dir_project_extra`）推导。`grilling` 是 `grill-me` / `grill-with-docs` 的转发目标，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；两者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 已随适配器铺设（2026-11-22 补：此前全落点缺失、只在上游源克隆里，`tdd` 的那条引用是死引用；现 5 个 harness 用户级落点齐备，实测 codebuddy 侧 Skill 通道可直接加载）。
 - 12 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
 - 6 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`、`handoff`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
-  - **`SKILL.md` 的 `disable-model-invocation: true`** —— codebuddy / claude / hermes / pi 据此把技能移出模型可见列表，只剩手敲 `/<name>` 一条路。`install-third-party-skills.sh --check` 逐落点硬校验这条。
+  - **`SKILL.md` 的 `disable-model-invocation: true`** —— codebuddy / claudecode / hermes / pi-coding-agent 据此把技能移出模型可见列表，只剩手敲 `/<name>` 一条路。`install-third-party-skills.sh --check` 逐落点硬校验这条。
   - **`agents/openai.yaml` 的 `policy.allow_implicit_invocation: false`** —— 只有 codex 读这个文件（codebuddy 完全不读 `agents/openai.yaml`），表现为列得出却不加载。
   解锁副本同时剥离两者；explicit-only 缺解锁副本时脚本直接报错，不再静默回退上游正本。
-- 本适配器是可选件：机检对落点缺失只 WARN，硬保证由安装脚本 `--check` 承担；角色自带要求由 A6f 硬校验。实际技能能否进上下文仍以各 harness 运行时为准；OpenCode v2 的 `@<skill-id>` 已于 5.19.11 在 v2.2.5 收口（判据与证据见维护仓 `apt-dir/CHANGELOG.md`，`@` 纯引用限制见 [`../harness/opencode.md`](../harness/opencode.md)）。
+- 本适配器是可选件：机检对落点缺失只 WARN，硬保证由安装脚本 `--check` 承担；角色自带要求由 A6f 硬校验。实际技能能否进上下文仍以各 harness 运行时为准；OpenCode v2 的 `@<skill-id>` 已于 5.19.11 在 v2.2.5 收口（判据与证据见维护仓 `apt-dir/CHANGELOG.md`，`@` 纯引用限制见 [`../harness/opencode2.md`](../harness/opencode2.md)）。
 
 ## 已知限制（实证）
 

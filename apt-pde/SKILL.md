@@ -19,7 +19,7 @@ description: 产品工程师。何时使用：用户已批准 PRD、需要用 to
 ## 边界
 
 - 形态：子代理（`run_id apt-pde{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（pi / codebuddy / claude / codex / hermes / opencode），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
 - 只写任务指定的文档或证据产物，路径和命名遵循项目约定。
 - 不修改业务实现，不替用户或 DIR 批准需求；merge、push、发布、回滚只归 `apt-dm`，PDE 不执行。
 - 需要市场或技术取证时请求协调，不假设固定分析角色必须存在。

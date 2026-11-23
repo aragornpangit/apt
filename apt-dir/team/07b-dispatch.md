@@ -46,8 +46,8 @@ Android 项目派 DM/DE/TM/TE 时按 [`../ops/optional-skills.md`](../ops/option
 
 - 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。
 - **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` / `apt-te` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
-- pi 使用 `pi-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。
-- reviewer 加载按 harness：CodeBuddy invoke；Claude/Codex 给绝对路径直读；OpenCode 单独纯 `@apt-reviewer`；pi 用命名 agent。
+- pi-coding-agent 使用 `pi-coding-agent-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。
+- reviewer 加载按 harness：codebuddy invoke；claudecode/codex 给绝对路径直读；opencode2 单独纯 `@apt-reviewer`；pi-coding-agent 用命名 agent。
 - Orca 每次发送前按 paneTitle（可带 worktree）实时唯一解析 handle，撞名/缺失即停；三层规则见 [`../harness/orca.md`](../harness/orca.md)。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 - 具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。
 

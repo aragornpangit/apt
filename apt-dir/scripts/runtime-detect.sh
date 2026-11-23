@@ -3,7 +3,7 @@
 #
 # 与 harness-detect.sh 正交：harness-detect 答「我是哪个 agent CLI」，本脚本答
 # 「harness 跑在哪层运行平台上」。两者不是同一根轴，不得合并成单一枚举。
-# 术语：harness = pi / codebuddy(cbc) / claude(claudecode) / codex / opencode（矩阵 harnesses:）；
+# 术语：harness = pi-coding-agent / codebuddy(cbc) / claudecode / codex / opencode2（矩阵 harnesses:）；
 #       运行平台 = runtimes:(herdr) + ades:(orca)，矩阵各成员带 kind。
 #
 # 用法：bash runtime-detect.sh [--explain]

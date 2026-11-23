@@ -16,17 +16,17 @@
 处置：逐脚本补 usage 头的「退出码」段（`board-append` / `monitor-tick` / `switch-model` 已有）；
 补完前不要把契约表当成全仓口径（README 已收窄为「门禁类脚本」）。
 
-## pi 派发没有平台原生通道（2026-11-22 实测 pi 1.5.2）
+## pi-coding-agent 派发没有平台原生通道（2026-11-22 实测 pi 1.5.2）
 
 pi 本版本无 `delegate` 工具、也不自动消费 `.pi/agents/*.md` 的 `inheritSkills/skills` frontmatter：
 子代理派发只能「另起 pi 进程 + `--no-skills --skill <白名单>` + 模板正文作 system prompt」
-（`harness/pi.md` 已按实测改写）。后果：pi 侧的派发是**调用方按规格手工执行**，漏注入白名单
-即静默降级为「技能不存在」。可选收口方向：给 pi 加一个薄封装脚本（读 `.pi/agents/<role>.md`
+（`harness/pi-coding-agent.md` 已按实测改写）。后果：pi-coding-agent 侧的派发是**调用方按规格手工执行**，漏注入白名单
+即静默降级为「技能不存在」。可选收口方向：给 pi-coding-agent 加一个薄封装脚本（读 `.pi/agents/<role>.md`
 的 frontmatter 自动拼 `--no-skills --skill …` 与 `-p`），把「规格」变成「可执行命令」。
 
 ## REA 通道可达 ≠ 后端就绪（2026-11-22 实测）
 
-pi 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；但该机的 REA **分析后端**未配置：
+pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；但该机的 REA **分析后端**未配置：
 `binary_session` 报告 ghidra/ida/kuna `not_configured`、hopper 可执行文件缺失（`/opt/hopper/bin/Hopper`），
 `list_documents` / `binary_overview` 均为 `target_required`（需先 `open_binary`）。
 即：通道与工具面已就绪，真实取证要先装/指一个分析后端，否则 AE 只能做静态文件级取证（`inspect_binary` 等）。
@@ -56,12 +56,12 @@ pi 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；�
 被门断言的 md 其确定性等于那道门。
 
 `role_permissions:` 把每条硬规则的执行者登记在案，A8 门（`checks/24-hardrules.sh`）校验
-①类型合法 ②声明的执行者**真在执行**（`pi_tools_exclude:` 会去读模板 tools 行、`ci_job_exists:`
+①类型合法 ②声明的执行者**真在执行**（`pi_coding_agent_tools_exclude:` 会去读模板 tools 行、`ci_job_exists:`
 会去读 `.gitlab-ci.yml`、`gate_exists:` 会去读 registry 级别）；无执行者（`enforced_by: none`）
 一律 WARN 并计入 debt。
 
-当前 13 条硬规则：**有执行者 5 条**（3 × pi_tools 只读面、1 × 门、1 × CI），**debt 8 条** —— 主要是
+当前 13 条硬规则：**有执行者 5 条**（3 × pi_coding_agent_tools 只读面、1 × 门、1 × CI），**debt 8 条** —— 主要是
 「de 不得改断言 / 不得 push」「pde/am/tm 不写产品代码」「dm 按授权 merge/push」「dir 未批 SPEC 不得进实现」
 「reviewer INCONCLUSIVE 不得判 PASS」。debt 不是"已保证"，讲的时候不要按保证讲。
-收口方向：① 把 pi 的工具面收窄**同样应用到 cbc**（`--tools` 由契约 `role_tools` 生成）；
+收口方向：① 把 pi-coding-agent 的工具面收窄**同样应用到 cbc**（`--tools` 由契约 `role_tools` 生成）；
 ② 把「不得改断言 / 不得 push」定义成 diff 级判据放进 CI（按路径 / 分支的机检），而不是继续写在 md 里。

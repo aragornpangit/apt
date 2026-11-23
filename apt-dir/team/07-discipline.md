@@ -64,7 +64,7 @@
 
 ## 与 superpowers 方法论的同构判据（apt 自带）
 
-下列判据与 superpowers 核心原则同构，已内建在本纪律里，**不依赖任何外部 plugin**；仅 claude 装了 superpowers 时才按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 追加点名对应技能。
+下列判据与 superpowers 核心原则同构，已内建在本纪律里，**不依赖任何外部 plugin**；仅 claudecode 装了 superpowers 时才按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 追加点名对应技能。
 
 - **先找根因再改**（`systematic-debugging`）：bug / 回归先定位根因，不做症状修补。
 - **先探测已有隔离**（`using-git-worktrees`）：进入工作区先看现成隔离，不与 harness 既有机制对抗。

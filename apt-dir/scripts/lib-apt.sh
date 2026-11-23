@@ -185,7 +185,7 @@ apt_herdr_env_fix() {
 #
 # 匹配顺序（2026-11-05 第八十一次：多 harness 同 workspace 场景）：
 #   ① 精确 label == <角色名>（契约默认写法）
-#   ② 否则按「<角色名>-*」前缀回退（如 apt-dir-pi / apt-dm-pi；多套团队同 workspace 时用）
+#   ② 否则按「<角色名>-*」前缀回退（如 apt-dir-pi-coding-agent / apt-dm-pi-coding-agent；多套团队同 workspace 时用）
 #     回退**必须唯一**：命中多个 ⇒ 给空（不猜，调用方按「label 不符 ⇒ 停下问用户」处置）
 apt_pane_by_label() {
   local want="$1" out id hits n
@@ -284,10 +284,10 @@ apt_pane_is_cbc() {
 #   屏幕上的 "auto mode on" 只在手动会话首屏出现，之后被输出顶走；而 argv 是恒定事实。
 # 各 harness 的自动档参数 —— 全部以 `<harness> --help` 实测为准（与矩阵 start_cmd 同源）：
 #   codebuddy  --permission-mode auto（子代理另配 --subagent-permission-mode auto）
-#   claude     --dangerously-skip-permissions
+#   claudecode  --dangerously-skip-permissions
 #   codex      --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
-#   opencode   --auto
-#   pi         --approve（pi --help 无 yolo/审批开关，--approve 即最宽松档）
+#   opencode2   --auto
+#   pi-coding-agent --approve（pi --help 无 yolo/审批开关，--approve 即最宽松档）
 #   hermes     --yolo
 # 返回：0 = 自动档；1 = 非自动档；2 = 拿不到 argv（无法判定，调用方决定是告警还是放过）
 apt_pane_auto_mode() {
@@ -389,34 +389,36 @@ apt_start_has_first_prompt() {
   [ "$(apt_harness_field "$1" first_prompt)" = "true" ]
 }
 
-# harness 白名单与启动命令（默认 codebuddy；备选 pi / opencode / codex / claude / hermes）。
-# 2026-11-03 第六十二次：补齐 claude（Claude Code），并把「技能如何被调起」抽成 apt_skill_cmd ——
+# harness 白名单与启动命令（默认 codebuddy；备选 pi-coding-agent / opencode2 / codex / claudecode / hermes）。
+# 2026-11-03 第六十二次：补齐 claudecode（Claude Code），并把「技能如何被调起」抽成 apt_skill_cmd ——
 # 六个 harness 的技能发现目录与斜杠写法并不一致，写死一种会在别的 harness 上静默失效。
 # 解析优先级：显式参数 ⇒ $APT_HARNESS ⇒ codebuddy。非法值 rc=2（错误写 stderr，便于调用方 fail-fast）。
 apt_harness_name() {
   local h="${1:-}"
   case "$h" in ""|-) h="${APT_HARNESS:-codebuddy}" ;; esac
   case "$h" in
-    codebuddy|pi|opencode|codex|claude|hermes) printf '%s' "$h" ;;
-    # 常见别名（herdr 侧 agent 名为 claude，别名 claude-code）
-    claudecode|claude-code) printf '%s' 'claude' ;;
-    hermes-agent) printf '%s' 'hermes' ;;
-    *) echo "bad harness: $h (want codebuddy|pi|opencode|codex|claude|hermes)" >&2; return 2 ;;
+    codebuddy|claudecode|codex|pi-coding-agent|opencode2|hermes) printf '%s' "$h" ;;
+    # 旧名/别名归一到 canonical（claudecode 现为 canonical，不再是 claude 的别名）
+    pi)             printf '%s' 'pi-coding-agent' ;;
+    claude|claude-code) printf '%s' 'claudecode' ;;
+    opencode)       printf '%s' 'opencode2' ;;
+    hermes-agent)   printf '%s' 'hermes' ;;
+    *) echo "bad harness: $h (want codebuddy|pi-coding-agent|claudecode|codex|hermes|opencode2)" >&2; return 2 ;;
   esac
 }
 
 # 技能调用命令：按 harness 生成「往 pane 里输入的那一行」。
 # 前缀**不在这里写死**：由 harness_matrix.yaml 的 slash_prefix 提供（单一来源）。
-#   · claude / codebuddy / codex ⇒ `/apt-dm`
-#   · opencode                  ⇒ `@apt-dm`（仅纯引用生效）
+#   · claudecode / codebuddy / codex ⇒ `/apt-dm`
+#   · opencode2                ⇒ `@apt-dm`（仅纯引用生效）
 #   · hermes                    ⇒ `/apt-dm`
-#   · pi                        ⇒ `/skill:apt-dm`
+#   · pi-coding-agent           ⇒ `/skill:apt-dm`
 # `pi -p /apt-dm` 不展开；`pi -p /skill:apt-dm` 正常展开 —— 写错前缀会静默变成普通提问。
 apt_skill_cmd() {
   local h="${1:-codebuddy}" name="${2:?apt_skill_cmd <harness> <skill-name>}"
   local prefix
   prefix="$(apt_harness_field "$h" slash_prefix)"
-  [ -n "$prefix" ] || prefix="/"   # 矩阵不可用时回退 /（仅对 / 系 harness 正确；opencode/pi 必须读矩阵）
+  [ -n "$prefix" ] || prefix="/"   # 矩阵不可用时回退 /（仅对 / 系 harness 正确；opencode2/pi-coding-agent 必须读矩阵）
   printf '%s%s' "$prefix" "$name"
 }
 

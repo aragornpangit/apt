@@ -124,7 +124,7 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 | P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
 | P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350（**历史叙述；现行上限以 `closure_budgets` 的 350 为准**）且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |
-| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi `.pi/agents/*.md`、cbc/claude 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；debt 由 8 条降到 3 条 | 低 |
+| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi-coding-agent `.pi/agents/*.md`、cbc/claudecode 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；debt 由 8 条降到 3 条 | 低 |
 
 ## 10. 明确不做
 

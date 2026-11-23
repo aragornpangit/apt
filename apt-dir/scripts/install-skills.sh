@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
-# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claude,codebuddy,codex,hermes,opencode,pi] [--require-artifacts|--no-artifact-check]
+# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claudecode,codebuddy,codex,hermes,opencode2,pi-coding-agent] [--require-artifacts|--no-artifact-check]
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
-#   .agents/skills/    ← codex / opencode / pi / hermes（pi 的项目级 .agents/skills 需 --approve 才可见）
-#   .claude/skills/    ← claude
-#   .opencode/skills/  ← opencode 额外项目落点
+#   .agents/skills/    ← codex / opencode2 / pi-coding-agent / hermes（pi-coding-agent 的项目级 .agents/skills 需 --approve 才可见）
+#   .claude/skills/    ← claudecode
+#   .opencode/skills/  ← opencode2 额外项目落点
 #   .codebuddy/skills/ ← codebuddy
 # 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；也可只装指定 harness 的落点。
-# 不必另装 codex / pi 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
+# 不必另装 codex / pi-coding-agent 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
 #
 # 契约与脚本只落在 <target>/apt-dir/，不再生成 docs/ 第二副本。
 # link 模式软链、copy 模式复制；两种布局使用相同的相对链接。
@@ -157,25 +157,25 @@ for d in ops team changelog harness; do
   [ -L "$TARGET/docs/$d" ] && rm -f "$TARGET/docs/$d"
 done
 
-# pi 子代理 agent 定义（.pi/agents/）：只装给 pi（或 all）。
-# 为什么单列：pi 的 delegate 默认 inheritSkills: false ⇒ 子代理无技能清单；
-# 这些定义用 inheritSkills: false + skills: 精确白名单把角色技能注入子代理（见 harness/pi.md「子代理」）。
+# pi-coding-agent 子代理 agent 定义（.pi/agents/）：只装给 pi-coding-agent（或 all）。
+# 为什么单列：pi-coding-agent 的 delegate 默认 inheritSkills: false ⇒ 子代理无技能清单；
+# 这些定义用 inheritSkills: false + skills: 精确白名单把角色技能注入子代理（见 harness/pi-coding-agent.md「子代理」）。
 case " $HARNESS " in
-  *" all "*|*" pi "*)
+  *" all "*|*" pi-coding-agent "*)
     mkdir -p "$TARGET/.pi/agents"
     # 清理源模板中已不存在的旧 agent 定义（改名遗留不会自动消失，不写死旧名）
     for f in "$TARGET/.pi/agents/"*.md; do
       [ -e "$f" ] || [ -L "$f" ] || continue
       b="$(basename "$f")"
-      [ -f "$REPO/apt-dir/harness/pi-agents/$b" ] || rm -f "$f"
+      [ -f "$REPO/apt-dir/harness/pi-coding-agent-agents/$b" ] || rm -f "$f"
     done
-    for f in "$REPO/apt-dir/harness/pi-agents/"*.md; do
+    for f in "$REPO/apt-dir/harness/pi-coding-agent-agents/"*.md; do
       b="$(basename "$f")"
       [ "$b" = "README.md" ] && continue
       rm -f "$TARGET/.pi/agents/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.pi/agents/$b"; else ln -sfn "$f" "$TARGET/.pi/agents/$b"; fi
     done
-    echo "pi agents -> $TARGET/.pi/agents ($MODE)"
+    echo "pi-coding-agent agents -> $TARGET/.pi/agents ($MODE)"
     ;;
 esac
 
@@ -210,7 +210,7 @@ c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 denied = c.get("role_denied_commands") or {}
 tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
 files = c.get("harness_permission_files") or {}
-picked = [h for h in ("codebuddy", "claude") if (harness == "all" or h in harness.split(","))]
+picked = [h for h in ("codebuddy", "claudecode") if (harness == "all" or h in harness.split(","))]
 
 def deny_for(role):
     return [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
@@ -260,7 +260,7 @@ if rdir:
 PYPERM
 }
 case " $HARNESS " in
-  *" all "*|*" codebuddy "*|*" claude "*) perm_render ;;
+  *" all "*|*" codebuddy "*|*" claudecode "*) perm_render ;;
 esac
 
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"

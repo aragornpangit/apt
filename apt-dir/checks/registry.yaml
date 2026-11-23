@@ -68,12 +68,12 @@ checks:
   - A6b
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
-  negative: 'sed -i ''s/^inheritSkills: false/inheritSkills: true/'' apt-dir/harness/pi-agents/apt-de.md'
-- file: 11-a6c-pi-agents.sh
+  negative: 'sed -i ''s/^inheritSkills: false/inheritSkills: true/'' apt-dir/harness/pi-coding-agent-agents/apt-de.md'
+- file: 11-a6c-pi-coding-agent-agents.sh
   ids:
   - A6c
   level: block
-  desc: A6c pi agent 白名单可注入性
+  desc: A6c pi-coding-agent agent 白名单可注入性
   negative: pending
   why_pending: A6C 的 FAIL 依赖「已安装且被 disable-model-invocation 过滤的三方技能」，仓库副本内没有安装态，无法重现
 - file: 12-a6e-thirdparty.sh
@@ -93,13 +93,13 @@ checks:
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
   negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md
-- file: 14-a6g-pi-whitelist.sh
+- file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
   - A6g
   level: block
-  desc: A6g pi 子代理模板白名单覆盖 role_skills
+  desc: A6g pi-coding-agent 子代理模板白名单覆盖 role_skills
   # 注入形态不绑定具体技能名：改白名单条目会让样例静默失效（2026-11-22 实测踩过）。
-  negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-agents/apt-ae.md'
+  negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-coding-agent-agents/apt-ae.md'
 - file: 15-a6h-baseline.sh
   ids:
   - A6h
@@ -159,4 +159,4 @@ checks:
   level: block
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）
   # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
-  negative: 'sed -i ''s/^      enforced_by: pi_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
+  negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'

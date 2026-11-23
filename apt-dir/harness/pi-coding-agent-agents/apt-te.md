@@ -1,6 +1,6 @@
 ---
 name: apt-te
-description: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。（pi 命名子代理）
+description: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。（pi-coding-agent 命名子代理）
 tools: read, grep, find, ls, bash, write
 inheritProjectContext: true
 inheritSkills: false

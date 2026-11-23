@@ -251,7 +251,7 @@ class AptRegressionTests(unittest.TestCase):
         listed = run("bash", matrix, "list")
         self.assertEqual(listed.returncode, 0, listed.stderr)
         names = set(listed.stdout.split())
-        self.assertEqual(names, {"pi", "codebuddy", "claude", "codex", "hermes", "opencode"})
+        self.assertEqual(names, {"pi-coding-agent", "codebuddy", "claudecode", "codex", "hermes", "opencode2"})
         self.assertFalse({"herdr", "orca"} & names)
 
         platforms = run("bash", matrix, "platform-list")
@@ -851,7 +851,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(contract["skills"]["apt-tm"]["kind"], "pane")
         self.assertTrue(contract["skills"]["apt-tm"]["pane"])
         self.assertEqual(contract["skills"]["apt-te"]["kind"], "agent")
-        self.assertFalse((REPO / "apt-dir/harness/pi-agents/apt-tm.md").exists())
+        self.assertFalse((REPO / "apt-dir/harness/pi-coding-agent-agents/apt-tm.md").exists())
 
         tc = contract["workflow_contract"]["test_contract"]
         self.assertEqual(tc["design_owner"], "apt-tm")
@@ -892,7 +892,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn(token, naming)
         self.assertIn("保留字集合仅", naming)
 
-        tpl = (REPO / "apt-dir/harness/pi-agents/apt-te.md").read_text()
+        tpl = (REPO / "apt-dir/harness/pi-coding-agent-agents/apt-te.md").read_text()
         self.assertIn("inheritSkills: false", tpl)
         # 白名单是「apt-te 起头、后面可跟别的技能」——2026-11-23 修：原断言写死
         # "\nskills: apt-te\n"（独占一行），而远端 50cc1a6 给 TE 补了 code-review
@@ -1035,7 +1035,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertFalse(wt.exists())
             self.assertIn("apt/089.01", run("git", "branch", "--list", "apt/089.01", cwd=root).stdout)
     def test_launch_copy_skip_and_harness_dirs(self):
-        """launch 独占安装决策；OpenCode/Claude 落点不再混用 .claude。"""
+        """launch 独占安装决策；opencode2/claudecode 落点不再混用 .claude。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks")
@@ -1052,9 +1052,9 @@ class AptRegressionTests(unittest.TestCase):
             self.assertFalse((root / "skip/apt-dir/scripts").exists())
 
             matrix = REPO / "apt-dir/scripts/harness-matrix.sh"
-            oc = run("bash", matrix, "install-dirs-for", "opencode")
+            oc = run("bash", matrix, "install-dirs-for", "opencode2")
             self.assertEqual(set(oc.stdout.split()), {".agents/skills", ".opencode/skills"})
-            cl = run("bash", matrix, "install-dirs-for", "claude")
+            cl = run("bash", matrix, "install-dirs-for", "claudecode")
             self.assertEqual(cl.stdout.split(), [".claude/skills"])
 
     def test_third_party_bootstrap_offline_and_rea_discoverable(self):
@@ -1274,7 +1274,7 @@ else:
             self.assertEqual(backup().returncode, 1)
 
     def test_third_party_links_pi_skills_once(self):
-        """pi 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""
+        """pi-coding-agent 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""
         import yaml
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
@@ -1292,13 +1292,13 @@ else:
             rea_skill.mkdir(parents=True)
             (rea_skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n",
                                                 encoding="utf-8")
-            # 旧版遗留：同一技能被链到 pi 的私有用户目录
+            # 旧版遗留：同一技能被链到 pi-coding-agent 的私有用户目录
             legacy = home / ".pi/agent/skills"
             legacy.mkdir(parents=True)
             (legacy / names[0]).symlink_to(matt / "skills/engineering" / names[0])
 
             env = {"HOME": str(home)}
-            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "pi", env=env)
+            made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "pi-coding-agent", env=env)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             self.assertTrue((home / ".agents/skills" / names[0] / "SKILL.md").is_file())
             self.assertFalse((legacy / names[0]).is_symlink())

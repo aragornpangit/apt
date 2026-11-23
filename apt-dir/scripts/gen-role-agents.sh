@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 生成「角色→harness 启动参数」的产物（单一来源 = apt-dir/apt_contract.yaml）：
-#   ① pi：子代理模板的 frontmatter（tools/skills/description）
+#   ① pi-coding-agent：子代理模板的 frontmatter（tools/skills/description）
 #   ② codebuddy：派 teammate 时要带的 --tools（标记块写进 harness/codebuddy.md）
 #
 # 用法：bash apt-dir/scripts/gen-role-agents.sh [--write|--check]   （默认 --check）
 #   --check 只比对，不一致打印 DRIFT 并以 rc=1 退出（A6g 门用它抓漂移）
 #   --write 就地重写 frontmatter，正文本体原样保留
 #
-# 为什么需要：`tools:` / `skills:` / `description` 原先手抄在 5 个 pi 模板里，改一次契约要
+# 为什么需要：`tools:` / `skills:` / `description` 原先手抄在 5 个 pi-coding-agent 模板里，改一次契约要
 # 同步多处、还得靠门抓漂移（2026-11-22 反复踩）。现在契约是唯一来源，模板是生成物。
 # 正文本体（判断与教学）不在生成范围——那是散文该待的地方。
 set -u
@@ -15,7 +15,7 @@ MODE="${1:---check}"
 case "$MODE" in --write|--check) ;; *) echo "usage: $0 [--write|--check]" >&2; exit 2 ;; esac
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 CONTRACT="$REPO/apt-dir/apt_contract.yaml"
-OUTDIR="$REPO/apt-dir/harness/pi-agents"
+OUTDIR="$REPO/apt-dir/harness/pi-coding-agent-agents"
 CBC_DOC="$REPO/apt-dir/harness/codebuddy.md"
 
 # 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
@@ -36,7 +36,7 @@ role_skills = tp.get("role_skills") or {}
 names = set(tp.get("names") or [])
 tools = c.get("role_tools") or {}
 mcp = c.get("mcp_channels") or {}
-extra = c.get("pi_agent_extra_skills") or {}
+extra = c.get("pi_coding_agent_extra_skills") or {}
 index = c.get("hermes_index") or {}
 aliases = (c.get("harness_tool_aliases") or {}).get("codebuddy") or {}
 always = (c.get("harness_tool_always") or {}).get("codebuddy") or []
@@ -62,7 +62,7 @@ def render(role):
     return [
         "---",
         "name: %s" % role,
-        "description: %s" % quote("%s（pi 命名子代理）" % index[role].strip()),
+        "description: %s" % quote("%s（pi-coding-agent 命名子代理）" % index[role].strip()),
         "tools: %s" % t,
         "inheritProjectContext: true",
         "inheritSkills: false",
@@ -72,7 +72,7 @@ def render(role):
     ]
 
 def cbc_tools(role):
-    """pi 工具名 → cbc 内置工具名（null 丢弃），再补必带工具。"""
+    """pi-coding-agent 工具名 → cbc 内置工具名（null 丢弃），再补必带工具。"""
     out = []
     for tok in [x.strip() for x in tools.get(role, "").split(",") if x.strip()]:
         m = aliases.get(tok, tok)
@@ -104,7 +104,7 @@ def cbc_block():
 rc = 0
 for role in sorted(shapes):
     if (shapes[role] or {}).get("dispatch") != "subagent":
-        continue                      # pane 角色没有 pi 子代理模板
+        continue                      # pane 角色没有 pi-coding-agent 子代理模板
     path = os.path.join(outdir, role + ".md")
     head = render(role)
     if head is None:

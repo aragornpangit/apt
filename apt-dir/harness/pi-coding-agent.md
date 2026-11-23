@@ -1,4 +1,4 @@
-# harness 差异：pi
+# harness 差异：pi-coding-agent
 
 共性见 [`COMMON.md`](COMMON.md)，机器事实见 [`../harness_matrix.yaml`](../harness_matrix.yaml)。
 
@@ -10,7 +10,7 @@
 
 ## 子代理
 
-pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定：项目 `.pi/agents/<role>.md`（[`pi-agents/`](pi-agents/)）的 frontmatter 里 `inheritSkills: false` + `skills:` 就是那份白名单，必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。**两条派发通道，按本机是否装了子代理扩展二选一**（机器事实见矩阵 `harnesses.pi.required_extensions` / `subagent_channel`）：
+pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定：项目 `.pi/agents/<role>.md`（[`pi-coding-agent-agents/`](pi-coding-agent-agents/)）的 frontmatter 里 `inheritSkills: false` + `skills:` 就是那份白名单，必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。**两条派发通道，按本机是否装了子代理扩展二选一**（机器事实见矩阵 `harnesses.pi-coding-agent.required_extensions` / `subagent_channel`）：
 
 - **原生通道（装了 `npm:pi-subagents`，推荐）**：该扩展给 pi 加上 `subagent` 工具，并**原生消费**项目 `.pi/agents/**/*.md`（frontmatter：`name` / `description` / `tools` / `inheritSkills` / `skills`，`agentScope` 默认 `both`，项目定义优先于内置 agent）。DM 直接 `subagent({ agent: "apt-de", task: … })` 即可，白名单由扩展在子会话启动时注入。
   实测（2026-11-22，pi 1.5.2 + pi-subagents 0.89.2）：`apt-de` 子代理回报 `<available_skills>` = `apt-de, tdd, implement, code-review` 四项，tdd/implement/code-review 三个技能各自读到了 SKILL.md 并回报了其 frontmatter 原文。
@@ -25,4 +25,4 @@ pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定
 - 带 `disable-model-invocation: true` 的技能在注入环节被硬过滤（`buildSkillInjection` 直接丢弃），`skills-unlocked` 解锁副本已剥离该字段；白名单指向上游正本会得到空目录，不是报错。
 - 需要调用另一个技能而平台不支持时，读取其 `SKILL.md`，不要假设调用成功。
 
-`pi-agents/` 提供 APT 角色模板。具体并发、门铃和启动时序以当前版本实测与矩阵为准；容量上限不是并行目标。
+`pi-coding-agent-agents/` 提供 APT 角色模板。具体并发、门铃和启动时序以当前版本实测与矩阵为准；容量上限不是并行目标。

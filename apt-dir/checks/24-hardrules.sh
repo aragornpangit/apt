@@ -15,7 +15,7 @@ import os, re, sys, yaml
 repo, contract = sys.argv[1], sys.argv[2]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 rp = c.get("role_permissions") or {}
-kinds = {"pi_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
+kinds = {"pi_coding_agent_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
 
 # 2026-11-23 修（安装到项目的副本实测 HAS_FAIL）：仓级执行者（ci_gate / evals）
 # 依赖**维护仓**里的文件（.gitlab-ci.yml、scripts/run-behavior-evals.sh）。
@@ -26,7 +26,7 @@ REPO_MODE = os.path.isfile(os.path.join(repo, ".gitlab-ci.yml")) and os.path.isf
     os.path.join(repo, "scripts", "run-behavior-evals.sh"))
 
 def tools_of(role):
-    p = os.path.join(repo, "apt-dir", "harness", "pi-agents", role + ".md")
+    p = os.path.join(repo, "apt-dir", "harness", "pi-coding-agent-agents", role + ".md")
     if not os.path.isfile(p):
         return None
     m = re.search(r"^tools:\s*(.+)$", open(p, encoding="utf-8").read(), re.M)
@@ -69,11 +69,11 @@ for role in sorted(rp):
             print("FAIL\t%s\t执行者类型非法：%s（want %s）" % (role, kind, "/".join(sorted(kinds))))
             continue
         # 声明了 check 就必须真核到；核不到 = 声明是假的。
-        if chk.startswith("pi_tools_exclude:"):
+        if chk.startswith("pi_coding_agent_tools_exclude:"):
             need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
             got = tools_of(role)
             if got is None:
-                print("FAIL\t%s\t声明 pi_tools 强制，但 %s.md 没有 tools 行" % (label, role)); continue
+                print("FAIL\t%s\t声明 pi_coding_agent_tools 强制，但 %s.md 没有 tools 行" % (label, role)); continue
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tpi 模板 tools 仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue

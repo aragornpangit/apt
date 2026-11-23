@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# A6g pi 子代理模板白名单覆盖 role_skills
+# A6g pi-coding-agent 子代理模板白名单覆盖 role_skills
 # 切片自 check-apt.sh 591-637（2026-11-21 P1 门拆分；语义未改）
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
-echo "== A6g) pi 子代理模板 skills 白名单覆盖 role_skills（硬 FAIL） =="
+echo "== A6g) pi-coding-agent 子代理模板 skills 白名单覆盖 role_skills（硬 FAIL） =="
 # inheritSkills: false 时子代理以 --no-skills 启动，skills: 是白名单而非附加项；
 # 漏列等于子代理不知道该技能存在（如 apt-de 缺 tdd/implement/code-review）。
 A6G_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" <<'PYAG'
@@ -13,9 +13,9 @@ c = yaml.safe_load(open(contract, encoding="utf-8"))
 tp = c.get("third_party_skills") or {}
 rs = tp.get("role_skills") or {}
 names = set(tp.get("names") or [])
-tdir = os.path.join(skills_dir, "apt-dir", "harness", "pi-agents")
+tdir = os.path.join(skills_dir, "apt-dir", "harness", "pi-coding-agent-agents")
 if not os.path.isdir(tdir):
-    print("WARN\t-\t无 pi-agents 目录（copy 安装可能未带），跳过")
+    print("WARN\t-\t无 pi-coding-agent-agents 目录（copy 安装可能未带），跳过")
     sys.exit(0)
 for fn in sorted(os.listdir(tdir)):
     if not fn.endswith(".md") or fn == "README.md":
@@ -52,9 +52,9 @@ a6g_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue
   case "$st" in
-    OK)   ok "pi 模板 $who 白名单：$what" ;;
-    WARN) echo "WARN pi 模板 $who：$what" ;;
-    FAIL) bad "pi 模板 $who：$what"; a6g_fail=1 ;;
+    OK)   ok "pi-coding-agent 模板 $who 白名单：$what" ;;
+    WARN) echo "WARN pi-coding-agent 模板 $who：$what" ;;
+    FAIL) bad "pi-coding-agent 模板 $who：$what"; a6g_fail=1 ;;
   esac
 done <<< "$A6G_OUT"
 
@@ -62,9 +62,9 @@ done <<< "$A6G_OUT"
 # 手改模板即漂移 —— 这里不重述规则，只比对生成物，避免门与生成器各写一套。
 GEN_OUT="$(bash "$REPO/apt-dir/scripts/gen-role-agents.sh" --check 2>&1)"; GEN_RC=$?
 if [ "$GEN_RC" = 0 ]; then
-  ok "pi 模板 frontmatter 由契约生成且一致（$(printf '%s\n' "$GEN_OUT" | grep -c '^OK') 个角色）"
+  ok "pi-coding-agent 模板 frontmatter 由契约生成且一致（$(printf '%s\n' "$GEN_OUT" | grep -c '^OK') 个角色）"
 else
-  bad "pi 模板 frontmatter 与契约不一致：$(printf '%s\n' "$GEN_OUT" | grep '^DRIFT' | cut -f2 | tr '\n' ' ')——跑 bash apt-dir/scripts/gen-role-agents.sh --write"
+  bad "pi-coding-agent 模板 frontmatter 与契约不一致：$(printf '%s\n' "$GEN_OUT" | grep '^DRIFT' | cut -f2 | tr '\n' ' ')——跑 bash apt-dir/scripts/gen-role-agents.sh --write"
   a6g_fail=1
 fi
 [ "$a6g_fail" = 0 ] || fail=1

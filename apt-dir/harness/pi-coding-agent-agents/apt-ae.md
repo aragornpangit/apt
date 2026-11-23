@@ -1,6 +1,6 @@
 ---
 name: apt-ae
-description: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。（pi 命名子代理）
+description: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。（pi-coding-agent 命名子代理）
 tools: read, grep, find, ls, bash, write, contact_supervisor, mcp:rea
 inheritProjectContext: true
 inheritSkills: false
