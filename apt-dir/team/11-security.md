@@ -24,7 +24,7 @@
 
 ## 3. 自动启动档的授权前提
 
-矩阵 `start_cmd` 使用各 harness 的自动模式（CodeBuddy 为 `--permission-mode auto`，其他参数按 harness 实测），
+矩阵 `start_cmd` 使用各 harness 的自动模式（CodeBuddy 为 `--permission-mode auto --subagent-permission-mode auto`，主会话与子代理同为 auto 档；其他参数按 harness 实测），
 这是为了让 pane 能自主跑长任务。前提是**用户已授权该工作仓**，且满足：
 
 - 只在分配的工作区内执行；跨仓、跨主机、生产环境操作需显式授权并记录。

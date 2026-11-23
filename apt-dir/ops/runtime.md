@@ -30,7 +30,7 @@ bash apt-dir/scripts/setup-team.sh --harness <name>
 
 角色启动后先正名：herdr pane label 是角色身份；Orca `paneTitle` 只是**意图锚点**，不是会话身份。Orca 每次发送前用 `orca-resolve.sh <paneName> [worktree名]` 唯一重解析当次 handle，撞名/缺失即停；会话连续性另验 `orcaSessionId` 与 agent show places，详见 [`../harness/orca.md`](../harness/orca.md)。
 
-启动档使用各 harness 的自动模式（参数见矩阵 `start_cmd`，以 `<harness> --help` 实测）。首次进入新项目仍有一次目录信任或 `hermes skills trust`，那是信任门槛。CodeBuddy 使用 `--permission-mode auto`，不默认全放行；Codex 当前矩阵的自动档会连沙箱一并放行，说明见 [`../harness/codex.md`](../harness/codex.md)。
+启动档使用各 harness 的自动模式（参数见矩阵 `start_cmd`，以 `<harness> --help` 实测）。首次进入新项目仍有一次目录信任或 `hermes skills trust`，那是信任门槛。CodeBuddy 使用 `--permission-mode auto --subagent-permission-mode auto`（主会话与子代理同为 auto 档），不默认全放行；Codex 当前矩阵的自动档会连沙箱一并放行，说明见 [`../harness/codex.md`](../harness/codex.md)。
 
 ## 派生资源回收
 
