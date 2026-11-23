@@ -160,3 +160,11 @@ checks:
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）
   # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
   negative: 'sed -i ''s/^      enforced_by: pi_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
+
+- file: 25-ci-yaml.sh
+  ids:
+  - A9
+  level: block
+  desc: A9 CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout）
+  # 注入：往 stages 序列里插一个键（7a5122a 的真实事故）⇒ 门必须红。
+  negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'

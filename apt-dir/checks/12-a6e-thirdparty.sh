@@ -12,6 +12,9 @@ c = yaml.safe_load(open(contract, encoding="utf-8"))
 tp = c.get("third_party_skills") or {}
 names = tp.get("names") or []
 explicit = set(tp.get("explicit_only") or [])
+# 2026-11-23：契约 role_skills 里点名的技能属**必用**——未落点不能安静算 OK，
+# 否则「声明成硬保证、实际铺不上」会全程无声（本机实测：handoff 就是这样红到了 master）。
+required = {s for lst in (tp.get("role_skills") or {}).values() for s in (lst or [])}
 matrix = os.path.join(repo, "apt-dir", "scripts", "harness-matrix.sh")
 
 def matrix_get(h, field):
@@ -35,11 +38,11 @@ for rel in dirs:
     for n in names:
         p = os.path.join(d, n, "SKILL.md")
         if not os.path.isfile(p):
-            print("WARN\t%s\t%s\tnot linked" % (rel, n))
+            print("%s\t%s\t%s\tnot linked" % ("WARNREQ" if n in required else "WARN", rel, n))
             continue
         oa = os.path.join(os.path.dirname(os.path.realpath(p)), "agents", "openai.yaml")
         if n in explicit and os.path.isfile(oa) and "allow_implicit_invocation: false" in open(oa, encoding="utf-8", errors="ignore").read():
-            print("WARN\t%s\t%s\tstill explicit-only" % (rel, n))
+            print("%s\t%s\t%s\tstill explicit-only" % ("WARNREQ" if n in required else "WARN", rel, n))
         else:
             print("OK\t%s\t%s" % (rel, n))
 PYSK
@@ -49,6 +52,7 @@ while IFS=$'\t' read -r st who what extra; do
   case "$st" in
     OK)   ok "第三方技能 $who/$what 已落点" ;;
     WARN) ok "第三方技能 $who/$what 跳过（$extra）" ;;
+    WARNREQ) echo "WARN 第三方技能 $who/$what **未就绪**（契约 role_skills 要求）: $extra" ;;
   esac
 done <<< "$A6E_OUT"
 
