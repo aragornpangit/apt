@@ -28,6 +28,12 @@ for c in ${APT_PYTHON:-} python3 python3.12 python3.13 python3.11 python3.10 /us
 done
 [ "$HAVE_PYTEST" = 1 ] || echo "提示：本机没有带 pytest 的解释器，依赖 test 段的 P1/P2/N4 将 SKIP"
 
+# 隔离 PATH：只保留 /usr/bin:/bin，让 mypy/ruff/pytest 一律「找不到」。
+# 2026-11-23 修：P1/P1b/N4 原先靠「本机没装 mypy/ruff」⇒ typecheck/lint 段 SKIP。
+# 本机 ~/.local/bin 里装了 ruff/mypy ⇒ 那两段 PASS ⇒ 没有 allow_skip 留痕、strict 也不触发 ⇒ 假红。
+# 断言的前提必须由套件自己造，不能依赖机器装了什么。
+CLEAN_PATH="/usr/bin:/bin"
+
 mkpy() { # 造 python 项目（有真测试，保证 test 段能跑绿）
   local r; r="$(mktemp -d)"
   ( cd "$r" && git init -q . )
@@ -38,28 +44,22 @@ mkpy() { # 造 python 项目（有真测试，保证 test 段能跑绿）
 }
 
 # ---------- P1：allow_skip 放行缺失工具的 SKIP ----------
+# typecheck/lint 必须真 SKIP ⇒ 用隔离 PATH（无 mypy/ruff）；test 段显式 override 成 true，
+# 保证「有段真跑过」（否则门判 INCONCLUSIVE rc=4，测不了 allow_skip 的放行语义）。
 R="$(mkpy)"
 printf 'allow_skip: [typecheck, lint]\n' > "$R/.apt/gate.yml"
-out="$(bash "$G" --root "$R" 2>&1)"; rc=$?
-if [ "$HAVE_PYTEST" = 1 ]; then
+out="$(PATH="$CLEAN_PATH" bash "$G" --root "$R" --cmd test=true 2>&1)"; rc=$?
 { [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'GATE PASS'; } \
   && ok "P1 allow_skip 两段 ⇒ SKIP 不再阻断，GATE PASS（rc=0）" || bad "P1 rc=$rc $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
 printf '%s' "$out" | grep -q 'allow_skip 已声明' && ok "P1b 豁免在输出里留痕（可审计）" || bad "P1b 未留痕"
-else
-skip "P1/P1b（本机无 pytest ⇒ test 段必 SKIP，门判 INCONCLUSIVE）"
-fi
 rm -rf "$R"
 
 # ---------- P2：strict: false ----------
 R="$(mkpy)"
 printf 'strict: false\n' > "$R/.apt/gate.yml"
-out="$(bash "$G" --root "$R" 2>&1)"; rc=$?
-if [ "$HAVE_PYTEST" = 1 ]; then
+out="$(PATH="$CLEAN_PATH" bash "$G" --root "$R" --cmd test=true 2>&1)"; rc=$?
 { [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'CONFIG '; } \
   && ok "P2 strict: false ⇒ 门 PASS 且打印 CONFIG 行" || bad "P2 rc=$rc"
-else
-skip "P2（本机无 pytest）"
-fi
 
 # ---------- N1：allow_skip 不许放过真实失败 ----------
 cat > "$R/.apt/gate.yml" <<'EOF'
@@ -88,13 +88,10 @@ bash "$G" --root "$R" >/dev/null 2>&1; rc=$?
 [ "$rc" = 2 ] && ok "N3 allow_skip 段名拼错（lnt）⇒ rc=2" || bad "N3 rc=$rc"
 
 # ---------- N4：命令行 --strict 覆盖文件 ----------
+# strict 下 typecheck/lint 段 SKIP ⇒ 证据缺口 ⇒ rc=1。用隔离 PATH 保证两段真 SKIP。
 printf 'strict: false\n' > "$R/.apt/gate.yml"
-bash "$G" --root "$R" --strict >/dev/null 2>&1; rc=$?
-if [ "$HAVE_PYTEST" = 1 ]; then
+PATH="$CLEAN_PATH" bash "$G" --root "$R" --strict --cmd test=true >/dev/null 2>&1; rc=$?
 [ "$rc" = 1 ] && ok "N4 命令行 --strict 覆盖文件 strict:false ⇒ 仍按 strict 判（rc=1）" || bad "N4 rc=$rc"
-else
-skip "N4（本机无 pytest）"
-fi
 rm -rf "$R"
 
 echo "---"

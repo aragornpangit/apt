@@ -15,6 +15,12 @@ pass=0; fail=0
 ok()  { printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
 bad() { printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
 
+# 隔离 PATH：只保留 /usr/bin:/bin，让 ruff/mypy/pytest 一律「找不到」。
+# 2026-11-23 修：N2 原先靠「本机没装 ruff」⇒ lint 段 SKIP。但本机 ~/.local/bin 里
+# 装了 ruff，门跑 lint 段 PASS ⇒ 没有 [HIGH] ⇒ N2 假红。断言不该依赖机器装了什么，
+# 必须自己造出「工具缺失」这个前提。
+CLEAN_PATH="/usr/bin:/bin"
+
 # ---------- P1：全绿（显式 --cmd，避开本机缺 mypy/ruff 的干扰） ----------
 T="$(mktemp -d)"; echo 'x=1' > "$T/a.py"; ( cd "$T" && git init -q . )
 out="$(bash "$G" --root "$T" --cmd typecheck=true --cmd lint=true --cmd test=true 2>&1)"; rc=$?
@@ -42,8 +48,10 @@ case "$out" in *"SEVERITY CRITICAL=1"*) cs=1 ;; *) cs=0 ;; esac
 rm -rf "$T"
 
 # ---------- N2：strict SKIP ⇒ HIGH（证据缺口，不是真实失败） ----------
+# lint 段必须真 SKIP：用隔离 PATH（无 ruff/flake8）+ 显式 override typecheck/test，
+# 这样 lint 段既没工具也没 override ⇒ SKIP ⇒ strict 记 HIGH。
 T="$(mktemp -d)"; echo 'x=1' > "$T/a.py"; ( cd "$T" && git init -q . )
-out="$(bash "$G" --root "$T" --cmd typecheck=true --cmd test=true 2>&1)"; rc=$?
+out="$(PATH="$CLEAN_PATH" bash "$G" --root "$T" --cmd typecheck=true --cmd test=true 2>&1)"; rc=$?
 # lint 无 override 且本机无 ruff ⇒ SKIP ⇒ strict 记 HIGH；判据：出现 [HIGH] 且 CRITICAL=0
 case "$out" in
   *"[HIGH]"*) hf=1 ;;

@@ -603,7 +603,10 @@ harness_authorizations:
     scope: "仅在用户已授权的工作仓内；主会话 --permission-mode auto，子代理 --subagent-permission-mode auto"
   claude:
     auto_mode_authorized: true
-    scope: "仅在用户已授权的工作仓内；--dangerously-skip-permissions 跳过全部审批"
+    # 2026-11-23 补：子代理继承父会话档位（Claude Code 2.1.330 实测）——父会话 bypassPermissions
+    # ⇒ 子代理同档；父会话 default/dontAsk ⇒ 子代理才用自身 permissionMode 且不能放宽到 bypass。
+    # 因此「claude 及其 subagents 都在 yolo」只需保证主会话在 yolo（start_cmd 已带）。
+    scope: "仅在用户已授权的工作仓内；--dangerously-skip-permissions 跳过全部审批；子代理继承父会话档位"
   codex:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--dangerously-bypass-approvals-and-sandbox 连沙箱一并放行"

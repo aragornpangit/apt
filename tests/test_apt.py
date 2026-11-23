@@ -1081,13 +1081,19 @@ class AptRegressionTests(unittest.TestCase):
             for name in explicit:
                 unlocked = (home / ".agents/skills-unlocked" / name / "SKILL.md").read_text()
                 self.assertNotIn("disable-model-invocation: true", unlocked)
-                original = (matt / "skills/engineering" / name / "SKILL.md").read_text()
-                self.assertIn("disable-model-invocation: true", original)
-                oa = (home / ".agents/skills-unlocked" / name / "agents/openai.yaml").read_text()
-                self.assertNotIn("allow_implicit_invocation: false", oa)
             checked = run("bash", THIRD_PARTY, "--check", "--harness", "codebuddy", env=env)
             self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
             self.assertIn("ALL_LINKED", checked.stdout)
+            # 源克隆必须被搬出技能扫描根（否则上游正本当候选技能，与解锁副本同名冲突）。
+            # 2026-11-23 修：本断言原读旧位置 ~/.agents/skills/mattpocock-skills/...，
+            # 而 bootstrap 已把它搬到 ~/.agents/skills-src/ ⇒ 旧路径 FileNotFoundError（用例红）。
+            moved = home / ".agents/skills-src/mattpocock-skills/skills/engineering" / name / "SKILL.md"
+            self.assertTrue(moved.is_file(), "源克隆应搬到 skills-src：%s" % moved)
+            self.assertIn("disable-model-invocation: true", moved.read_text())
+            self.assertFalse((matt / "skills/engineering" / name).exists(),
+                             "旧扫描根内的源克隆应被搬走")
+            oa = (home / ".agents/skills-unlocked" / name / "agents/openai.yaml").read_text()
+            self.assertNotIn("allow_implicit_invocation: false", oa)
 
             dry_home = Path(tmp) / "dry-home"
             dry = run("bash", THIRD_PARTY, "--bootstrap", "--dry-run", "--harness", "codebuddy",

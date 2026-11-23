@@ -261,15 +261,26 @@ emit() { # stage status cmd rc note
   else printf '%s %-11s %s rc=%s  [%s]\n' "$st" "$stage" "$cmd" "$rc" "$lvl"; fi
 }
 
-# 探测与执行必须看到同一个 PATH：run_stage 走 `bash -lc`（login shell 会读 profile），
-# 若探测用外层 PATH 而执行用 login shell PATH，会出现「探测说有、执行找不到」的真 FAIL。
-has() { bash -lc "command -v -- '$1' >/dev/null 2>&1"; }
+# 探测与执行必须看到同一个 PATH：两者都跑在 `bash -c` 里，且 PATH 都被显式钉成
+# 同一个值（GATE_PATH）——若探测用外层 PATH 而执行用别的 PATH，会出现
+# 「探测说有、执行找不到」的真 FAIL。
+#
+# 2026-11-23 修（回归测试抓出）：原先两处都用 `bash -lc`（登录 shell 会读 profile），
+# 而登录 shell 会把 `~/.local/bin` 加回 PATH（见 ~/.bash_profile）——
+# 于是调用方给的「干净 PATH」被冲掉：本该判 INCONCLUSIVE 的场景（工具全缺）反而找到
+# ruff/mypy/pytest，出了假 PASS + 假 strict FAIL。
+# 修法：**不用登录 shell**（`bash -c` 不读任何 profile），PATH 原样传给探测与执行。
+# 于是「探测与执行同 PATH」仍成立（两边都是调用方给的 PATH），profile 也不再偷偷换工具集。
+# 副作用是 profile 里的环境（如 conda activate）不再生效——但调用方本就在已激活的 shell 里，
+# PATH 里已有对应路径，不需要再走一遍 profile。
+GATE_PATH="$PATH"
+has() { PATH="$GATE_PATH" bash -c "command -v -- '$1' >/dev/null 2>&1"; }
 
 run_stage() { # stage cmd...
   local stage="$1"; shift
   local cmd="$*"
   local log; log="$(mktemp)"
-  ( cd "$ROOT" && ${TIMEOUT_CMD[@]+"${TIMEOUT_CMD[@]}"} bash -lc "$cmd" ) >"$log" 2>&1
+  ( cd "$ROOT" && PATH="$GATE_PATH" ${TIMEOUT_CMD[@]+"${TIMEOUT_CMD[@]}"} bash -c "$cmd" ) >"$log" 2>&1
   local rc=$?
   if [ "$rc" -eq 0 ]; then
     RAN=$((RAN + 1)); emit "$stage" PASS "$cmd" "$rc"; rm -f "$log"; return 0

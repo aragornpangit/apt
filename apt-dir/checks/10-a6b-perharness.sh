@@ -24,6 +24,22 @@ case "$CODEX_CMD" in
   *) ok "codex 默认启动不含 danger-full-access" ;;
 esac
 
+# claude 主会话与子代理的 yolo 档（2026-11-23 加）：
+# 子代理继承父会话档位（Claude Code 2.1.330 实测）——主会话 bypassPermissions ⇒ 子代理同档。
+# 因此只要 start_cmd 在 yolo，APT 派出的全部 subagent 自动在 yolo；这条断言防止
+# start_cmd 被改成非 yolo 后无人察觉（子代理会退回逐次审批，表现为「脚本超时/命令失败」）。
+CLAUDE_CMD="$(bash "$SCRIPT_DIR/harness-matrix.sh" get claude start_cmd 2>/dev/null || true)"
+case "$CLAUDE_CMD" in
+  *--dangerously-skip-permissions*|*--permission-mode*bypassPermissions*) ok "claude start_cmd 在 yolo 档（子代理继承同档）" ;;
+  *) bad "claude start_cmd 不在 yolo 档：$CLAUDE_CMD（子代理会退回逐次审批）" ;;
+esac
+# 继承规则必须写进差异文档：只写 argv 不写继承语义，换版本/换 harness 时会丢。
+if grep -q "继承父会话权限档" "$HARNESS_DIR/claude.md" 2>/dev/null; then
+  ok "harness/claude.md 记录子代理继承父会话权限档"
+else
+  bad "harness/claude.md 未记录子代理继承父会话权限档（实测规则丢失处）"
+fi
+
 # pi 子代理 agent 定义模板：**哪几个角色要有模板由契约决定**（形态块 dispatch: subagent），
 # 门里不再手抄清单（2026-11-22：旧清单手抄四份 + README，漏了 apt-te，删 README 后又误报）。
 # install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-role-agents.sh 从契约生成。
