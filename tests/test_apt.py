@@ -894,7 +894,14 @@ class AptRegressionTests(unittest.TestCase):
 
         tpl = (REPO / "apt-dir/harness/pi-agents/apt-te.md").read_text()
         self.assertIn("inheritSkills: false", tpl)
-        self.assertIn("\nskills: apt-te\n", tpl)
+        # 白名单是「apt-te 起头、后面可跟别的技能」——2026-11-23 修：原断言写死
+        # "\nskills: apt-te\n"（独占一行），而远端 50cc1a6 给 TE 补了 code-review
+        # ⇒ 该行变成 "skills: apt-te, code-review" ⇒ 断言假红。判据应是
+        # 「白名单里含 apt-te」，不是「只有 apt-te」。
+        skills_line = next((ln for ln in tpl.splitlines() if ln.startswith("skills:")), "")
+        got = [x.strip() for x in skills_line.split(":", 1)[-1].split(",") if x.strip()]
+        self.assertIn("apt-te", got,
+                      "TE 子代理白名单必须含 apt-te（实际行：%s）" % skills_line)
 
     def test_pane_roles_identify_by_pane_not_tab(self):
         """常驻角色按 pane 识别：Orca paneName→handle→agent，herdr paneLabel→paneID→agent；tab 不参与。"""

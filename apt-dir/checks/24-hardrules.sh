@@ -17,6 +17,14 @@ c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 rp = c.get("role_permissions") or {}
 kinds = {"pi_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
 
+# 2026-11-23 修（安装到项目的副本实测 HAS_FAIL）：仓级执行者（ci_gate / evals）
+# 依赖**维护仓**里的文件（.gitlab-ci.yml、scripts/run-behavior-evals.sh）。
+# 仓级维护脚本按契约 repo_scripts「不随安装分发」⇒ 装到项目里的副本根本没有这些文件，
+# 于是行为用例与 CI job 断言必然判 FAIL —— 项目根本管不了 CI，装了 APT 反而全门禁红。
+# 判据：仓级执行者只在维护仓里核；项目模式下标 SKIP（执行者仍在上游仓生效，不是 debt）。
+REPO_MODE = os.path.isfile(os.path.join(repo, ".gitlab-ci.yml")) and os.path.isfile(
+    os.path.join(repo, "scripts", "run-behavior-evals.sh"))
+
 def tools_of(role):
     p = os.path.join(repo, "apt-dir", "harness", "pi-agents", role + ".md")
     if not os.path.isfile(p):
@@ -94,6 +102,10 @@ for role in sorted(rp):
                 print("FAIL\t%s\tinstall-skills.sh 未按契约渲染项目级权限文件 %s" % (label, rel)); continue
         elif chk.startswith("behavior_case:"):
             name = chk.split(":", 1)[1].strip()
+            if not REPO_MODE:
+                print("SKIP\t%s\t行为用例 %s 在上游维护仓核（项目副本无仓级脚本）" % (label, name))
+                enforced += 1
+                continue
             runner = os.path.join(repo, "scripts", "run-behavior-evals.sh")
             txt = open(runner, encoding="utf-8").read() if os.path.isfile(runner) else ""
             if ("need_case %s" % name) not in txt and ("%s" % name) not in txt:
@@ -106,6 +118,10 @@ for role in sorted(rp):
                 print("FAIL\t%s\t脚本 %s 不存在或未在 core/optional_scripts 登记" % (label, name)); continue
         elif chk.startswith("ci_job_exists:"):
             want = chk.split(":", 1)[1].strip()
+            if not REPO_MODE:
+                print("SKIP\t%s\tCI job %s 在上游维护仓核（项目副本无 CI 配置）" % (label, want))
+                enforced += 1
+                continue
             if want not in ci_text():
                 print("FAIL\t%s\tCI 未跑 %s（声明 ci_gate 但 CI 里没有）" % (label, want)); continue
         elif chk.startswith("gate_exists:"):
@@ -129,6 +145,7 @@ while IFS=$'\t' read -r st who what; do
   case "$st" in
     OK)      ok "$who — $what" ;;
     WARN)    echo "WARN $who：$what" ;;
+    SKIP)    echo "SKIP $who：$what" ;;
     SUMMARY) echo "---  $who $what" ;;
     FAIL)    bad "$who：$what"; a8_fail=1 ;;
   esac
