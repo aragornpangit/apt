@@ -50,6 +50,51 @@
 - 用 `nullptr`、能 `const` 就 `const`；`auto` 只用于类型显而易见处
 - 编译告警 → `-Wall -Wextra`；静态检查 → `clang-tidy`
 
+## 判词输入三件套（IR-1/R1；2026-11-23 实跑落地）
+
+凡判词以 commit / 文件 / 门读数为输入，**输入必须当场验**。缺任一 ⇒ 判词只能写 `TRACE-LOST`，不得写 PASS。
+
+### IR-1a commit 可达（不是"存在"，是"可达"）
+
+```bash
+git cat-file -t <sha>                          # 必须是 commit/tree/blob，不能是空
+git merge-base --is-ancestor <sha> <branch>    # rc=0 才算在分支上
+```
+
+**为什么是两条**：`cat-file` 只证明对象在库里；被 rebase 重写过的提交对象还在，但没有 ref 指向它。今晚实测过 `875a2ee3a` —— `cat-file -t` 是 commit，`branch -a --contains` 空（被 `e4d778529` 重写）。
+
+### IR-1b 交付区间非空
+
+```bash
+git log --oneline <base>..<head> | wc -l       # 必须 > 0
+git diff --stat <base>..<head>                 # 必须与票面"改动面"对得上
+```
+
+### IR-1c 门读数带命令
+
+```bash
+# 判词里的每个数字旁边必须有产生它的命令；只写读数不写命令 = 未写
+bash <工具>/run_host_test.sh; echo "rc=$?"     # rc 必须显式取，禁接管道
+```
+
+**为什么**：015 那三份判词写着 `W=172dp GEOM_OK`、`[G1][G2][G3] OK`、`BUILD SUCCESSFUL`，而三个输入 commit 全部 `fatal: Not a valid object name`。**结论都写得很清楚，只是没有东西支撑它** —— 这种判词比没有判词更糟，因为它会被下游当依据引用（DIR 089 已裁定 N1–N8 含 BLOCKER 结论一并失效）。
+
+### IR-1d 写入 `docs/` 的 sha 也过机检
+
+```bash
+bash tools/selfproof/selfproof.sh --baseline tools/selfproof/baseline.tsv --file <path>; echo "rc=$?"
+```
+
+pre-commit 已强制；`SELFPROOF_SKIP=1` 必须在消息里写 `SELFPROOF-SKIP: <原因>`，否则拒。
+
+### IR-1e 集合统计必带 SUSPECT 护栏
+
+```bash
+./tools/selfproof/suspect-ratio.py <候选数> <不可达数>; echo "rc=$?"   # 比例 >20% ⇒ rc=1
+```
+
+**为什么**：今晚我把「DANGLING 1773 sha」当结论报出，真值 43 —— 错因是短 sha 与 `rev-list --all` 的 40 位全长直接比较（永远不等）。那错数看起来完全合理（88%），我当时只觉得"这仓历史真乱"。**护栏不是提醒审慎，是把"口径不一致"变成机器可判。**
+
 ## 通用
 
 - 先跑 `$APT_SCRIPTS/review-gate.sh`，拿到逐段退出码；它判 FAIL 的段不再人工复核。
