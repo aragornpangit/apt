@@ -18,7 +18,17 @@ while IFS=$'\t' read -r skill budget; do
   f="$SKILLS_DIR/$skill/SKILL.md"
   [ -f "$f" ] || continue
   size="$(wc -c < "$f")"
-  if [ "$size" -le "$budget" ]; then ok "技能预算 $skill ($size <= $budget B)"; else bad "技能超预算 $skill ($size > $budget B)"; fi
+  # 输出余量：预算棘轮（只降不升）会让文档实质冻结，压力必须每次可见，而不是等改动时才发现。
+  head=$((budget - size)); pct=$(( size * 100 / budget ))
+  if [ "$size" -le "$budget" ]; then
+    if [ "$head" -le 32 ]; then
+      echo "WARN 技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%) —— 只允许等额删减换改动，改前先瘦身"
+    else
+      ok "技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%)"
+    fi
+  else
+    bad "技能超预算 $skill ($size > $budget B)"
+  fi
 done < <(python3 -c 'import os,yaml;[print(k+"\t"+str(v)) for k,v in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("skill_budgets",{}).items()]')
 
 exit "$fail"

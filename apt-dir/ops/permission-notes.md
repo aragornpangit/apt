@@ -8,3 +8,22 @@
 - `auto-review-model.sh` 是可选健康检查；本地或自定义复核端点通过项目环境配置，不硬编码到角色技能。
 - 权限不足时报告具体能力缺口，由用户选择调整环境或授权。不能为绕过审批默认开启跳过权限、危险沙箱或全量网络/文件访问。
 - 修改权限后重跑失败的最小命令，再恢复任务；不要用重复发送或嵌套代理掩盖问题。
+
+## 角色权限面：落点与实测（2026-11-22）
+
+**一律项目级**（契约 `enforcement_scope: project`）：权限随项目走，不污染用户全局配置；用户级只放第三方**技能**。
+
+`install-skills.sh` 按契约 `role_denied_commands` / `harness_permission_files` 渲染进目标项目：
+
+| harness | 项目级载具 | 内容 | 实测 |
+|---|---|---|---|
+| codebuddy | `.codebuddy/settings.json` | `permissions.deny`（并集） | ✅ 引擎拒绝：`git push` 报 deny rule，`git status` 照常 |
+| codebuddy | `.apt/role-settings/<role>.json` | 每角色一份，派发时 `--settings` 指定 | ✅（同 deny 语法） |
+| claude | `.claude/settings.json` | `permissions.deny` | ✅ 引擎拒绝 |
+| pi | `.pi/agents/<role>.md` | `tools:` / `skills:` 白名单（不列=看不见） | ✅（命令级 deny 表达不了，见 [`../harness/pi.md`](../harness/pi.md)） |
+| codex | —（沙箱与审批是 CLI/profile 级） | 无项目级载具 | 未验证 |
+| opencode | `opencode.json`（permission 概念） | — | 未验证 |
+| hermes | —（审批在 profile） | 无项目级载具 | 未验证 |
+
+派发 teammate 时的参数（`--tools` / `--disallowedTools`）由契约生成，见 [`../harness/codebuddy.md`](../harness/codebuddy.md) 的生成块。
+自证：`bash tests/test_project_permissions.sh`（含「用户级未被写入」断言）。

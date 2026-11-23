@@ -13,10 +13,9 @@ else
     [ -n "$d" ] || continue
     if [ -d "$ROOT/$d" ]; then ok "目录 $d"; else bad "目录缺失 $d"; fi
   done < <(python3 -c 'import sys,yaml;print("\n".join((yaml.safe_load(open(sys.argv[1],encoding="utf-8")).get("artifact_dirs") or [])))' "$MATRIX_YAML")
-  while IFS= read -r d; do
-    [ -n "$d" ] || continue
-    if [ -d "$ROOT/$d" ]; then ok "运行时目录 $d"; else bad "运行时目录缺失 $d"; fi
-  done < <(python3 -c 'import os,yaml;[print(x) for x in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("runtime_dirs",[])]')
+  # 2026-11-22 删死断言：这里原先读契约 `runtime_dirs`，而契约从未有过该键（循环体一次都不执行，
+  # 形同虚设 —— 审计面板把它记为「这条门从未真正检查过任何东西」）。运行时状态目录（inbox/、locks/、
+  # helper 派生资源）按 OPS.md 属**可选**运行状态，要求其存在本身就是错的，故不做机检。
 fi
 
 exit "$fail"

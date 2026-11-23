@@ -85,6 +85,13 @@ for role in sorted(rp):
             bad = [t for t in need if t in got]
             if bad:
                 print("FAIL\t%s\tcbc 工具面仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
+        elif chk.startswith("install_renders:"):
+            rel = chk.split(":", 1)[1].strip()
+            script = os.path.join(repo, "apt-dir", "scripts", "install-skills.sh")
+            txt = open(script, encoding="utf-8").read() if os.path.isfile(script) else ""
+            declared = [(v or {}).get("project_settings") for v in (c.get("harness_permission_files") or {}).values()]
+            if "harness_permission_files" not in txt or rel not in [d for d in declared if d]:
+                print("FAIL\t%s\tinstall-skills.sh 未按契约渲染项目级权限文件 %s" % (label, rel)); continue
         elif chk.startswith("behavior_case:"):
             name = chk.split(":", 1)[1].strip()
             runner = os.path.join(repo, "scripts", "run-behavior-evals.sh")

@@ -1,7 +1,8 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 1 · 2026-11-21 · 依据：契约 7.0.3、`check-apt.sh`（1228 行 / 20 个门标签 A1–A6m）、九角色 SKILL.md（25–32 行 / 闭包 216–1005 行）。
+> 版本 1 · 2026-11-21（2026-11-22 校订数字）· 依据：契约 7.1.0、`apt-dir/checks/`（26 个门脚本 + `registry.yaml` 23 条）、九角色 SKILL.md。
+> **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
 
@@ -62,7 +63,7 @@
 
 ## 4. 门架构：单体 → registry
 
-现状：`check-apt.sh` 1228 行、20 个标签（A1…A6m）、无 registry、无负控样本，任何新增都只能继续往里塞。
+改造前现状（2026-11-21）：`check-apt.sh` 1228 行、20 个标签（A1…A6m）、无 registry、无负控样本，任何新增都只能继续往里塞。
 
 目标形态：
 
@@ -96,7 +97,7 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 配套规则：
 1. `skill_budgets`（SKILL.md 字节）**冻结当前值**，只允许「删同等额度才可上调」（棘轮）。
 2. 闭包按 **must-read / on-demand** 两档统计：只以路径形式出现（"需要时读 Y"）的文档不计入 must-read，但必须能被门识别为 on-demand。
-3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。当前超标项是 dir(489) 与 dm(476)。
+3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。当前无超标项（实测 dir 274 / dm 259，pane 上限 350；以 `check-closure.sh --verbose` 为准）。
 
 ## 6. 证据经济
 
@@ -119,10 +120,11 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 
 | # | 内容 | 验收判据 | 风险 |
 |---|---|---|---|
-| P1 | 门拆分 + registry + 负控 | 🟡 2026-11-21 主体完成：1228 行单体 → `checks/` 20 个分节文件 + `registry.yaml` + `check-all.sh`；旧输出 537 行**逐字节一致**（差异 17 行全部来自新增的 REG 门自身）；`run-negative.sh` 已跑通 5 条负控，其余 15 条 `negative: pending` | 低（语义不变） |
+| P1 | 门拆分 + registry + 负控 | ✅ 已完成：1228 行单体 → `checks/` 26 个门脚本 + `registry.yaml`（23 条）+ `check-all.sh` + `run-negative.sh`（ok=21 / `negative: pending` 2 条，均在 registry 显式声明）；旧输出逐字节一致（差异来自新增 REG 门自身） | 低（语义不变） |
 | P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
 | P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350（**历史叙述；现行上限以 `closure_budgets` 的 350 为准**）且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |
+| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi `.pi/agents/*.md`、cbc/claude 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；debt 由 8 条降到 3 条 | 低 |
 
 ## 10. 明确不做
 

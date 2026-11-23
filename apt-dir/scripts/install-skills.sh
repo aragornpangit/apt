@@ -191,4 +191,76 @@ else
   # auto / --no-artifact-check：只校验技能落点，产物目录由 init-project.sh 负责。
   APT_CHECK_ARTIFACTS=0 APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET"
 fi
+# 角色权限面（2026-11-22）：**只写项目级**（契约 enforcement_scope: project）。
+# 承载：<target>/.codebuddy/settings.json 与 <target>/.claude/settings.json 的 permissions.deny
+# （实测两条都会被引擎拒绝，不是提示），以及每角色一份 <target>/.apt/role-settings/<role>.json
+# 供派发时 `--settings` 指定。用户级一律不写。
+perm_render() {
+  local CONTRACT="$REPO/apt-dir/apt_contract.yaml"
+  local py=""
+  for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
+    command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1 && { py="$c"; break; }
+  done
+  [ -n "$py" ] || { echo "install-skills: 权限渲染需要 python3 + PyYAML，已跳过" >&2; return 0; }
+  "$py" - "$CONTRACT" "$TARGET" "$HARNESS" <<'PYPERM'
+import json, os, sys, yaml
+
+contract, target, harness = sys.argv[1], sys.argv[2], sys.argv[3]
+c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
+denied = c.get("role_denied_commands") or {}
+tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
+files = c.get("harness_permission_files") or {}
+picked = [h for h in ("codebuddy", "claude") if (harness == "all" or h in harness.split(","))]
+
+def deny_for(role):
+    return [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
+
+def merge_deny(path, extra):
+    cur = {}
+    if os.path.isfile(path):
+        try:
+            cur = json.load(open(path, encoding="utf-8")) or {}
+        except Exception:
+            cur = {}
+    perms = cur.setdefault("permissions", {})
+    deny = perms.setdefault("deny", [])
+    added = [x for x in extra if x not in deny]
+    deny.extend(added)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(cur, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    open(path, "a", encoding="utf-8").write("\n")
+    return added
+
+union = []
+for role in sorted(denied):
+    for x in deny_for(role):
+        if x not in union:
+            union.append(x)
+
+for h in picked:
+    rel = (files.get(h) or {}).get("project_settings")
+    if not rel:
+        continue
+    added = merge_deny(os.path.join(target, rel), union)
+    print("permissions -> %s (%s) +%d deny" % (rel, h, len(added)))
+
+# 每角色一份（派发时 --settings 指它，用于只给该角色带 deny）
+rdir = None
+for h in picked:
+    rdir = (files.get(h) or {}).get("role_settings_dir") or rdir
+if rdir:
+    d = os.path.join(target, rdir)
+    os.makedirs(d, exist_ok=True)
+    for role in sorted(denied):
+        out = {"permissions": {"deny": deny_for(role)}}
+        json.dump(out, open(os.path.join(d, role + ".json"), "w", encoding="utf-8"),
+                  ensure_ascii=False, indent=2)
+        open(os.path.join(d, role + ".json"), "a", encoding="utf-8").write("\n")
+    print("role settings -> %s (%d 角色)" % (rdir, len(denied)))
+PYPERM
+}
+case " $HARNESS " in
+  *" all "*|*" codebuddy "*|*" claude "*) perm_render ;;
+esac
+
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"

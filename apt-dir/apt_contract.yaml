@@ -71,6 +71,36 @@ skills:
   apt-tm:  { run_id: apt-tm,       kind: pane,  pane: true,  dispatch: pane }
   apt-te:  { run_id: "apt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
+# 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
+# 理由：权限随项目走（换机器/换 clone 仍然生效）、不污染用户全局配置、可随项目评审。
+# 落点与承载：install-skills.sh 按下面的表渲染进目标项目；用户级只放第三方**技能**，不放权限。
+enforcement_scope: project
+harness_permission_files:
+  codebuddy:
+    project_settings: .codebuddy/settings.json    # permissions.deny —— 实测引擎级拒绝
+    role_settings_dir: .apt/role-settings         # 每角色一份，派发时 --settings 指它
+    launch_flag: --settings
+  claude:
+    project_settings: .claude/settings.json       # permissions.deny —— 实测引擎级拒绝
+    role_settings_dir: .apt/role-settings
+    launch_flag: --settings
+  pi:
+    project_settings: null                        # pi 无命令级权限文件；角色白名单走 .pi/agents/*.md
+    role_settings_dir: null
+    note: 白名单由 .pi/agents/<role>.md 的 tools/skills 承载（项目级）
+  codex:
+    project_settings: null
+    role_settings_dir: null
+    note: 沙箱与审批是 CLI/profile 级，本机未见项目级权限载具
+  opencode:
+    project_settings: opencode.json
+    role_settings_dir: null
+    note: 配置里存在 permission 概念，但本机无示例与实测，标未验证
+  hermes:
+    project_settings: null
+    role_settings_dir: null
+    note: 审批在 profile（用户级），无项目级权限载具
+
 # 角色工具面（单一来源，2026-11-22）：pi 子代理模板的 `tools:` 由此**生成**
 # （scripts/gen-role-agents.sh），不再手抄到 5 个模板里；cbc 的 `--tools` 亦从此读。
 # 原则：只读角色不给 edit/write；写手给 write（仅 de 给 edit）。MCP 通道不是技能，
@@ -183,6 +213,9 @@ role_permissions:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
   _repo:
+    - rule: 权限面（工具白名单 / deny 规则 / 钩子）必须落在**项目级**，不得写用户级
+      enforced_by: gate
+      check: "install_renders: .codebuddy/settings.json"
     - rule: 合入前必须全门禁绿（check-apt / 负控 / 闭包 / 自证 / evals）
       enforced_by: ci_gate
       check: "ci_job_exists: check-apt.sh"

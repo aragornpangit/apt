@@ -22,6 +22,7 @@
 
 stages:
   - verify
+  timeout: 20m
 
 default:
   interruptible: true
@@ -29,6 +30,7 @@ default:
     - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
     - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
     - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apt-dir/requirements.txt
+  timeout: 20m
 
 # 结构自检：必须 ALL_PASS（退出码 0）。失败即合并被挡。
 check:
@@ -48,6 +50,7 @@ check:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
 
 # 负控：registry 里每道门都带一段「制造违规」的样本，跑完该门必须变红。
 # 为什么必须进 CI（2026-11-22 修）：此前只跑 check/test，负控从未被执行 ——
@@ -61,6 +64,7 @@ negative:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
 
 # 回归测试：覆盖 worktree 增删、静态门真退出码、link/copy 安装与检查闭环。
 # git 仓库是必需的（worktree 用例要 git init + commit）。
@@ -71,6 +75,7 @@ test:
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
 
 # shell 语法门：全部 shell 脚本此前没有任何 job 做过语法检查；坏语法只会在跑到时炸。
 shell-syntax:
@@ -81,6 +86,7 @@ shell-syntax:
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
 
 # 自证套件：tests/test_*.sh 是各脚本的负控+正控自证，此前无人调用（红着也能进 master）。
 # 每个套件独立跑、失败即整体失败，并在日志里保留套件名。
@@ -96,6 +102,7 @@ shell-tests:
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
 
 # 能力评测第 1 层：带标签语料 + 产物门漏报/误报率（12 例左右，约 1–3 分钟）。
 # 第 2 层（真实任务 + 人/模型评分）不在 CI 内，见 evals/README.md。
@@ -106,3 +113,4 @@ evals:
   rules:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  timeout: 20m
