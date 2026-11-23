@@ -137,6 +137,40 @@ git merge-base --is-ancestor <fix-commit> <branch> && echo IN_BRANCH || echo NOT
 
 **注意**：`git rev-list --count branch..master` 与 `--is-ancestor` 不是一回事。前者告诉你「落后几笔」，后者告诉你某个具体修复在不在分支里。两个都要跑。
 
+### IR-1f NEGATIVE-CLAIM-SCOPE（DIR 120 命名）
+
+任何「不存在 / 没有 / 从未 / 找不到」的结论，**必须同时给出三样**：
+
+```bash
+# 1) 检索命令原文 + 范围（refs / paths / 时间窗）
+git log --all --oneline -S'<字符串>' -- <path>   # 范围=所有 refs + 该 path
+# 2) 同一命令的阳性对照（证明这条命令在该范围内确实能命中东西）
+git log --all --oneline -S'<一定存在的字符串>' -- <path>
+# 3) 若范围覆盖不了结论范围 ⇒ 只能写范围限定版
+echo "在 refs/heads/* 内未找到（不含 tag/stash/worktree 私有 ref）"
+```
+
+**为什么**：今晚三个实例都是同一形状 —— **用一个范围更窄的检查，去否定一个范围更宽的结论**：
+
+| 实例 | 检查的范围 | 结论的范围 | 错在哪 |
+|---|---|---|---|
+| `git diff HEAD <tip>` 的 `-49` | 单次 diff 的加减号 | 「master 缺 49 行」 | **方向读反**（`-` 是「tip 有而 HEAD 无」） |
+| `git log -S'X'` 在某范围查不到 | 那个范围 | 「X 从未存在」 | 范围没覆盖全仓 |
+| `ls .worktrees/rev210*` | `.worktrees/` | 「rev210 不存在」 | **实际在 `/tmp/`** |
+
+**判据只回答窄问题。** 宽问题（是否合入／是否存在／是否可复算）**必须先分解**：分解不了就写「**不可判 ＋ 缺什么**」，不许给全称结论。
+
+### IR-1g 门必须给「正反两态」的证据（DIR 120）
+
+一条门只有「拦住」的证据不够，还得有「**放行**」的证据 —— 否则你不知道它是「跟着内容变化」还是「恒 red」/「恒 green」。
+
+```bash
+bash tools/gate/<gate>.sh <未合的对象>; echo "rc=$?"   # 期望 rc=1
+bash tools/gate/<gate>.sh <已合的对象>; echo "rc=$?"   # 期望 rc=0
+```
+
+**正例**：`reap-guard` 对 `.worktrees/238`（tip `e6d51035e` 未合）`REFUSE rc=1`，对 `.worktrees/063-m2`（tip 是 master 祖先）`OK rc=0`；238 合流后再跑一次应变 OK。
+
 ## 通用
 
 - 先跑 `$APT_SCRIPTS/review-gate.sh`，拿到逐段退出码；它判 FAIL 的段不再人工复核。
