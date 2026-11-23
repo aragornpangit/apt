@@ -3,7 +3,7 @@
 ## 术语（两轴，不得混用）
 
 - **harness** = 承载 agent 的 CLI，共 6 个：`pi` / `codebuddy`(cbc) / `claude`(claudecode) / `codex` / `hermes` / `opencode`。判据：有自己的技能发现目录、slash 前缀、子代理机制与启动档，即矩阵 `harnesses:` 段。
-- **harness 运行平台（harness-runtime-platform）** = 承载 harness 运行的环境，只提供 pane / worktree / 界面 / 编排 / 通信原语，里面跑的仍是某个 harness，**不是 harness**。矩阵分两段、成员各带 `kind`：`runtimes:`（herdr，`kind: pane-runtime`）与 `ades:`（Orca，`kind: ade`）；两段可叠加，不合并成单一枚举。
+- **harness 运行平台（harness-runtime-platform）** = 承载 harness 运行的环境，只提供 pane / worktree / 界面 / 编排 / 通信原语，里面跑的仍是某个 harness，**不是 harness**。矩阵分两段、成员各带 `kind`：`runtimes:`（herdr，`kind: pane-runtime`；本机通道已停用，仅历史参考）与 `ades:`（Orca，`kind: ade`；当前唯一启用的运行平台）；两段可叠加，不合并成单一枚举。
 
 `harness-detect.sh` 只判定 harness，`runtime-detect.sh` 只判定 harness 运行平台；两者正交，不合并成单一枚举。
 
@@ -22,7 +22,7 @@
 
 运行平台成员不是 harness：其中运行的仍是上面某个 agent。默认协作不依赖它们；只有实际需要多 pane、终端编排或对应运行平台能力时，才另读适配器。机器事实分别在矩阵 `runtimes:` / `ades:` 段，`harnesses:` 段与 `per_harness` 不变：
 
-- [`orca.md`](orca.md) —— Orca worktree、编排派发与终端消息映射（`ades.orca`）。
-- herdr 侧（`runtimes.herdr`）见 [`../ops/runtime.md`](../ops/runtime.md)，归 `ops_docs`。
+- [`orca.md`](orca.md) —— 当前唯一启用的运行平台：Orca worktree、编排派发与终端消息映射（`ades.orca`）。
+- herdr 侧（`runtimes.herdr`）见 [`../ops/runtime.md`](../ops/runtime.md)，归 `ops_docs`；**通道已停用**，仅历史参考，不再作为运行时前置。
 
 `BACKLOG.md` 是维护资料，不进入角色加载路径。加载角色技能后先按 [`../team/02-runtime.md`](../team/02-runtime.md) 第 1 步探测 harness 与其运行平台；本目录仅在任务需要平台能力时读取。

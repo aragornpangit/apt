@@ -1,6 +1,6 @@
 # ADE 编排适配器：Orca
 
-Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness_matrix.yaml`](../harness_matrix.yaml) `harnesses:` 段里的某个 agent CLI。共性见 [`COMMON.md`](COMMON.md)；机器事实见矩阵 `ades.orca`（`kind: ade`）；`runtimes:` 与 `ades:` 是并列两段，herdr 不是 Orca 的衬底。仅在实际使用 Orca 编排时读取本文；harness 运行平台由 `runtime-detect.sh` 在加载技能后判定，本文不改 `harnesses:` 段或 `per_harness` 清单。
+Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness_matrix.yaml`](../harness_matrix.yaml) `harnesses:` 段里的某个 agent CLI。共性见 [`COMMON.md`](COMMON.md)；机器事实见矩阵 `ades.orca`（`kind: ade`）；`runtimes:` 与 `ades:` 是并列两段，herdr 不是 Orca 的衬底。**当前部署只保留 Orca 一条通道，herdr 通道已停用**（相关脚本/文档仅作历史能力留存）。仅在实际使用 Orca 编排时读取本文；harness 运行平台由 `runtime-detect.sh` 在加载技能后判定，本文不改 `harnesses:` 段或 `per_harness` 清单。
 
 ## 运行时
 
@@ -19,7 +19,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 ## 工作区与派发
 
 - 一个实施单元一个 worktree：`orca repo add --path <path>` → `orca worktree create --repo path:<path> --name <name> --setup skip --json`，对应 [`../team/07-discipline.md`](../team/07-discipline.md) 的隔离要求。
-- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示，**不作为身份或布局判据**。部署是**一个常驻角色一个 pane**（dir/dm/am/tm，按 `paneTitle` 识别）；被派发角色（pde/de/ae/reviewer/te）是 subagent，不新建 pane，子代理不改父 pane 标题。
+- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示，**不作为身份或布局判据**。四个常驻 pane 的 `paneTitle` 必须精确等于 `apt-dir` / `apt-dm` / `apt-am` / `apt-tm`（当前角色前缀；带旧前缀一律视为命名残留，须在 Orca 桌面端由人改正）。部署是**一个常驻角色一个 pane**（dir/dm/am/tm，按 `paneTitle` 识别）；被派发角色（pde/de/ae/reviewer/te）是 subagent，不新建 pane，子代理不改父 pane 标题。
 - `orca agent launch --agent <id> --worktree path:<path> --surface terminal --json` 返回 terminal handle；首轮 prompt 用 `orca terminal send` 注入，不假定启动即接受 prompt。
 - **启动档不受矩阵 `start_cmd` 控制**：`agent launch` 用 Orca 自己的参数表（实测 1.4.237：claude / codebuddy `--dangerously-skip-permissions`、codex `--dangerously-bypass-approvals-and-sandbox`、hermes `--yolo`；**pi 与 opencode 原表缺失**，pi 会起成裸 `pi` 停在目录信任提示）。要统一 yolo，用 `orca-launch.sh <harness> --worktree path:<path>` 起终端 —— 它按矩阵 `start_cmd` 下发并登记台账；完成后 `orca-reap.sh` 回收。
 - **本机已打 Orca 本地补丁（2026-11-15）**：在 `orcad-artifacts/.../out/cli/index.js` 的 `YW={` 与 `orcad-server.js` 的 `yA={` 后各插入 `pi:"--approve",opencode:"--auto",`，使 `agent launch` 对 6 个 harness 全部走 yolo。原文件留 `.bak-apt-yolo` 备份，`node --check` 通过。**Orca 升级会覆盖，升级后需重打**；生效需重启运行时（`systemctl --user restart orca-serve`），重启会结束当前所有终端。
@@ -31,10 +31,10 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 - `orchestration task-list` 等命令从 CLI 裸调会报 `no_active_sender_terminal`，需 `--from <自身终端句柄>` 或在 Orca 终端内带 `ORCA_TERMINAL_HANDLE`。
 - 并发上限取矩阵 `harnesses:` 的值与 Orca 当前容量的交集，矩阵不另设 ADE 独立上限。
 
-## 与 herdr 适配器的差异
+## 与原 herdr 适配器的差异（herdr 通道已停用，仅历史对照）
 
-- `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 绑 herdr，在 Orca 里不可用；`msg-done.sh` 只操作文件，可在 Orca 使用；用上文的 Orca 原生命令替代，不伪造多代理。
-- 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担，替代 `herdr agent prompt`；发送后按三步复核提交。[`../ops/runtime.md`](../ops/runtime.md) 的 pane 布局只适用于 herdr 部署。
+- `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 绑已停用的 herdr 通道，在 Orca 里不可用；`msg-done.sh` 只操作文件，可在 Orca 使用；用上文的 Orca 原生命令替代，不伪造多代理。
+- 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担，是当前唯一的门铃通道；发送后按三步复核提交。[`../ops/runtime.md`](../ops/runtime.md) 的原 herdr pane 布局仅作历史参考。
 - `file-claim.sh` 仍可用于同一 worktree 内多写者协调；跨 worktree 的隔离由 Orca 物理边界保证。
 
 ## 运行时稳态：寻址、实例隔离、回收（2026-11-16 实测）

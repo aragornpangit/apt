@@ -116,7 +116,7 @@ harnesses:
 runtimes:
   herdr:
     kind: pane-runtime
-    status: in-use
+    status: disabled
     comms: "herdr CLI + unix socket；apt_herdr_* 经 HERDR_SOCKET_PATH / HERDR_ENV 自愈"
     doorbell: "herdr agent prompt（cbc/codebuddy pane 改走 pane send-text + send-keys enter）"
     scripts_bound: "send-msg.sh / setup-team.sh / lib-apt.sh apt_herdr_*（msg-done.sh 只操作文件，不绑 herdr）"

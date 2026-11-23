@@ -1,6 +1,6 @@
 # 可选：APT 收件箱通信
 
-启用文件收件箱时，正文写文件，herdr 只发送简短门铃；Orca 每次发送前用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 唯一现查当次 handle，撞名/缺失即停，禁止台账或旧 handle 缓存；身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)）。普通子代理使用原生返回通道，不必建立收件箱。
+启用文件收件箱时，正文写文件；当前 Orca 是唯一门铃通道：每次发送前用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 唯一现查当次 handle，撞名/缺失即停，禁止台账或旧 handle 缓存；身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)）。herdr 门铃通道已停用，不再使用；普通子代理使用原生返回通道，不必建立收件箱。
 
 ## 完整团队模式的允许方向
 
@@ -28,7 +28,7 @@
 bash apt-dir/scripts/send-msg.sh <收件角色> <自己> <slug> <正文文件>
 ```
 
-门铃按当前 pane label 解析目标，不长期缓存 pane id。目标阻塞时保留消息并请用户处理，不重复投递。
+门铃按当前 `paneTitle` 解析目标（Orca 唯一通道），不长期缓存 handle。目标阻塞时保留消息并请用户处理，不重复投递。
 
 ## 三态与回报
 

@@ -1,8 +1,15 @@
-# 可选：herdr pane 运行适配器
+# 可选：Orca pane 运行适配器（herdr 通道已停用）
 
-仅在多 pane 部署时使用。识别链固定为 **paneLabel → paneID → agent**：角色身份取唯一 pane label，paneID 只用于本次操作，agent 以该 pane 内前台进程为准；不依赖 tab 位置，也不缓存 pane id。
+当前只保留 Orca 一条运行平台通道；herdr 通道已停用。Orca 的识别、启动、投递与回收见 [`../harness/orca.md`](../harness/orca.md)。原 herdr 专属操作在本页保留为历史参考，不再启用。
 
-## 布局与容量
+## 当前：Orca 唯一通道
+
+- 常驻 pane：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm` 各一个，`paneTitle` 必须精确等于对应角色名（当前角色前缀；带旧前缀视为命名残留，须在 Orca 桌面端由人改正）；`tabTitle` 不作身份或布局判据。
+- 角色启动：统一 yolo 用 `orca-launch.sh <harness> --worktree path:<path>`（按矩阵 `start_cmd`，CodeBuddy 为 `--permission-mode auto --subagent-permission-mode auto`）；`orca agent launch` 走 Orca 自带参数表，不保证与矩阵一致。
+- 识别与投递：发送前 `orca-resolve.sh <paneName> [worktree名]` 唯一现查当次 handle，撞名/缺失即停；`orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`。被派发角色一律 harness 原生 subagent，不新建 pane。
+- `set-pane-title` 在 `desktopWindowStatus: blocked` 的 headless 状态下对所有 pane 返回 `terminal_handle_stale`，CLI 无法改名；复现细节见 [`../harness/orca.md`](../harness/orca.md)。
+
+## 原 herdr 布局与容量（已停用，仅历史参考）
 
 默认开发线为两级（`apt-dm` 直接派 `apt-de`，独立评审由其另派临时子代理），只需要 `apt-dm` pane；**不把 `apt-dir` 与 `apt-am` 合并到一个 pane**。以下为显式启用可选完整团队适配器时的默认布局，项目可按需裁剪：
 
@@ -11,9 +18,9 @@
 - tab 只作终端展示分组，**不作为角色身份或布局判据**；不要为「一角色一 tab」去新建、移动或重命名 tab。
 - 关闭前核实在办任务与工作区状态，避免连带关闭其他角色的 pane。
 
-## 启动
+## 原 herdr 启动（已停用，仅历史参考）
 
-`setup-team.sh` 用于显式部署完整 APT 团队，不是技能加载步骤：
+`setup-team.sh` 原用于显式部署完整 APT 团队，不是技能加载步骤；herdr 通道停用后不再执行：
 
 ```bash
 bash apt-dir/scripts/setup-team.sh --harness <name>
