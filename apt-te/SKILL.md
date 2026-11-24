@@ -1,6 +1,6 @@
 ---
 name: apt-te
-version: 7.2.0
+version: 7.2.1
 description: 测试执行工程师。何时使用：被 TM 派发到独立集成 worktree、按测试域执行用例并逐条产出退出码、日志与复现命令时。边界：不改产品代码与断言、不判 PASS、不判合并或发布。
 ---
 # 测试执行工程师（apt-te · apt）

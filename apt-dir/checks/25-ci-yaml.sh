@@ -10,9 +10,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A9) CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout） =="
 A9_OUT="$(python3 - "$REPO/.gitlab-ci.yml" <<'PYCI'
-import sys, yaml
+import os, sys, yaml
 
 path = sys.argv[1]
+# 没有 .gitlab-ci.yml 不是「配置错」，是「这个副本不归本仓 CI 管」：copy 安装到项目里时
+# CORE_ITEMS 不带该文件，此时本该 SKIP，报 FAIL 会让每个 copy 安装的项目一装完就红。
+if not os.path.exists(path):
+    print("SKIP\t无 .gitlab-ci.yml（非本仓副本，跳过）")
+    raise SystemExit
 try:
     d = yaml.safe_load(open(path, encoding="utf-8"))
 except Exception as e:
@@ -49,6 +54,7 @@ while IFS=$'\t' read -r st what; do
   [ -n "${st:-}" ] || continue
   case "$st" in
     OK)   ok "$what" ;;
+    SKIP) ok "$what" ;;
     FAIL) bad "$what"; a9_fail=1 ;;
   esac
 done <<< "$A9_OUT"

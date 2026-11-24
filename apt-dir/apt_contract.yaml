@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.2.0
+version: 7.2.1
 date: "2026-11-24"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
@@ -640,6 +640,9 @@ core_scripts:
   - board-append.sh
   - board-tail.sh
   - board-verify.sh
+  # copy 安装版本戳（2026-11-24）：install-skills.sh 写、项目自查读。
+  # copy 把 apt-dir/ 整份复制走，之后没人知道它是哪一版；戳 + check 让漂移可查。
+  - install-stamp.sh
 
 optional_scripts:
   # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）

@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 7.2.0
+version: 7.2.1
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、自测、自审并 commit 时。边界：不 merge/push/发布/回滚，不改共享分支。
 ---
 

@@ -132,6 +132,10 @@ else
     [ -e "$REPO/apt-dir/$item" ] || continue
     cp -r "$REPO/apt-dir/$item" "$TARGET/apt-dir/$item"
   done
+  # 版本戳：copy 走的是 rm -rf 重建，重装后必须立刻重写戳，否则戳会一直停在上一版。
+  # 写失败不阻断安装（项目照样能用），但要出声 —— 留一个无戳/旧戳的副本等于又回到漂移无声。
+  bash "$TARGET/apt-dir/scripts/install-stamp.sh" write --root "$TARGET" --source "$REPO" \
+    || echo "WARN: 版本戳写入失败，项目无法自查 copy 版本是否漂移" >&2
 fi
 chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
 
