@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.1.0
-date: "2026-11-22"
+version: 7.2.0
+date: "2026-11-24"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -292,28 +292,17 @@ harness_docs:
 platform_docs:
   - orca.md
 
+# 技能预算：每个角色 SKILL.md 的字节上限（机检 A3b 控上限，A3c 控棘轮）。
+# 这里只放机器读的数值；每次涨价的理由记在 CHANGELOG.md 对应版本条目里。
 skill_budgets:
   apt-dir: 4500
-  # 2026-11-18 上调 4500→4700：DM 新增集成 ref 交接职责，并明确 worktree 相对路径的适用边界。
   apt-dm: 4700
-  # 2026-11-19 上调 4000→4150：新增启动正名（tab/pane 标题）硬要求。
-  # 2026-11-19 上调 4150→4500：AE 取证新增 vendored 逆向技能，AM 需透传其路径与使用边界。
-  # 2026-11-20 上调 4500→4800：写入派发禁令（AE 只走 subagent、平台不决定派发机制）。
-  # 2026-11-21 裁定：REA 只归 AE 使用（used_by 去掉 apt-am，AM 不再透传/验证/引用 vendored 目录）。
-  # 2026-11-23 上调 4800→5000：AM 必用 handoff（调研汇总后交接）declaration + 产物改写 docs/handoff/。
   apt-am: 5000
   apt-pde: 3000
   apt-de: 3200
-  # 2026-11-19 上调 3000→3400：新增仓内 vendored reverse-engineer-anything 的取证入口。
   apt-ae: 3400
-  # 2026-11-17 上调：评审角色新增「GATE INCONCLUSIVE 不得判 PASS」与绝对路径两条硬约束，
-  # 原 3200 已占 98.5%，再挤就超预算 ⇒ 提到 3600（仍远小于 dir/dm 的 4500/4700）。
   apt-reviewer: 3600
-  # 测试线（2026-11-18）：tm 含设计 + 编排 + 证据收口 + 纪律（环境/flake/不判票），
-  # 比纯设计大；te 只做单域执行与回报，留小。
-  # 2026-11-23 上调 4500→4700：TM 必用 handoff（测试收口后交接）declaration + 产物改写 docs/handoff/。
   apt-tm: 4700
-  # te 与其它子代理角色同量级：两轴探测 + 执行纪律 + 回报格式，实测正文 2668 B。
   apt-te: 2800
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
@@ -693,19 +682,19 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
                # 行为红线评测（第 2 层 A 类，按需跑：需模型与网络，不进 CI）
                scripts/run-behavior-evals.sh]
 
-# 引用闭包预算（2026-11-21 修 F3）：预算单位是 must-read 行数，不是 SKILL.md 字节。
+# 引用闭包预算：预算单位是 must-read 行数，不是 SKILL.md 字节（门：check-closure.sh）。
 # 上限取当值基线（棘轮：只降不升；要升必须同 PR 说明删了什么）。
+# 这里只放机器读的数值与实测读数；历次调整的理由记在 CHANGELOG.md。
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
   baseline_date: "2026-11-21"
   pane_max: 350         # 实测（2026-11-22，已排除「自身引用双算」）：dir 274 / dm 259 / am 143 / tm 71
   subagent_max: 600     # 实测：reviewer 159 / pde 96 / de 74 / ae 100 / te 28（REA references 计 on-demand）
-  # 原 target_pane_max=350 已于 2026-11-21 由 P3「按需化」达成，直接作为 pane_max 生效。
   on_demand:
-    # 按需化（2026-11-21 P3）：下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
+    # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
     #   team/07b-dispatch.md   = 分平台派发与调用模板（真派发时查）
-    # 声明为 on_demand 的角色在 SKILL.md 里仍保留引用路径（结构性门要求），但不计入 must-read。
+    # 声明为 on_demand 的角色在 SKILL.md 里仍保留引用路径（门要求），但不计入 must-read。
     apt-dir:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
