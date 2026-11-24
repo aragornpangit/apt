@@ -25,7 +25,7 @@ DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apt.sh"
 apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&2; exit 2; }
 # 收件箱定位到主工作树根
 ROOT="$(apt_root)"
-BOX="$ROOT/inbox/$ROLE"
+BOX="$(apt_inbox_dir "$ROOT" "$ROLE")"
 NAME="$(basename "$FILE")"
 SRC="$BOX/.doing/$NAME"
 [ -f "$SRC" ] || { echo "not in .doing: $SRC" >&2; exit 2; }

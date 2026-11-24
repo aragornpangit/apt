@@ -37,10 +37,12 @@ done
 case "$WINDOW" in ''|*[!0-9]*) echo "用法错：--window 须为非负整数" >&2; exit 2 ;; esac
 case "$STALE"  in ''|*[!0-9]*) echo "用法错：--stale-min 须为非负整数" >&2; exit 2 ;; esac
 
+# lib 无条件载入：收件箱目录要用 apt_inbox_dir（前缀走契约，存量项目沿用旧前缀），
+# 它和 apt_root 一样与 --root 无关。
+SELF_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
+# shellcheck disable=SC1091
+. "$SELF_DIR/lib-apt.sh"
 if [ -z "$ROOT" ]; then
-  SELF_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
-  # shellcheck disable=SC1091
-  . "$SELF_DIR/lib-apt.sh"
   ROOT="$(apt_root)"
 fi
 [ -d "$ROOT" ] || { echo "用法错：--root 不是目录：$ROOT" >&2; exit 2; }
@@ -61,7 +63,7 @@ note() { [ "$VERBOSE" = "1" ] && printf 'ok  %s\n' "$*"; return 0; }
 # ---- 1. 读入观测：每角色是否有未读 / 在办 ----------------------------------
 waiting_roles=""; busy_roles=""; missed=""
 for r in $ROLES; do
-  inbox="$ROOT/inbox/$r"
+  inbox="$(apt_inbox_dir "$ROOT" "$r")"
   unread_old=""; unread_any=""; doing=""
   if [ -d "$inbox" ]; then
     unread_any="$(find "$inbox" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null || true)"

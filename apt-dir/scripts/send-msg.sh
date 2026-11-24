@@ -88,7 +88,7 @@ if [ "$CHECK_DIR" = 1 ]; then echo "OK"; exit 0; fi
 
 # 收件箱定位到主工作树根（在 worktree 里跑也指回主树）
 ROOT="$(apt_root)"
-BOX="$ROOT/inbox/$TO"
+BOX="$(apt_inbox_dir "$ROOT" "$TO")"
 mkdir -p "$BOX/.doing"
 
 # 串行化「算号 + 落盘 + 写 .seq」：同一 inbox 有多个写者（apt-dm / apt-am / apt-tm / 三个 helper）

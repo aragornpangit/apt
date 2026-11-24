@@ -38,7 +38,7 @@ if [ "$LABEL" != "${ROLE}-helper" ]; then
 fi
 
 root="$(apt_root)"
-inbox="$root/inbox/$ROLE"
+inbox="$(apt_inbox_dir "$root" "$ROLE")"
 [ "$DRY" = 1 ] || mkdir -p "$inbox" "$inbox/.doing"
 
 # 取号：max(扫描 inbox 含 .doing 的最大号, .seq 高水位) + 1（与 send-msg.sh 同口径）

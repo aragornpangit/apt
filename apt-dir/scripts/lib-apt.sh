@@ -472,6 +472,37 @@ apt_inbox_role_ok() {
   esac
 }
 
+# ---- 收件箱目录：前缀由契约命名段决定，存量项目沿用旧前缀 ------------------
+# 为什么需要（2026-11-23 实际丢信）：项目改名后 `inbox/` 目录仍是旧前缀
+# （`inbox/<旧前缀>dm`），而脚本按当前前缀拼成 `inbox/<新前缀>dm` —— 信落进一个没人读的
+# 新目录，发送方还拿到 rc=0。收件箱是**项目内的持久目录**，改名不能靠脚本各自硬编码前缀。
+# 本文件与门 NAME 都不写死旧前缀（会被自己扫出来），一律从契约 `naming:` 读。
+#
+# 规则（按顺序取第一个成立的）：
+#   ① 项目里已有 <当前前缀><短名>       → 用它
+#   ② 项目里已有 <旧前缀><短名>         → 用它（存量项目，不迁移、不分裂）
+#   ③ 都没有                           → 输出当前前缀路径（调用方 mkdir）
+# 契约不可读时没有旧前缀可退，只按当前前缀（新项目形态）；前缀缺省取 `apt-`。
+# 用法：apt_inbox_dir <root> <角色名，如 apt-dm>
+apt_inbox_dir() {
+  local root="$1" role="$2" c cur="apt-" old=""
+  c="$APT_SCRIPTS_DIR/../apt_contract.yaml"
+  if [ -f "$c" ]; then
+    local v
+    v="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' "$c")"
+    [ -n "$v" ] && cur="$v"
+    v="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix_previous:/ { print $2 }' "$c")"
+    [ -n "$v" ] && old="$v"
+  fi
+  # 角色名可能已带旧前缀（存量调用），同样剥掉，避免前缀叠两层
+  local base="$role"
+  case "$base" in "$cur"*) base="${base#"$cur"}" ;; esac
+  if [ -n "$old" ]; then case "$base" in "$old"*) base="${base#"$old"}" ;; esac; fi
+  if [ -d "$root/inbox/$cur$base" ]; then printf '%s' "$root/inbox/$cur$base"
+  elif [ -n "$old" ] && [ -d "$root/inbox/$old$base" ]; then printf '%s' "$root/inbox/$old$base"
+  else printf '%s' "$root/inbox/$cur$base"; fi
+}
+
 # <role>[-<suffix>] → 基底角色；不匹配输出空并 rc=1（多 harness 同 workspace 时用）
 apt_role_base() {
   case "${1:-}" in

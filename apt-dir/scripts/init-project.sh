@@ -18,7 +18,12 @@ SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
 mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff,test/{plan,case,report}} \
          "$ROOT"/tests/e2e \
-         "$ROOT"/inbox/{apt-dir,apt-dm,apt-am,apt-tm} "$ROOT"/locks
+         "$ROOT"/locks
+# 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
+INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
+  "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
+[ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
+mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,tm}
 
 # 装到项目自己的技能目录；--skip-skills 只建目录，供 launch 独占安装决策。
 if [ "$INSTALL" = 1 ]; then

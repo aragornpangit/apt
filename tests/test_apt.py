@@ -7,10 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 REPO = Path(__file__).resolve().parents[1]
 CHECK = REPO / "apt-dir/scripts/check-apt.sh"
 INSTALL = REPO / "apt-dir/scripts/install-skills.sh"
 SEND = REPO / "apt-dir/scripts/send-msg.sh"
+TAKE = REPO / "apt-dir/scripts/msg-take.sh"
+DONE = REPO / "apt-dir/scripts/msg-done.sh"
 GATE = REPO / "apt-dir/scripts/review-gate.sh"
 WORKTREE = REPO / "apt-dir/scripts/worktree.sh"
 INIT = REPO / "apt-dir/scripts/init-project.sh"
@@ -81,7 +85,6 @@ class AptRegressionTests(unittest.TestCase):
     def test_skill_entries_are_small_and_have_no_forced_startup(self):
         # 角色清单从契约读，不 glob 磁盘：磁盘上未登记的 WIP 技能目录（如尚未纳入契约的
         # 新角色）会把这个断言变成“谁先建目录谁弄红 CI”，而登记与否由契约 A2 管。
-        import yaml
         declared = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text()
         )["skills"]
@@ -101,7 +104,6 @@ class AptRegressionTests(unittest.TestCase):
 
     def test_role_skills_from_contract_are_declared_in_each_skill(self):
         # 与 check-apt.sh A6f 同源：从契约读映射，不在测试里另写一份角色表
-        import yaml
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         role_skills = contract["third_party_skills"]["role_skills"]
         for role, names in role_skills.items():
@@ -146,7 +148,6 @@ class AptRegressionTests(unittest.TestCase):
         `../reverse-engineer-anything/SKILL.md` 作为 `rea` 不可用时的直读回退，
         但目标项目根本没铺这个目录 —— 引用悬空、AE 静默降级，且机检不会报错（A2 只遍历角色）。
         """
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
@@ -478,7 +479,6 @@ class AptRegressionTests(unittest.TestCase):
         这条是「契约与磁盘不许漂移」的硬锁：新增脚本忘了登记 ⇒ 直接失败，
         而不是像 2026-11-17 那样让漂移进 master、把 7 个回归测试带红。
         """
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
@@ -624,7 +624,6 @@ class AptRegressionTests(unittest.TestCase):
         code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
         """
         import re
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
@@ -669,7 +668,6 @@ class AptRegressionTests(unittest.TestCase):
         ② 机检脚本的**可执行代码**里不再有旧的整句断言（注释里提及「原先用过什么」
             是允许的 —— 那是在解释改动，不是在断言）。
         """
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
@@ -706,7 +704,6 @@ class AptRegressionTests(unittest.TestCase):
         审计发现：机检原先硬性要求每条 start_cmd 都带自动档参数，
         而 team/11-security.md 说自动档以用户授权为前提 —— 两者自相矛盾且无人校验。
         """
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
@@ -778,7 +775,6 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("[^0-9.]", hook)
 
     def test_research_to_spec_workflow_contract(self):
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text()
         )
@@ -834,7 +830,6 @@ class AptRegressionTests(unittest.TestCase):
 
     def test_test_line_is_registered_across_contract_and_installers(self):
         """测试线（apt-tm / apt-te）必须是登记过的角色，不能只是目录里躺着的草稿。"""
-        import yaml
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         for role in ("apt-tm", "apt-te"):
             self.assertIn(role, contract["skills"])
@@ -958,7 +953,6 @@ class AptRegressionTests(unittest.TestCase):
         return commit
 
     def _bump(self, root, role, value):
-        import yaml
 
         path = root / "apt-dir/apt_contract.yaml"
         data = yaml.safe_load(path.read_text())
@@ -1157,7 +1151,6 @@ class AptRegressionTests(unittest.TestCase):
 
     def test_third_party_bootstrap_offline_and_rea_discoverable(self):
         """bootstrap 用本地 fixture 验证解锁、链接和 REA 真正技能目录，不访问网络。"""
-        import yaml
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
             contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
@@ -1283,6 +1276,38 @@ else:
             self.assertEqual(blocked.returncode, 5, blocked.stdout + blocked.stderr)
             self.assertEqual(log.read_text().splitlines(), ["old", "new"])
 
+    def test_inbox_prefix_follows_existing_project_dirs(self):
+        """改名后存量项目（旧前缀 inbox/）不得分裂出新目录；新项目用契约当前前缀。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            # realpath：脚本按 git 解析出的真实路径定位收件箱，而 TemporaryDirectory 在 macOS /tmp 上
+            # 是软链；不对齐会让断言查一个空目录。
+            root = Path(tmp).resolve()
+            run("git", "init", "-q", ".", cwd=root)
+            body = root / "body.md"; body.write_text("test\n", encoding="utf-8")
+            env = {"APT_HARNESS": "claudecode", "APT_PLATFORM": ""}
+
+            # 旧前缀从契约读，不在测试里写死（门 NAME 扫整仓旧名残留，写死会被判红）
+            naming = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))["naming"]
+            old_box = root / f"inbox/{naming['role_prefix_previous']}dm"
+            old_box.mkdir(parents=True)
+            sent = run("bash", SEND, "apt-dm", "apt-dir", "old", body, env=env, cwd=root)
+            self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
+            self.assertEqual(len(list(old_box.glob("*.md"))), 1, "信应落进旧前缀收件箱")
+            self.assertFalse((root / f"inbox/{naming['role_prefix']}dm").exists(),
+                             "不得新建当前前缀的空收件箱")
+
+            name = next(old_box.glob("*.md")).name
+            self.assertEqual(run("bash", TAKE, "apt-dm", name, env=env, cwd=root).returncode, 0)
+            self.assertEqual(run("bash", DONE, "apt-dm", name, env=env, cwd=root).returncode, 0)
+            self.assertFalse((old_box / name).exists())
+            self.assertFalse((old_box / ".doing" / name).exists())
+
+            fresh = root / "fresh"; fresh.mkdir()
+            run("git", "init", "-q", ".", cwd=fresh)
+            sent = run("bash", SEND, "apt-dm", "apt-dir", "new", body, env=env, cwd=fresh)
+            self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
+            self.assertEqual(len(list((fresh / f"inbox/{naming['role_prefix']}dm").glob("*.md"))), 1)
+
     def test_tm_te_worktrees_share_sha_and_are_destroyed(self):
         """TM 可为多个 TE 串行建/收同 SHA 的独立 worktree，主树证据保留。"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -1373,7 +1398,6 @@ else:
 
     def test_third_party_links_pi_skills_once(self):
         """pi-coding-agent 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""
-        import yaml
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
             contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
@@ -1409,7 +1433,6 @@ else:
         「默认用原生 subagent」，既没有禁令，也没有失败后的回退阶梯，于是 worker-start
         报 selector_not_found 后被降级成 pane。
         """
-        import yaml
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
         pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-tm"}
