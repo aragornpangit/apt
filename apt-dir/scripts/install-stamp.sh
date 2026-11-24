@@ -128,6 +128,12 @@ if [ ! -f "$STAMP" ]; then
   elif [ "$QUIET" != 1 ]; then
     echo "install-stamp: 无版本戳（v7.2.0 之前的安装）；重跑 install-skills.sh 即可写入"
   fi
+  # 无戳时至少给出磁盘契约的版本：只报「不知道」等于把信息藏起来，而契约版本就在手边。
+  "$PY" - "$CONTRACT" <<'PYVER'
+import sys, yaml
+cur = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+print("install-stamp: 当前 apt-dir 契约版本 %s" % (str(cur.get("version") or "?").strip()))
+PYVER
   exit 0
 fi
 
