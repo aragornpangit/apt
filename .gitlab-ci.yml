@@ -22,7 +22,6 @@
 
 stages:
   - verify
-  timeout: 20m
 
 default:
   interruptible: true
@@ -87,6 +86,15 @@ shell-syntax:
     - if: $CI_COMMIT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   timeout: 20m
+
+thirdparty:
+  stage: verify
+  timeout: 20m
+  script:
+    # 第三方适配器的落点自检（只读、不联网）：契约 names/explicit-only 与真实落点必须一致。
+    # 为什么进 CI：2026-11-23 实测——role_skills 声明了 handoff 但解锁副本/落点全无，
+    # check-apt 仍 ALL_PASS（A6e 只 WARN、A6f 只查文本），只有这条脚本能抓到。
+    - bash scripts/install-third-party-skills.sh --check || { echo "第三方落点自检失败：见上（缺解锁副本 / 源技能缺失）"; exit 1; }
 
 # 自证套件：tests/test_*.sh 是各脚本的负控+正控自证，此前无人调用（红着也能进 master）。
 # 每个套件独立跑、失败即整体失败，并在日志里保留套件名。
