@@ -46,9 +46,18 @@ PY_SHIM="$(mktemp -d "${TMPDIR:-/tmp}/apt-neg-py.XXXXXX")"
 ln -sf "$(command -v "$PY")" "$PY_SHIM/python3" 2>/dev/null || true
 trap 'rm -rf "$PY_SHIM"; cleanup' EXIT
 
+# 注意：不要用 `while IFS=$'\t' read -r a b c d e` 解析本表 —— 实测在本机 shell 下，
+# `read` 会把「空字段 + 后续空格」折叠成「空字段变成下一个值」（`x\ty\tz\t\tw` 解析成 d=w），
+# 与 POSIX 描述不符；用 awk -F'\t' 切字段才不会错位（与 `_lib.sh` 的扫描脚本同一思路）。
+# 字段：file  negative  level  expect  env
 pass=0; failn=0; pending=0
-while IFS=$'\t' read -r file neg level expect; do
+while IFS= read -r row; do
+  file="$(printf '%s' "$row" | awk -F'\t' '{print $1}')"
   [ -n "$file" ] || continue
+  neg="$(printf '%s' "$row" | awk -F'\t' '{print $2}')"
+  level="$(printf '%s' "$row" | awk -F'\t' '{print $3}')"
+  expect="$(printf '%s' "$row" | awk -F'\t' '{print $4}')"
+  genv="$(printf '%s' "$row" | awk -F'\t' '{print $5}')"
   if [ -n "$ONLY" ] && [ "$file" != "$ONLY" ]; then continue; fi
   if [ "$neg" = "pending" ] || [ -z "$neg" ]; then
     printf 'PENDING  %-26s 负控未声明\n' "$file"
@@ -69,9 +78,22 @@ while IFS=$'\t' read -r file neg level expect; do
   # 「检查被服务项目」的用法导出过它们，门会去校验那个项目而不是本副本 —— 注入无效、负控假绿。
   # expect=warn 时必须开 verbose：WARN 走的是 ok()（stdout），而 _lib.sh 在 VERBOSE=0 时把
   # stdout 整个丢进 /dev/null —— 不开 verbose，负控看不见 WARN，会误报「输出里没有 WARN」。
-  v=0; [ "${expect:-}" = warn ] && v=1
+  # env 字段（可选）：跑门前注入。片段里的 `$PWD` 必须解析成**副本根**，所以先在子 shell 里
+  # `cd "$work"` 再 eval，把结果经文件带出来（子 shell 的变量传不回父 shell）。
+  # 用于副本内自取不到的外部输入（副本没有 .git，A3c 取不到 git 基线）。见 registry.yaml 头注释。
+  # （v=0 是默认；只用 case 赋值，避免 condition && 吞掉整行，README 里说明过这个坑。）
+  genv_exp=""
+  if [ -n "$genv" ]; then
+    ( cd "$work" && eval "$genv" && printf '%s' "${APT_RATCHET_BASE_YAML:-}" ) >"$TMPROOT/genv" 2>/dev/null || true
+    genv_exp="$(cat "$TMPROOT/genv" 2>/dev/null || true)"
+  fi
+  v=0
+  case "${expect:-}" in
+    warn) v=1 ;;
+  esac
   out="$( cd "$work" && APT_CHECK_VERBOSE=$v APT_SKILLS_DIR= APT_CHECK_ROOT= APT_CONTRACT_YAML= \
-           bash "apt-dir/checks/$file" 2>&1 )"; rc=$?
+           APT_RATCHET_BASE_YAML="$genv_exp" \
+           /usr/bin/bash "apt-dir/checks/$file" 2>&1 )"; rc=$?
   case "${expect:-}" in
     warn)
       if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'WARN'; then
@@ -101,7 +123,7 @@ done < <("$PY" - "$CHECKS_DIR/registry.yaml" <<'PYNEG'
 import sys, yaml
 reg = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
 for e in reg.get('checks') or []:
-    print(f"{e.get('file','')}\t{e.get('negative','pending')}\t{e.get('level','')}\t{e.get('expect','')}")
+    print(f"{e.get('file','')}\t{e.get('negative','pending')}\t{e.get('level','')}\t{e.get('expect','')}\t{e.get('env','')}")
 PYNEG
 )
 

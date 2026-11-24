@@ -930,6 +930,94 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn(f"--label {role}", setup)
         self.assertNotIn("pane split", setup)
 
+    def _ratchet_repo(self, root, budgets):
+        """搭一个只有契约的临时 git 仓库，把门本体复制进去跑。
+
+        门从 `_lib.sh` 推出 REPO = 门所在目录的上两级，所以复制到 `<root>/apt-dir/checks/`
+        后，REPO 正好是这个临时仓库，契约也落在 REPO 的默认位置。
+
+        提交必须用 `git commit -a` 真把契约写进历史：初始化时契约就存在，`--allow-empty`
+        的提交索引里没有它 ⇒ 基线提交「无契约文件」⇒ 门走跳过分支、注入的涨价看不见。
+        另 `git -c … commit -a` 不会暂存**未跟踪**文件，所以先 `git add -A` 再提交。
+        """
+        import shutil
+
+        (root / "apt-dir/checks").mkdir(parents=True)
+        for name in ("_lib.sh", "26-a3c-budget-ratchet.sh"):
+            shutil.copy2(REPO / "apt-dir/checks" / name, root / "apt-dir/checks" / name)
+        lines = ["skill_budgets:"] + [f"  {k}: {v}" for k, v in budgets.items()]
+        (root / "apt-dir/apt_contract.yaml").write_text("\n".join(lines) + "\n")
+        git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+        run("git", "init", "-q", "-b", "master", ".", cwd=root)
+
+        def commit(msg):
+            staged = run("git", "add", "-A", cwd=root)
+            self.assertEqual(staged.returncode, 0, staged.stdout + staged.stderr)
+            return run(*git, "commit", "-qm", msg, cwd=root)
+
+        return commit
+
+    def _bump(self, root, role, value):
+        import yaml
+
+        path = root / "apt-dir/apt_contract.yaml"
+        data = yaml.safe_load(path.read_text())
+        data["skill_budgets"][role] = value
+        path.write_text(
+            "skill_budgets:\n"
+            + "".join(f"  {k}: {v}\n" for k, v in data["skill_budgets"].items())
+        )
+
+    def _ratchet(self, root):
+        # 显式剥掉调用者环境里的棘轮变量与「校验服务项目」的三个变量：否则门可能去读
+        # 真实仓库的契约/基线（或按别的 root 解析），临时仓库里注入的涨价就看不见了。
+        clear = {k: "" for k in ("APT_RATCHET_BASE", "APT_RATCHET_BASE_YAML",
+                                 "APT_CONTRACT_YAML", "APT_CHECK_ROOT", "APT_SKILLS_DIR")}
+        # 必须开 verbose：`_lib.sh` 在 VERBOSE=0 时把 stdout 整个丢进 /dev/null，
+        # 涨价明细与 WARN 都走 stdout（stderr 只有 FAIL）。负控运行器同理会给 warn 门开 verbose。
+        clear["APT_CHECK_VERBOSE"] = "1"
+        return run("bash", root / "apt-dir/checks/26-a3c-budget-ratchet.sh",
+                   cwd=root, env=clear)
+
+    def test_budget_ratchet_requires_authorization_for_any_increase(self):
+        """A3c：涨价必须带 AUTHORIZED-BY（净 0 也要 WARN）；只删减无需授权。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            commit = self._ratchet_repo(root, {"apt-dir": 4500, "apt-de": 3200})
+            self.assertEqual(commit("基线").returncode, 0)
+
+            # 1) 无标记涨价 ⇒ 判据失败
+            self._bump(root, "apt-dir", 4700)
+            self.assertEqual(commit("涨预算不说明").returncode, 0)
+            bad = self._ratchet(root)
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn("无 AUTHORIZED-BY 授权", bad.stderr)
+
+            # 2) 一涨一降、总量不变（净 0）⇒ 总量没涨，不阻断，但涨价没说明必须 WARN 出来
+            self._bump(root, "apt-de", 3100)
+            self._bump(root, "apt-dir", 4800)
+            self.assertEqual(commit("涨一降一").returncode, 0)
+            mixed = self._ratchet(root)
+            self.assertEqual(mixed.returncode, 0, mixed.stdout + mixed.stderr)
+            self.assertIn("WARN", mixed.stdout)
+            self.assertIn("净 0", mixed.stdout)
+
+            # 3) 再涨一次并带 AUTHORIZED-BY 标记 ⇒ 放行
+            self._bump(root, "apt-dir", 4900)
+            self.assertEqual(
+                commit("上调 apt-dir\n\nAUTHORIZED-BY: 新增取证入口").returncode, 0)
+            ok = self._ratchet(root)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertIn("带 AUTHORIZED-BY 授权", ok.stdout)
+
+            # 4) 只降不涨 ⇒ 无需授权
+            self._bump(root, "apt-de", 3000)
+            self._bump(root, "apt-dir", 4500)
+            self.assertEqual(commit("瘦身").returncode, 0)
+            shrink = self._ratchet(root)
+            self.assertEqual(shrink.returncode, 0, shrink.stdout + shrink.stderr)
+            self.assertIn("无涨价", shrink.stdout)
+
     def test_a6k_flags_test_artifact_drift(self):
         """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。
 
