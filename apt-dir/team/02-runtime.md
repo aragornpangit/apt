@@ -5,7 +5,7 @@
 1. 加载后探测两轴：`$APT_SCRIPTS/harness-detect.sh` 判定当前 harness（清单以 `harness_matrix.yaml` 的 `harnesses:` 为准，不在此写死），`$APT_SCRIPTS/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
    - **两个脚本都用绝对路径跑**（`$APT_SCRIPTS/harness-detect.sh`）。相对路径 `apt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `apt-dir/`），相对路径必然「没有那个文件或目录」。
    - `$APT_SCRIPTS` 的来源二选一：派发 prompt 里 `worktree.sh add` 输出的 `APT_SCRIPTS=`；或自行跑 `bash <任意能定位到的>/apt-paths.sh`（输出 `APT_ROOT` / `APT_SCRIPTS` / `APT_SKILLS`）。
-   - 判为 herdr / orca 时先正名：herdr pane label 是角色身份；Orca `paneTitle` 只是**意图锚点**，真正会话身份另看 `orcaSessionId`。均用本角色名，**一个常驻角色一个 pane**（按 pane label / paneTitle 识别，不以 tab 为判据），子代理不改父 pane 标题。识别链：Orca `paneName → terminalHandle → agent`；herdr `paneLabel → paneID → agent`；tab 不参与。Orca 每次发送前按 paneTitle(+可选 worktree) 唯一重解析 handle，禁止缓存；详见 `harness/orca.md`。
+   - 判为 herdr / orca 时按**统一寻址抽象**正名：常驻角色以稳定角色标签识别（herdr 的 `label`、Orca 的 `paneTitle`；Orca 会话身份另看 `orcaSessionId`），**不以 tab 为判据**；**一个常驻角色一个 pane**，子代理不改父 pane 标题。每次发送前对当前运行平台**实时现查当次地址**（herdr 的 `pane_id`、Orca 的 terminal `handle`），仅本次有效、不缓存，命中不唯一即停。平台命令细节按需读适配器：herdr 见 [`../ops/runtime.md`](../ops/runtime.md)，Orca 见 [`../harness/orca.md`](../harness/orca.md)；两者都按「回执三步」复核提交。
 2. 读取 [`../harness/COMMON.md`](../harness/COMMON.md) 和当前平台的一份差异文档。
 3. 启动命令、技能目录、调用前缀和并发能力以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 4. 子代理的命名、技能注入和等待方式使用平台原生能力；不可用时明确降级，不伪造多代理。

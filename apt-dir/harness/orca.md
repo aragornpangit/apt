@@ -1,6 +1,6 @@
 # ADE 编排适配器：Orca
 
-Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness_matrix.yaml`](../harness_matrix.yaml) `harnesses:` 段里的某个 agent CLI。共性见 [`COMMON.md`](COMMON.md)；机器事实见矩阵 `ades.orca`（`kind: ade`）；`runtimes:` 与 `ades:` 是并列两段，herdr 不是 Orca 的衬底。**当前部署只保留 Orca 一条通道，herdr 通道已停用**（相关脚本/文档仅作历史能力留存）。仅在实际使用 Orca 编排时读取本文；harness 运行平台由 `runtime-detect.sh` 在加载技能后判定，本文不改 `harnesses:` 段或 `per_harness` 清单。
+Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness_matrix.yaml`](../harness_matrix.yaml) `harnesses:` 段里的某个 agent CLI。共性见 [`COMMON.md`](COMMON.md)；机器事实见矩阵 `ades.orca`（`kind: ade`）；`runtimes:` 与 `ades:` 是并列两段，herdr 不是 Orca 的衬底；两者是**并列的两个运行平台**，由 `runtime-detect.sh` 判定后二选一。仅在实际使用 Orca 编排时读取本文；本文不改 `harnesses:` 段或 `per_harness` 清单。
 
 ## 运行时
 
@@ -31,10 +31,10 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 - `orchestration task-list` 等命令从 CLI 裸调会报 `no_active_sender_terminal`，需 `--from <自身终端句柄>` 或在 Orca 终端内带 `ORCA_TERMINAL_HANDLE`。
 - 并发上限取矩阵 `harnesses:` 的值与 Orca 当前容量的交集，矩阵不另设 ADE 独立上限。
 
-## 与原 herdr 适配器的差异（herdr 通道已停用，仅历史对照）
+## 与 herdr 适配器的差异（两平台并列，按 `runtime-detect.sh` 二选一）
 
-- `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 绑已停用的 herdr 通道，在 Orca 里不可用；`msg-done.sh` 只操作文件，可在 Orca 使用；用上文的 Orca 原生命令替代，不伪造多代理。
-- 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担，是当前唯一的门铃通道；发送后按三步复核提交。[`../ops/runtime.md`](../ops/runtime.md) 的原 herdr pane 布局仅作历史参考。
+- `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 只在 herdr 运行时可用；Orca 下用本文的 Orca 原生命令替代，不伪造多代理。`msg-done.sh` 只操作文件，两个平台都可用。
+- Orca 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担；herdr 门铃由 `send-msg.sh` + `apt_pane_by_label` 现查 `label → pane_id` 后 `pane send-text` + `send-keys enter` 承担。两者都发送后按三步复核提交，见 [`../ops/runtime.md`](../ops/runtime.md)。
 - `file-claim.sh` 仍可用于同一 worktree 内多写者协调；跨 worktree 的隔离由 Orca 物理边界保证。
 
 ## 运行时稳态：寻址、实例隔离、回收（2026-11-16 实测）

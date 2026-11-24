@@ -903,18 +903,28 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("apt-te", got,
                       "TE 子代理白名单必须含 apt-te（实际行：%s）" % skills_line)
 
-    def test_pane_roles_identify_by_pane_not_tab(self):
-        """常驻角色按 pane 识别：Orca paneName→handle→agent，herdr paneLabel→paneID→agent；tab 不参与。"""
+    def test_pane_roles_identify_by_stable_label(self):
+        """常驻角色按稳定角色标签识别；每次发送前实时现查当次地址、不缓存；tab 不参与。"""
         for role in ("apt-dir", "apt-dm", "apt-am", "apt-tm"):
             text = (REPO / role / "SKILL.md").read_text()
             self.assertIn("一个常驻角色一个 pane", text, role)
             self.assertIn("不以 tab 为判据", text, role)
-            # 识别链必须写在角色正文里：模型只读这一份就开始找人
-            self.assertIn("paneName → terminalHandle → agent", text, role)
-            self.assertIn("paneLabel → paneID → agent", text, role)
+            # 统一寻址抽象必须写在角色正文里：模型只读这一份就开始找人
+            self.assertIn("按稳定角色标签识别", text, role)
+            self.assertIn("实时现查当次地址", text, role)
+            self.assertIn("不缓存", text, role)
+            # 旧的双链写法不得回流
+            self.assertNotIn("paneName → terminalHandle → agent", text, role)
+            self.assertNotIn("paneLabel → paneID → agent", text, role)
         runtime = (REPO / "apt-dir/team/02-runtime.md").read_text()
-        self.assertIn("paneName → terminalHandle → agent", runtime)
-        self.assertIn("paneLabel → paneID → agent", runtime)
+        self.assertIn("稳定角色标签", runtime)
+        self.assertIn("实时现查当次地址", runtime)
+        self.assertNotIn("paneName → terminalHandle → agent", runtime)
+        self.assertNotIn("paneLabel → paneID → agent", runtime)
+        # herdr 更正后的寻址事实：label → pane_id，每次现查
+        ops = (REPO / "apt-dir/ops/runtime.md").read_text()
+        self.assertIn("herdr pane list", ops)
+        self.assertIn("pane_id", ops)
         setup = (REPO / "apt-dir/scripts/setup-team.sh").read_text()
         for role in ("apt-am", "apt-dm", "apt-tm"):
             self.assertIn(f"--label {role}", setup)

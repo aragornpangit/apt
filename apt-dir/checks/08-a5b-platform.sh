@@ -24,6 +24,11 @@ fi
 for p in herdr orca; do
   if bash "$MATRIX" list | grep -qx "$p"; then bad "运行平台成员 $p 混入 harnesses 列表"; else ok "运行平台成员 $p 未混入 harnesses"; fi
 done
+# 两平台都必须是已启用状态（不得被标成 disabled 而实际仍有文档/脚本宣称可用）
+for p in herdr orca; do
+  st="$(bash "$MATRIX" get "runtimes.$p" status 2>/dev/null || bash "$MATRIX" get "ades.$p" status 2>/dev/null || true)"
+  if [ "$st" = "active" ]; then ok "运行平台 $p status=active"; else bad "运行平台 $p status 应为 active（实得 [$st]）"; fi
+done
 # 运行平台适配文档（platform_docs）存在性
 while IFS= read -r f; do
   [ -n "$f" ] || continue

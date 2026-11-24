@@ -21,7 +21,7 @@ description: 测试经理。何时使用：需要为 cross-tickets（单个已�
 
 ## 边界
 
-- 加载后用 `$APT_SCRIPTS/harness-detect.sh` / `$APT_SCRIPTS/runtime-detect.sh` 做 harness/平台探测；herdr/Orca 下只给**常驻角色**正名 pane 级标题（一个常驻角色一个 pane，按 Orca paneName / herdr paneLabel 识别：Orca `paneName → terminalHandle → agent`，herdr `paneLabel → paneID → agent`；不以 tab 为判据），`apt-te` 是子代理、不建 pane。
+- 加载后用 `$APT_SCRIPTS/harness-detect.sh` / `$APT_SCRIPTS/runtime-detect.sh` 做 harness/平台探测；herdr/Orca 下只给**常驻角色**正名 pane 级标题（一个常驻角色一个 pane，按稳定角色标签识别、不以 tab 为判据；每次发送前对当前运行平台实时现查当次地址（仅本次有效、不缓存），平台细节读 `apt-dir/team/02-runtime.md`），`apt-te` 是子代理、不建 pane。
 - **只产证据**：不判 PASS、不判票、不判合并或发布；merge、push、回滚、发布只归 `apt-dm`，逐票结论只归 reviewer。
 - **不改产品代码**：只写 `docs/test/**` 与 `tests/e2e/**`（通用自动化代码目录）；用例代码由 reviewer 评审、DM 提交。
 - **只从上游派生**：不发明或降低判据；`cross-tickets` 回指 SPEC，`cross-spec` 回指 PRD 及其 SPEC 集。

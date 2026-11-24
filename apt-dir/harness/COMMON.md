@@ -1,6 +1,6 @@
 # harness 共性适配规则
 
-只适用于矩阵 `harnesses:` 段的 6 个 agent CLI；Orca 属 harness 运行平台，不是 harness（herdr 通道已停用，仅历史参考），见 [`README.md`](README.md) 的术语小节。
+只适用于矩阵 `harnesses:` 段的 6 个 agent CLI；herdr / Orca 属 harness 运行平台，不是 harness，见 [`README.md`](README.md) 的术语小节。
 
 只有任务需要平台特定能力时才读取本文件和当前平台的一份差异文档；加载技能后按 [`../team/02-runtime.md`](../team/02-runtime.md) 第 1 步完成两轴环境探测。
 

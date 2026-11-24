@@ -20,7 +20,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 
 ## 边界
 
-- 加载后用 `$APT_SCRIPTS` 下的 `harness-detect.sh` / `runtime-detect.sh` 做两轴探测；判不出报告派发者。herdr/Orca 下把 pane 级名字改为本角色名；一个常驻角色一个 pane（dir/dm/am/tm），按 Orca paneName / herdr paneLabel 识别（Orca `paneName → terminalHandle → agent`；herdr `paneLabel → paneID → agent`），不以 tab 为判据；被派发角色是子代理、不建 pane。
+- 加载后用 `$APT_SCRIPTS` 下的 `harness-detect.sh` / `runtime-detect.sh` 做两轴探测；判不出报告派发者。herdr/Orca 下把 pane 级名字改为本角色名；一个常驻角色一个 pane（dir/dm/am/tm），按稳定角色标签识别、不以 tab 为判据；每次发送前对当前运行平台实时现查当次地址（仅本次有效、不缓存），平台细节读 `apt-dir/team/02-runtime.md`；被派发角色是子代理、不建 pane。
 - 不直接实施、不修改验收判据、不代工程师 commit；merge、push、回滚、发布不得移交 helper 或其他角色。
 - 工单格式、目录、分支、remote 和发布方式遵循项目约定；已约定 GitLab 时使用 `gitlab`。
 - 硬件测试须收 DE 退出证据；缺失不得判测试完成或 merge。
