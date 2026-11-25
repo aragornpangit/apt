@@ -4,11 +4,14 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A6d) 仓级脚本登记（仅维护仓） =="
-if [ -d "$REPO/apt-dm" ] && [ -d "$REPO/scripts" ]; then
+# 判据同 _lib.sh 的 REPO_MODE（ROOT 里带齐契约 repo_scripts 才算维护仓）。
+# 旧写法 `[ -d "$REPO/apt-dm" ] && [ -d "$REPO/scripts" ]` 判的是「门文件落在哪个仓」：
+# link 安装时 $REPO 恒为维护仓，真项目也进这一支；负控副本里又变成假维护仓。
+if [ "$REPO_MODE" = 1 ] && [ -d "$ROOT/scripts" ]; then
   while IFS= read -r rp; do
     [ -n "$rp" ] || continue
-    if [ -f "$REPO/$rp" ]; then
-      [ -x "$REPO/$rp" ] && ok "仓级脚本 $rp" || bad "仓级脚本 $rp 不可执行"
+    if [ -f "$ROOT/$rp" ]; then
+      [ -x "$ROOT/$rp" ] && ok "仓级脚本 $rp" || bad "仓级脚本 $rp 不可执行"
     else
       bad "仓级脚本缺失 $rp"
     fi
@@ -19,7 +22,7 @@ for p in (c.get("repo_scripts") or []):
     print(p)
 PYCS
 )
-  for f in "$REPO"/scripts/*; do
+  for f in "$ROOT"/scripts/*; do
     [ -e "$f" ] || continue
     rel="scripts/$(basename "$f")"
     grep -q "$rel" "$CONTRACT_YAML" || bad "仓级脚本未登记：$rel"

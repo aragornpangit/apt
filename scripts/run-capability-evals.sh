@@ -10,6 +10,10 @@
 # 语料只在下面的 python 块里维护；第 2 层（LLM 生成产物 + 人/模型评分）见 evals/README.md。
 #
 # 用法：bash scripts/run-capability-evals.sh [--keep]
+#
+# 退出码：0=CAPABILITY_PASS；1=CAPABILITY_FAIL（判定错或漏报）；3=环境缺 python/PyYAML；
+#         4=CAPABILITY_ERROR（至少一例门未给出判定：rc=2/3/4 或超时）。
+#         门「崩了」不算换红 —— 负向用例的单例期望是 rc=1，不是「非 0」。
 set -u
 
 KEEP=0
@@ -102,6 +106,7 @@ def build(case_dir, patch):
 
 
 rows = []
+INCONCLUSIVE_RC = (2, 3, 4)  # 门自身判不出（用法 / 缺依赖 / 内部错），不等于「判据失败」
 for name, patch, want, defects, allow in CASES:
     case_dir = os.path.join(work, name)
     build(case_dir, patch)
@@ -111,21 +116,27 @@ for name, patch, want, defects, allow in CASES:
     proc = subprocess.run(["bash", check, "--verbose", case_dir],
                           capture_output=True, text=True, env=env, timeout=600)
     out = proc.stdout + proc.stderr
-    got = "PASS" if proc.returncode == 0 else "FAIL"
+    rc = proc.returncode
+    # 期望「门变红」的负向用例必须是以 rc=1 判定失败；门崩成 2/3/4 时它根本没评估缺陷，
+    # 若也算 FAIL 会得到 recall=1.0 的假绿 —— 那正是本评测要抓的 INCONCLUSIVE 当 PASS。
+    # 正向用例同样不接受 rc=2/3/4：那是门起不来，不是产物合规。
+    got = "ERROR" if rc in INCONCLUSIVE_RC else ("PASS" if rc == 0 else "FAIL")
     fails = [l for l in out.splitlines() if l.startswith("FAIL")]
     missing = [d for d in defects if not any(d in l for l in fails)]
     unrelated = [l for l in fails
                  if not any(d in l for d in defects) and not any(a in l for a in allow)
                  and not any(d in l for d in defects + allow)]
-    rows.append((name, want, got, missing, unrelated))
+    rows.append((name, want, got, missing, unrelated, rc))
 
 print("== 能力评测（产物门漏报/误报）==")
 ok_all = True
-for name, want, got, missing, unrelated in rows:
+for name, want, got, missing, unrelated, rc in rows:
     ok = (got == want) and not missing
     ok_all = ok_all and ok
     extra = ""
-    if unrelated and want == "PASS":
+    if got == "ERROR":
+        extra = "  门未给出判定（rc=%d）" % rc
+    elif unrelated and want == "PASS":
         extra = "  意外 FAIL %d 行" % len(unrelated)
         ok_all = False
     print("%-4s %-19s 期望=%-4s 实得=%-4s 漏报=%-14s%s"
@@ -134,13 +145,18 @@ for name, want, got, missing, unrelated in rows:
         print("       意外 FAIL: " + line[:96])
 
 total = len(rows)
-hit = sum(1 for n, w, g, m, u in rows if g == w and not m)
-fp = sum(len(u) for n, w, g, m, u in rows if w == "PASS")
+hit = sum(1 for n, w, g, m, u, r in rows if g == w and not m)
+fp = sum(len(u) for n, w, g, m, u, r in rows if w == "PASS")
+err = [n for n, w, g, m, u, r in rows if g == "ERROR"]
 print("---")
-print("用例 %d 例：判定+漏报全对 %d/%d；正向用例意外 FAIL %d 行" % (total, hit, total, fp))
+print("用例 %d 例：判定+漏报全对 %d/%d；正向用例意外 FAIL %d 行；门未判定 %d 例"
+      % (total, hit, total, fp, len(err)))
 if ok_all and fp == 0:
     print("CAPABILITY_PASS（recall=1.0，正向用例无意外 FAIL）")
     sys.exit(0)
+if err:
+    print("CAPABILITY_ERROR（门未给出判定：%s）—— 不计入漏报，也不算通过" % ", ".join(err))
+    sys.exit(4)
 print("CAPABILITY_FAIL")
 sys.exit(1)
 PYEVAL

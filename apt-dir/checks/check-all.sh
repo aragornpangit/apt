@@ -19,11 +19,17 @@ REPO="$(cd -P "$CHECKS_DIR/../.." && pwd -P)"
 ROOT="$(cd -P "$ROOT_ARG" && pwd -P)" || exit 2
 export APT_CHECK_ROOT="$ROOT"
 if [ -n "${APT_SKILLS_DIR:-}" ]; then SKILLS_DIR="$APT_SKILLS_DIR"
-elif [ "$ROOT" = "$REPO" ]; then SKILLS_DIR="$REPO"
-else SKILLS_DIR="$ROOT/.agents/skills"; fi
+elif [ -d "$ROOT/.agents/skills" ]; then SKILLS_DIR="$ROOT/.agents/skills"
+else SKILLS_DIR="$REPO"; fi
 CONTRACT_YAML="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
 if [ -f "$ROOT/docs/team.md" ]; then DOCS_DIR="$ROOT/docs"
-elif [ "$ROOT" = "$REPO" ]; then DOCS_DIR="$REPO/apt-dir"
+# 维护仓判据同 _lib.sh：ROOT 里真带契约 repo_scripts 的仓级脚本（副本/项目都没有）。
+# 早先写 `$ROOT = $REPO`：link 安装时 check-all 经软链跑，REPO 解析到技能仓 ⇒ 真项目被当成维护仓。
+elif command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 && [ -f "$CONTRACT_YAML" ] && \
+  "${APT_PYTHON:-python3}" -c 'import os,sys,yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+sys.exit(0 if any(os.path.isfile(os.path.join(sys.argv[2], p)) for p in (c.get("repo_scripts") or [])) else 1)' \
+  "$CONTRACT_YAML" "$ROOT"; then DOCS_DIR="$REPO/apt-dir"
 else DOCS_DIR="$ROOT/docs"; fi
 exec 3>&1
 if [ "$V" != 1 ]; then exec 1>/dev/null; fi

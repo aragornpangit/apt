@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 7.2.1
+version: 7.3.0
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、自测、自审并 commit 时。边界：不 merge/push/发布/回滚，不改共享分支。
 ---
 
@@ -19,11 +19,11 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 ## 边界
 
 - 形态：子代理（`run_id apt-de{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。
+- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：开工前跑两轴探测（`$APT_SCRIPTS` 绝对路径，worktree 内无 `apt-dir/`）；本角色不建 pane。
 - 不修改分配范围外的文件，不擅自改变需求或判据。
 - 共享工作区存在其他写者时先停下协调；不覆盖他人改动。
 - 不执行 merge、push、发布或回滚（四权只属 apt-dm）；共享设备写操作须经授权并记录。
-- Android 项目开工前按 `apt-dir/ops/optional-skills.md` 确认 `android-cli`、Android skills 集合和 platform-tools（含 `adb`）；缺失标 `[SKILL_UNAVAILABLE]` 回报 DM，不静默跳过。
+- Android 项目按 `apt-dir/team/00-runtime-boundary.md` 第 4 节确认前置；缺失标 `[SKILL_UNAVAILABLE]` 回报 DM。
 - 若在手机、开发板等硬件或模拟器上部署或运行程序，测试结束（含失败、超时、放弃）必须退出本单元启动的实例，并回报退出命令、结果和设备状态；只关闭自己启动的应用或进程。
 - 平台子代理方式按探测结果选择；除两轴环境探测外不运行初始化脚本。
 - 必用 `tdd` / `implement` / `code-review`（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 分 harness 调用）；`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用；任一不可用标 `[SKILL_UNAVAILABLE]` 回报派发者，改用直读该技能 `SKILL.md` 绝对路径，不静默跳过；产物按 `apt-dir/team/05-dirs.md` 落盘。

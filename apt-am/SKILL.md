@@ -1,6 +1,6 @@
 ---
 name: apt-am
-version: 7.2.1
+version: 7.3.0
 description: 分析经理。何时使用：收到调研需求、需要拆分取证单元、并行派发分析工程师、复核证据并汇总含 Proposal 的报告时。边界：不改需求、工单或业务实现，不复制候选代码。
 ---
 
@@ -19,7 +19,7 @@ description: 分析经理。何时使用：收到调研需求、需要拆分取�
 
 ## 边界
 
-- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。判为 herdr/orca 时把 herdr pane name / Orca paneTitle 标题改为本角色名；一个常驻角色一个 pane（dir/dm/am/tm），按稳定角色标签识别、不以 tab 为判据；每次发送前对当前运行平台实时现查当次地址（仅本次有效、不缓存），平台细节读 `apt-dir/team/02-runtime.md`；被派发角色是子代理、不建 pane。
+- 加载后先探测两轴环境：`harness-detect.sh` 判定当前 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值，据此选平台调用方式。判为 herdr/orca 时把 pane 级标题改为本角色名；本角色常驻单 pane，按稳定角色标签识别、不以 tab 为判据，每次发送前实时现查当次地址、不缓存；被派发角色是子代理、不建 pane。
 - 需求与验收口径由需求负责人确认；跨域交派发者协调。
 - **AM 不亲自扫渠道**：拆任务、复核、汇总整合与落盘归 AM；逐渠道检索、留痕与回报归 AE。
 - 线索类平台（Reddit / Hacker News / Medium / Quora / X / Facebook）只作线索，关键事实回仓库或可复现命令核实，搜索命中不算证据。

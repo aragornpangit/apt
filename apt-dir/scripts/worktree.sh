@@ -6,9 +6,14 @@
 # 并行派发时两个 de 会互相踩工作区和暂存区。本脚本把这条规则变成可执行步骤。
 #
 # 用法：
-#   bash worktree.sh add <ticket> [--base <ref>] [--branch <name>] [--root <dir>]
+#   bash worktree.sh add <ticket> --base <ref> [--branch <name>] [--root <dir>]
 #   bash worktree.sh list [--root <dir>]
 #   bash worktree.sh remove <ticket> [--delete-branch] [--force] [--root <dir>]
+#
+# 基线必须显式给（2026-11-25 修）：此前缺省取 HEAD，两个 ticket 同时派发就都从
+# 派发者主树当下的 HEAD 分叉；先合的那个一合并，后一个的基线相对集成 ref 已过期，
+# 评审「审的 diff」≠「被合的 diff」。现在缺 --base 直接拒绝（rc=2），
+# 确要 HEAD 就写 `--base HEAD` —— 显式、可审计。
 #
 # 约定：
 #   worktree 路径 = <主工作树>/.worktrees/<ticket>
@@ -81,9 +86,10 @@ case "$CMD" in
       die "分支已存在：$BRANCH（评审需要保留分支，请换 ticket 或先 --delete-branch 清理）"
     fi
     if [ -z "$BASE" ]; then
-      BASE="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null)" || die "仓库还没有 commit，无法建 worktree"
+      die "缺少 --base：请传本次实施的基线 ref / SHA（开发线＝派单时的集成分支或上一票的 merge_commit；集成线＝handoff 的 merge_commit）。确要从当前 HEAD 起步才写 --base HEAD"
     fi
     git -C "$ROOT" rev-parse --verify "$BASE^{commit}" >/dev/null 2>&1 || die "base 不存在：$BASE"
+    BASE="$(git -C "$ROOT" rev-parse --verify "$BASE^{commit}")"
     mkdir -p "$WT_BASE"
     ensure_exclude
     git -C "$ROOT" worktree add -b "$BRANCH" "$WT" "$BASE" >/dev/null || die "git worktree add 失败"

@@ -92,11 +92,20 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(len(entries), len(declared))
         self.assertLessEqual(sum(len(p.read_text().splitlines()) for p in entries), 260)
         self.assertLessEqual(len((REPO / "apt-dir/SKILL.md").read_text().splitlines()), 32)
+        # 两轴探测允许「本文件写了」或「指到边界文档」两种载体。指针是指向细则的指针，不是
+        # 让模型自己去猜：被指的那份文档必须真写着两个脚本名，否则等于什么都没要求。
+        # （与 A6 门同口径；此前这里断言每个角色正文含脚本名，逼六个角色各复述一份、已漂移。）
+        boundary = (REPO / "apt-dir/team/00-runtime-boundary.md").read_text()
+        for probe in ("harness-detect.sh", "runtime-detect.sh"):
+            self.assertIn(probe, boundary)
         for path in entries:
             text = path.read_text()
             self.assertNotIn("每次加载先做", text)
-            self.assertIn("harness-detect.sh", text)
-            self.assertIn("runtime-detect.sh", text)
+            self.assertTrue(
+                ("harness-detect.sh" in text and "runtime-detect.sh" in text)
+                or "00-runtime-boundary.md" in text,
+                f"{path.parent.name}/SKILL.md 既不写探测脚本也不指向边界文档",
+            )
             self.assertNotRegex(text, r"bash\s+\S*init-project\.sh")
             # B 增强版：每个角色自带必用技能要求、降级标记与分平台调用引用
             self.assertIn("[SKILL_UNAVAILABLE]", text)
@@ -559,7 +568,7 @@ class AptRegressionTests(unittest.TestCase):
             run("git", "init", "-q", ".", cwd=target)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
                 "commit", "--allow-empty", "-q", "-m", "init", cwd=target)
-            added = run("bash", WORKTREE, "add", "089.01", "--root", target)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", target, "--base", "HEAD")
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             wt = target / ".worktrees/089.01"
             (wt / "a.py").write_text("x=1\n", encoding="utf-8")
@@ -579,7 +588,7 @@ class AptRegressionTests(unittest.TestCase):
             run("git", "init", "-q", ".", cwd=root)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
                 "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
-            added = run("bash", WORKTREE, "add", "089.01", "--root", root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root, "--base", "HEAD")
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             # worktree.sh 必须把脚本目录的绝对路径交给派发者。
             self.assertIn("APT_SCRIPTS=", added.stdout)
@@ -789,10 +798,16 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(flow[op + "_owner"], "apt-dm")
         android = contract["third_party_skills"]["conditional_skills"]["android_project"]
         self.assertEqual(set(android["roles"]), {"apt-dm", "apt-de", "apt-tm", "apt-te"})
+        # Android 前置同样允许「写全」或「指向边界文档第 4 节」两种载体（与 A6i 门同口径）；
+        # 被指的文档必须真写全三项前置，只有指针不算数。
+        boundary = (REPO / "apt-dir/team/00-runtime-boundary.md").read_text()
+        for token in ("android-cli", "Android skills", "platform-tools"):
+            self.assertIn(token, boundary)
         for role in android["roles"]:
             body = (REPO / role / "SKILL.md").read_text()
-            for token in ("android-cli", "Android skills", "platform-tools"):
-                self.assertIn(token, body)
+            own = all(t in body for t in ("android-cli", "Android skills", "platform-tools"))
+            self.assertTrue(own or "00-runtime-boundary.md" in body,
+                            f"{role}/SKILL.md 未声明 Android 前置，也不指向边界文档")
         self.assertTrue(flow["hardware_exit_required_after_test"])
 
         am = (REPO / "apt-am/SKILL.md").read_text()
@@ -899,23 +914,29 @@ class AptRegressionTests(unittest.TestCase):
                       "TE 子代理白名单必须含 apt-te（实际行：%s）" % skills_line)
 
     def test_pane_roles_identify_by_stable_label(self):
-        """常驻角色按稳定角色标签识别；每次发送前实时现查当次地址、不缓存；tab 不参与。"""
+        """常驻角色按稳定角色标签识别；每次发送前实时现查当次地址、不缓存；tab 不参与。
+
+        正文断言的是**要做什么**（以下标签找人、现查当次地址），措辞不锁死；机制细则
+        的单一出处是 team/02-runtime.md 与 team/10-pane-role.md，两处都必须写全，
+        否则角色正文那行指针指向的是一份没说的文档。
+        """
         for role in ("apt-dir", "apt-dm", "apt-am", "apt-tm"):
             text = (REPO / role / "SKILL.md").read_text()
-            self.assertIn("一个常驻角色一个 pane", text, role)
+            self.assertIn("稳定角色标签", text, role)
             self.assertIn("不以 tab 为判据", text, role)
             # 统一寻址抽象必须写在角色正文里：模型只读这一份就开始找人
-            self.assertIn("按稳定角色标签识别", text, role)
             self.assertIn("实时现查当次地址", text, role)
             self.assertIn("不缓存", text, role)
             # 旧的双链写法不得回流
             self.assertNotIn("paneName → terminalHandle → agent", text, role)
             self.assertNotIn("paneLabel → paneID → agent", text, role)
-        runtime = (REPO / "apt-dir/team/02-runtime.md").read_text()
-        self.assertIn("稳定角色标签", runtime)
-        self.assertIn("实时现查当次地址", runtime)
-        self.assertNotIn("paneName → terminalHandle → agent", runtime)
-        self.assertNotIn("paneLabel → paneID → agent", runtime)
+        for doc in ("apt-dir/team/02-runtime.md", "apt-dir/team/10-pane-role.md"):
+            page = (REPO / doc).read_text()
+            for phrase in ("稳定角色标签", "一个常驻角色一个 pane", "不以 tab 为判据",
+                           "实时现查当次地址", "不缓存"):
+                self.assertIn(phrase, page, doc)
+            self.assertNotIn("paneName → terminalHandle → agent", page)
+            self.assertNotIn("paneLabel → paneID → agent", page)
         # herdr 更正后的寻址事实：label → pane_id，每次现查
         ops = (REPO / "apt-dir/ops/runtime.md").read_text()
         self.assertIn("herdr pane list", ops)
@@ -1113,7 +1134,7 @@ class AptRegressionTests(unittest.TestCase):
             run("git", "init", "-q", ".", cwd=root)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
                 "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
-            added = run("bash", WORKTREE, "add", "089.01", "--root", root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root, "--base", "HEAD")
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             self.assertIn("WORKTREE=", added.stdout)
             self.assertIn("BRANCH=apt/089.01", added.stdout)
@@ -1126,6 +1147,41 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
             self.assertFalse(wt.exists())
             self.assertIn("apt/089.01", run("git", "branch", "--list", "apt/089.01", cwd=root).stdout)
+
+    def test_worktree_add_requires_explicit_base(self):
+        """基线必须显式给：缺省回落 HEAD 会让并行票的评审基线游走（2026-11-25 修）。
+
+        判据：
+        ① 不给 --base ⇒ rc=2 且不建出 worktree（拒绝，不是静默取 HEAD）；
+        ② 显式 --base HEAD ⇒ 放行，HEAD 与基线一致（显式放行仍可用）；
+        ③ 显式 --base <sha> ⇒ worktree 的 HEAD 就是该 sha（基线被真的钉住）。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            first = run("git", "rev-parse", "HEAD", cwd=root).stdout.strip()
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "second", cwd=root)
+
+            denied = run("bash", WORKTREE, "add", "089.02", "--root", root)
+            self.assertEqual(denied.returncode, 2, denied.stdout + denied.stderr)
+            self.assertIn("--base", denied.stderr)
+            self.assertFalse((root / ".worktrees/089.02").exists())
+
+            ok = run("bash", WORKTREE, "add", "089.03", "--root", root, "--base", first)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            wt = root / ".worktrees/089.03"
+            self.assertEqual(run("git", "rev-parse", "HEAD", cwd=wt).stdout.strip(), first)
+            self.assertNotEqual(first, run("git", "rev-parse", "HEAD", cwd=root).stdout.strip())
+
+            head = run("bash", WORKTREE, "add", "089.04", "--root", root, "--base", "HEAD")
+            self.assertEqual(head.returncode, 0, head.stdout + head.stderr)
+            self.assertEqual(
+                run("git", "rev-parse", "HEAD", cwd=root / ".worktrees/089.04").stdout.strip(),
+                run("git", "rev-parse", "HEAD", cwd=root).stdout.strip(),
+            )
     def test_launch_copy_skip_and_harness_dirs(self):
         """launch 独占安装决策；opencode2/claudecode 落点不再混用 .claude。"""
         with tempfile.TemporaryDirectory() as tmp:

@@ -4,8 +4,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A3) 产物目录 / 运行时目录 =="
-if [ "$ROOT" = "$REPO" ]; then
-  echo "SKIP 维护仓自身 —— 不要求装产物目录"
+if [ "$REPO_MODE" = 1 ]; then
+  echo "SKIP 维护仓自身（存在契约 repo_scripts 仓级脚本）—— 不要求装产物目录"
 elif [ "${APT_CHECK_ARTIFACTS:-0}" = 0 ]; then
   echo "SKIP 仅安装技能 —— 项目目录由 init-project.sh 显式建立"
 else

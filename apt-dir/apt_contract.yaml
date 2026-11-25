@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.2.1
-date: "2026-11-24"
+version: 7.3.0
+date: "2026-11-25"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -541,6 +541,13 @@ workflow_contract:
   spec_approver: apt-dir
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree；TE 集成 worktree 归 TM
+  # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
+  # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
+  # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
+  dev_worktree:
+    base_required: true
+    base_source: round_integration_ref   # 或 DIR 指定的起点 SHA；同轮各票共用
+    head_fallback: explicit_only         # 只有 `--base HEAD` 显式给出才从 HEAD 起步
   implementer: apt-de
   merge_owner: apt-dm
   push_owner: apt-dm
@@ -690,9 +697,13 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
 # 这里只放机器读的数值与实测读数；历次调整的理由记在 CHANGELOG.md。
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
-  baseline_date: "2026-11-21"
-  pane_max: 350         # 实测（2026-11-22，已排除「自身引用双算」）：dir 274 / dm 259 / am 143 / tm 71
-  subagent_max: 600     # 实测：reviewer 159 / pde 96 / de 74 / ae 100 / te 28（REA references 计 on-demand）
+  baseline_date: "2026-11-25"
+  # 2026-11-25 上调说明（P1-d 收敛运行时边界）：此前每个角色把「两轴探测 / 不建 pane / $APT_SCRIPTS /
+  # Android 前置」各复述一份，六处已漂移。现统一到 apt-dir/team/00-runtime-boundary.md，SKILL.md 只留
+  # 一行指针。代价是每个角色多读这一份文档 44 行（dir 274→306 / dm 259→308 / reviewer 280→307），
+  # 收益是细则只在一处、门能查一致性。净账：角色正文各自缩短（dir -351B / dm -416B / reviewer -193B）。
+  pane_max: 320         # 实测（2026-11-25）：dir 306 / dm 308 / am 143 / tm 88
+  subagent_max: 600     # 实测（2026-11-25）：reviewer 307 / de 103 / pde 97 / ae 100 / te 72
   on_demand:
     # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
@@ -724,7 +735,8 @@ closure_budgets:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-te:
-      - apt-dir/ops/optional-skills.md
+      # optional-skills.md 的 Android 前置一节已并进 team/00-runtime-boundary.md（2026-11-25），
+      # TE 不再直接引用点名表；07b-dispatch 仍是真派发时要翻的。
       - apt-dir/team/07b-dispatch.md
     # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 

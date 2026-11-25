@@ -79,10 +79,15 @@ checks += [
 for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
 android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
+# Android 前置要求允许两种载体：角色 SKILL.md 里写全，或指向 team/00-runtime-boundary.md 且那份文档
+# 里写全（2026-11-25 收敛：六份复述已漂移，细则统一到边界文档第 4 节）。
+_boundary = open(os.path.join(skills_dir, "apt-dir", "team", "00-runtime-boundary.md"), encoding="utf-8").read() if os.path.isfile(os.path.join(skills_dir, "apt-dir", "team", "00-runtime-boundary.md")) else ""
 for role in android.get("roles") or []:
     body = roles.get(role, "")
-    checks.append(("Android 条件依赖 %s" % role,
-                   "android-cli" in body and "Android skills" in body and "platform-tools" in body))
+    own = all(t in body for t in ("android-cli", "Android skills", "platform-tools"))
+    via = "00-runtime-boundary.md" in body and all(
+        t in _boundary for t in ("android-cli", "Android skills", "platform-tools"))
+    checks.append(("Android 条件依赖 %s" % role, own or via))
 artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
     path in artifact_dirs

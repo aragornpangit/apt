@@ -54,7 +54,8 @@ check:
 # 负控：registry 里每道门都带一段「制造违规」的样本，跑完该门必须变红。
 # 为什么必须进 CI（2026-11-22 修）：此前只跑 check/test，负控从未被执行 ——
 # A1 的样本把版本写死在 7.0.3，契约升到 7.0.5 后 sed 变成空操作，门照样全绿而无人发现。
-# pending 不算通过也不阻断（见 registry.yaml 的 why_pending），但会逐条打印出来。
+# pending 也算失败（2026-11-25 起）：契约口径是「无负控的 check 视为未实现」，未实现不该算绿。
+# 过渡窗口要临时放行，在 script 前加 APT_ALLOW_PENDING=1 并在 CHANGELOG 写明截止版本。
 negative:
   stage: verify
   script:

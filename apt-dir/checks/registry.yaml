@@ -4,8 +4,18 @@
 #           pending = 尚未补负控（run-negative.sh 只报 PENDING，不算通过）。
 # expect：  按什么形态算「负控通过」。缺省 = rc=1（判据失败）；`warn` = rc=0 且输出含 WARN
 #           （warn 级门的正确断言不是「变红」）；数字 = 该退出码。rc=2/3/4 一律不算通过。
-# env：     可选。跑该门时额外注入的环境变量（`$PWD` 为副本根）；用于需要外部基线的门
-#           （如 A3c 的 APT_RATCHET_BASE_YAML —— 副本无 .git，门自取不到 git 基线）。
+  # env：     可选。跑该门时额外注入的环境变量（`$PWD` 为副本根）；用于需要外部基线的门
+  #           （如 A3c 的 APT_RATCHET_BASE_YAML —— 副本无 .git，门自取不到 git 基线）。
+  #           片段在四个 APT_* 变量被清空导出之后、门启动之前执行，**同一副本只跑一次**。
+  #           写法：单行 `A=1 && B=2` 链，或多行 YAML 块（`env: |`，可含 heredoc）。
+  #           含 `;` 的单行链会被运行器拆成多步（`;` 换成换行）；多行块原样照抄，
+  #           所以多行块里**不要**再写 `;` 分隔的语句串。
+  #           需要多步/带 YAML 改写时，把 python 代码写进文件再跑：
+  #           片段变成 `python3 .neg-prep.py && APT_CHECK_ROOT=$PWD && …`。
+  #           副本保留了 ro 与 rx，等于维护仓本身；只对「安装形态」才有意义的门（A3）必须
+  #           在 env 里把 APT_CHECK_ROOT 指到副本根，并从 repo_scripts 里删掉一个条目、真把该
+  #           脚本移出 ROOT —— 仓级脚本齐不齐是「是不是维护仓」的实质判据，只删清单不改磁盘
+  #           仍会被正当地判成维护仓而 SKIP（清单是流式跨行写法，只能按 YAML 改，不能 sed 单行）。
 version: 1
 checks:
 - file: 01-a1-version.sh
@@ -31,8 +41,31 @@ checks:
   - A3
   level: block
   desc: A3 产物目录 / 运行时目录
-  negative: pending
-  why_pending: A3 只在项目根模式校验产物目录是否存在；仓库副本本身没有 docs/pd/prd 等目录，无法在同一副本内制造该失败（需伪造项目根，属于 run-negative 的 next 版本）
+  # 副本是「维护仓根」，A3 对它只 SKIP；且本仓没有产物目录。故先按 init-project 的结构
+  # 造出产物目录（下面就是 init-project.sh 的 mkdir 行，保持逐字一致），再删其中一个。
+  # 不能用 init-project.sh / install-skills.sh：两者都按「是不是技能仓」拒绝在副本内落地。
+  # 删之前断言目录在 —— 布局一改样本自己报错，而不是悄悄变成一条永远绿的负控。
+  negative: 'mkdir -p docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff,test/{plan,case,report}} && d=docs/test/report && [ -d "$d" ] && rmdir "$d"'
+  # 副本里留着全套 scripts/（与维护仓一字不差），判定会正确地认成维护仓而 SKIP；先模拟
+  # 安装形态：把**所有**仓级脚本移出 ROOT、契约 repo_scripts 清空（安装后的技能目录树就是
+  # 这样：一个仓级脚本也没有），再把 APT_CHECK_ROOT 指到副本根、打开产物目录检查。
+  # 只挪一个不行 —— 判定是「每一个都在」才算维护仓，挪掉一个后副本仍被判成维护仓（实测假绿）。
+  # 清空清单而不是只删一条：判定要求「清单里的每一个都在」，只删一条 = 磁盘上还多着别的，
+  # 与安装形态不符，负控就测不到 A3 真正会面对的输入。
+  # 注意：`A=1 && B=2` 里的赋值只在该复合命令内生效，链一结束就没了 —— 实测把它们接在
+  # `python3 …` 后面，`APT_CHECK_ROOT` 与 `APT_CHECK_ARTIFACTS` 双双丢失，门落回
+  # 「仅安装技能」的 SKIP 分支而假绿。故这两个赋值单独成行、紧挨着门。
+  env: |
+    cat > .neg-drop.py <<'EOF'
+    import sys, yaml
+    p = sys.argv[1]
+    c = yaml.safe_load(open(p, encoding='utf-8'))
+    c['repo_scripts'] = []
+    yaml.safe_dump(c, open(p, 'w', encoding='utf-8'), allow_unicode=True, sort_keys=False)
+    EOF
+    mkdir -p .neg-moved && mv scripts/*.sh .neg-moved/ && python3 .neg-drop.py apt-dir/apt_contract.yaml
+    APT_CHECK_ROOT=$PWD && APT_CHECK_ARTIFACTS=1
+
 - file: 05-a3b-manuals.sh
   ids:
   - A3b
@@ -77,7 +110,11 @@ checks:
   - A6
   level: block
   desc: A6 两轴环境探测 + 无强制初始化
-  negative: sed -i 's/harness-detect.sh/XX-detect.sh/g' apt-de/SKILL.md
+  # 两条一起：de 里删掉两个脚本名（逼它走指针分支），再把边界文档改名——
+  # 指针分支的守卫本身就是「被指文档要真写着脚本名」，删了就没载体，门必须红。
+  negative: >-
+    sed -i 's/harness-detect\.sh/XX-detect.sh/g; s/runtime-detect\.sh/XX-rt.sh/g' apt-de/SKILL.md
+    && mv apt-dir/team/00-runtime-boundary.md apt-dir/team/00-gone.md
 - file: 10-a6b-perharness.sh
   ids:
   - A5
@@ -90,8 +127,11 @@ checks:
   - A6c
   level: block
   desc: A6c pi-coding-agent agent 白名单可注入性
-  negative: pending
-  why_pending: A6C 的 FAIL 依赖「已安装且被 disable-model-invocation 过滤的三方技能」，仓库副本内没有安装态，无法重现
+  # 副本里没有安装态，改成「伪造安装态」：按 A6C 自己的查找顺序（$ROOT/.agents/skills/<n>/SKILL.md），
+  # 把模板 skills 清单里的第一个三方技能写成带 disable-model-invocation: true 的副本 ——
+  # 这正是门要抓的那类被过滤技能。清单从模板现读，不写死技能名（改名/换表后样本仍有效）。
+  negative: 'n=$(python3 -c "import re,sys;t=open(\"apt-dir/harness/pi-coding-agent-agents/apt-de.md\",encoding=\"utf-8\").read();m=re.search(r\"^skills:\s*(.+)$\",t,re.M);print(m.group(1).split(\",\")[0].strip())") && [ -n "$n" ] && mkdir -p ".agents/skills/$n" && printf -- "---\nname: %s\ndisable-model-invocation: true\n---\n" "$n" > ".agents/skills/$n/SKILL.md"'
+  env: 'APT_CHECK_ROOT=$PWD'
 - file: 12-a6e-thirdparty.sh
   ids:
   - A6e
@@ -128,6 +168,11 @@ checks:
   level: block
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
+  # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
+  # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
+  env: |
+    sed -i 's/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/' apt-dm/SKILL.md apt-de/SKILL.md apt-te/SKILL.md
+    sed -i 's/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g' apt-dir/team/00-runtime-boundary.md
 - file: 17-a6k-testline.sh
   ids:
   - A6f
@@ -161,7 +206,9 @@ checks:
   - CLOSURE
   level: block
   desc: 引用闭包预算（must-read / on-demand，按形态定上限）
-  negative: 'sed -i ''s/^  pane_max: 350/  pane_max: 200/'' apt-dir/apt_contract.yaml'
+  # 样本不许把上限写死成具体数字（2026-11-25 踩过：预算 350→320 后 sed 变空操作，门照样绿、
+  # 负控假通过）。改成按行首 `pane_max:` 把数值换成 10，与当前值无关。
+  negative: 'sed -i ''s/^\(  pane_max:\) *[0-9][0-9]*/\1 10/'' apt-dir/apt_contract.yaml'
 - file: 23-naming.sh
   ids:
   - NAME

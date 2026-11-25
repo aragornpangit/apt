@@ -1,6 +1,6 @@
 ---
 name: apt-reviewer
-version: 7.2.1
+version: 7.3.0
 description: 独立评审工程师。何时使用：某个 ticket 实现完成、需要按票面判据做独立验收（静态门 + 功能检查 + 证据核验）并逐项给 PASS/FAIL 时。边界：不参与被审实现、不判 merge、不改配置凑 PASS。
 ---
 
@@ -19,7 +19,7 @@ description: 独立评审工程师。何时使用：某个 ticket 实现完成�
 ## 边界
 
 - 形态：子代理（`run_id apt-reviewer{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
-- 加载后先探测两轴环境：`harness-detect.sh` 判定 harness（六种，以 harness_matrix.yaml 为准），`runtime-detect.sh` 判定运行平台（herdr / orca / none）；两脚本**用绝对路径**（`$APT_SCRIPTS`，见 `apt-dir/team/02-runtime.md`）——worktree 内无 `apt-dir/`，相对路径必失效；判不出报告派发者、不猜默认值。
+- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：开工前跑两轴探测（`$APT_SCRIPTS` 绝对路径，worktree 内无 `apt-dir/`）；本角色不建 pane。
 - 未参与该 ticket 实现，也不接收实施者结论代替证据；无证据不判 PASS，验收范围以票面判据为准。
 - 不修改代码、需求或工单，发现问题交回派发者。
 - ticket 涉及手机等硬件部署或运行测试时，核对 DE 的设备退出证据；程序仍在运行或无法确认已退出，不得判 PASS。

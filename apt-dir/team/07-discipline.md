@@ -2,7 +2,7 @@
 
 ## Git 与工作区
 
-开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。测试线另由 TM 用同一 `worktree.sh` 为每个 TE 建独立集成 worktree，基于 handoff 的 SHA，证据写主树，TE 返回后 TM 串行删除其 worktree 与临时分支；DE/TE 都不自建或切换。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
+开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。测试线另由 TM 用同一 `worktree.sh` 为每个 TE 建独立集成 worktree，基于 handoff 的 SHA，证据写主树，TE 返回后 TM 串行删除其 worktree 与临时分支；DE/TE 都不自建或切换。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd → implement → code-review 在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
 2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 先评估，用 `to-tickets` 拆成 ticket 并派 `apt-de`；`apt-de` 完工后另派**未参与该 ticket 实现**、加载 `apt-reviewer` 技能的临时子代理，按 ticket 为单位基于功能分支的 commit 逐条独立评审（评审者 ≠ 实现者）；评审通过且证据齐备后，按项目 Git 策略和授权执行 merge、push、发布或回滚。不直接实施、不代工程师 commit、不代替独立评审。

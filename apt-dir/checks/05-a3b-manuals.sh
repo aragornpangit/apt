@@ -4,7 +4,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A3b) 操作手册任务拆分与技能预算 =="
-if [ "$ROOT" = "$REPO" ]; then
+if [ "$REPO_MODE" = 1 ]; then
   OPS_SRC="$REPO/apt-dir/ops"
 else
   OPS_SRC="$ROOT/apt-dir/ops"
