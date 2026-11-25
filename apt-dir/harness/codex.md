@@ -7,6 +7,7 @@
 - 角色技能不提供 `/apt-*` 补全：`/` 菜单只有 `/skills` 选择器，技能目录通过 prompt 注入模型（`codex debug prompt-input` 可核对），由模型按任务自行调用。
 - 支持首轮 prompt 的平台可在启动时传入角色技能与任务。
 - 子代理优先使用原生 `spawn_agent` / `wait_agent`；当前版本载荷不送达时见 [`BACKLOG.md`](BACKLOG.md) X3，报告能力缺口，不用嵌套进程伪造团队。
+  0.172.0 复测仍失败（X3）。兜底按 BACKLOG「codex 子代理兜底」三档：`codex exec` 独立进程只接**互不依赖、需进程隔离**的单元且必须显式声明是 X3 兜底、其输出不冒充子代理回报；需要共享上下文的活由本 pane 自代；多单元并行优先换 claude/codebuddy/pi 承载。
 
 ## 沙箱与 herdr
 

@@ -6,7 +6,23 @@
 
 | # | 项 | 判据 | 状态 |
 |---|---|---|---|
-| X3 | codex `spawn_agent` 载荷不送达（0.166 历史复测失败；0.167 未复测；本机现为 0.170.0，尚未做功能复测） | 用当前版本执行最小载荷派发→wait_agent→核对完整 prompt 与回报并留证据；通过前不改判 | **WATCH**（待复测；当前记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行） |
+| X3 | codex `spawn_agent` 载荷不送达（0.166 失败；**0.172.0 复测 4/4 仍失败**：每次 `Started` → `Finished waiting` → `No agents completed yet`，连 `echo` 探针回执都拿不到；`[features] multi_agent/multi_agent_v2` 与 `[agents] enabled` 均已开，非配置问题） | 用当前版本执行最小载荷派发→wait_agent→核对完整 prompt 与回报并留证据；通过前不改判 | **WATCH**（待上游修；当前记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行；兜底另见下方「codex 子代理兜底」一节） |
+
+## codex 子代理兜底：`codex exec` 非交互进程（2026-11-25 实测 codex-cli 0.172.0）
+
+`spawn_agent` 不通（X3）时的替代通路，**按优先级三档**：
+
+1. **`codex exec` 一次性进程** —— 实测可用：`codex exec --dangerously-bypass-approvals-and-sandbox -C <worktree> '<prompt>'`
+   能执行命令并把 stdout 带回（最小探针 `echo SUB_OK` 于 1.6s 内返回），技能按项目目录 `.agents/skills/` 正常加载。
+   加 `--json` 可取结构化事件、`-o <file>` 取末条消息、`--ephemeral` 不落会话文件。
+   **边界**：它是独立进程，不共享主会话上下文，也不受 `[agents] max_concurrent_threads_per_session` 管控；
+   因此它只能承担**互不依赖、需要进程隔离的独立单元**，不能当「在主会话里开子代理」用。
+   与 `codex.md` 的「不用嵌套进程伪造团队」不冲突的前提是：**派发方显式声明这是 X3 的兜底**，
+   输出按「外部进程的独立结论」归档，不假装成主会话的子代理回报；需要共享上下文的活仍由本 pane 自代。
+2. **主 pane 自代** —— 记 `[SUBAGENT_UNAVAILABLE]`，零新增机制，代价是并行度归零；多单元任务串行执行。
+3. **换 harness 承载该角色** —— claude（`Agent`/`Task`）、codebuddy（`teammate`）、pi（`subagent`）三家子代理均已实测跑通闭环，可作为结构性规避。
+
+收口判据：X3 主判据（原生 `spawn_agent` 闭环）通过后，本节的第 1 档降为「可选并行手段」，不再是兜底。
 
 ## 运行适配器私有退出码未统一文档化（2026-11-22 审计遗留）
 
