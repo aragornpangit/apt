@@ -183,6 +183,27 @@ case " $HARNESS " in
     ;;
 esac
 
+# claudecode 命名子代理定义（.claude/agents/）：只装给 claudecode（或 all）。
+# 为什么单列：`.claude/agents/<role>.md` 注册后 `subagent_type: <role>` 可直接寻址（2.1.332 实测），
+# 且 frontmatter 的 tools 是**引擎级**白名单（没列的 Write 子代理真调不出来）。
+# 源模板由 scripts/gen-role-agents.sh 从契约 role_tools 生成，正文与 pi 副本共用。
+case " $HARNESS " in
+  *" all "*|*" claudecode "*)
+    mkdir -p "$TARGET/.claude/agents"
+    for f in "$TARGET/.claude/agents/"*.md; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      b="$(basename "$f")"
+      [ -f "$REPO/apt-dir/harness/claudecode-agents/$b" ] || rm -f "$f"
+    done
+    for f in "$REPO/apt-dir/harness/claudecode-agents/"*.md; do
+      b="$(basename "$f")"
+      rm -f "$TARGET/.claude/agents/$b"
+      if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.claude/agents/$b"; else ln -sfn "$f" "$TARGET/.claude/agents/$b"; fi
+    done
+    echo "claudecode agents -> $TARGET/.claude/agents ($MODE)"
+    ;;
+esac
+
 # 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
 # APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
 FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"

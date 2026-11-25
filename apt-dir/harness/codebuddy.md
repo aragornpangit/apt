@@ -9,7 +9,7 @@
 - codebuddy pane 不用 `cbc-herdr` 做状态上报（该插件不启用）；herdr 门铃改走 `pane send-text` + `send-keys enter`，见 [`../ops/runtime.md`](../ops/runtime.md)。进程检测同时识别可执行名 `cbc` 与 `codebuddy`。
 - 并发实际上限读取矩阵或当前环境配置，不要求开满。
 - 无法调用技能时读取对应 `SKILL.md`；无法使用子代理时报告能力缺口。
-- **派发技能注入**（2026-11-25 实测）：`subagent_type` 只认内置类型（`general-purpose` 等），`apt-*` 是 Skill 不是 agent type —— 直接传 `subagent_type: apt-reviewer` 报 `Task agent apt-reviewer is not available`。因此必须用 `general-purpose` 并在 prompt 里**点名技能（`/<技能名>`）或给出 `SKILL.md` 绝对路径**；子代理能否读到取决于该点名，cbc 不会自动继承技能清单。判据看 `Agent` 的 `tool_result`，别只看最终 `result` 文本——主会话会倾向自己再 `Read` 一遍并混在转述里。
+- **派发技能注入**（2026-11-25 实测）：`subagent_type` 只认内置类型（`general-purpose` 等），`apt-*` 是 Skill 不是 agent type —— 直接传 `subagent_type: apt-reviewer` 报 `Task agent apt-reviewer is not available`（**cbc 没有命名子代理机制**；claude 有，见 [`claudecode.md`](claudecode.md)）。因此必须用 `general-purpose` 并在 prompt 里**点名技能（`/<技能名>`）或给出 `SKILL.md` 绝对路径**；子代理能否读到取决于该点名，cbc 不会自动继承技能清单。判据看 `Agent` 的 `tool_result`，别只看最终 `result` 文本——主会话会倾向自己再 `Read` 一遍并混在转述里。
 - **角色工具面**（2026-11-22）：派 Agent 时必须带 `--tools`，取值由契约 `role_tools` × `harness_tool_aliases.codebuddy` 生成（`gen-role-agents.sh --write`）。这是 cbc 侧把「只读角色不改文件」从散文变成权限面的唯一办法 —— `auto` 权限档不限制工具集。
 
 <!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->

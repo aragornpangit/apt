@@ -1,6 +1,17 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.3.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.4.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.4.0 · 2026-11-25
+
+本版把 claudecode 上**被派发角色的工具面从散文变成引擎级白名单**：此前 claude 派子代理只能 `general-purpose` + prompt 点名技能，`role_tools` 在 claude 侧没有载体，「只读评审 / 只产证据」只剩请求。
+
+- **claude 命名子代理（实测 2.1.332）**：`<cwd>/.claude/agents/<role>.md` 注册后 `Agent{subagent_type:"apt-reviewer"}` 直接寻址，`subagent_stats.by_type` 记到角色名；`tools:` 是**引擎级白名单** —— reviewer 不给 Write，回执 `tools-used` 里就只有 `Read, Skill`，不是「约定不用」。未落定义时的等价物 `claude --agents '<json>'`：record 形态、`tools` 必须是数组（字符串报 `expected array, received string`）。
+- **生成物**：`role_tools` × `harness_tool_aliases.claudecode` × `harness_tool_always.claudecode` 由 `gen-role-agents.sh` 生成 `apt-dir/harness/claudecode-agents/apt-{pde,de,ae,reviewer,te}.md`（正文复用 pi 模板，剔掉 pi 专属行；正文只让子代理「先用 Skill 工具加载 `<role>`」，不重述职责）。`install-skills.sh` 铺到项目 `.claude/agents/`（copy / link 均可）。`contact_supervisor` 是 pi 专有、`ls` 由 `Glob` 覆盖、`mcp:rea` 走 `.mcp.json`，都不进 tools。
+- **契约**：`harness_tool_aliases.claudecode`、`harness_tool_always.claudecode: [Skill]`（claude 有内置技能发现，不需 ToolSearch）、`harness_docs.claudecode_agents_dir`；`role_permissions` 给 reviewer / te / ae 各补一条 `enforced_by: claudecode_agent_tools`。
+- **A6n（新门）**：`27-a6n-claudecode-agents.sh` 对 5 个定义做**精确集合**比对——`name` 等于文件名、`tools:` 与契约翻译结果缺项多项都红、目录缺件/多件都红、body 未让子代理加载技能记 WARN，外加 `gen-role-agents.sh --check` 防手改漂移。A8 新增 `claudecode_agent_tools` 执行者类型与 `claudecode_tools_exclude:` 核对分支，声明即真去读 `tools:` 行。
+- **文档**：`harness/claudecode.md` 新增「派发（命名子代理）」；`07b-dispatch.md` 的 reviewer 加载路径与收活取法（`by_type`）同步；`codebuddy.md` 明写 cbc **没有**命名子代理机制（仍 `general-purpose` + prompt 点名）。
+- 版本号升至 `7.4.0`。
 
 ## 7.3.0 · 2026-11-25
 

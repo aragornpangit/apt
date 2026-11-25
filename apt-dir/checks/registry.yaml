@@ -231,3 +231,12 @@ checks:
   desc: A9 CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout）
   # 注入：往 stages 序列里插一个键（7a5122a 的真实事故）⇒ 门必须红。
   negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'
+
+- file: 27-a6n-claudecode-agents.sh
+  ids:
+  - A6n
+  level: block
+  desc: A6n claudecode 命名子代理（.claude/agents）定义与契约 role_tools 精确一致
+  # 注入：给 reviewer 的定义补一个 Write（引擎级白名单，等于静默破「只读评审」）⇒ 门必须红。
+  # 不用「清零 tools」那种写法：缺项与多项都要能单独抓住，这条只制造「多一项」。
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-reviewer.md'

@@ -15,7 +15,9 @@ import os, re, sys, yaml
 repo, contract = sys.argv[1], sys.argv[2]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 rp = c.get("role_permissions") or {}
-kinds = {"pi_coding_agent_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
+kinds = {"pi_coding_agent_tools", "claudecode_agent_tools", "cbc_flags", "ci_gate", "gate", "hook", "evals", "none"}
+CLAUDE_SUBDIR = ((c.get("harness_docs") or {}).get("claudecode_agents_dir")
+                 or "claudecode-agents")
 
 # 2026-11-23 修（安装到项目的副本实测 HAS_FAIL）：仓级执行者（ci_gate / evals）
 # 依赖**维护仓**里的文件（.gitlab-ci.yml、scripts/run-behavior-evals.sh）。
@@ -56,6 +58,17 @@ def cbc_tools(role):
     return out
 
 LEVELS = registry_levels()
+
+def claude_tools(role):
+    """claudecode 侧工具面 = role_tools × harness_tool_aliases.claudecode + always（与生成器同算法）。
+
+    直接读 `.claude/agents/<role>.md` 的 tools 行 —— 那才是引擎实际执行的白名单。
+    """
+    p = os.path.join(repo, "apt-dir", "harness", CLAUDE_SUBDIR, role + ".md")
+    if not os.path.isfile(p):
+        return None
+    m = re.search(r"^tools:\s*(.+)$", open(p, encoding="utf-8").read(), re.M)
+    return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else None
 debt = enforced = 0
 
 for role in sorted(rp):
@@ -87,6 +100,15 @@ for role in sorted(rp):
             bad = [x for x in need if x not in got]
             if bad:
                 print("FAIL\t%s\tcbc deny 未声明 %s（现为 %s）" % (label, ",".join(bad), ",".join(got) or "空")); continue
+        elif chk.startswith("claudecode_tools_exclude:"):
+            need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
+            got = claude_tools(role)
+            if got is None:
+                print("FAIL\t%s\t声明 claudecode_agent_tools 强制，但 %s/%s.md 不存在或无 tools 行"
+                      % (label, CLAUDE_SUBDIR, role)); continue
+            bad = [t for t in need if t in got]
+            if bad:
+                print("FAIL\t%s\tclaude 命名子代理 tools 仍含 %s（执行者未真在执行）" % (label, ",".join(bad))); continue
         elif chk.startswith("cbc_tools_exclude:"):
             need = [x.strip() for x in chk.split(":", 1)[1].split(",") if x.strip()]
             got = cbc_tools(role)

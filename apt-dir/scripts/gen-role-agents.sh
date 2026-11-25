@@ -2,6 +2,7 @@
 # 生成「角色→harness 启动参数」的产物（单一来源 = apt-dir/apt_contract.yaml）：
 #   ① pi-coding-agent：子代理模板的 frontmatter（tools/skills/description）
 #   ② codebuddy：派 Agent 时要带的 --tools（标记块写进 harness/codebuddy.md）
+#   ③ claudecode：命名子代理定义（harness/claudecode-agents/apt-*.md，install-skills.sh 铺到 .claude/agents/）
 #
 # 用法：bash apt-dir/scripts/gen-role-agents.sh [--write|--check]   （默认 --check）
 #   --check 只比对，不一致打印 DRIFT 并以 rc=1 退出（A6g 门用它抓漂移）
@@ -17,6 +18,9 @@ REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 CONTRACT="$REPO/apt-dir/apt_contract.yaml"
 OUTDIR="$REPO/apt-dir/harness/pi-coding-agent-agents"
 CBC_DOC="$REPO/apt-dir/harness/codebuddy.md"
+CLAUDE_SUBDIR="$(sed -n 's/^[[:space:]]*claudecode_agents_dir:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$CONTRACT" | head -1)"
+CLAUDE_SUBDIR="${CLAUDE_SUBDIR:-claudecode-agents}"   # 契约缺该键时用同一默认（--check 会报 DRIFT 提示补齐）
+OUTDIR_CLAUDE="$REPO/apt-dir/harness/$CLAUDE_SUBDIR"
 
 # 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
 PY=""
@@ -25,10 +29,10 @@ for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
 done
 [ -n "$PY" ] || { echo "gen-role-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 
-"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" <<'PYGEN'
+"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" "$OUTDIR_CLAUDE" <<'PYGEN'
 import os, re, sys, yaml
 
-mode, contract, outdir, cbc_doc = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+mode, contract, outdir, cbc_doc, outdir_claude = sys.argv[1:6]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 tp = c.get("third_party_skills") or {}
 shapes = c.get("skills") or {}          # 角色形态：kind / pane / dispatch（这里的 skills 是角色形态块）
@@ -40,6 +44,8 @@ extra = c.get("pi_coding_agent_extra_skills") or {}
 index = c.get("hermes_index") or {}
 aliases = (c.get("harness_tool_aliases") or {}).get("codebuddy") or {}
 always = (c.get("harness_tool_always") or {}).get("codebuddy") or []
+cl_aliases = (c.get("harness_tool_aliases") or {}).get("claudecode") or {}
+cl_always = (c.get("harness_tool_always") or {}).get("claudecode") or []
 denied = c.get("role_denied_commands") or {}
 deny_tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
 
@@ -82,6 +88,37 @@ def cbc_tools(role):
         if a not in out:
             out.append(a)
     return ",".join(out)
+
+def claude_tools(role):
+    """pi-coding-agent 工具名 → claude 内置工具名（null 丢弃）+ MCP + 必带工具；返回列表。"""
+    out = []
+    toks = [x.strip() for x in tools.get(role, "").split(",") if x.strip()]
+    ch = mcp.get(role)
+    if ch:
+        toks += ["mcp:" + s for s in ([ch] if isinstance(ch, str) else ch)]
+    for tok in toks:
+        m = cl_aliases.get(tok, tok)
+        if m and m not in out:
+            out.append(m)
+    for a in cl_always:
+        if a not in out:
+            out.append(a)
+    return out
+
+def claude_front_prompt(role):
+    """claude 命名子代理的 prompt：技能注入前缀（claude 的 `.claude/agents` 不继承技能清单）。"""
+    return "你是 %s。先用 Skill 工具加载 `%s` 技能，按技能正文行事并遵守其中「边界」段；本文件不重述角色职责。" % (role, role)
+
+def render_claude(role):
+    if role not in tools or not index.get(role):
+        return None
+    return [
+        "---",
+        "name: %s" % role,
+        "description: %s" % quote("%s（claude 命名子代理）" % index[role].strip()),
+        "tools: %s" % ", ".join(claude_tools(role)),
+        "---",
+    ]
 
 def cbc_deny(role):
     """cbc 命令级 deny 参数；没有映射（或该 harness 表达不了）时返回空串。"""
@@ -143,6 +180,34 @@ if os.path.isfile(cbc_doc):
             print("OK\tcodebuddy --tools 块")
         else:
             print("DRIFT\tcodebuddy\trun: bash apt-dir/scripts/gen-role-agents.sh --write")
+            rc = 1
+# ③ claudecode 命名子代理（.claude/agents/ 的源模板）：frontmatter 由契约生成，正文=技能加载前缀
+for role in sorted(shapes):
+    if (shapes[role] or {}).get("dispatch") != "subagent":
+        continue
+    with open(os.path.join(outdir, role + ".md"), encoding="utf-8") as fh:
+        src = fh.read()
+    head = render_claude(role)
+    if head is None:
+        print("SKIP\tclaudecode/%s\t契约缺 role_tools/hermes_index" % role); continue
+    tail = ""
+    m = re.match(r"\A---\n.*?\n---\n", src, re.S)
+    if m:
+        # pi 正文原样带上，两份副本共用同一套正文；pi 专属行（技能披露通道不同）不带
+        tail = "\n".join(l for l in src[m.end():].splitlines()
+                         if not re.match(r"^-\s*pi 无通用 Skill 工具", l)).lstrip("\n")
+    new = "\n".join(head) + "\n" + claude_front_prompt(role) + "\n" + tail
+    path = os.path.join(outdir_claude, role + ".md")
+    if mode == "--write":
+        os.makedirs(outdir_claude, exist_ok=True)
+        open(path, "w", encoding="utf-8").write(new)
+        print("WROTE\tclaudecode/%s" % role)
+    else:
+        cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+        if cur == new:
+            print("OK\tclaudecode/%s" % role)
+        else:
+            print("DRIFT\tclaudecode/%s\trun: bash apt-dir/scripts/gen-role-agents.sh --write" % role)
             rc = 1
 sys.exit(rc)
 PYGEN
