@@ -25,5 +25,5 @@
 | opencode2 | `opencode.json`（permission 概念） | — | 未验证 |
 | hermes | —（审批在 profile） | 无项目级载具 | 未验证 |
 
-派发 teammate 时的参数（`--tools` / `--disallowedTools`）由契约生成，见 [`../harness/codebuddy.md`](../harness/codebuddy.md) 的生成块。
+派发 Agent 时的参数（`--tools` / `--disallowedTools`）由契约生成，见 [`../harness/codebuddy.md`](../harness/codebuddy.md) 的生成块。
 自证：`bash tests/test_project_permissions.sh`（含「用户级未被写入」断言）。

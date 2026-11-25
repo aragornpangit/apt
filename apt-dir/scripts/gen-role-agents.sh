@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 生成「角色→harness 启动参数」的产物（单一来源 = apt-dir/apt_contract.yaml）：
 #   ① pi-coding-agent：子代理模板的 frontmatter（tools/skills/description）
-#   ② codebuddy：派 teammate 时要带的 --tools（标记块写进 harness/codebuddy.md）
+#   ② codebuddy：派 Agent 时要带的 --tools（标记块写进 harness/codebuddy.md）
 #
 # 用法：bash apt-dir/scripts/gen-role-agents.sh [--write|--check]   （默认 --check）
 #   --check 只比对，不一致打印 DRIFT 并以 rc=1 退出（A6g 门用它抓漂移）
@@ -91,7 +91,7 @@ def cbc_deny(role):
 
 def cbc_block():
     lines = ["<!-- gen:role-tools:codebuddy（由 gen-role-agents.sh 生成，勿手改） -->",
-             "派 teammate 时带的参数（由契约 `role_tools` / `role_denied_commands` 生成）：", "",
+             "派 Agent 时带的参数（由契约 `role_tools` / `role_denied_commands` 生成）：", "",
              "| 角色 | `--tools` | `--disallowedTools` |", "|---|---|---|"]
     for role in sorted(r for r in shapes if (shapes[r] or {}).get("dispatch") == "subagent"):
         lines.append("| `%s` | `%s` | `%s` |" % (role, cbc_tools(role), cbc_deny(role) or "（无）"))

@@ -20,7 +20,7 @@
    与 `codex.md` 的「不用嵌套进程伪造团队」不冲突的前提是：**派发方显式声明这是 X3 的兜底**，
    输出按「外部进程的独立结论」归档，不假装成主会话的子代理回报；需要共享上下文的活仍由本 pane 自代。
 2. **主 pane 自代** —— 记 `[SUBAGENT_UNAVAILABLE]`，零新增机制，代价是并行度归零；多单元任务串行执行。
-3. **换 harness 承载该角色** —— claude（`Agent`/`Task`）、codebuddy（`teammate`）、pi（`subagent`）三家子代理均已实测跑通闭环，可作为结构性规避。
+3. **换 harness 承载该角色** —— claude（`Agent`，`general-purpose` + prompt 点名技能）、codebuddy（`Agent`，同上）、pi（`subagent` + `.pi/agents/<role>.md` 命名子代理）三家子代理均已实测跑通闭环，可作为结构性规避。
 
 收口判据：X3 主判据（原生 `spawn_agent` 闭环）通过后，本节的第 1 档降为「可选并行手段」，不再是兜底。
 

@@ -127,7 +127,7 @@ harness_tool_aliases:
     bash: Bash
     edit: Edit
     write: Write
-    contact_supervisor: null   # pi-subagents 专有工具；cbc teammate 用最终回报代替
+    contact_supervisor: null   # pi-subagents 专有工具；cbc Agent 用最终回报代替
     "mcp:rea": null            # MCP 由 .mcp.json 注册，不走 --tools
 # 每个 harness 的角色启动必须额外带的工具：技能调用（Skill）+ 工具发现（ToolSearch）。
 # 漏带 Skill ⇒ 角色"能读技能但调不动"，这是实测过的能力缺口。
