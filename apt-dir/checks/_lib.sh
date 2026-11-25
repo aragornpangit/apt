@@ -52,9 +52,11 @@ fi
 
 # 维护仓判定（见上方注释）：ROOT 里有契约 repo_scripts 里**每一个**仓级脚本才叫维护仓
 # （契约原文是「维护仓才有、安装后一律没有」，缺一个就说明这不是完整维护仓）。
-# 用 find 按 basename 定位再比 realpath：copy 安装/副本里的 apt-dir/ 与 scripts/ 可能同在一处，
+# 直接按契约路径 `$ROOT/$p` 逐个查文件：copy 安装/副本里的 apt-dir/ 与 scripts/ 可能同在一处，
 # 前面那条「同名字符串拼接」的判据在副本上恒真（实测：负控注入后仍 SKIP、假绿）。
-# 取 realpath 是为了让 link 安装（ROOT 是项目、经软链到维护仓的 apt-dir）也能对得上。
+# 用 `-f` 而非「全树 find 同名文件」：早先按 basename 在整树找，`.git` 里撞上同名对象就被当命中；
+# 也不能改成 `find "$ROOT" -path ./.git -prune`：-path 比的是 find 打印的路径，ROOT 为绝对路径时
+# 相对模式永不命中、.git 剪不掉（2026-11-25 实测把维护仓自己判成副本，A3 整门 SKIP）。
 # 契约优先取 ROOT 下的（安装后它随技能走），没有才退回 $REPO。
 REPO_MODE=0
 _rc="$ROOT/apt-dir/apt_contract.yaml"
@@ -63,9 +65,8 @@ _rp=0 _list=0
 while IFS= read -r _p; do
   [ -n "$_p" ] || continue
   _list=1
-  _n="${_p##*/}"
-  _f="$(find "$ROOT" -path ./.git -prune -o -type f -name "$_n" -print -quit 2>/dev/null)"
-  [ -n "$_f" ] && [ "$(realpath -m "$_f")" = "$(realpath -m "$ROOT/$_p")" ] || { _rp=1; break; }
+  _f="$ROOT/$_p"
+  [ -f "$_f" ] || { _rp=1; break; }
 done < <(cd "$(dirname "$_rc")" && python3 -c 'import sys,yaml
 c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 print("\n".join(c.get("repo_scripts") or []))' "$_rc" 2>/dev/null)

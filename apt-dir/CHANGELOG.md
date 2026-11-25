@@ -10,7 +10,16 @@
 - **常驻定位统一**：「一个常驻角色一个 pane、按稳定角色标签识别、不以 tab 为判据、每次发送前实时现查当次地址、不缓存」的机制细则收进 `team/02-runtime.md` 与 `team/10-pane-role.md`（两处都写全），角色正文只留「要做什么」。`02-runtime` 原先的「六个角色各复述」由此收敛。
 - **判据改挂真值源**：`test_skill_entries...` / `test_research_to_spec_workflow_contract` / `test_pane_roles_identify_by_stable_label` 与 A6 / A6i 门同口径——「正文写全」或「指向载体」二者其一，并额外要求**被指的载体真写全**（A6i 补齐了原先漏掉的 `Android skills` 一项，此前只查两项，删掉第三项门仍绿）。原先的逐句断言把「载体」当成规则，重构一动即红，而这恰是 `DESIGN.md` 禁止的下层复述上游。
 - **合计行数仍是硬上限**：`skills` 全部 `SKILL.md` 合计 ≤260 行不变；本版在测试内补三条定位短语后合计正好 260，再增即红，防止「指针行」被当成免费空间逐条加长。
-- **闭包预算**：`pane_max` 320 不变，实测 dir 306 / dm 308 / am 143 / tm 88（边界文档 44 行计入必读）。
+- **闭包预算 `pane_max` 350 → 320（收紧）**：实测 dir 306 / dm 308 / am 143 / tm 88 —— 每个角色都多读 `00-runtime-boundary.md` 的 44 行，代价计入读数；上限反而从 350 压到 320，靠的是角色正文各自缩短（dir −351B / dm −416B / reviewer −193B）。`subagent_max` 保持 600，读数更新为 reviewer 307 / de 103 / pde 97 / ae 100 / te 72。`apt-te` 的 `on_demand` 去掉 `apt-dir/ops/optional-skills.md`（Android 前置已并进边界文档，TE 不再引用点名表）。
+- **`worktree.sh add` 强制显式 `--base`**：缺省不再回落 `HEAD`（rc=2），只有显式写 `--base HEAD` 才从当前 HEAD 起步。契约新增 `workflow_contract.dev_worktree`（`base_required: true` / `base_source: round_integration_ref` / `head_fallback: explicit_only`），`team/06-workflow.md` 与 `team/07-discipline.md` 同步，测试 `test_worktree_add_requires_explicit_base` 守住「缺 --base 即拒」。
+  - **为什么**：两个 ticket 同时派发时都从派发者主树当下 HEAD 分叉；先合的票一合并，后一票的基线相对集成 ref 已过期，**评审审的 diff ≠ 被合的 diff**。
+- **`run-capability-evals.sh` 区分「门崩了」与「判据失败」**：新增 `INCONCLUSIVE_RC = (2, 3, 4)` ⇒ `ERROR`（退出码 4 = `CAPABILITY_ERROR`）。负向用例单例期望 rc=1，不是「非 0」；把门崩当 FAIL 会得到 `recall=1.0` 的假绿，而这正是该评测要抓的「INCONCLUSIVE 当 PASS」。
+- **`REPO_MODE` 判定重写（`_lib.sh` / `check-all.sh` / A3 / A3b / A6d）**：
+  - `_lib.sh` 改为按契约路径 `$ROOT/$p` 逐个 `-f` 查 `repo_scripts`，「每一个都在」才算维护仓。早先按 basename 全树 `find` ⇒ 撞上 `.git` 内同名对象即误判；后来改成 `find "$ROOT" -path ./.git -prune`，但 `-path` 比的是 find 打印的路径、ROOT 为绝对路径时相对模式永不命中、`.git` 剪不掉 —— 实测把维护仓自己判成副本，A3 整门 SKIP。
+  - `check-all.sh` 去掉 `$ROOT = $REPO` 判据（link 安装时经软链跑、REPO 解析到技能仓 ⇒ 真项目被当维护仓），改为同一套 `repo_scripts` 实质判据；`SKILLS_DIR` 同样改为「有 `.agents/skills` 就用它，否则回落到技能仓」。
+- **`run-negative.sh` 运行器重写**：字段分隔改 `\x1f` / 记录尾改 `\x1e`（`env` 字段可跨行含 heredoc）；副本根一律 `cd -P` 取真实路径再进（普通 `cd` 读 PWD 缓存，会拼出「旧临时目录 + 新名」的混合路径 ⇒ 门 ROOT 指空、负控恒假绿）；`env` 片段改为先生成同目录临时脚本、带 `set -e` + `trap "exit 97" ERR` 执行（`A && B` 失败只跳过 B 不中止，`{ … } || exit` 只看最后一条状态，两种写法都漏过中间失败 ⇒ 注入没生效而门照绿）。
+- **四道 pending 门补负控**：A3（先按 `init-project` 结构造产物目录再删一个；并把仓级脚本全移出 ROOT、契约 `repo_scripts` 清空，模拟安装形态）、A6c（伪造 `.agents/skills/<n>/SKILL.md` 安装态）、A6i（删 de 里两个探测脚本名逼走指针分支 + 把边界文档改名，验「被指载体必须真写全」）、CLOSURE（不再写死预算数字，从契约读）。
+- **CI：`pending` 也算失败**：契约口径是「无负控的 check 视为未实现」，未实现不该算绿。过渡窗口要临时放行，需在 script 前加 `APT_ALLOW_PENDING=1` 并在本文件写明截止版本。
 - 版本号升至 `7.3.0`。
 
 ## 7.2.0 · 2026-11-24
