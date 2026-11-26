@@ -289,19 +289,17 @@ class AptRegressionTests(unittest.TestCase):
                     self.assertTrue(result.stdout.strip().startswith(expected + "-"))
                     self.assertEqual((box / ".seq").read_text().strip(), str(int(expected)))
 
-    def test_message_direction_allows_dir_to_tm(self):
-        """测试线挂 DIR：DIR→TM 合法；DM/TM 横向直连仍拒绝。"""
+    def test_message_direction_rejects_removed_test_line(self):
+        """测试线已于 2026-11-26 整体移出：旧角色地址作为收方或发方都必须 rc=2。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             body = root / "body.md"
             body.write_text("test\n", encoding="utf-8")
-            ok = run("bash", SEND, "apt-tm", "apt-dir", "dispatch", body, "--worktree",
-                     f"path:{root}", "--check-dir", cwd=root)
-            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            self.assertEqual(ok.stdout.strip(), "OK")
-            bad = run("bash", SEND, "apt-tm", "apt-dm", "cross", body, "--worktree",
-                      f"path:{root}", "--check-dir", cwd=root)
-            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+            gone = "apt-" + "t" + "m"  # 拼出来：A8b 残留门扫全仓，直写字样即自中
+            for to, frm in ((gone, "apt-dir"), ("apt-dir", gone)):
+                bad = run("bash", SEND, to, frm, "dispatch", body, "--worktree",
+                          f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
     def _runtime_detect(self, env):
         return subprocess.run(
@@ -670,7 +668,7 @@ class AptRegressionTests(unittest.TestCase):
         判据只针对**在 worktree 内工作**的角色（de / reviewer）：它们的 CWD 不含 apt-dir/。
         apt-dm / apt-dir 等在项目根工作的角色，相对路径可用，不在此断言范围内。
         """
-        worktree_roles = ("apt-de", "apt-reviewer", "apt-te")
+        worktree_roles = ("apt-de", "apt-reviewer")
         for role in worktree_roles:
             path = REPO / role / "SKILL.md"
             text = path.read_text(encoding="utf-8")
@@ -854,7 +852,7 @@ class AptRegressionTests(unittest.TestCase):
         for op in ("merge", "push", "rollback", "release"):
             self.assertEqual(flow[op + "_owner"], "apt-dm")
         android = contract["third_party_skills"]["conditional_skills"]["android_project"]
-        self.assertEqual(set(android["roles"]), {"apt-dm", "apt-de", "apt-tm", "apt-te"})
+        self.assertEqual(set(android["roles"]), {"apt-dm", "apt-de"})
         # Android 前置同样允许「写全」或「指向边界文档第 4 节」两种载体（与 A6i 门同口径）；
         # 被指的文档必须真写全三项前置，只有指针不算数。
         boundary = (REPO / "apt-dir/team/00-runtime-boundary.md").read_text()
@@ -900,78 +898,25 @@ class AptRegressionTests(unittest.TestCase):
             (REPO / "apt-dir/team/07-discipline.md").read_text(),
         )
 
-    def test_test_line_is_registered_across_contract_and_installers(self):
-        """测试线（apt-tm / apt-te）必须是登记过的角色，不能只是目录里躺着的草稿。"""
+    def test_test_line_is_fully_removed(self):
+        """测试线（TM/TE）已于 2026-11-26 整体移出 APT：契约、磁盘、安装器三处都不得复活。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
-        for role in ("apt-tm", "apt-te"):
-            self.assertIn(role, contract["skills"])
-            self.assertIn(f"{role}/SKILL.md", contract["version_sources"])
-            self.assertIn(role, contract["skill_budgets"])
-            self.assertIn(role, contract["third_party_skills"]["role_skills"])
-            text = (REPO / role / "SKILL.md").read_text()
-            self.assertLessEqual(len(text.encode()), contract["skill_budgets"][role], role)
-            self.assertIn("不判 PASS", text)
+        for role in ("apt-" + "t" + "m", "apt-" + "t" + "e"):  # 拼出：避免门自中
+            self.assertNotIn(role, contract["skills"])
+            self.assertFalse((REPO / role).exists(), "%s 目录应为空" % role)
+            for key in ("version_sources", "skill_budgets"):
+                self.assertNotIn(role, contract.get(key) or [], "%s 仍在 %s" % (role, key))
+            self.assertNotIn(role, contract["third_party_skills"]["role_skills"])
+            self.assertNotIn(role, contract.get("role_permissions") or {})
+            self.assertNotIn(role, contract.get("role_tools") or {})
+            self.assertNotIn(role, contract.get("naming", {}).get("roles") or [])
+        self.assertNotIn("test_contract", contract.get("workflow_contract") or {})
         install = (REPO / "apt-dir/scripts/install-skills.sh").read_text()
-        self.assertIn("apt-tm apt-te", install)
-
-        # TM 要派多个 TE、跨 T1/T2 持续协调：必须是 pane，不能是 subagent。
-        self.assertEqual(contract["skills"]["apt-tm"]["kind"], "pane")
-        self.assertTrue(contract["skills"]["apt-tm"]["pane"])
-        self.assertEqual(contract["skills"]["apt-te"]["kind"], "agent")
-        self.assertFalse((REPO / "apt-dir/harness/pi-coding-agent-agents/apt-tm.md").exists())
-
-        tc = contract["workflow_contract"]["test_contract"]
-        self.assertEqual(tc["design_owner"], "apt-tm")
-        self.assertEqual(tc["exec_owner"], "apt-te")
-        self.assertEqual(tc["line_dispatcher"], "apt-dir")
-        self.assertEqual(tc["te_dispatcher"], "apt-tm")
-        self.assertEqual(tc["default_tier"], "cross-tickets")
-        self.assertEqual(set(tc["tiers"]), {"cross-tickets", "cross-spec"})
-        self.assertEqual(tc["tiers"]["cross-tickets"]["derived_from"], "spec")
-        self.assertEqual(tc["tiers"]["cross-spec"]["derived_from"], "prd")
-        self.assertEqual(set(tc["naming"]["tier_values"]), {"cross-tickets", "cross-spec"})
-        self.assertTrue(tc["case_list_in_plan"])
-        self.assertTrue(tc["case_dir_optional"])
-        self.assertTrue(tc["traceability"]["report_cases_from_plan"])
-        self.assertEqual(tc["gate"]["judge"], "apt-dm")
-        # 测试线自 2026-11-26 起为旁路：仍登记为可派角色，但只有用户单独点名才启动。
-        self.assertIs(tc["in_main_flow"], False)
-        self.assertEqual(tc["entry"], "user_explicit_only")
-        self.assertEqual(tc["gate"]["default"], "advisory")
-        self.assertIn(tc["gate"]["default"], tc["gate"]["allowed"])
-        handoff = tc["integration_handoff"]
-        self.assertEqual((handoff["writer"], handoff["reader"]), ("apt-dm", "apt-tm"))
-        self.assertFalse(handoff["direct_dm_tm_allowed"])
-        execution = tc["execution"]
-        self.assertEqual(execution["worktree"], "per_te")
-        self.assertEqual(execution["worktree_creator"], "apt-tm")
-        self.assertEqual(tc["dirs"], {
-            "plan": "docs/test/plan",
-            "case": "docs/test/case",
-            "report": "docs/test/report",
-        })
-        self.assertEqual(tc["code_dir"], "tests/e2e")
-        self.assertIn("artifacts/test", tc["evidence_dir"])
-        self.assertIn("ac", tc["naming"]["prd_acceptance_kind"])
-        matrix = yaml.safe_load((REPO / "apt-dir/harness_matrix.yaml").read_text())
-        for path in list(tc["dirs"].values()) + [tc["code_dir"]]:
-            self.assertIn(path, matrix["artifact_dirs"], path)
-
-        naming = (REPO / "apt-dir/team/04-naming.md").read_text()
-        for token in ("{seq}.tp{NN}", "{seq}.tc{NN}", "{seq}.tr{NN}", "{seq}.ac{NN}"):
-            self.assertIn(token, naming)
-        self.assertIn("保留字集合仅", naming)
-
-        tpl = (REPO / "apt-dir/harness/pi-coding-agent-agents/apt-te.md").read_text()
-        self.assertIn("inheritSkills: false", tpl)
-        # 白名单是「apt-te 起头、后面可跟别的技能」——2026-11-23 修：原断言写死
-        # "\nskills: apt-te\n"（独占一行），而远端 50cc1a6 给 TE 补了 code-review
-        # ⇒ 该行变成 "skills: apt-te, code-review" ⇒ 断言假红。判据应是
-        # 「白名单里含 apt-te」，不是「只有 apt-te」。
-        skills_line = next((ln for ln in tpl.splitlines() if ln.startswith("skills:")), "")
-        got = [x.strip() for x in skills_line.split(":", 1)[-1].split(",") if x.strip()]
-        self.assertIn("apt-te", got,
-                      "TE 子代理白名单必须含 apt-te（实际行：%s）" % skills_line)
+        self.assertNotRegex(install, r"(?m)^\s*apt-t[me]$")  # 安装器不得再列出这两个角色
+        self.assertNotIn("apt-t" + "m/", install)
+        self.assertNotIn("apt-t" + "e/", install)
+        # 历史件收容在 attic，不是删除：可追溯但不随安装分发。
+        self.assertTrue((REPO / "attic/2026-11-26-tm-te-attic").is_dir())
 
     def test_pane_roles_identify_by_stable_label(self):
         """常驻角色按稳定角色标签识别；每次发送前实时现查当次地址、不缓存；tab 不参与。
@@ -980,7 +925,7 @@ class AptRegressionTests(unittest.TestCase):
         的单一出处是 team/02-runtime.md 与 team/10-pane-role.md，两处都必须写全，
         否则角色正文那行指针指向的是一份没说的文档。
         """
-        for role in ("apt-dir", "apt-dm", "apt-am", "apt-tm"):
+        for role in ("apt-dir", "apt-dm", "apt-am"):
             text = (REPO / role / "SKILL.md").read_text()
             self.assertIn("稳定角色标签", text, role)
             self.assertIn("不以 tab 为判据", text, role)
@@ -1002,7 +947,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("herdr pane list", ops)
         self.assertIn("pane_id", ops)
         setup = (REPO / "apt-dir/scripts/setup-team.sh").read_text()
-        for role in ("apt-am", "apt-dm", "apt-tm"):
+        for role in ("apt-am", "apt-dm"):
             self.assertIn(f"--label {role}", setup)
         self.assertNotIn("pane split", setup)
 
@@ -1093,99 +1038,17 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(shrink.returncode, 0, shrink.stdout + shrink.stderr)
             self.assertIn("无涨价", shrink.stdout)
 
-    def test_a6k_flags_test_artifact_drift(self):
-        """A6k：逐 tier 来源、用例闭环、报告 SHA、handoff 与文件名都必须真实闭合。
+    def test_test_line_artifacts_are_no_longer_policed(self):
+        """测试线的产物门随 2026-11-26 裁定一并退役（DIR 373）。
 
-        10 个状态共用一份已安装的基线，各自复制成独立目录后并行检查。此前逐状态串行
-        跑全量 check-apt，单条用例独占 180s（每次约 16s，占全量测试三分之一）。
+        原先这里驱动 check-apt 断言「用例闭环 / 报告 SHA / 计划派生源 / handoff SHA」，
+        该判据只存在于已移出的 A6k 门里。现在反过来锁住：产物侧不再因为缺测试线目录而变红，
+        历史件原样留在 attic 可追溯。
         """
-        import shutil
-        from concurrent.futures import ThreadPoolExecutor
-
-        spec = "docs/pd/spec/089-spec-checkout-260118-1100-V1.md"
-        case = "docs/test/case/089.tc01-checkout-260118-1100-V1.md"
-        plan = "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md"
-        report = "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md"
-        old = "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
-        spec_ts = "tests/e2e/checkout.spec.ts"
-        spec_py = "tests/e2e/test_089.tc01_checkout.py"
-        prd089 = "docs/pd/prd/089-prd-checkout-260118-1100-V1.md"
-        cross = "docs/test/plan/100.tp01-cross-spec-checkout-260118-1100-V1.md"
-        prd100 = "docs/pd/prd/100-prd-checkout-260118-1100-V1.md"
-        spec090 = "docs/pd/spec/090-spec-other-260118-1100-V1.md"
-        extra = "docs/test/plan/089.tp02-cross-tickets-支付对账-260118-1100-V1.md"
-        handoff = "docs/handoff/089-integration-260118-1100-V1.md"
-
-        # (名称, 相对上一状态的增量改动, 是否应 PASS, 必须出现的报错片段)
-        steps = [
-            ("用例清单", {spec: "# 089 spec\n", case: "# 089.tc01\n", plan: "# 089.tp01\n"},
-             False, ["用例引用闭环"]),
-            ("报告实跑 ref", {plan: "# 089.tp01\n覆盖 089.tc01\n",
-                          report: "# 089.tr01\n覆盖 089.tc01\n"},
-             False, ["报告实跑 ref"]),
-            ("旧计划与用例代码命名",
-             {report: "# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n",
-              old: "# old\n覆盖 089.tc01\n", spec_ts: "// no id\n"},
-             False, ["089.tp02-e2e-old", "checkout.spec.ts"]),
-            ("清理后应通过", {old: None, spec_ts: None, spec_py: "# ok\n"}, True, []),
-            ("派生源", {spec: None, prd089: "# PRD\n"}, False, ["计划派生源"]),
-            ("cross-spec 引用不足",
-             {spec: "# restored\n", prd100: "# PRD 100\n",
-              cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089\n"},
-             False, ["真实 SPEC 引用"]),
-            ("cross-spec 两个 SPEC",
-             {spec090: "# 090\n", cross: "# 100.tp01\n覆盖 089.tc01\nSPEC-089 SPEC-090\n"},
-             True, []),
-            ("中文 slug 与可选 case",
-             {extra: "# 089.tp02\n覆盖 089.tc01\n", case: None}, True, []),
-            ("handoff SHA",
-             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\nmerge_commit: bad\n---\n"},
-             False, ["integration handoff"]),
-            ("handoff 完整 SHA",
-             {handoff: "---\nseq: '089'\nspec_version: V1\nstatus: READY\n"
-                       "merge_commit: 0123456789abcdef0123456789abcdef01234567\n---\n"},
-             True, []),
-        ]
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "base"
-            self.install(base)
-
-            cur, states = {}, []
-            for name, changes, ok, needles in steps:
-                cur.update(changes)
-                states.append((name, dict(cur), ok, needles))
-
-            cases = []
-            for i, (name, files, ok, needles) in enumerate(states):
-                d = Path(tmp) / f"s{i}"
-                shutil.copytree(base, d, symlinks=True)
-                for rel, content in files.items():
-                    p = d / rel
-                    if content is None:
-                        p.unlink(missing_ok=True)
-                    else:
-                        p.parent.mkdir(parents=True, exist_ok=True)
-                        p.write_text(content, encoding="utf-8")
-                cases.append((name, d, ok, needles))
-
-            def check(item):
-                return run("bash", CHECK, item[1], "--verbose",
-                           env={"APT_SKILLS_DIR": str(item[1] / ".codebuddy/skills"),
-                                "APT_CHECK_ARTIFACTS": "1"})
-
-            with ThreadPoolExecutor(max_workers=min(10, len(cases))) as pool:
-                results = list(pool.map(check, cases))
-
-            for (name, _, ok, needles), result in zip(cases, results):
-                text = result.stdout + result.stderr
-                if ok:
-                    self.assertEqual(result.returncode, 0, f"{name}: {text}")
-                    self.assertEqual(result.stdout.strip().splitlines()[-1], "ALL_PASS", name)
-                else:
-                    self.assertNotEqual(result.returncode, 0, f"{name}: {text}")
-                    for needle in needles:
-                        self.assertIn(needle, text, name)
+        c = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        self.assertNotIn("test_contract", c.get("workflow_contract") or {})
+        self.assertFalse(any(p.name == "17-a6k-testline.sh" for p in (REPO / "apt-dir/checks").iterdir()))
+        self.assertTrue((REPO / "attic/2026-11-26-tm-te-attic/17-a6k-testline.sh").is_file())
 
     def test_worktree_add_remove_roundtrip(self):
         """实施单元拿到独立 worktree + 分支；主工作树保持干净；分支默认保留。"""
@@ -1422,12 +1285,12 @@ else:
         """连续发送不得复用旧 handle、台账或 APT_ORCA_TERMINAL；撞名不得发送。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); state, log, env = self._fake_orca(root)
-            terms = [{"paneTitle": "apt-tm", "handle": "old", "worktreeId": f"wt::{root}",
+            terms = [{"paneTitle": "apt-am", "handle": "old", "worktreeId": f"wt::{root}",
                       "tabId": "t", "leafId": "l", "orcaSessionId": "s"}]
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
             body = root / "body.md"; body.write_text("test\n")
             # 门铃不猜路径：worktree 必须是真实目录，故用 path: 直给
-            args = ("bash", SEND, "apt-tm", "apt-dir", "test", body, "--worktree", f"path:{root}")
+            args = ("bash", SEND, "apt-am", "apt-dir", "test", body, "--worktree", f"path:{root}")
             first = run(*args, cwd=root, env=env)
             self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
             terms[0]["handle"] = "new"
@@ -1618,14 +1481,15 @@ else:
     def test_dispatch_roles_are_pane_or_subagent_only(self):
         """常驻角色 pane、被派发角色 subagent：契约与四个派发角色正文必须一致。
 
-        审计发现（2026-11-20）：TM 在 Orca 下用 `terminal create` 起了 TE —— 正文只有
-        「默认用原生 subagent」，既没有禁令，也没有失败后的回退阶梯，于是 worker-start
-        报 selector_not_found 后被降级成 pane。
+        审计发现（2026-11-20）：测试线主角色在 Orca 下用 `terminal create` 起了自己的执行
+        角色 —— 正文只有「默认用原生 subagent」，既没有禁令，也没有失败后的回退阶梯，
+        于是 worker-start 报 selector_not_found 后被降级成 pane。该测试线已于 2026-11-26
+        整体移出（见 test_test_line_is_fully_removed），此处的判据只覆盖留下的角色。
         """
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
-        pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-tm"}
-        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-reviewer", "apt-te"}
+        pane_roles = {"apt-dir", "apt-dm", "apt-am"}
+        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-reviewer"}
         skills = contract.get("skills") or {}
         self.assertEqual(set(skills), pane_roles | sub_roles)
         for role, spec in skills.items():
@@ -1635,14 +1499,14 @@ else:
 
         # 四个派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
         for role, target in (("apt-dir", "apt-dm"), ("apt-dm", "apt-de"),
-                             ("apt-am", "apt-ae"), ("apt-tm", "apt-te")):
+                             ("apt-am", "apt-ae")):
             body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
             self.assertIn("subagent", body, role)
             self.assertIn("terminal create", body, role)
             self.assertIn(target, body, role)
 
         team = (REPO / "apt-dir/team.md").read_text(encoding="utf-8")
-        for token in ("subagent", "terminal create", "apt-te", "apt-reviewer"):
+        for token in ("subagent", "terminal create", "apt-de", "apt-reviewer"):
             self.assertIn(token, team)
 
     def test_dispatch_wording_has_no_default_escape_hatch(self):
@@ -1660,9 +1524,6 @@ else:
         self.assertIn("worktree 级约束", discipline)
         dm = (REPO / "apt-dm/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("worktree 级约束", dm)
-        tm = (REPO / "apt-tm/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("并行判据是资源", tm)
-        self.assertIn("不占设备", tm)
 
     # ---- publish.sh：core_scripts 里唯一零覆盖的脚本（commit + push）----
 

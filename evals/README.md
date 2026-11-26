@@ -8,13 +8,14 @@
 
 - 入口：`bash scripts/run-capability-evals.sh`
 - 做法：用 `init-project.sh` + `install-skills.sh --copy` 播一个基线项目 → 每个用例复制一份，
-  按语料注入**已知缺陷**（计划缺用例清单、报告缺实跑 SHA、计划文件名旧命名、缺报告目录、
-  handoff 的 merge_commit 非法）→ 以 `APT_CHECK_ARTIFACTS=1` 跑产物门 → 比对：
+  按语料注入**已知缺陷**（缺报告目录）→ 以 `APT_CHECK_ARTIFACTS=1` 跑产物门 → 比对：
   - **判定正确率**：该 PASS 的 PASS、该 FAIL 的 FAIL
   - **漏报 recall**：注入的缺陷必须出现在报错里（目标 1.0）
   - **误报**：正向用例里出现与本例无关的 FAIL 行（目标 0）
 - 退出码：全对且无误报 → `CAPABILITY_PASS`（0）；否则 `CAPABILITY_FAIL`（1）。
 - 语料维护在脚本内的 `CASES`；新增缺陷类型时**同时**加一个「该缺陷必须被报出」的用例。
+- 2026-11-26（DIR 373）：测试线移出后，原四例缺陷（计划用例 / 报告 SHA / 计划命名 / handoff SHA）
+  的判据随 A6k 门一并退役，语料只余「缺报告目录」一例负向 + 一例正向。
 
 已知边界：这一层测的是判据覆盖率，不测产物质量（写得好不好）。
 

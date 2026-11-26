@@ -6,7 +6,8 @@
 
 本版按用户裁定收三条：**测试线退出工作流主链**、**DE 一票一子代理**、**cbc 命名子代理与 claude 同构**；另修一处门假绿。
 
-- **测试线降为旁路**：`test_contract.in_main_flow: false` / `entry: user_explicit_only`——TM/TE 只有用户单独点名才启动，DIR/DM 不派、不把测试线塞进交付链。主链验收改由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。`01-org` / `06-workflow` / `07b-dispatch` / `04-naming` / `05-dirs` / `07-discipline` / `10-pane-role` / `ops/*` / `harness/orca.md` 同步，常驻 pane 收敛为 dir/dm/am 三个。
+- **测试线整体移出（同日后继裁定，DIR 373）**：`tm`/`te` 的 `skills` 条目、`test_contract`、收件箱角色白名单、`setup-team` 的 tm tab、三侧 agents 模板、`assert-guard` 的 `apt-tm` 授权值、`init-project` 的 tm 收件箱全部撤出；SKILL.md 与门 `17-a6k-testline.sh` 收进 `attic/2026-11-26-tm-te-attic/`。契约角色回到 **3 常驻 pane（dir/dm/am）+ 4 子代理（pde/de/ae/reviewer）**。新增 A8b 残留扫描：仓内任何旧角色字样即 FAIL（收容目录 / CHANGELOG / 门自身豁免，needles 用字面量拼接避免自中）。方向用例改为「旧地址一律 rc=2」。
+- **测试线降为旁路**（被上一条取代，保留作演进记录）：`test_contract.in_main_flow: false` / `entry: user_explicit_only`——TM/TE 只有用户单独点名才启动，DIR/DM 不派、不把测试线塞进交付链。主链验收改由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。`01-org` / `06-workflow` / `07b-dispatch` / `04-naming` / `05-dirs` / `07-discipline` / `10-pane-role` / `ops/*` / `harness/orca.md` 同步，常驻 pane 收敛为 dir/dm/am 三个。
 - **DE 一票做完即收尾**：`tdd` → `implement` → `code-review` → 测试 → `commit` → 回执 → **结束子代理**，不跨票、不留常驻 DE。DE 不碰 `glab`、不改 issue、不关 issue。
 - **GitLab issue 归 DM**：`to-tickets` 拆票后逐票 `gitlab-issue.sh create`（问题描述 / 用户故事 / 解决方案 / ADR / 验收判据五段必填，缺段拒绝）；评审通过刷 `review`、合流推送后刷 `done`。**全部票过审后一次合流**，而非逐票 push。推送失败不得标 `DONE`。
 - **SPEC 收尾顺序固定**：全部票收口后先 `handoff` 落交接文档，再执行一次 harness 原生 `/compact`，不可颠倒。

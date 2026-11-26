@@ -11,8 +11,6 @@
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
 | `apt-am` | `handoff` | 拆调研任务（含渠道扫描）、复核与汇总整合后交接；派发 `apt-ae` 时透传 `research`（`rea` 由 AE 自持） |
-| `apt-tm` | `handoff`（另只读复用 `code-review` 检查点作设计输入） | 旁路角色，仅用户点名时启用；测试设计与证据收口后交接；派发 `apt-te` 时透传执行纪律 |
-| `apt-te` | 无点名项 | 单域执行；定位失败时只读参考 `code-review` 检查点 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。
 
@@ -84,7 +82,7 @@ adb --version
   - **层 1 纪律同构（首要）**：`verification-before-completion`（Evidence before claims）、`systematic-debugging`（先找根因）、`using-git-worktrees`（先探测已有隔离）、`dispatching-parallel-agents`（独立上下文、精确构造、不继承会话）已作为判据并入 [`../team/07-discipline.md`](../team/07-discipline.md)，apt 自带、可机检、跨 6 harness 一致，不依赖 plugin。
   - **层 2 条件加载（按角色）**：仅 claudecode 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
   - **层 3 禁入与排除**：`using-superpowers`（自动路由，与「按需加载」冲突）、`executing-plans` / `subagent-driven-development`（自带子代理拓扑，绕过两级开发线）、`finishing-a-development-branch`（含 merge/push，给 de 会越权）一律不点名；superpowers 不进 `role_skills` / A6f 硬机检（只有 1/6 harness 可用，写进硬保证即成假保证）。
-- **handoff 已提升（2026-11-23）**：原先因 explicit-only 且 `skills-unlocked` 无解锁副本而列在条件层；现解锁副本 `~/.agents/skills-unlocked/handoff` 已铺齐全 harness，登记在上表（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）与契约 `role_skills`，受 A6f 硬校验，不再走条件层。产物仍按 `05-dirs.md` 的 `docs/handoff/` 落盘，不写上游默认的 OS 临时目录。
+- **handoff 已提升（2026-11-23）**：原先因 explicit-only 且 `skills-unlocked` 无解锁副本而列在条件层；现解锁副本 `~/.agents/skills-unlocked/handoff` 已铺齐全 harness，登记在上表（`apt-dir` / `apt-dm` / `apt-am`）与契约 `role_skills`，受 A6f 硬校验，不再走条件层。产物仍按 `05-dirs.md` 的 `docs/handoff/` 落盘，不写上游默认的 OS 临时目录。
 - **herdr / orca**：是 harness 运行平台（pane-runtime / ADE），其 CLI 控制说明与内置 guides 不是可点名的 SKILL.md，走 [`../team/02-runtime.md`](../team/02-runtime.md) 适配器路径，不进点名表。
 
 ## 落点与前缀

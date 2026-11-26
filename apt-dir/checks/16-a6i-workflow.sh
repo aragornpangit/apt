@@ -26,7 +26,8 @@ def text(role):
     except OSError:
         return ""
 
-roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm", "apt-de", "apt-reviewer", "apt-tm", "apt-te")}
+# 2026-11-26 用户裁定（DIR 373）：TM/TE 移出 APT，不再参与工作流覆盖判据。
+roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm", "apt-de", "apt-reviewer")}
 am, ae, director, pde, dm = (roles[k] for k in ("apt-am", "apt-ae", "apt-dir", "apt-pde", "apt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
@@ -93,10 +94,7 @@ checks.append(("默认产物目录", all(
     path in artifact_dirs
     for path in (research_dir, "docs/pd/prd", "docs/pd/spec", "docs/dev/tickets")
 )))
-# 测试线目录也从契约读，不另写一份：测试件目录与用例代码目录都必须在 artifact_dirs。
-test_c = flow.get("test_contract") or {}
-test_dirs = list((test_c.get("dirs") or {}).values()) + [test_c.get("code_dir") or ""]
-checks.append(("测试产物目录", all(d in artifact_dirs for d in test_dirs if d)))
+# 测试线（及其 docs/test 产物目录）已于 2026-11-26 整体移出 APT，不再做结构断言。
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
     implementer = roles["apt-de"]

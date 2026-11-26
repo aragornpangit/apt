@@ -21,7 +21,6 @@
 | `apt-de` | `Read,Grep,Glob,Bash,Edit,Write,Skill,ToolSearch` | `Bash(git push:*),Bash(git merge:*)` |
 | `apt-pde` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
 | `apt-reviewer` | `Read,Grep,Glob,Bash,Skill,ToolSearch` | `（无）` |
-| `apt-te` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
 
 （`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。`--disallowedTools` 是**引擎级**拒绝：实测 `Bash(git push:*)` 直接报 deny rule，命令根本跑不出去。）
 <!-- /gen:role-tools:codebuddy -->

@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 1 · 2026-11-21（2026-11-24 校订数字）· 依据：契约 7.2.0、`apt-dir/checks/`（24 个门脚本 + `registry.yaml` 24 条）、九角色 SKILL.md。
+> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数）· 依据：契约 7.5.0、`apt-dir/checks/`（26 个门脚本 + `registry.yaml` 26 条）、七角色 SKILL.md。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
@@ -15,22 +15,24 @@
 ```
 ┌ 契约层  apt_contract.yaml          谁能做什么、产物落哪、阈值多少   （唯一事实源）
 ├ 门层    checks/<id>.sh + registry   把契约变成可执行判定 + 负控
-├ 角色层  9 × SKILL.md + 条件加载文档  只装当前阶段需要的上下文
+├ 角色层  7 × SKILL.md + 条件加载文档  只装当前阶段需要的上下文
 └ 适配层  harness_matrix.yaml + ops/   平台差异只在这两层出现
 ```
 
 约束：上层不得推翻下层；下层不得复制上层的规则文本（只能引用 id）。
 
-## 2. 角色形态：常驻 4 + 子代理 5（与契约一致，不改拓扑）
+## 2. 角色形态：常驻 3 + 子代理 4（与契约一致，不改拓扑）
 
 实际运行环境是 **orca / herdr 的 pane + harness 原生 subagent**，形态划分已写进契约并受门校验：
 
 | 形态 | 角色 | 契约字段 | 运行事实 |
 |---|---|---|---|
-| 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` / `tm` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；4 个 pane 常驻 |
-| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
+| 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；3 个 pane 常驻 |
+| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
 
-设计判据（本仓已执行，设计只负责守住它）：**形态由「是否持有跨任务状态」决定，不由平台能力决定**——dir 持授权、dm 持 merge/push 权、tm 持集成 worktree、am 持调研线编排，故必须常驻；pde/de/ae/reviewer/te 是单任务执行者，故只能是子代理。
+设计判据（本仓已执行，设计只负责守住它）：**形态由「是否持有跨任务状态」决定，不由平台能力决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排，故必须常驻；pde/de/ae/reviewer 是单任务执行者，故只能是子代理。
+
+2026-11-26 用户裁定：原测试线 `tm`（pane）+ `te`（子代理）整体移出——TM/TE 既不再常驻也不参与主链，验收统一由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；历史件收在 `attic/2026-11-26-tm-te-attic/`，残留字样由 A8b 门把关。
 
 因此本设计的重点不是改拓扑，而是**按形态分配上下文预算**（见 §5）：常驻 pane 的上下文会被长期占用，必须最紧；子代理每次派发重载，可以松一档，但必须有上限。
 
@@ -53,8 +55,8 @@
 | SPEC | pde → dir 批准 | 可测判据 id 列表 |
 | TICKET | dm | 文件边界 + 判据 + `review_commit` |
 | REVIEW | reviewer（非实现者） | 门读数 + `git show --stat` |
-| HANDOFF(integration) | dm 单写 / tm 只读 | 完整 `merge_commit` + `status: READY` |
-| TEST-REPORT | tm | 实跑 SHA + 命令 + 退出码 + 计数 |
+| HANDOFF(integration) | dm 单写 / reviewer 只读 | 完整 `merge_commit` + `status: READY` |
+| TEST-REPORT | reviewer（按 ticket 判据实跑） | 实跑 SHA + 命令 + 退出码 + 计数 |
 | RESEARCH | am（ae 供证据） | 来源/复现命令 + `[OBS]/[INF]/[UNK]` 分级 |
 
 每条 schema 字段三分类：**标识**（seq/version/上级引用）、**内容**（业务字段）、**证据**（`cmd`/`exit`/`sha`）。
@@ -91,13 +93,13 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 
 | 形态 | 角色 | must-read 上限 | 现状（修正后） |
 |---|---|---|---|
-| 常驻 pane | dir / dm / am / tm | **≤ 350 行**（已生效） | dir 301 · dm 288 · am 143 · tm 71（P3 按需化后） |
-| 子代理 | ae / de / pde / reviewer / te | ≤ 600 行（已生效） | ae 101 · de 103 · pde 122 · reviewer 188 · te 29（P3 后） |
+| 常驻 pane | dir / dm / am | **≤ 320 行**（`closure_budgets.pane_max`） | 以 `check-closure.sh --verbose` 实测为准 |
+| 子代理 | ae / de / pde / reviewer | ≤ 600 行（`subagent_max`） | 同上 |
 
 配套规则：
 1. `skill_budgets`（SKILL.md 字节）**冻结当前值**，只允许「删同等额度才可上调」（棘轮）。
 2. 闭包按 **must-read / on-demand** 两档统计：只以路径形式出现（"需要时读 Y"）的文档不计入 must-read，但必须能被门识别为 on-demand。
-3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。当前无超标项（实测 dir 274 / dm 259，pane 上限 350；以 `check-closure.sh --verbose` 为准）。
+3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。当前无超标项（pane 上限 320，以 `check-closure.sh --verbose` 为准）。
 
 ## 6. 证据经济
 
@@ -120,11 +122,11 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 
 | # | 内容 | 验收判据 | 风险 |
 |---|---|---|---|
-| P1 | 门拆分 + registry + 负控 | ✅ 已完成：1228 行单体 → `checks/` 26 个门脚本 + `registry.yaml`（23 条）+ `check-all.sh` + `run-negative.sh`（ok=21 / `negative: pending` 2 条，均在 registry 显式声明）；旧输出逐字节一致（差异来自新增 REG 门自身） | 低（语义不变） |
+| P1 | 门拆分 + registry + 负控 | ✅ 已完成：1228 行单体 → `checks/` 26 个门脚本 + `registry.yaml`（26 条）+ `check-all.sh` + `run-negative.sh`（ok=26 / fail=0 / pending=0）；旧输出逐字节一致（差异来自新增 REG 门自身） | 低（语义不变） |
 | P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
 | P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350（**历史叙述；现行上限以 `closure_budgets` 的 350 为准**）且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |
-| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi-coding-agent `.pi/agents/*.md`、cbc/claudecode 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；debt 由 8 条降到 3 条 | 低 |
+| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi-coding-agent `.pi/agents/*.md`、cbc/claudecode 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；硬规则 25 条，有执行者 22 / debt 3；只读面在三侧（pi 模板 tools、claudecode `.claude/agents/`、codebuddy `.codebuddy/agents/`）均为引擎级白名单 | 低 |
 
 ## 10. 明确不做
 

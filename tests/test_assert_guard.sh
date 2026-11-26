@@ -41,7 +41,7 @@ EOF
 git commit -qam "fix: 让测试过"
 bash "$GUARD" --base "$BASE" --quiet >/dev/null 2>&1; chk 1 "净放松断言无授权" "$?"
 
-say "③ 同样的放松，但带 AUTHORIZED-BY: apt-tm —— 应 PASS"
+say "③ 同样的放松，但带 AUTHORIZED-BY: apt-reviewer —— 应 PASS"
 git checkout -q "$BASE" -- . && git reset -q --hard "$BASE"
 cat > tests/test_x.py <<'EOF'
 def test_a():
@@ -49,7 +49,7 @@ def test_a():
 EOF
 git commit -qam "test: 收敛断言
 
-AUTHORIZED-BY: apt-tm"
+AUTHORIZED-BY: apt-reviewer"
 bash "$GUARD" --base "$BASE" --quiet >/dev/null 2>&1; chk 0 "净放松但有授权标记" "$?"
 
 say "④ 删除整个断言文件且无授权 —— 应 FAIL"

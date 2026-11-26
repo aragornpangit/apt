@@ -171,15 +171,8 @@ checks:
   # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
   # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
   env: |
-    sed -i 's/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/' apt-dm/SKILL.md apt-de/SKILL.md apt-te/SKILL.md
+    sed -i 's/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/' apt-dm/SKILL.md apt-de/SKILL.md
     sed -i 's/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g' apt-dir/team/00-runtime-boundary.md
-- file: 17-a6k-testline.sh
-  ids:
-  - A6f
-  - A6k
-  level: block
-  desc: A6k 测试线：契约 / 命名 / 闭环 / 权限
-  negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d['workflow_contract']['test_contract']['design_owner']='apt-dm';open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
 - file: 18-a6m-vendored.sh
   ids:
   - A2
@@ -220,7 +213,7 @@ checks:
   ids:
   - A8
   level: block
-  desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）
+  desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）＋ A8b 已移除角色残留扫描
   # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
   negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
 

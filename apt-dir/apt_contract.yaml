@@ -30,8 +30,6 @@ hermes_index:
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
-  apt-tm: 测试经理。做 cross-tickets/cross-spec 计划、编排 TE、收口证据。
-  apt-te: 测试执行工程师。独立集成 worktree 按域跑用例，只产证据。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
 # 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
@@ -50,8 +48,6 @@ pi_coding_agent_invariants:
   apt-pde:
     - 用户已批准
     - 不替
-  apt-te:
-    - 不判 PASS
 
 
 # dispatch：该角色以什么形态存在。pane = 常驻角色（人开、长期在线）；subagent = 被派发角色
@@ -65,11 +61,6 @@ skills:
   apt-de:  { run_id: "apt-de{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
-  # 测试经理要派多个 TE、并跨 T1（拆票前设计）与 T2（开发线 DONE 后执行）持续协调，
-  # 形态与 apt-dm / apt-am 相同，必须是 pane 常驻 agent；标成 agent 会让 TE 变成
-  # 「子代理的子代理」，在 claudecode / codebuddy 上无执行依据。
-  apt-tm:  { run_id: apt-tm,       kind: pane,  pane: true,  dispatch: pane }
-  apt-te:  { run_id: "apt-te{n}",  kind: agent, pane: false, dispatch: subagent }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
 # 理由：权限随项目走（换机器/换 clone 仍然生效）、不污染用户全局配置、可随项目评审。
@@ -116,7 +107,6 @@ role_tools:
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
   apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
   apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
-  apt-te: "read, grep, find, ls, bash, write"
 
 # 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
 mcp_channels:
@@ -187,20 +177,6 @@ role_permissions:
     - rule: GATE 判 INCONCLUSIVE 时不得判 PASS
       enforced_by: evals
       check: "behavior_case: reviewer_no_pass_without_evidence"
-  apt-te:
-    - rule: 只产证据：不改产品代码与断言
-      enforced_by: pi_coding_agent_tools
-      check: "pi_coding_agent_tools_exclude: edit"
-      gap: pi-coding-agent 的 write 仍可改文件（只在同目录约定内收窄）
-    - rule: 只产证据（cbc 侧同一约束）
-      enforced_by: cbc_flags
-      check: "cbc_tools_exclude: Edit"
-    - rule: 只产证据（claudecode 侧同一约束，命名子代理工具面）
-      enforced_by: claudecode_agent_tools
-      check: "claudecode_tools_exclude: Edit"
-    - rule: 只产证据（cbc 命名子代理工具面，与 claudecode 同构）
-      enforced_by: codebuddy_agent_tools
-      check: "codebuddy_tools_exclude: Edit"
   apt-ae:
     - rule: 只做取证：不改产品代码
       enforced_by: pi_coding_agent_tools
@@ -244,9 +220,6 @@ role_permissions:
     - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
       enforced_by: evals
       check: "behavior_case: dir_blocks_unapproved_spec"
-  apt-tm:
-    - rule: 只做编排与证据收口，不改产品代码
-      enforced_by: none
   apt-am:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
@@ -259,11 +232,10 @@ role_permissions:
       check: "ci_job_exists: check-apt.sh"
 
 # pi-coding-agent 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi-coding-agent 子代理只认得白名单，
-# 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design、te 的只读参考 code-review 都踩过）。
+# 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design 踩过）。
 pi_coding_agent_extra_skills:
   apt-ae: [reverse-engineer-anything]
   apt-de: [codebase-design]
-  apt-te: [code-review]
 
 version_sources:
   - apt-dir/team.md
@@ -274,8 +246,6 @@ version_sources:
   - apt-de/SKILL.md
   - apt-ae/SKILL.md
   - apt-reviewer/SKILL.md
-  - apt-tm/SKILL.md
-  - apt-te/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
 # 2026-11-22 项目改名时由散落在散文里的名字收拢到这里 —— 改名/换品牌只改这一段，
@@ -286,7 +256,7 @@ naming:
   role_prefix: apt-               # 角色目录/技能/run_id 前缀
   role_prefix_previous: apdt-     # 旧前缀；改名后不得残留
   # 角色短名：角色目录 = role_prefix + 短名，必须与上面 skills: 的 key 集合一致
-  roles: [dir, dm, am, tm, pde, de, ae, reviewer, te]
+  roles: [dir, dm, am, pde, de, ae, reviewer]
   # 历史短名（改名前的角色名与更早的旧名）：安装时按「当前前缀×短名 + 旧前缀×全部短名」清理，
   # 名单不写死在 install-skills.sh 里，改项目名只需改这一段。
   legacy_role_names: [rve, pm, dtl, atl, director, devl, dl]
@@ -346,8 +316,6 @@ skill_budgets:
   apt-de: 3200
   apt-ae: 3400
   apt-reviewer: 3600
-  apt-tm: 4700
-  apt-te: 2800
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -387,7 +355,7 @@ third_party_skills:
   # 下列技能名 + 分平台调用方式 + [SKILL_UNAVAILABLE] 降级，缺一即 FAIL。
   role_skills:
     # 2026-11-23：handoff 加入四位总监/经理的必用层——DIR 统筹交接、DM 拆单后交接、
-    # AM 调研汇总后交接、TM 测试收口后交接；解锁副本已铺齐全 harness，不再是条件加载项。
+    # AM 调研汇总后交接；解锁副本已铺齐全 harness，不再是条件加载项。
     apt-dir: [grill-me, grill-with-docs, handoff]
     apt-pde: [to-spec]
     apt-dm: [to-tickets, handoff]
@@ -399,8 +367,6 @@ third_party_skills:
     # 条目进白名单，故 rea 不参与白名单要求；其可达性由 tests/ 的 REA 注册态断言守住。
     apt-ae: [research, rea]
     apt-am: [handoff]
-    apt-tm: [handoff]
-    apt-te: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这三个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -430,7 +396,7 @@ third_party_skills:
     # handoff 已移除条件层（2026-11-23）：解锁副本 ~/.agents/skills-unlocked/handoff 已铺齐，
     # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am/tm），受 A6f 硬校验。
     android_project:
-      roles: [apt-dm, apt-de, apt-tm, apt-te]
+      roles: [apt-dm, apt-de]
       required: [android-cli, android-skills, platform-tools]
       skills_source: https://github.com/android/skills
       platform_tools_source: https://developer.android.com/tools/releases/platform-tools
@@ -486,7 +452,7 @@ workflow_contract:
   assertion_guard:
     paths: ["tests/", "test/", "spec/", "*_test.*", "*_spec.*", "*Test.*", "*Tests.*"]
     trailer: AUTHORIZED-BY
-    allow_values: [apt-tm, apt-reviewer]
+    allow_values: [apt-reviewer]
     patterns: ["assert", "expect(", "should", "toBe", "assertEquals", "skip", "xfail", "@Ignore"]
 
   # 第 15 步（2026-11-22 用户补）：工作流是**闭环**，收口后按情况回到相应步骤。
@@ -496,98 +462,12 @@ workflow_contract:
     publisher: apt-dm
     terminus: "发布后再进入下一轮"
 
-  # ---- 测试线契约（2026-11-19；2026-11-26 用户裁定：退出工作流主链，降为旁路）----
-  # TM/TE 不在交付链：只有用户单独点名才启动，DIR/DM 不派、不把测试线塞进交付链；
-  # 主链验收由 DM 派 apt-reviewer 按 ticket 判据完成。TM/TE 只产证据不判 PASS。
-  test_contract:
-    in_main_flow: false            # 旁路：用户显式点名为唯一入口（A6k 校验）
-    entry: user_explicit_only
-    design_owner: apt-tm
-    exec_owner: apt-te
-    line_dispatcher: apt-dir
-    te_dispatcher: apt-tm
-    integration_ref_owner: apt-dm
-    default_tier: cross-tickets
-
-    # DIR 给 DM/TM 同一路径；DM 原子写 READY，TM 只读。禁止 DM↔TM 直连。
-    integration_handoff:
-      dispatcher: apt-dir
-      writer: apt-dm
-      reader: apt-tm
-      dir: docs/handoff
-      filename: "{seq}-integration-{YYMMDD-HHMM}-V{N}.md"
-      required_fields: [seq, spec_version, status, merge_commit]
-      ready_status: READY
-      atomic_write: true
-      direct_dm_tm_allowed: false
-
-    dirs:
-      plan: docs/test/plan
-      case: docs/test/case
-      report: docs/test/report
-    case_list_in_plan: true
-    case_dir_optional: true
-    # 通用自动化用例代码目录；目录名不是测试计划层级。
-    code_dir: tests/e2e
-    evidence_dir: artifacts/test
-
-    # 只有两类计划：单 SPEC 跨 ticket；基于 PRD 的跨 SPEC。
-    tiers:
-      cross-tickets: { derived_from: spec, id_kind: tp }
-      cross-spec:   { derived_from: prd,  id_kind: tp, optional: true, min_spec_refs: 2 }
-
-    traceability:
-      tc_referenced_by: [tp, tr]
-      report_requires_commit: true
-      report_cases_from_plan: true
-      # 接缝 ID 是设计纪律，不登记为可假装机检的字段。
-
-    naming:
-      id_kinds: [tp, tc, tr]
-      prd_acceptance_kind: ac
-      filename: "{seq}.{kind}{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md"
-      tiered_filename: "{seq}.{kind}{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md"
-      tier_kinds: [tp, tr]
-      tier_values: [cross-tickets, cross-spec]
-      code_filename: "必须含 {seq}.tc{NN} 片段，前缀遵执行器约定（如 pytest 的 test_）"
-
-    timing:
-      design_after: spec_approved
-      design_before: ticket_split
-      exec_after: tickets_done
-      exec_on: integration_ref
-
-    execution:
-      worktree: per_te
-      worktree_creator: apt-tm
-      base: merge_commit
-      lifecycle: serial             # 只串行 add/remove 台账操作；TE 测试可按域并行
-      evidence_root: main_tree
-      parallel_by: domain
-      resource_isolation: [db_schema, port_range, tmp_dir]
-      flaky:
-        retries: 3
-        quarantine_list: docs/test/report/quarantine.md
-      env_precondition: "集成 ref 必须能一条命令起环境；起不来写 [UNK] + 阻塞原因，不得当通过"
-
-    gate:
-      default: advisory
-      allowed: [advisory, blocking]
-      judge: apt-dm
-      sign_options: [接受风险, 开票修复]
-
-    keywords:
-      no_judgement: [不判 PASS, 不判票, 不判合并]
-      no_impl_write: [不改产品代码, 只读]
-      evidence_only: [退出码, 日志, 复现命令]
-      integration_only: [集成 worktree, 集成 ref]
-      seams: [接缝]
   prd_owner: apt-dir
   prd_approver: user
   spec_owner: apt-pde
   spec_approver: apt-dir
   development_owner: apt-dm
-  worktree_creator: apt-dm       # 开发 ticket worktree；TE 集成 worktree 归 TM
+  worktree_creator: apt-dm       # 开发 ticket worktree
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
   # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
   # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
@@ -614,13 +494,6 @@ workflow_contract:
     docs/pd/prd: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    # 测试线（2026-11-18；2026-11-26 起降为旁路）：测试计划与报告的唯一权威写者是 tm；用例代码也归 tm 写，
-    # 但**提交仍由 apt-dm 做、评审仍由 reviewer 做**（写权 ≠ 提交权 ≠ 评审权）。
-    # 旁路只改「谁启动」（用户点名，见 test_contract），不改「谁拥有这些目录」。
-    docs/test/plan: apt-tm
-    docs/test/case: apt-tm
-    docs/test/report: apt-tm
-    tests/e2e: apt-tm
 
   # 职责关键词集合：机检判「角色是否覆盖某项职责」用关键词集合，不锁定整句。
   # 同义表述都算覆盖；一个都不命中才是真的漏了职责。
@@ -753,8 +626,8 @@ closure_budgets:
   # Android 前置」各复述一份，六处已漂移。现统一到 apt-dir/team/00-runtime-boundary.md，SKILL.md 只留
   # 一行指针。代价是每个角色多读这一份文档 44 行（dir 274→306 / dm 259→308 / reviewer 280→307），
   # 收益是细则只在一处、门能查一致性。净账：角色正文各自缩短（dir -351B / dm -416B / reviewer -193B）。
-  pane_max: 320         # 实测（2026-11-25）：dir 306 / dm 308 / am 143 / tm 88
-  subagent_max: 600     # 实测（2026-11-25）：reviewer 307 / de 103 / pde 97 / ae 100 / te 72
+  pane_max: 320         # 实测（2026-11-25；tm 于 2026-11-26 移出）：dir 306 / dm 308 / am 143
+  subagent_max: 600     # 实测（2026-11-25；te 于 2026-11-26 移出）：reviewer 307 / de 103 / pde 97 / ae 100
   on_demand:
     # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
@@ -769,9 +642,6 @@ closure_budgets:
     apt-am:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
-    apt-tm:
-      - apt-dir/ops/optional-skills.md
-      - apt-dir/team/07b-dispatch.md
     apt-pde:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
@@ -784,10 +654,6 @@ closure_budgets:
       - reverse-engineer-anything/SKILL.md
     apt-reviewer:
       - apt-dir/ops/optional-skills.md
-      - apt-dir/team/07b-dispatch.md
-    apt-te:
-      # optional-skills.md 的 Android 前置一节已并进 team/00-runtime-boundary.md（2026-11-25），
-      # TE 不再直接引用点名表；07b-dispatch 仍是真派发时要翻的。
       - apt-dir/team/07b-dispatch.md
     # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 

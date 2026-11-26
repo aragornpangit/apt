@@ -4,7 +4,7 @@
 
 ## 共用：角色身份与布局
 
-- 常驻 pane：`apt-dir` / `apt-dm` / `apt-am` 各一个（`apt-tm` 为旁路角色，用户点名时才起），标题必须精确等于对应角色名（当前角色前缀；带旧前缀视为命名残留，须人工改正）。
+- 常驻 pane：`apt-dir` / `apt-dm` / `apt-am` 各一个，标题必须精确等于对应角色名（当前角色前缀；带旧前缀视为命名残留，须人工改正）。
 - **一个常驻角色一个 pane**：不把两个常驻角色塞进同一个 pane，也不在常驻 pane 内再 split（helper 为临时例外，完成即回收）。
 - tab 只作终端展示分组，**不作为角色身份或布局判据**。
 - 关闭前核实在办任务与工作区状态，避免连带关闭其他角色的 pane。
@@ -46,7 +46,7 @@ bash apt-dir/scripts/setup-team.sh --harness <name>
 
 - herdr：`herdr pane close <id>`；helper pane 用 `close-helper.sh`（带收件箱安检）。
 - Orca：`orca-launch.sh` 起终端并登记 `.apt/orca-terminals.tsv`，完成后用 `orca-reap.sh` 回收；手工起的终端用 `orca terminal close --terminal <handle>`。
-- 长期角色 pane（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）是部署设施，不在回收范围。
+- 长期角色 pane（`apt-dir` / `apt-dm` / `apt-am`）是部署设施，不在回收范围。
 
 helper 见 [`helper.md`](helper.md)，文件占用见 [`file-claim.md`](file-claim.md)。
 
@@ -72,7 +72,7 @@ bash apt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口�
 
 - **去重**：同一种告警在 `--window`（默认 30）分钟内只报一次；哨兵"总在响"等于没有哨兵。
 - **退出码**：`0`=本轮无告警；`3`=有告警（按告警处理，**不是脚本错误**）；`2`=用法错。
-- **角色白名单**默认 `apt-dir apt-dm apt-am apt-tm`；换项目换角色名用 `APT_MONITOR_ROLES` 覆盖，例如 `APT_MONITOR_ROLES="apt-dir apt-dm apt-am"`。
+- **角色白名单**默认 `apt-dir apt-dm apt-am`；换项目换角色名用 `APT_MONITOR_ROLES` 覆盖，例如 `APT_MONITOR_ROLES="apt-dir apt-dm apt-am"`。
 - **自证必跑**：`bash tests/test_monitor.sh`（N1/N2/N3 三条负控 + P1 十条静默正控）。缺正控就会出现"每轮都叫"的假阳性哨兵。
 - 哨兵只发消息与记账，**不派活、不起 pane**——派发仍只走原生 subagent（`team.md` 原则 8）。
 

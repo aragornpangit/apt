@@ -2,7 +2,7 @@
 
 ## Git 与工作区
 
-开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。测试线（旁路，仅用户点名时）另由 TM 用同一 `worktree.sh` 为每个 TE 建独立集成 worktree，基于 handoff 的 SHA，证据写主树，TE 返回后 TM 串行删除其 worktree 与临时分支；DE/TE 都不自建或切换。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
+开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd → implement → code-review 在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
 2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 先评估，用 `to-tickets` 拆成 ticket 并派 `apt-de`；`apt-de` 完工后另派**未参与该 ticket 实现**、加载 `apt-reviewer` 技能的临时子代理，按 ticket 为单位基于功能分支的 commit 逐条独立评审（评审者 ≠ 实现者）；评审通过且证据齐备后，按项目 Git 策略和授权执行 merge、push、发布或回滚。不直接实施、不代工程师 commit、不代替独立评审。
@@ -10,7 +10,7 @@
 `git add` 只写本 worktree 的 index，不跨 worktree 交接；分支是仓库共享 ref，worktree 只签出其中一条 —— 交接靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
 断言/测试文件的**净放松**（删断言行多于加，或整文件删除）由 `apt-dir/scripts/assert-guard.sh` 在 CI 判红：
-`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-reviewer`（测试线旁路时也可以是 `apt-tm`）。
+`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-reviewer`。
 这是机械初筛（按断言行计数，不做语义分析），语义级放松仍由 reviewer 评审兜底。
 
 ## 并行与派发
@@ -24,14 +24,14 @@
 
 ## 派生资源的生命周期
 
-总监（`apt-dir`）与经理（`apt-dm` / `apt-am`，以及被点名的 `apt-tm`）可以按需通过 herdr / Orca 派生新的 pane、terminal 或进程；**派生即产生回收责任**，不允许留孤儿。
+总监（`apt-dir`）与经理（`apt-dm` / `apt-am`）可以按需通过 herdr / Orca 派生新的 pane、terminal 或进程；**派生即产生回收责任**，不允许留孤儿。
 
 1. **谁派生谁回收**：创建者负责收尾，不把回收推给下一个会话、别的角色或用户。派生时就在自己的任务清单里记一条回收项。
 2. **三种收尾都要回收**：正常完成、失败中止、主动放弃 —— 任一情况下都要关掉自己派生的 pane / terminal / 进程。
 3. **回收前先确认无未收口工作**：没有未读回报、没有跑到一半的构建或测试；helper pane 用 `close-helper.sh`（内含收件箱安检），不要裸 `pane close` 绕过检查。
 4. **精确关闭，不批量误杀**：按 pane id / terminal handle 关闭；不用标题、模糊匹配或 `pkill` 扫一片进程。不确定归属时先 `list` 再关。
 5. **平台工具**：herdr 用 `herdr pane close <id>`（helper 走 `close-helper.sh`）；Orca 用 `orca-reap.sh`（按 `.apt/orca-terminals.tsv` 台账回收）或 `orca terminal close --terminal <handle>`。Orca 派生优先用 `orca-launch.sh`，它按矩阵 `start_cmd` 起 harness 并自动登记台账。
-6. **长期角色 pane 不在回收范围**：`apt-dir` / `apt-dm` / `apt-am`（及被点名起的 `apt-tm`）自己的常驻 pane 是部署设施，由用户或 `setup-team.sh` 管理，不因单个任务结束而关闭。
+6. **长期角色 pane 不在回收范围**：`apt-dir` / `apt-dm` / `apt-am`自己的常驻 pane 是部署设施，由用户或 `setup-team.sh` 管理，不因单个任务结束而关闭。
 7. **句柄只向下持有，不向上转交**：pane id / terminal handle 归派生者的直接上级，`apt-dm` 手里的 `apt-de` 句柄不得上报给 `apt-dir`，`apt-dir` 也不得索取。越级拿到句柄等于开了一条绕过汇报线的观测通道（能直接读下级屏幕），与「角色间互连、越级一律禁止」冲突。上级核验走产物：commit SHA、`git show --stat`、测试输出、报告路径。
 
 ## 硬件设备生命周期

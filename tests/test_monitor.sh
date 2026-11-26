@@ -18,9 +18,9 @@ pass=0; fail=0
 ok()   { printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
 bad()  { printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
 
-mkfix() { # 造一个最小项目根：4 个角色收件箱 + 1 张开放票 + 1 张已关票
+mkfix() { # 造一个最小项目根：3 个常驻角色收件箱 + 1 张开放票 + 1 张已关票
   local r; r="$(mktemp -d)"
-  mkdir -p "$r/inbox/apt-dir/.doing" "$r/inbox/apt-dm" "$r/inbox/apt-am" "$r/inbox/apt-tm"
+  mkdir -p "$r/inbox/apt-dir/.doing" "$r/inbox/apt-dm" "$r/inbox/apt-am"
   mkdir -p "$r/docs/dev/tickets" "$r/monitor"
   printf '# 200 工单 · 开放\n- 状态：**待派单**\n' > "$r/docs/dev/tickets/200-open.md"
   printf '# 201 工单 · 已关\n- 状态：**已完成**（2026-11-20）\n' > "$r/docs/dev/tickets/201-closed.md"

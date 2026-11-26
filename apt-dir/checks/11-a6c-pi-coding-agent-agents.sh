@@ -121,7 +121,7 @@ assert_contains() {
 assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-reviewer.md" "GATE INCONCLUSIVE" "reviewer/无一段真跑过不得判 PASS"
 assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-ae.md"        "只归 AE"           "ae/REA 只归 AE"
 assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-de.md"        "四权只属"          "de/四权只属 apt-dm"
-assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-te.md"        "不判 PASS"         "te/不判 PASS"
+# 2026-11-26 用户裁定（DIR 373）：测试执行角色已移出 APT（模板与 SKILL 均在 attic），不再断言其副本。
 
 # 契约声明的不变量：正典与副本两边都必须有（任一边删句即红）
 # 注意：安装到项目后（copy/link），正典在 $SKILLS_DIR 下，不在 $REPO（$REPO 只保证有 apt-dir/）。

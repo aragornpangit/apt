@@ -193,9 +193,69 @@ while IFS=$'\t' read -r st who what; do
     WARN)    echo "WARN $who：$what" ;;
     SKIP)    echo "SKIP $who：$what" ;;
     SUMMARY) echo "---  $who $what" ;;
-    FAIL)    bad "$who：$what"; a8_fail=1 ;;
+    FAIL)          bad "$who：$what"; a8_fail=1 ;;
   esac
 done <<< "$A8_OUT"
 [ "$a8_fail" = 0 ] || fail=1
+
+# ---- A8b) 已移除角色的残留扫描（2026-11-26 用户裁定，DIR 373） ----
+# 为什么放在这里：TM/TE 是「整体移出」而不是「改名」——任何一处 apt-tm / apt-te 字样
+# 都意味着还有人按旧结构工作（派单给不存在的收件箱、引用不存在的模板）。
+# 这类残留不产生报错，只会静默失效，所以必须有确定性执行者。
+A8B_FAIL=0
+apt_scan_removed_roles() {
+  python3 - "$REPO" <<'PYA8B'
+import os, sys
+repo = sys.argv[1]
+needles = ("apt" + "-t" + "m", "apt" + "-t" + "e", "apt" + "_t" + "m", "apt" + "_t" + "e")
+# 收容目录、变更记录、门自身与它的登记处（本文件与 registry 必须点名才能扫）。
+# needles 用字面量拼接：门文本自身也在扫描范围内，直写字样会自己命中自己。
+ALLOW_FILES = {"24-hardrules.sh", "registry.yaml", "CHANGELOG.md", "README.md"}
+# 行为断言文件里的旧名是**判据本体**（断言「旧地址发不出去」必须直写旧名），不是残留。
+# 但整文件放行会留下死角：同类文件里真写一句「派给旧角色」也扫不到。故按**行**放行：
+# 只有该行同时带拒绝语义的 token 才免判；其余行照扫。
+BEHAVIOR_FILES = {"10-a6b-perharness.sh"}
+REJECT_HINTS = ("dir_case", "assertEqual", "assertNotEqual", "assertNotIn",
+                "assertFalse", "returncode", "rc=2", "rc = 2", "拒绝", "拒发")
+# 扫描根：只扫随仓分发的文本（脚本/门/文档/测试/角色技能），不扫项目业务代码与临时目录。
+SCAN_DIRS = ["apt-dir", "tests", "scripts", "evals",
+             "README.md", "DESIGN.md"] + sorted(
+    d for d in os.listdir(repo) if d.startswith("apt-"))
+for d in SCAN_DIRS:
+    base = os.path.join(repo, d)
+    if os.path.isfile(base):
+        files_iter = [(repo, [], [d])]   # 与 os.walk 同形：（根、子目录、文件）
+    elif os.path.isdir(base):
+        files_iter = os.walk(base)
+    else:
+        continue
+    for root, dirs, files in files_iter:
+        dirs[:] = [x for x in dirs if x != "attic" and not x.startswith(".")]
+        for fn in files:
+            if fn in ALLOW_FILES:
+                continue
+            p = os.path.join(root, fn)
+            try:
+                text = open(p, encoding="utf-8").read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            in_behavior = fn in BEHAVIOR_FILES
+            for i, line in enumerate(text.splitlines(), 1):
+                if not any(n in line for n in needles):
+                    continue
+                if in_behavior and any(h in line for h in REJECT_HINTS):
+                    continue  # 行为断言：直写旧名才判得出来
+                print("FAIL\t残留 %s:%d\t%s" % (os.path.relpath(p, repo), i, line.strip()[:100]))
+print("SUMMARY\t已移除角色残留扫描完成")
+PYA8B
+}
+while IFS=$'\t' read -r st who what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    FAIL) bad "$who：$what"; A8B_FAIL=1 ;;
+    SUMMARY) echo "---  $who $what" ;;
+  esac
+done <<< "$(apt_scan_removed_roles)"
+[ "$A8B_FAIL" = 0 ] || fail=1
 
 exit "$fail"

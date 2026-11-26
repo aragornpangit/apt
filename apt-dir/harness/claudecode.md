@@ -8,7 +8,7 @@
 
 ## 派发（命名子代理，2026-11-25 实测 2.1.332）
 
-- **`subagent_type` 可直接写角色名**：`.claude/agents/apt-*.md` 注册后 `Agent{subagent_type:"apt-reviewer"}` 就是那个角色，不必再写 `general-purpose` + prompt 点名技能。注册的 5 个是 `apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` / `apt-te`（契约里 `dispatch: subagent` 的角色）；pane 角色不经子代理。写成契约里没有的名字报 `agent not found`。
+- **`subagent_type` 可直接写角色名**：`.claude/agents/apt-*.md` 注册后 `Agent{subagent_type:"apt-reviewer"}` 就是那个角色，不必再写 `general-purpose` + prompt 点名技能。注册的 4 个是 `apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer`（契约里 `dispatch: subagent` 的角色）；pane 角色不经子代理。写成契约里没有的名字报 `agent not found`。
 - **定义从契约生成**：`apt-dir/harness/claudecode-agents/apt-*.md` 由 `gen-role-agents.sh` 按 `role_tools` 出 `tools:`，`install-skills.sh` 铺到项目 `.claude/agents/`（copy/link 都支持）。手改即漂移，A6n 门会红。
 - **`tools:` 是引擎级白名单**：没列的工具子代理根本调不出来——不给 `Write` 的 reviewer 回执里只有 `tools-used: Read, Skill`，不是「约定少用」。所以「只读评审 / 只产证据」在这一层是真执行的，A8 的 `claudecode_agent_tools` 条目核的就是这些文件的 tools 行。`contact_supervisor` 是 pi 专有、`ls` 由 `Glob` 覆盖、MCP（`mcp:rea`）走 `.mcp.json`，都不写进 tools。
 - **正文只让子代理加载技能**：定义文件不重述角色职责，正文一律「先用 Skill 工具加载 `<role>` 技能」；子代理首个工具调用即 `Skill{<role>}`，不继承父会话技能清单。

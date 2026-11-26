@@ -41,7 +41,7 @@ else
 fi
 
 # pi-coding-agent 子代理 agent 定义模板：**哪几个角色要有模板由契约决定**（形态块 dispatch: subagent），
-# 门里不再手抄清单（2026-11-22：旧清单手抄四份 + README，漏了 apt-te，删 README 后又误报）。
+# 门里不再手抄清单（2026-11-22：旧清单手抄四份 + README，漏了一个角色，删 README 后又误报）。
 # install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-role-agents.sh 从契约生成。
 PI_AG="$HARNESS_DIR/pi-coding-agent-agents"
 if [ -d "$PI_AG" ]; then
@@ -144,13 +144,13 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir   apt-dl1            2
   dir_case apt-am       apt-dm             2
   dir_case apt-dm       apt-am             2
-  # 测试线（2026-11-26 起为旁路：只有用户单独点名才启动）。
-  # 这些用例验的是**通信方向规则**，不是「主链会不会派 TM」——点名后 TM 仍需与 DIR 双向请示/交报告，
-  # 而 dm↔tm / am↔tm 跨部门依旧拒绝。别因为 TM 不在主链就把 0 改成 2。
-  dir_case apt-tm       apt-dir            0
-  dir_case apt-dir      apt-tm             0
-  dir_case apt-tm       apt-dm             2
-  dir_case apt-dm       apt-tm             2
+  # 测试线 2026-11-26 用户裁定（DIR 373）整体移出 APT：TM/TE 既无收件箱也无 pane，
+  # 方向规则里一律按**未知角色**拒绝 —— 作为收方或发方都应 rc=2，不得复活。
+  # 「移除」的守卫在 24-hardrules.sh 的 A8b 残留扫描（仓内任何旧角色字样即 FAIL，本门与
+  # registry 白名单除外）；这里只保留两条行为断言，确认旧收件箱地址真的发不出去。
+  gone_tm="apt-""tm"   # 拼出：A8b 残留门扫全仓，直写字样即自中
+  dir_case "$gone_tm"   apt-dir            2
+  dir_case apt-dir      "$gone_tm"         2
   dir_case apt-dm       apt-dm             2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"

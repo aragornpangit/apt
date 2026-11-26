@@ -5,8 +5,8 @@
 #                                           [--paths <p1,p2>] [--trailer AUTHORIZED-BY] [--quiet]
 # 判据（保守、可解释，不是语义分析）：
 #   在 base..head 的 diff 里，**断言相关路径**上被删除的断言行数 > 新增的断言行数（净放松），
-#   或整文件被删除；且区间内没有任何 commit 带授权标记（默认 `AUTHORIZED-BY: apt-tm` /
-#   `AUTHORIZED-BY: apt-reviewer`）⇒ rc=1，打印逐文件证据。
+#   或整文件被删除；且区间内没有任何 commit 带授权标记（默认 `AUTHORIZED-BY: apt-reviewer`）
+#   ⇒ rc=1，打印逐文件证据。
 # 为什么这样判：断言"放松"无法靠语义判断，但"净减少断言行 + 无授权"是可复现、可申诉的判据；
 #   误报由授权标记解除，漏报由 reviewer 的评审兜（本脚本只做机械初筛，不替代评审）。
 # 配置来源：契约 `assertion_guard`（paths / patterns / trailer）；缺省值见下。
@@ -51,7 +51,7 @@ paths = [p for p in (paths_arg.split(",") if paths_arg else (cfg.get("paths") or
     "tests/", "test/", "spec/", "*_test.*", "*_spec.*", "*Test.*", "*Tests.*"]
 pats = cfg.get("patterns") or ["assert", "expect(", "should", "toBe", "assertEquals", "== ", "skip", "xfail", "@Ignore"]
 trailer = trailer_arg or cfg.get("trailer") or "AUTHORIZED-BY"
-allow = cfg.get("allow_values") or ["apt-tm", "apt-reviewer"]
+allow = cfg.get("allow_values") or ["apt-reviewer"]
 
 def git(*a, check=True):
     r = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)

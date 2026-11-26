@@ -61,7 +61,6 @@ FILES = {
     "report":  "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md",
     "handoff": "docs/handoff/089-integration-260118-1100-V1.md",
 }
-BAD_PLAN = "docs/test/plan/089.tp02-e2e-old-260118-1100-V1.md"
 
 BASE = {
     "spec":   "# 089 spec\n",
@@ -71,19 +70,14 @@ BASE = {
 }
 
 # (名称, 覆盖/新增, 期望判定, 必现缺陷片段, 允许的伴随报错片段)
+# 2026-11-26 用户裁定（DIR 373）：测试线 artifact 门（A6k 用例闭环 / 报告 SHA / 计划派生源 /
+# handoff SHA / 计划命名规则）随 TM/TE 一并移出，随之退役全部五例——它们期望的 FAIL 已没有
+# 执行者，留着就是测量一个不存在的门。剩下的两例仍然真实可测：产物目录（A3）与
+# 技能安装形态（A1/A2 骨架）—— 它们与测试线无关，仍在门内。
 CASES = [
     ("good",               {},                                                  "PASS", [], []),
-    ("plan_no_cases",      {"plan": "# 089.tp01\n"},                            "FAIL",
-     ["计划含用例清单"], ["报告用例回指计划", "用例引用闭环"]),
-    ("report_no_ref",      {"report": "# 089.tr01\n覆盖 089.tc01\n"},            "FAIL",
-     ["报告实跑 ref"], []),
-    ("bad_plan_filename",  {"bad_plan": True},                                   "FAIL",
-     ["089.tp02-e2e-old"], []),
     ("missing_report_dir", {"del_report_dir": True},                             "FAIL",
      ["目录缺失 docs/test/report"], ["缺目录 docs/test/report"]),
-    ("handoff_bad_sha",    {"handoff": "---\nseq: '089'\nspec_version: V1\n"
-                                      "status: READY\nmerge_commit: bad\n---\n"}, "FAIL",
-     ["integration handoff"], []),
 ]
 
 
@@ -96,11 +90,6 @@ def build(case_dir, patch):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(val)
-    if patch.get("bad_plan"):
-        path = os.path.join(case_dir, BAD_PLAN)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write("# 089.tp02-e2e-old\n覆盖 089.tc01\n")
     if patch.get("del_report_dir"):
         shutil.rmtree(os.path.join(case_dir, "docs/test/report"), ignore_errors=True)
 

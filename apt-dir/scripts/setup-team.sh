@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apt-dir 用：部署常驻 pane apt-dir / apt-am / apt-dm / apt-tm（一个常驻角色一个 pane，按 pane label 识别；tab 只作展示），并代启动 harness（幂等）
+# apt-dir 用：部署常驻 pane apt-dir / apt-am / apt-dm（2026-11-26 用户裁定 DIR 373：测试线角色移出 APT）（一个常驻角色一个 pane，按 pane label 识别；tab 只作展示），并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
@@ -145,42 +145,7 @@ else
 fi
 ensure_started "$dm_pane" apt-dm apt-dm
 
-# 3) apt-tm tab：apt-tm 独占（测试线挂 apt-dir，要派多个 apt-te）
-tm_pane="$(pane_by_label apt-tm || true)"
-tmtab="$(tab_id_by_label apt-tm || true)"
-if [ -z "$tm_pane" ]; then
-  if [ -z "$tmtab" ]; then
-    if [ "$DRY" = 1 ]; then
-      echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label apt-tm" >&2
-      echo "+ herdr pane rename <apt-tm-pane> apt-tm" >&2
-      tm_pane="<apt-tm-pane>"
-    else
-      tm_pane="$(apt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label apt-tm | jq -r '.result.root_pane.pane_id // empty')"
-      [ -n "$tm_pane" ] || { echo "ERROR: tab create 失败（apt-tm）" >&2; exit 4; }
-      apt_herdr pane rename "$tm_pane" apt-tm
-    fi
-  else
-    if [ "$DRY" = 1 ]; then
-      tm_pane="<apt-tm-pane>"
-    else
-      tm_pane="$(first_pane_in_tab "$tmtab")"
-      [ -n "$tm_pane" ] || { echo "ERROR: apt-tm tab 内没有 pane" >&2; exit 4; }
-      apt_herdr pane rename "$tm_pane" apt-tm
-    fi
-  fi
-else
-  curtab="$(apt_herdr pane get "$tm_pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
-  if [ -n "$curtab" ] && [ "$curtab" != "$tmtab" ]; then
-    if [ -z "$tmtab" ]; then
-      h apt_herdr pane move "$tm_pane" --new-tab --tab-label apt-tm --no-focus
-    else
-      echo "WARN: apt-tm 已在 $curtab，但 apt-tm tab 已存在（$tmtab）；请手工把 apt-tm 移入或先关空 tab" >&2
-    fi
-  fi
-fi
-ensure_started "$tm_pane" apt-tm apt-tm
-
-# 4) apt-am pane：apt-am 独占
+# 3) apt-am pane：apt-am 独占
 am_pane="$(pane_by_label apt-am || true)"
 amtab="$(tab_id_by_label apt-am || true)"
 if [ -z "$am_pane" ]; then
@@ -214,4 +179,4 @@ else
   fi
 fi
 ensure_started "$am_pane" apt-am apt-am
-echo "team ready: apt-dir / apt-am / apt-dm / apt-tm（一个常驻角色一个 pane，按 pane label 识别）"
+echo "team ready: apt-dir / apt-am / apt-dm（一个常驻角色一个 pane，按 pane label 识别）"

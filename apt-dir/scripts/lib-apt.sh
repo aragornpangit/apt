@@ -462,7 +462,7 @@ apt_tool_mode() {
 # 只有常驻角色有 inbox；de/pde/ae/reviewer 是子代理，由派发者用原生 subagent 起，不经收件箱。
 # 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
 # close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
-# 2026-11-26 用户裁定（DIR 373）：TM/TE 移出 APT，不再有 apt-tm 收件箱。
+# 2026-11-26 用户裁定（DIR 373）：测试线两个角色移出 APT，其收件箱一并撤销。
 APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am}"
 
 apt_inbox_role_ok() {

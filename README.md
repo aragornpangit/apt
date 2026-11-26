@@ -15,10 +15,8 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 - `apt-am`：接调研需求后拆分任务（含渠道扫描（通用 9 个，视觉项目另加 2 个））、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
-- `apt-tm`：负责 `cross-tickets`（单 SPEC）与 `cross-spec`（PRD + 至少两个 SPEC）计划，从 integration handoff 读取 SHA，为每个 TE 创建并回收独立集成 worktree；只产证据，不判 PASS、不改产品代码。
-- `apt-te`：TM 派发的单域执行子代理，产出退出码、日志与复现命令，只向 `apt-tm` 回报。
 
-角色数量和组合由任务决定，不要求固定组织、pane 或目录。默认产品线是 DIR 按需派 AM 调研 → AM 写含 Proposal 的报告 → DIR 拟制 PRD → **用户批准 PRD** → PDE 写 SPEC → DIR 批准。开发线是 DM 拆 ticket 并建开发 worktree → DE 实现和 commit → reviewer 独立审核 → DM merge/push、标 DONE，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。测试线只有 `cross-tickets`（来源 SPEC）与 `cross-spec`（来源 PRD，至少两个 SPEC）：TM 只读交接文件，为每个 TE 建独立集成 worktree，TE 在主树写证据，TM 汇总并销毁 worktree，缺口经 DIR 交 DM 签收。merge、push、回滚、发布四权都只归 DM。多 pane 适配器按需启用，见 [`apt-dir/ops/runtime.md`](apt-dir/ops/runtime.md)。
+角色数量和组合由任务决定，不要求固定组织、pane 或目录。默认产品线是 DIR 按需派 AM 调研 → AM 写含 Proposal 的报告 → DIR 拟制 PRD → **用户批准 PRD** → PDE 写 SPEC → DIR 批准。开发线是 DM 拆 ticket 并建开发 worktree → DE 实现和 commit → reviewer 独立审核 → DM merge/push、标 DONE，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。**测试线已于 2026-11-26 整体移出**（原 TM/TE 两个技能连同产物目录一并撤出，历史件收在 `attic/`），主链验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。merge、push、回滚、发布四权都只归 DM。多 pane 适配器按需启用，见 [`apt-dir/ops/runtime.md`](apt-dir/ops/runtime.md)。
 
 ## 脚本分层
 
@@ -58,7 +56,7 @@ bash scripts/install-third-party-skills.sh --bootstrap
 bash scripts/install-third-party-skills.sh --check
 ```
 
-`--bootstrap` 会把两个上游仓 clone 到 **`~/.agents/skills-src/`**（源克隆必须在技能扫描根之外：留在 `~/.agents/skills/` 里会让客户端把上游正本当候选技能，explicit-only 的锁定副本一旦赢得同名冲突，模型就看不到该技能）、生成 explicit-only 解锁副本，并把 12 个技能与 REA 以**自包含副本**铺到各 harness 落点（不再是软链）。普通安装与检查不隐式联网。Android 项目另需给 DM/DE/TM/TE 准备 Android skills 与 platform-tools，见 `apt-dir/ops/optional-skills.md`。
+`--bootstrap` 会把两个上游仓 clone 到 **`~/.agents/skills-src/`**（源克隆必须在技能扫描根之外：留在 `~/.agents/skills/` 里会让客户端把上游正本当候选技能，explicit-only 的锁定副本一旦赢得同名冲突，模型就看不到该技能）、生成 explicit-only 解锁副本，并把 12 个技能与 REA 以**自包含副本**铺到各 harness 落点（不再是软链）。普通安装与检查不隐式联网。Android 项目另需给 DM/DE 准备 Android skills 与 platform-tools，见 `apt-dir/ops/optional-skills.md`。
 
 ## 检查
 

@@ -76,10 +76,10 @@ pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__
 会去读 `.gitlab-ci.yml`、`gate_exists:` 会去读 registry 级别）；无执行者（`enforced_by: none`）
 一律 WARN 并计入 debt。
 
-当前 25 条硬规则：**有执行者 22 条**、**debt 3 条**（`apt-am` / `apt-tm` 不写产品代码无执行者；
+当前 20 条硬规则：**有执行者 18 条**、**debt 2 条**（`apt-am` 不写产品代码无执行者；
 `apt-de` 不得 push/merge 在 pi 侧无执行者 —— pi 只有工具名 deny，无法表达「bash 里禁某条命令」）。
 只读面在三侧都已是引擎级：pi `inheritSkills` 模板 tools、claudecode `.claude/agents/`、codebuddy `.codebuddy/agents/`
 （后两者同一份 `role_tools` 生成，A6n / A6o 抓漂移，A8 的 `claudecode_agent_tools` / `codebuddy_agent_tools`
 真去读定义文件的 tools 行）。debt 不是"已保证"，讲的时候不要按保证讲。
 收口方向：① 把「不得改断言 / 不得 push」定义成 diff 级判据放进 CI（按路径 / 分支的机检），而不是继续写在 md 里；
-② `apt-am` / `apt-tm` 目前没有任何引擎级约束 —— 若将来把它们也做成命名子代理，可复用同一套 `*_agent_tools` 执行者。
+② `apt-am` 目前没有任何引擎级约束 —— 若将来把它们也做成命名子代理，可复用同一套 `*_agent_tools` 执行者。
