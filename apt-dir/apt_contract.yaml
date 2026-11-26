@@ -24,7 +24,7 @@ exit_codes:
 # 正典语义在 SKILL.md 的 description（含「何时使用」触发句），不要为了短索引去削正典。
 hermes_index:
   apt-dir: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
-  apt-dm: 开发经理。拆工单、建 worktree、派实现与评审、按授权 merge/push。
+  apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
   apt-de: 开发工程师。在指定 worktree 分支实施、自测、自审并 commit。
   apt-reviewer: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。

@@ -5,7 +5,7 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd → implement → code-review 在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 先评估，用 `to-tickets` 拆成 ticket 并派 `apt-de`；`apt-de` 完工后另派**未参与该 ticket 实现**、加载 `apt-reviewer` 技能的临时子代理，按 ticket 为单位基于功能分支的 commit 逐条独立评审（评审者 ≠ 实现者）；评审通过且证据齐备后，按项目 Git 策略和授权执行 merge、push、发布或回滚。不直接实施、不代工程师 commit、不代替独立评审。
+2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 先评估，用 `to-tickets` 拆成 ticket 并派 `apt-de`；实施期需调研分析（技术选型、竞品、方案逆向）时可直接派 `apt-ae`，由 DM 汇总整合并管理其生命周期（2026-11-26 用户裁定）；`apt-de` 完工后另派**未参与该 ticket 实现**、加载 `apt-reviewer` 技能的临时子代理，按 ticket 为单位基于功能分支的 commit 逐条独立评审（评审者 ≠ 实现者）；评审通过且证据齐备后，按项目 Git 策略和授权执行 merge、push、发布或回滚。不直接实施、不代工程师 commit、不代替独立评审。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 交接；分支是仓库共享 ref，worktree 只签出其中一条 —— 交接靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
@@ -32,7 +32,7 @@
 4. **精确关闭，不批量误杀**：按 pane id / terminal handle 关闭；不用标题、模糊匹配或 `pkill` 扫一片进程。不确定归属时先 `list` 再关。
 5. **平台工具**：herdr 用 `herdr pane close <id>`（helper 走 `close-helper.sh`）；Orca 用 `orca-reap.sh`（按 `.apt/orca-terminals.tsv` 台账回收）或 `orca terminal close --terminal <handle>`。Orca 派生优先用 `orca-launch.sh`，它按矩阵 `start_cmd` 起 harness 并自动登记台账。
 6. **长期角色 pane 不在回收范围**：`apt-dir` / `apt-dm` / `apt-am`自己的常驻 pane 是部署设施，由用户或 `setup-team.sh` 管理，不因单个任务结束而关闭。
-7. **句柄只向下持有，不向上转交**：pane id / terminal handle 归派生者的直接上级，`apt-dm` 手里的 `apt-de` 句柄不得上报给 `apt-dir`，`apt-dir` 也不得索取。越级拿到句柄等于开了一条绕过汇报线的观测通道（能直接读下级屏幕），与「角色间互连、越级一律禁止」冲突。上级核验走产物：commit SHA、`git show --stat`、测试输出、报告路径。
+7. **句柄只向下持有，不向上转交**：pane id / terminal handle 归派生者的直接上级，`apt-dm` 手里的 `apt-de` / `apt-ae` 句柄不得上报给 `apt-dir`，`apt-dir` 也不得索取。越级拿到句柄等于开了一条绕过汇报线的观测通道（能直接读下级屏幕），与「角色间互连、越级一律禁止」冲突。上级核验走产物：commit SHA、`git show --stat`、测试输出、报告路径。
 
 ## 硬件设备生命周期
 

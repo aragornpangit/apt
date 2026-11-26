@@ -11,6 +11,7 @@
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
 | `apt-am` | `handoff` | 拆调研任务（含渠道扫描）、复核与汇总整合后交接；派发 `apt-ae` 时透传 `research`（`rea` 由 AE 自持） |
+| `apt-dm`（派 AE 时） | `handoff` | 实施期派 `apt-ae` 做调研分析时同样只透传 `research`；AE 成果由 DM 汇总整合并管理其生命周期 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。
 

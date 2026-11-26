@@ -98,7 +98,9 @@ if [ -x "$DETECT" ]; then
   foreign_out="$(HERMES_SESSION_ID=probe APT_PANE_ARGV="/bin/bash" bash "$DETECT" --pane w9:p9 2>/dev/null)"; foreign_rc=$?
   if [ "$foreign_out" = "unknown" ] && [ "$foreign_rc" = 1 ]; then ok "harness-detect: 外部 pane（裸 shell）⇒ unknown，不借用调用者环境"; else bad "harness-detect: 判定外部 pane 时借用了调用者环境标记（实得 out=$foreign_out rc=$foreign_rc）"; fi
   # 判定本会话时环境标记仍须有效（别把 ③ 一起废掉）
-  self_out="$(HERMES_SESSION_ID=probe APT_DETECT_NO_PARENT=1 bash "$DETECT" 2>/dev/null)"
+  # 用 env -i 隔离调用方自身的 harness 标记（2026-11-26：宿主跑在 pi 里，PI_* 会让本会话被判成 pi，
+  # 使该用例误红；用例意图是「只有 hermes 标记时应判 hermes」，故须清空调用方环境）
+  self_out="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" HERMES_SESSION_ID=probe APT_DETECT_NO_PARENT=1 bash "$DETECT" 2>/dev/null)"
   if [ "$self_out" = "hermes" ]; then ok "harness-detect: 本会话仍按环境标记判 hermes"; else bad "harness-detect: 本会话环境标记失效（实得 out=$self_out）"; fi
 fi
 # cbc / codebuddy pane 门铃直发判据（只认目标 pane 的 argv，不读发方 $APT_HARNESS）

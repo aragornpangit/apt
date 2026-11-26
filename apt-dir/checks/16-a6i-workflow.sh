@@ -65,7 +65,8 @@ checks += [
     ("AE 并行", flow.get("research_parallel_agents") == "apt-ae" and "apt-ae" in am and covered(am, "parallel")),
     ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
     # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
-    ("AE 不代写报告", research_dir not in ae and "AM" in ae),
+    # 2026-11-26 用户裁定：DM 可直派 AE ⇒ AE 的回报对象是「派发者」，AM 与 DM 任一出现即可
+    ("AE 不代写报告", research_dir not in ae and ("AM" in ae or "DM" in ae)),
     ("PRD 责任", flow.get("prd_owner") == "apt-dir" and "PRD" in director),
     ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
     ("SPEC 审批", flow.get("spec_approver") == "apt-dir" and covered(director, "approve") and "apt-dm" in director),
