@@ -59,7 +59,7 @@ done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks"
-SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer apt-tm apt-te"
+SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer"
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
 # 为什么要跟着装：apt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，
 # 而 REA MCP 的注册与引擎安装不属技能层（技能正文自己写了这一点）。
@@ -201,6 +201,26 @@ case " $HARNESS " in
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.claude/agents/$b"; else ln -sfn "$f" "$TARGET/.claude/agents/$b"; fi
     done
     echo "claudecode agents -> $TARGET/.claude/agents ($MODE)"
+    ;;
+esac
+
+# codebuddy 命名子代理定义（.codebuddy/agents/）：只装给 codebuddy（或 all），与 claudecode 同构。
+# 为什么单列（2026-11-26 用户裁定）：`type: <role>` 注册后可直接寻址，frontmatter 的 tools
+# 由契约 role_tools × codebuddy 别名生成（scripts/gen-role-agents.sh 第 ④ 阶段），A6o 硬校验。
+case " $HARNESS " in
+  *" all "*|*" codebuddy "*)
+    mkdir -p "$TARGET/.codebuddy/agents"
+    for f in "$TARGET/.codebuddy/agents/"*.md; do
+      [ -e "$f" ] || [ -L "$f" ] || continue
+      b="$(basename "$f")"
+      [ -f "$REPO/apt-dir/harness/codebuddy-agents/$b" ] || rm -f "$f"
+    done
+    for f in "$REPO/apt-dir/harness/codebuddy-agents/"*.md; do
+      b="$(basename "$f")"
+      rm -f "$TARGET/.codebuddy/agents/$b"
+      if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.codebuddy/agents/$b"; else ln -sfn "$f" "$TARGET/.codebuddy/agents/$b"; fi
+    done
+    echo "codebuddy agents -> $TARGET/.codebuddy/agents ($MODE)"
     ;;
 esac
 

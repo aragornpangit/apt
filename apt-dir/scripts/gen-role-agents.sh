@@ -3,6 +3,7 @@
 #   ① pi-coding-agent：子代理模板的 frontmatter（tools/skills/description）
 #   ② codebuddy：派 Agent 时要带的 --tools（标记块写进 harness/codebuddy.md）
 #   ③ claudecode：命名子代理定义（harness/claudecode-agents/apt-*.md，install-skills.sh 铺到 .claude/agents/）
+#   ④ codebuddy：命名子代理定义（harness/codebuddy-agents/apt-*.md，install-skills.sh 铺到 .codebuddy/agents/）
 #
 # 用法：bash apt-dir/scripts/gen-role-agents.sh [--write|--check]   （默认 --check）
 #   --check 只比对，不一致打印 DRIFT 并以 rc=1 退出（A6g 门用它抓漂移）
@@ -21,6 +22,9 @@ CBC_DOC="$REPO/apt-dir/harness/codebuddy.md"
 CLAUDE_SUBDIR="$(sed -n 's/^[[:space:]]*claudecode_agents_dir:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$CONTRACT" | head -1)"
 CLAUDE_SUBDIR="${CLAUDE_SUBDIR:-claudecode-agents}"   # 契约缺该键时用同一默认（--check 会报 DRIFT 提示补齐）
 OUTDIR_CLAUDE="$REPO/apt-dir/harness/$CLAUDE_SUBDIR"
+CBC_AGENT_SUBDIR="$(sed -n 's/^[[:space:]]*codebuddy_agents_dir:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$CONTRACT" | head -1)"
+CBC_AGENT_SUBDIR="${CBC_AGENT_SUBDIR:-codebuddy-agents}"   # 契约缺该键时用同一默认（--check 会报 DRIFT 提示补齐）
+OUTDIR_CBC="$REPO/apt-dir/harness/$CBC_AGENT_SUBDIR"
 
 # 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
 PY=""
@@ -29,10 +33,10 @@ for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
 done
 [ -n "$PY" ] || { echo "gen-role-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 
-"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" "$OUTDIR_CLAUDE" <<'PYGEN'
+"$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" "$OUTDIR_CLAUDE" "$OUTDIR_CBC" <<'PYGEN'
 import os, re, sys, yaml
 
-mode, contract, outdir, cbc_doc, outdir_claude = sys.argv[1:6]
+mode, contract, outdir, cbc_doc, outdir_claude, outdir_cbc = sys.argv[1:7]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 tp = c.get("third_party_skills") or {}
 shapes = c.get("skills") or {}          # 角色形态：kind / pane / dispatch（这里的 skills 是角色形态块）
@@ -88,6 +92,21 @@ def cbc_tools(role):
         if a not in out:
             out.append(a)
     return ",".join(out)
+
+def cbc_agent_tools(role):
+    """cbc 命名子代理的 tools：与 --tools 同算法（内置名 + 必带 Skill/ToolSearch）。"""
+    return [t for t in cbc_tools(role).split(",") if t]
+
+def render_cbc(role):
+    if role not in tools or not index.get(role):
+        return None
+    return [
+        "---",
+        "name: %s" % role,
+        "description: %s" % quote("%s（codebuddy 命名子代理）" % index[role].strip()),
+        "tools: %s" % ", ".join(cbc_agent_tools(role)),
+        "---",
+    ]
 
 def claude_tools(role):
     """pi-coding-agent 工具名 → claude 内置工具名（null 丢弃）+ MCP + 必带工具；返回列表。"""
@@ -208,6 +227,30 @@ for role in sorted(shapes):
             print("OK\tclaudecode/%s" % role)
         else:
             print("DRIFT\tclaudecode/%s\trun: bash apt-dir/scripts/gen-role-agents.sh --write" % role)
+            rc = 1
+# ④ codebuddy 命名子代理（.codebuddy/agents/ 的源模板）：与 ③ 同构，tools 走 codebuddy 别名
+for role in sorted(shapes):
+    if (shapes[role] or {}).get("dispatch") != "subagent":
+        continue
+    with open(os.path.join(outdir, role + ".md"), encoding="utf-8") as fh:
+        src = fh.read()
+    head = render_cbc(role)
+    if head is None:
+        print("SKIP\tcodebuddy/%s\t契约缺 role_tools/hermes_index" % role); continue
+    m = re.match(r"\A---\n.*?\n---\n", src, re.S)
+    tail = src[m.end():].lstrip("\n") if m else src
+    new = "\n".join(head) + "\n" + claude_front_prompt(role) + "\n" + tail
+    path = os.path.join(outdir_cbc, role + ".md")
+    if mode == "--write":
+        os.makedirs(outdir_cbc, exist_ok=True)
+        open(path, "w", encoding="utf-8").write(new)
+        print("WROTE\tcodebuddy/%s" % role)
+    else:
+        cur = open(path, encoding="utf-8").read() if os.path.isfile(path) else ""
+        if cur == new:
+            print("OK\tcodebuddy/%s" % role)
+        else:
+            print("DRIFT\tcodebuddy/%s\trun: bash apt-dir/scripts/gen-role-agents.sh --write" % role)
             rc = 1
 sys.exit(rc)
 PYGEN

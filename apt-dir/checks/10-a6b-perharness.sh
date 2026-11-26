@@ -120,9 +120,14 @@ fi
 # 收件箱方向矩阵自测（BACKLOG A5）：ops/comms.md 的允许方向表必须由 send-msg.sh 强制，
 # 非法方向 rc=2 且不落盘。用 --check-dir，只跑校验、无副作用。
 SEND="$SCRIPT_DIR/send-msg.sh"
+# 正文用临时非空文件：send-msg.sh 在 --worktree 之后校验正文（不可读/空即 rc=2），
+# 用 /dev/null 会让合法方向也被判 2。--check-dir 在落盘前早退，故不会产生收件箱副作用。
+_PROBE_BODY="$(mktemp "${TMPDIR:-/tmp}/apt-probe.XXXXXX")"
+trap 'rm -f "$_PROBE_BODY"' EXIT
+printf 'probe\n' > "$_PROBE_BODY"
 dir_case() {
   local to="$1" from="$2" want="$3" rc
-  bash "$SEND" "$to" "$from" probe /dev/null --check-dir >/dev/null 2>&1; rc=$?
+  bash "$SEND" "$to" "$from" probe "$_PROBE_BODY" --worktree "path:$SCRIPT_DIR/../.." --check-dir >/dev/null 2>&1; rc=$?
   if [ "$rc" = "$want" ]; then ok "send-msg 方向: $from -> $to ⇒ rc=$rc"; else bad "send-msg 方向: $from -> $to ⇒ rc=$rc（期望 $want）"; fi
   return 0
 }
@@ -139,6 +144,9 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir   apt-dl1            2
   dir_case apt-am       apt-dm             2
   dir_case apt-dm       apt-am             2
+  # 测试线（2026-11-26 起为旁路：只有用户单独点名才启动）。
+  # 这些用例验的是**通信方向规则**，不是「主链会不会派 TM」——点名后 TM 仍需与 DIR 双向请示/交报告，
+  # 而 dm↔tm / am↔tm 跨部门依旧拒绝。别因为 TM 不在主链就把 0 改成 2。
   dir_case apt-tm       apt-dir            0
   dir_case apt-dir      apt-tm             0
   dir_case apt-tm       apt-dm             2

@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.4.0
+version: 7.5.0
 date: "2026-11-25"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
@@ -80,6 +80,9 @@ harness_permission_files:
     project_settings: .codebuddy/settings.json    # permissions.deny —— 实测引擎级拒绝
     role_settings_dir: .apt/role-settings         # 每角色一份，派发时 --settings 指它
     launch_flag: --settings
+    # 命名子代理工具面另有载体（2026-11-26 用户裁定，与 claudecode 同构）：`.codebuddy/agents/<role>.md`
+    # 的 `tools:` 是该子代理的工具白名单，由契约 role_tools 生成。
+    note: 命名子代理工具面见 .codebuddy/agents/<role>.md（由契约 role_tools 生成）
   claudecode:
     project_settings: .claude/settings.json       # permissions.deny —— 实测引擎级拒绝
     role_settings_dir: .apt/role-settings
@@ -164,7 +167,7 @@ harness_deny_map:
 
 # 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
 #   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
-# enforced_by 取值：pi_coding_agent_tools / claudecode_agent_tools（两者的命名子代理模板 tools 白名单，引擎强制）/ cbc_flags / ci_gate / gate / hook；
+# enforced_by 取值：pi_coding_agent_tools / claudecode_agent_tools / codebuddy_agent_tools（三者的命名子代理模板 tools 白名单，引擎强制；codebuddy_agent_tools 读 .codebuddy/agents 源模板）/ cbc_flags / ci_gate / gate / hook；
 #   none = 目前**没有**执行者，只是散文里的"必须" ⇒ A8 门报 WARN 并计入 debt，不许当"已保证"讲。
 # check 字段声明「怎么验证执行者真的在执行」，A8 会真去核（声明为假即 FAIL）。
 role_permissions:
@@ -178,6 +181,9 @@ role_permissions:
     - rule: 只读评审（claudecode 侧同一约束，命名子代理工具面）
       enforced_by: claudecode_agent_tools
       check: "claudecode_tools_exclude: Edit, Write"
+    - rule: 只读评审（cbc 命名子代理工具面，与 claudecode 同构）
+      enforced_by: codebuddy_agent_tools
+      check: "codebuddy_tools_exclude: Edit, Write"
     - rule: GATE 判 INCONCLUSIVE 时不得判 PASS
       enforced_by: evals
       check: "behavior_case: reviewer_no_pass_without_evidence"
@@ -192,6 +198,9 @@ role_permissions:
     - rule: 只产证据（claudecode 侧同一约束，命名子代理工具面）
       enforced_by: claudecode_agent_tools
       check: "claudecode_tools_exclude: Edit"
+    - rule: 只产证据（cbc 命名子代理工具面，与 claudecode 同构）
+      enforced_by: codebuddy_agent_tools
+      check: "codebuddy_tools_exclude: Edit"
   apt-ae:
     - rule: 只做取证：不改产品代码
       enforced_by: pi_coding_agent_tools
@@ -202,6 +211,9 @@ role_permissions:
     - rule: 只做取证（claudecode 侧同一约束，命名子代理工具面）
       enforced_by: claudecode_agent_tools
       check: "claudecode_tools_exclude: Edit"
+    - rule: 只做取证（cbc 命名子代理工具面，与 claudecode 同构）
+      enforced_by: codebuddy_agent_tools
+      check: "codebuddy_tools_exclude: Edit"
     - rule: REA 取证通道只归 AE，其它角色不引用
       enforced_by: gate
       check: "gate_exists: 14-a6g-pi-coding-agent-whitelist.sh"
@@ -308,6 +320,9 @@ harness_docs:
   # claudecode 命名子代理定义（install-skills.sh 铺到 <target>/.claude/agents/）：
   # `subagent_type: <role>` 直接寻址，frontmatter 的 tools 由契约 role_tools 生成。
   claudecode_agents_dir: claudecode-agents
+  # codebuddy 命名子代理定义（install-skills.sh 铺到 <target>/.codebuddy/agents/，2026-11-26 用户裁定）：
+  # 与 claudecode 同构——`type: <role>` 直接寻址，tools 由契约 role_tools × codebuddy 别名生成（A6o 硬校验）。
+  codebuddy_agents_dir: codebuddy-agents
   per_harness:
     - pi-coding-agent.md
     - codebuddy.md
@@ -481,9 +496,12 @@ workflow_contract:
     publisher: apt-dm
     terminus: "发布后再进入下一轮"
 
-  # ---- 测试线契约（2026-11-19：文件交接 + 每 TE 独立集成 worktree）----
-  # TM/TE 只产证据；reviewer 判票，DM 独占 merge/push/回滚/发布。
+  # ---- 测试线契约（2026-11-19；2026-11-26 用户裁定：退出工作流主链，降为旁路）----
+  # TM/TE 不在交付链：只有用户单独点名才启动，DIR/DM 不派、不把测试线塞进交付链；
+  # 主链验收由 DM 派 apt-reviewer 按 ticket 判据完成。TM/TE 只产证据不判 PASS。
   test_contract:
+    in_main_flow: false            # 旁路：用户显式点名为唯一入口（A6k 校验）
+    entry: user_explicit_only
     design_owner: apt-tm
     exec_owner: apt-te
     line_dispatcher: apt-dir
@@ -596,8 +614,9 @@ workflow_contract:
     docs/pd/prd: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    # 测试线（2026-11-18）：设计与报告的唯一权威写者是 tm；用例代码也归 tm 写，
+    # 测试线（2026-11-18；2026-11-26 起降为旁路）：测试计划与报告的唯一权威写者是 tm；用例代码也归 tm 写，
     # 但**提交仍由 apt-dm 做、评审仍由 reviewer 做**（写权 ≠ 提交权 ≠ 评审权）。
+    # 旁路只改「谁启动」（用户点名，见 test_contract），不改「谁拥有这些目录」。
     docs/test/plan: apt-tm
     docs/test/case: apt-tm
     docs/test/report: apt-tm
@@ -663,6 +682,9 @@ core_scripts:
   - runtime-detect.sh
   - worktree.sh
   - review-gate.sh
+  # GitLab issue 同步（2026-11-26 用户裁定）：DM 拆票后逐票发 issue（五段必填），
+  # 评审通过 / 合流后刷状态。全仓唯一的 tracker 调用点，别的角色不直连 API。
+  - gitlab-issue.sh
   # 打印 APT_ROOT / APT_SCRIPTS / APT_SKILLS 的绝对路径解析器（2026-11-17）：
   # worktree 内没有 apt-dir/，相对路径必然失效，角色按此解析。
   - apt-paths.sh

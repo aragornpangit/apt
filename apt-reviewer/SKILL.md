@@ -1,6 +1,6 @@
 ---
 name: apt-reviewer
-version: 7.4.0
+version: 7.5.0
 description: 独立评审工程师。何时使用：某个 ticket 实现完成、需要按票面判据做独立验收（静态门 + 功能检查 + 证据核验）并逐项给 PASS/FAIL 时。边界：不参与被审实现、不判 merge、不改配置凑 PASS。
 ---
 

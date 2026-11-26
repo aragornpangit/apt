@@ -50,6 +50,20 @@ emit("OK" if set(tiers) == {"cross-tickets", "cross-spec"} and set(tier_values) 
 emit("OK" if (tiers.get("cross-tickets") or {}).get("derived_from") == "spec"
      and (tiers.get("cross-spec") or {}).get("derived_from") == "prd" else "FAIL", "契约 tier 来源")
 emit("OK" if tc.get("default_tier") == "cross-tickets" else "FAIL", "契约 默认 cross-tickets")
+# 旁路（2026-11-26 用户裁定）：测试线不在工作流主链，唯一入口是用户显式点名
+emit("OK" if tc.get("in_main_flow") is False and tc.get("entry") == "user_explicit_only" else "FAIL",
+     "契约 测试线为旁路（in_main_flow:false / entry:user_explicit_only）")
+workflow_doc = ""
+try:
+    workflow_doc = open(os.path.join(os.path.dirname(contract_path), "team", "06-workflow.md"), encoding="utf-8").read()
+except OSError:
+    pass
+emit("OK" if "不在工作流主链" in workflow_doc else "FAIL",
+     "工作流主链已把测试线标为旁路")
+emit("OK" if "gitlab-issue.sh" in body("apt-dm") and "gitlab_issue" in body("apt-dm") else "FAIL",
+     "DM 正文点名 GitLab issue 载体")
+emit("OK" if "glab" in body("apt-de") and "不碰" in body("apt-de") else "FAIL",
+     "DE 正文声明不碰 GitLab（issue 状态归 DM）")
 handoff = tc.get("integration_handoff") or {}
 emit("OK" if handoff.get("writer") == "apt-dm" and handoff.get("reader") == "apt-tm"
      and handoff.get("dispatcher") == "apt-dir" and handoff.get("direct_dm_tm_allowed") is False else "FAIL",

@@ -6,11 +6,16 @@
 #   --role      角色名，写进台账（缺省用 harness 名）
 #   --dry-run   只打印将执行的命令，不创建终端
 #   --force     角色已有 live 终端且 harness 不同时仍然创建（默认只警告，不阻断）
-# 为什么不用终端标题认领：harness 起来后会自己改标题（实测 pi 把标签改成「π - proj」），
-# 台账只声明资源所有权供回收；禁止用于后续消息寻址。发送每次另跑 orca-resolve.sh。
-# 台账列：handle / role / harness / worktree / created_ts / pane_key
-#   pane_key = "<tabId>:<leafId>"（同 pane 生命周期内稳定），用于 handle 因 pane 重启失效后反查。
-#   取不到时写 "-"，不阻塞创建。
+# 两份台账，职责不重（2026-11-26 用户裁定「worktree + pane 注册表」）：
+#   ① 回收台账 .apt/orca-terminals.tsv（6 列：handle/role/harness/worktree/created_ts/pane_key）
+#      只声明资源所有权供 orca-reap.sh 关闭终端；**不得**被发送逻辑读取寻址。
+#   ② 寻址注册表 .apt/panes.tsv（8 列：role/worktree_path/handle/harness/title/tabId/leafId/created_ts）
+#      orca-resolve.sh 在 paneTitle 为空时按其最近一行做 (worktree_path 一致 + tabId:leafId) 复合键回查。
+#      这里记的是 tabId/leafId 分列，不是拼好的 pane_key —— 拆开才能对各列做校验。
+# 为什么不由标题认领：harness 起来后会自己改标题（实测 pi 把标签改成「π - proj」），且 tab title
+# 在同一 tab 的多个 pane 间共享（实测 `dir&am` 同时挂在 apt-dir 与 apt-am 上），标题不能区分 pane。
+# 启动时仍把 paneTitle 写成 apt:<role>:<harness>，但那只是给人和 resolver 第①条路径的；headless 下
+# set-pane-title 恒报 terminal_handle_stale，真正兜底的是这份注册表。
 # 生命周期：谁派生谁回收；工作完成（或失败、放弃）后跑 orca-reap.sh。
 set -eu
 HARNESS="${1:?usage: orca-launch.sh <harness> [--worktree <sel>] [--role <name>] [--dry-run]}"
@@ -43,6 +48,11 @@ CMD="$(bash "$MATRIX" get "$HARNESS" start_cmd)"
 CMD="${CMD//\$APT_SCRIPTS_DIR/$DIR}"
 ROLE="${ROLE:-$HARNESS}"
 WT="${WT:-path:$PWD}"
+# 解析选择器 -> 绝对路径：注册表与 resolver 都按路径认工作树（name 只是 orca 的选择器写法）
+case "$WT" in
+  path:*) WT_PATH="${WT#path:}" ;;
+  *)      WT_PATH="$PWD" ;;
+esac
 
 # ---- 一角色一 harness（运行时建议 #1）-----------------------------------------
 # 换 harness ＝ 换进程：上下文只能靠自述延续，且 agentIdentity 会滞后。正确做法是
@@ -104,6 +114,18 @@ ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 
 mkdir -p "$ROOT/.apt"
 printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$handle" "$ROLE" "$HARNESS" "$WT" "$(date +%s)" "$pane_key" >> "$ROOT/.apt/orca-terminals.tsv"
 
+# 寻址注册表：pane_key 能拆就拆列；拆不出 tabId/leafId 时整行不写（半截登记会被 resolver 判 REGISTRY-MISS）
+_tab="${pane_key%%:*}"; _leaf="${pane_key#*:}"
+if [ "$pane_key" != "-" ] && [ -n "$_tab" ] && [ -n "$_leaf" ]; then
+  # 同一角色只留最近一行：旧行（pane 已关）留在文件里会让复合键回查命中 0 个
+  _reg="$ROOT/.apt/panes.tsv"
+  if [ -f "$_reg" ]; then
+    _tmp="$(mktemp)"; awk -F'\t' -v r="$ROLE" '$1!=r' "$_reg" > "$_tmp" || true; mv "$_tmp" "$_reg"
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$ROLE" "$WT_PATH" "$handle" "$HARNESS" "apt:${ROLE}:${HARNESS}" "$_tab" "$_leaf" "$(date +%s)" >> "$_reg"
+fi
+
 echo "$handle"
 echo "pane_key=$pane_key"
-echo "已登记 $ROOT/.apt/orca-terminals.tsv —— 完成后由你回收：bash $DIR/orca-reap.sh --role $ROLE" >&2
+echo "已登记 $ROOT/.apt/orca-terminals.tsv（回收）与 .apt/panes.tsv（寻址兜底）—— 完成后由你回收：bash $DIR/orca-reap.sh --role $ROLE" >&2

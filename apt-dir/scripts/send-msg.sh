@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # 发收件箱消息 + herdr 门铃（文件名与方向自动生成）
-# 用法：bash send-msg.sh <to> <from> <slug> <body-file> [--dry-run|--check-dir] [--worktree <名>]
-#   from ∈ apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper；to ∈ apt-dir|apt-dm|apt-am|apt-tm（helper 无自己的 inbox、不接受输入框内容）
+# 用法：bash send-msg.sh <to> <from> <slug> <body-file> --worktree <名|路径> [--dry-run|--check-dir]
+#   --worktree **必需**（2026-11-26 用户裁定「门铃默认强制 --worktree」）：门铃只在指定工作树内解析收方 pane，
+#     缺省即 exit 2 且**不落盘**。形如 path:/abs/dir 或绝对路径时直接用，裸名字按 <项目根>/.worktrees/<名> 换算；
+#     默认档 / 项目根目录树写 path:<项目根>。herdr 通道同样只认该工作树内的 pane。
+#   from ∈ apt-dir|apt-dm|apt-am|{角色}-helper；to ∈ apt-dir|apt-dm|apt-am（helper 无自己的 inbox、不接受输入框内容）
 #   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
 #   --check-dir：只跑角色与方向校验，合法即打印 OK 并 rc=0（机检用，无副作用）
 #   helper 发出的单向汇报只写箱、不按门铃（本体扫箱收取）
@@ -13,13 +16,13 @@ TO="${1:?usage: send-msg.sh <to> <from> <slug> <body-file>}"
 FROM="${2:?missing from}"
 SLUG="${3:?missing slug}"
 BODY="${4:?missing body file}"
-DRY=0; CHECK_DIR=0; ORCA_WORKTREE=""
+DRY=0; CHECK_DIR=0; ORCA_WORKTREE=""; WT_OPT=""
 shift 4
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --check-dir) CHECK_DIR=1 ;;
-    --worktree) ORCA_WORKTREE="${2:?missing worktree name}"; shift ;;
+    --worktree) WT_OPT="${2:?missing worktree}"; shift ;;
     # 禁群发（吸收 agy /swarm 的纪律）：唤醒是**逐个点名**，@all 会同时烧掉所有角色的上下文。
     # 要通知多人就逐条发；真需要群发时由 DIR 自己决定并发度，不许一条命令叫醒全员。
     --all|-a|--broadcast|--to-all)
@@ -34,17 +37,17 @@ case "${TO:-}" in
     echo "拒绝：收件方不能是 $TO（群发）。逐个点名发送。" >&2
     exit 2 ;;
 esac
-# 发方白名单：apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper（helper 成果单向汇报主体）；收方不含 helper
+# 发方白名单：apt-dir|apt-dm|apt-am|{角色}-helper（helper 成果单向汇报主体）；收方不含 helper
 # helper 是纯分身（用户裁定）：无自己的 inbox、不接受输入框内容 —— 任务随 spawn-helper 一次性下发
 # 角色名归一化：允许 <角色> 或 <角色>-<后缀>（多 harness 同一 workspace，如 apt-dir-pi-coding-agent / apt-dm-pi-coding-agent）。
 # 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apt-dir-pi-coding-agent 会被截成 apt）。
 role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再各脚本各写一遍）
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
-#   apt-dir → apt-dm / apt-am / apt-tm      apt-dm → apt-dir
-#   apt-am → apt-dir                        apt-tm → apt-dir
+#   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
+#   apt-am → apt-dir
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
-# 拒绝：越级（apt-dir→apt-de / apt-ae / apt-te 等执行层、执行层→apt-dir）、
-#       跨部门（apt-dm↔apt-am、apt-dm↔apt-tm、apt-am↔apt-tm）、同角色自投。
+# 拒绝：越级（apt-dir→apt-de / apt-ae / apt-reviewer 等执行层、执行层→apt-dir）、
+#       跨部门（apt-dm↔apt-am）、同角色自投。
 dir_ok() {
   local to="$1" from="$2" tb fb
   tb="$(role_base "$to")"
@@ -57,12 +60,10 @@ dir_ok() {
   esac
   case "$fb" in
     apt-dir)
-      case "$tb" in apt-dm|apt-am|apt-tm) return 0 ;; esac ;;
+      case "$tb" in apt-dm|apt-am) return 0 ;; esac ;;
     apt-dm)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
     apt-am)
-      if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
-    apt-tm)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac
   return 1
@@ -72,26 +73,44 @@ case "$TO" in
   *-helper)
     echo "helper 不接受输入框内容、无自己的 inbox（任务随 spawn-helper 一次性下发，成果由 helper 单向汇报主体）：$TO 不能作收方" >&2; exit 2 ;;
 esac
-[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am|apt-tm，可带 -后缀)" >&2; exit 2; }
+[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am，可带 -后缀)" >&2; exit 2; }
 case "$FROM" in
   *-helper) ;;
-  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper)" >&2; exit 2; } ;;
+  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|{角色}-helper)" >&2; exit 2; } ;;
 esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am|apt-tm；apt-dm→apt-dir；apt-am→apt-dir；apt-tm→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir；apt-am→apt-dir；{角色}-helper→本体）" >&2
   exit 2
 fi
-if [ "$CHECK_DIR" = 1 ]; then echo "OK"; exit 0; fi
-[ -f "$BODY" ] || { echo "body file not found: $BODY" >&2; exit 2; }
+[ -n "$WT_OPT" ] || {
+  echo "拒绝：缺 --worktree（门铃默认强制 --worktree）。裸名 <名> 指 <项目根>/.worktrees/<名>，项目根目录树写 path:<项目根>；消息未落盘。" >&2
+  exit 2; }
+[ -f "$BODY" ] && [ -r "$BODY" ] || { echo "body file not found or unreadable: $BODY" >&2; exit 2; }
 [ -s "$BODY" ] || { echo "body file is empty: $BODY" >&2; exit 2; }
 
 # 收件箱定位到主工作树根（在 worktree 里跑也指回主树）
 ROOT="$(apt_root)"
+
+# 工作树选择器 -> 绝对路径。门铃只解析这个 worktree 内的 pane；换算不出真实目录即拒发（不猜）。
+case "$WT_OPT" in
+  path:*) WT_PATH="${WT_OPT#path:}" ;;
+  /*)     WT_PATH="$WT_OPT" ;;
+  *)      WT_PATH="$ROOT/.worktrees/$WT_OPT" ;;
+esac
+WT_PATH="${WT_PATH%/}"
+if [ ! -d "$WT_PATH" ]; then
+  echo "拒绝：工作树不存在 $WT_PATH（--worktree $WT_OPT）。消息未落盘。" >&2; exit 2
+fi
+case "$WT_PATH" in
+  "$ROOT") ORCA_WORKTREE="path:$ROOT" ;;
+  *)       ORCA_WORKTREE="$WT_PATH" ;;
+esac
+if [ "$CHECK_DIR" = 1 ]; then echo "OK"; exit 0; fi
 BOX="$(apt_inbox_dir "$ROOT" "$TO")"
 mkdir -p "$BOX/.doing"
 
-# 串行化「算号 + 落盘 + 写 .seq」：同一 inbox 有多个写者（apt-dm / apt-am / apt-tm / 三个 helper）
+# 串行化「算号 + 落盘 + 写 .seq」：同一 inbox 有多个写者（apt-dm / apt-am / 两个 helper）
 LOCK="$BOX/.seq.lock"
 tries=0
 while ! mkdir "$LOCK" 2>/dev/null; do
@@ -123,7 +142,10 @@ NAME="${seq}-${DIRECTION}-${SLUG}-${ts}.md"
 if [ "$DRY" = 1 ]; then
   echo "+ cp $BODY $BOX/$NAME"; echo "+ printf '%d\n' $seq_num > $BOX/.seq"; echo "+ doorbell -> $TO"; exit 0
 fi
-cp "$BODY" "$BOX/$NAME"
+# 落盘校验（2026-11-26 裁定 4）：内容读失败/写后不可读/大小不符一律硬失败，绝不「信落了、门铃没响」静默态
+cp "$BODY" "$BOX/$NAME" || { echo "FATAL: 复制正文失败 $BODY -> $BOX/$NAME" >&2; exit 6; }
+[ -r "$BOX/$NAME" ] && [ -s "$BOX/$NAME" ] || { echo "FATAL: 落盘后不可读或为空 $BOX/$NAME" >&2; exit 6; }
+[ "$(wc -c < "$BOX/$NAME")" = "$(wc -c < "$BODY")" ] || { echo "FATAL: 落盘大小不符 $BOX/$NAME" >&2; exit 6; }
 printf '%d\n' "$seq_num" > "$BOX/.seq.tmp" && mv "$BOX/.seq.tmp" "$BOX/.seq"
 rmdir "$LOCK" 2>/dev/null || true; trap - EXIT
 
@@ -132,6 +154,26 @@ case "$FROM" in
   *-helper) echo "$NAME"; exit 0 ;;
 esac
 
+# Orca 优先：Orca 运行时里常驻角色不是 herdr pane，且 orca 解析能把 worktree 维度做实。
+# 解析失败时消息已落盘、rc=5、不得调用 terminal send（不退回全机、不回退 tab title）。
+pane=""
+if apt_orca_available; then
+  resolved=""
+  if ! resolved="$(apt_orca_resolve "$TO" "$ORCA_WORKTREE")"; then
+    echo "WARN: Orca 收方解析失败（worktree=$WT_PATH）；消息已落盘 $NAME，门铃未发送" >&2
+    echo "$NAME"; exit 5
+  fi
+  oh="$(printf '%s\n' "$resolved" | sed -n 's/^HANDLE=//p')"
+  [ -n "$oh" ] || { echo "WARN: Orca 解析缺 handle；消息已落盘 $NAME" >&2; echo "$NAME"; exit 5; }
+  MSG="你有新消息 ${NAME}，在 inbox/${TO}/"
+  if "${ORCA_CLI_COMMAND:-orca}" terminal send --terminal "$oh" --text "$MSG" --enter --wait-submit 5 </dev/null >/dev/null 2>&1; then
+    echo "doorbell(orca) -> $oh" >&2
+    echo "$NAME"; exit 0
+  fi
+  echo "WARN: orca 门铃发送失败；消息已落盘 $NAME。重试必须重新解析 handle" >&2
+  echo "$NAME"; exit 5
+fi
+
 # 先修正本进程 herdr 环境（父 shell；codex 的 shell 工具会复用陈旧 session 环境）
 apt_herdr_env_fix "$TO" || true
 
@@ -139,26 +181,20 @@ apt_herdr_env_fix "$TO" || true
 pane="$(apt_pane_by_label "$TO")"
 MSG="你有新消息 ${NAME}，在 inbox/${TO}/"
 
-# Orca：意图层 paneTitle(+可选 worktree) 每次唯一现查，handle 只用于紧接着的一次发送。
-# 禁止台账、APT_ORCA_TERMINAL、title 或上次 handle 回退；撞名/缺失即停。
+# herdr：worktree 维度必须与指定工作树一致。pane 的 cwd 落在其它 worktree 里即视为撞名，宁可不响。
 if [ -z "$pane" ]; then
-  if apt_orca_available; then
-    resolved=""
-    if ! resolved="$(apt_orca_resolve "$TO" "$ORCA_WORKTREE")"; then
-      echo "WARN: Orca 收方解析失败；消息已落盘 $NAME，门铃未发送" >&2
-      echo "$NAME"; exit 5
-    fi
-    oh="$(printf '%s\n' "$resolved" | sed -n 's/^HANDLE=//p')"
-    [ -n "$oh" ] || { echo "WARN: Orca 解析缺 handle；消息已落盘 $NAME" >&2; echo "$NAME"; exit 5; }
-    if "${ORCA_CLI_COMMAND:-orca}" terminal send --terminal "$oh" --text "$MSG" --enter --wait-submit 5 >/dev/null 2>&1; then
-      echo "doorbell(orca) -> $oh" >&2
-      echo "$NAME"; exit 0
-    fi
-    echo "WARN: orca 门铃发送失败；消息已落盘 $NAME。重试必须重新解析 handle" >&2
-    echo "$NAME"; exit 5
-  fi
-  echo "WARN: pane label '$TO' not found; message written, doorbell skipped" >&2
+  echo "WARN: pane label '$TO' not found in worktree $WT_PATH; message written, doorbell skipped" >&2
   echo "$NAME"; exit 0
+fi
+if [ "$WT_PATH" != "$ROOT" ]; then
+  _cwd="$(apt_herdr pane list --workspace "${HERDR_WORKSPACE_ID:-}" 2>/dev/null \
+          | jq -r --arg p "$pane" '.result.panes[]? | select(.pane_id==$p) | .cwd // ""' 2>/dev/null | head -1 || true)"
+  _cwd="${_cwd%/}"
+  case "$_cwd" in
+    ""|"$WT_PATH"|"$WT_PATH"/*) ;;
+    *) echo "WARN: pane $pane 的 cwd=$_cwd 不在工作树 $WT_PATH（撞名，不响铃）；消息已落盘 $NAME" >&2
+       echo "$NAME"; exit 5 ;;
+  esac
 fi
 # 用 apt_herdr（认 $APT_HERDR_SOCKET_PATH）—— apt_pane_by_label 跨 session 命中时已把该变量修正
 # cbc / codebuddy pane：`agent prompt` 报 agent_not_ready，直接把门铃文本送进输入框并回车，

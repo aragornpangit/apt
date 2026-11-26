@@ -230,15 +230,14 @@ apt_pane_by_label() {
 # 每次发送都重新执行 resolver；不读台账、title、APT_ORCA_TERMINAL 或上次 handle。
 apt_orca_available() { command -v "${ORCA_CLI_COMMAND:-orca}" >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; }
 
+# worktree 维度必带（2026-11-26 用户裁定：门铃默认强制 --worktree）：缺 wt 直接 return 2，
+# 不退回全机 terminal list —— 全机同名 pane 是误投的唯一现实来源。
 apt_orca_resolve() {
   local pane="${1:-}" wt="${2:-}"
   [ -n "$pane" ] || return 2
+  [ -n "$wt" ] || return 2
   [ -x "$APT_SCRIPTS_DIR_REAL/orca-resolve.sh" ] || return 3
-  if [ -n "$wt" ]; then
-    bash "$APT_SCRIPTS_DIR_REAL/orca-resolve.sh" "$pane" "$wt"
-  else
-    bash "$APT_SCRIPTS_DIR_REAL/orca-resolve.sh" "$pane"
-  fi
+  bash "$APT_SCRIPTS_DIR_REAL/orca-resolve.sh" "$pane" "$wt"
 }
 
 # pane 的 agent_status（unknown = 该 pane 没有 agent 在跑）
@@ -460,14 +459,15 @@ apt_tool_mode() {
 }
 
 # ---- 收件箱角色白名单：唯一实现 -------------------------------------------
-# 只有常驻角色有 inbox；de/pde/ae/te 是子代理，由派发者用原生 subagent 起，不经收件箱。
+# 只有常驻角色有 inbox；de/pde/ae/reviewer 是子代理，由派发者用原生 subagent 起，不经收件箱。
 # 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
 # close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
-APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am apt-tm}"
+# 2026-11-26 用户裁定（DIR 373）：TM/TE 移出 APT，不再有 apt-tm 收件箱。
+APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am}"
 
 apt_inbox_role_ok() {
   case "${1:-}" in
-    apt-dir|apt-dm|apt-am|apt-tm) return 0 ;;
+    apt-dir|apt-dm|apt-am) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -509,7 +509,6 @@ apt_role_base() {
     apt-dir|apt-dir-*) printf 'apt-dir' ;;
     apt-dm|apt-dm-*)   printf 'apt-dm' ;;
     apt-am|apt-am-*)   printf 'apt-am' ;;
-    apt-tm|apt-tm-*)   printf 'apt-tm' ;;
     *) return 1 ;;
   esac
 }

@@ -1,6 +1,6 @@
 # 可选：helper 适配器
 
-helper 是常驻 pane 角色（`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`）的临时执行分身，不是必需角色。只有待办可独立拆分、额外容量有收益且本体仍在处理其他工作时才启用。仅 herdr 部署可用（`spawn-helper.sh` 需要 `HERDR_PANE_ID`）。
+helper 是常驻 pane 角色（`apt-dir` / `apt-dm` / `apt-am`，以及被点名起的 `apt-tm`）的临时执行分身，不是必需角色。只有待办可独立拆分、额外容量有收益且本体仍在处理其他工作时才启用。仅 herdr 部署可用（`spawn-helper.sh` 需要 `HERDR_PANE_ID`）。
 
 ```bash
 bash apt-dir/scripts/spawn-helper.sh <apt-dir|apt-dm|apt-am|apt-tm> "<任务>"

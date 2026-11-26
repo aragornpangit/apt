@@ -10,7 +10,7 @@
 | `apt-dm` / `apt-am` / `apt-tm` | `apt-dir` |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-dir` 安排 `apt-pde` 定稿 SPEC；测试线由 `apt-dir` 派 `apt-tm` 出计划与用例，TM 再派 `apt-te`。开发线默认由 SPEC 产物启动，`apt-dm` 用 `to-tickets` 拆单后**直接派 `apt-de`**（子代理走平台原生返回通道，不进收件箱）。`apt-dir → apt-dm` / `apt-tm` 是允许方向，需要时总监可向经理派单。
+`apt-dir` 安排 `apt-pde` 定稿 SPEC；测试线不在工作流主链，只有用户单独点名时才由 `apt-dir` 起 `apt-tm` 出计划与用例，TM 再派 `apt-te`。开发线默认由 SPEC 产物启动，`apt-dm` 用 `to-tickets` 拆单后**直接派 `apt-de`**（子代理走平台原生返回通道，不进收件箱）。`apt-dir → apt-dm` / `apt-tm` 是允许方向，需要时总监可向经理派单。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 
@@ -25,10 +25,10 @@
 - slug 简明可读；正文包含摘要、相关路径、请求动作、产物和回报要求。
 
 ```bash
-bash apt-dir/scripts/send-msg.sh <收件角色> <自己> <slug> <正文文件>
+bash apt-dir/scripts/send-msg.sh <收件角色> <自己> <slug> <正文文件> --worktree <路径|path:绝对路径>
 ```
 
-门铃按当前平台现解析目标（herdr `label → pane_id`、Orca `paneTitle → handle`），不长期缓存。目标阻塞时保留消息并请用户处理，不重复投递。
+`--worktree` **必需**（2026-11-26 用户裁定）：缺省即 exit 2 且不落盘，避免同一角色名在多 worktree 下解析到错误 pane；正文文件不可读或为空同样 exit 2。门铃按当前平台现解析目标（herdr `label → pane_id`、Orca `paneTitle → handle`），不长期缓存。目标阻塞时保留消息并请用户处理，不重复投递。
 
 ## 三态与回报
 

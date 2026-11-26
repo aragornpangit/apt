@@ -36,9 +36,9 @@
 
 ## 集成交接文件
 
-- 路径：`docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`，由 DIR 在派 DM/TM 时指定同一绝对路径。
+- 路径：`docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`，由 DIR 在派 DM（或用户点名 TM）时指定同一绝对路径。
 - frontmatter：`seq`、`spec_version`、`status: READY`、完整 `merge_commit`。
-- DM 先写同目录临时文件，再原子 `mv` 到最终路径；TM 只读。本文件是**跨线验收结论件（产物）**，不是通信渠道；
+- DM 先写同目录临时文件，再原子 `mv` 到最终路径；TM 被点名时只读。本文件是**跨线验收结论件（产物）**，不是通信渠道；
   同一目录下的普通 handoff 是**角色自己的续接件**（同角色跨会话），两者的用途别混（见 [`03-comms.md`](03-comms.md) / [`05-dirs.md`](05-dirs.md)）。
 
 可选通用形式为 `<id>-<type>-<slug>-<YYMMDD-HHMM>-V<N>.md`；项目可覆盖位数与版本形式。收件箱命名见 [`../ops/comms.md`](../ops/comms.md)，机检见 [`09-check.md`](09-check.md)。

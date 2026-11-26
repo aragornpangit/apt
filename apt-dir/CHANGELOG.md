@@ -1,6 +1,20 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.4.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.5.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.5.0 · 2026-11-26
+
+本版按用户裁定收三条：**测试线退出工作流主链**、**DE 一票一子代理**、**cbc 命名子代理与 claude 同构**；另修一处门假绿。
+
+- **测试线降为旁路**：`test_contract.in_main_flow: false` / `entry: user_explicit_only`——TM/TE 只有用户单独点名才启动，DIR/DM 不派、不把测试线塞进交付链。主链验收改由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。`01-org` / `06-workflow` / `07b-dispatch` / `04-naming` / `05-dirs` / `07-discipline` / `10-pane-role` / `ops/*` / `harness/orca.md` 同步，常驻 pane 收敛为 dir/dm/am 三个。
+- **DE 一票做完即收尾**：`tdd` → `implement` → `code-review` → 测试 → `commit` → 回执 → **结束子代理**，不跨票、不留常驻 DE。DE 不碰 `glab`、不改 issue、不关 issue。
+- **GitLab issue 归 DM**：`to-tickets` 拆票后逐票 `gitlab-issue.sh create`（问题描述 / 用户故事 / 解决方案 / ADR / 验收判据五段必填，缺段拒绝）；评审通过刷 `review`、合流推送后刷 `done`。**全部票过审后一次合流**，而非逐票 push。推送失败不得标 `DONE`。
+- **SPEC 收尾顺序固定**：全部票收口后先 `handoff` 落交接文档，再执行一次 harness 原生 `/compact`，不可颠倒。
+- **cbc 命名子代理（A6o）**：`harness/codebuddy-agents/apt-*.md` 由 `gen-role-agents.sh` 第 ④ 阶段生成，`tools:` 走契约 `role_tools` × codebuddy 别名（含 `harness_tool_always.codebuddy: [Skill, ToolSearch]`），`install-skills.sh --harness codebuddy` 铺到 `<项目>/.codebuddy/agents/`。新门 `28-a6o-codebuddy-agents.sh` 做精确集合比对 + `--check` 防漂移 + 安装器接线，已进 `registry.yaml` 负控（27/27）。`harness/codebuddy.md` 原先「cbc 没有命名子代理机制」的结论已废止，改为「未铺或不可用时才退回 `general-purpose` + prompt 点名，并标 `[UNK]`」。
+- **修 A6o 假绿**：初版门在 `set -u` 下解析不出 `role_tools` 映射时静默跳过全部比对、直接 rc=0；现改为逐角色精确比对，reviewer 补 `Write` 即红。
+- **门铃与工作树**：`send-msg.sh` 强制 `--worktree`（缺省 exit 2、不落盘），正文不可读/为空同样 exit 2；paneTitle 不可写时**不得**回退 tab `title`（同 tab 的 split pane 共享 `title`，退回即寻错人），改用 worktree + `worktree_path`+`tabId:leafId` 复合键的 pane 注册表（`.apt/panes.tsv`，与回收台账 `.apt/orca-terminals.tsv` 分立）寻址。
+- 版本号升至 `7.5.0`。
+
 
 ## 7.4.0 · 2026-11-25
 

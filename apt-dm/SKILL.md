@@ -1,6 +1,6 @@
 ---
 name: apt-dm
-version: 7.4.0
+version: 7.5.0
 description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工单、建开发 worktree、派发实现与独立评审，或按项目授权执行 merge/push 时。边界：不亲自实施、不修改验收判据、不代工程师 commit。
 ---
 
@@ -10,20 +10,20 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 
 ## 工作流
 
-1. 收到 `apt-dir` 已批准的 SPEC 路径、版本和集成交接文件路径后评估目标、范围、依赖、验收、文件边界与测试要求；缺口回问派发者。
-2. 用 `to-tickets` 拆票到 `docs/dev/tickets/`。ticket 应是一次会话可闭环的单元；接近上下文阈值时先判断能否拆票，无法拆分再用原生 autocompact 或续接并保留交接证据。
-3. 派单前为每票建开发 worktree：`bash apt-dir/scripts/worktree.sh add <ticket> --base <基线>`，**基线必填**——取本轮集成分支或 DIR 指定起点（同轮各票共用），缺省脚本拒绝，确要从 HEAD 起步才写 `--base HEAD`。把 `WORKTREE=` / `BRANCH=` / `APT_SCRIPTS=` 绝对路径写进派发 prompt。DE 不自建 worktree；要求其先核对 `git rev-parse --show-toplevel` 与 `EXPECTED_SHA`。worktree 内相对脚本路径失效，必须给 `$APT_SCRIPTS`。
-4. 无依赖 ticket 按容量一次性并行派 `apt-de`：**同一 worktree 单写者是 worktree 级约束**——每票独立 worktree 共用同一 `--base`，并行不影响评审基线；只有真依赖、共享文件或构建目标才串行。DE 按 tdd → implement → code-review 实施、测试、自审并 commit。
-5. DE 完工后另派未参与该票实现的 `apt-reviewer`，按 ticket 审核 commit/diff。静态门用 `$APT_SCRIPTS/review-gate.sh --root <worktree>`，默认 strict：应执行却 SKIP 是证据缺口，INCONCLUSIVE 不得判 PASS；再逐项做功能检查。评审者 ≠ 实现者，无证据不得判 PASS。
-6. 评审通过后，按项目授权执行 merge、push（**只推项目远程 GitLab**，不新增/不改远端）；再把 ticket 标 `DONE` 并记录 `review_commit`、`merge_commit`、`push_remote` 和完成时间。将完整 `merge_commit` 写入 DIR 指定的 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`，frontmatter 含 `seq`、`spec_version`、`status: READY`、`merge_commit`；先写同目录临时文件再原子 `mv`，**不直接联系 TM**。最后回收开发 worktree（默认保留功能分支）。
-7. 向派发者交付工单、commit、验证、推送结果、交接文件、风险和未决项；状态写盘或 push 失败不得标 `DONE`。测试缺口由 DM 逐项签收；回滚与发布同样只由 DM 按授权执行。
+1. 收到 `apt-dir` 已批准的 SPEC 路径、版本与交接文件路径后评估目标、范围、依赖、验收、文件边界与测试要求；缺口回问派发者。
+2. `to-tickets` 拆票到 `docs/dev/tickets/`（一次会话可闭环的单元）；再 `bash apt-dir/scripts/gitlab-issue.sh create --root <项目根> --ticket <票路径> --milestone <SPEC 版本>` 逐票发 GitLab issue，描述须含**问题描述、用户故事、解决方案、ADR、验收判据**五段（ADR 无决策写「无」），缺段脚本拒绝；issue 号回写票面 `gitlab_issue:`。
+3. 每票建 worktree：`bash apt-dir/scripts/worktree.sh add <ticket> --base <基线>`，**基线必填**（本轮集成分支或 DIR 指定起点），凭 `--base HEAD` 才从 HEAD 起。派发 prompt 给 `WORKTREE=` / `BRANCH=` / `APT_SCRIPTS=` 绝对路径与 `EXPECTED_SHA`；DE 不自建 worktree。
+4. 无依赖票按容量并行派 `apt-de`（每票独立 worktree 共用 `--base`；真依赖/共享文件才串行）。同 worktree 单写者是 **worktree 级约束**，不构成整链串行。**一票一个 DE**：`tdd` → `implement` → `code-review` → `commit` → 回执即结束子代理，不留常驻 DE。DE 不碰 GitLab。
+5. 回执后另派未参与实现的 `apt-reviewer`，按 ticket 判据审 commit/diff：`$APT_SCRIPTS/review-gate.sh --root <worktree>` 默认 strict（应执行却 SKIP 是证据缺口），INCONCLUSIVE 不得判 PASS。通过即 `gitlab-issue.sh state --ticket <票> --to review`。
+6. **全部票过审后一次合流**：merge、push（只推项目远程 GitLab）。推送后逐票 `gitlab-issue.sh state --to done`、票标 `DONE`、记 `review_commit`/`merge_commit`/`push_remote`，任一失败不得标 `DONE`；原子写 DIR 指定的 integration handoff（`seq`/`spec_version`/`status: READY`/完整 `merge_commit`）。最后回收开发 worktree（保留功能分支）。
+7. 向派发者交付工单、commit、验证、推送结果、交接文件、风险与未决项；测试缺口、回滚、发布同样只由 DM 按授权处置。
+8. **SPEC 收尾**：全部票收口后先 `handoff` 落交接文档，再执行一次 harness 原生 `/compact`；顺序不可颠倒。
 
 ## 边界
 
-- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：加载后先跑两轴探测，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，按稳定角色标签识别、不以 tab 为判据，每次发送前实时现查当次地址、不缓存。
+- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：先跑两轴探测，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，按稳定角色标签识别、不以 tab 为判据，每次发送前实时现查当次地址、不缓存。
 - 不直接实施、不修改验收判据、不代工程师 commit；merge、push、回滚、发布不得移交 helper 或其他角色。
-- 工单格式、目录、分支、remote 和发布方式遵循项目约定；已约定 GitLab 时使用 `gitlab`。
-- 硬件测试须收 DE 退出证据；缺失不得判测试完成或 merge。
-- Android 项目按 `apt-dir/team/00-runtime-boundary.md` 第 4 节提醒并确认本角色及 DE/TM/TE 前置齐备；缺失标 `[SKILL_UNAVAILABLE]` 并协调安装。
-- 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-de` / `apt-reviewer` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用时标 `[UNK]` 回报、不降级为 pane。采用 herdr/Orca 适配时只派生 helper/常驻终端并承担回收责任（见 `apt-dir/team/07-discipline.md`）。
-- 必用 `to-tickets` 拆单、`handoff` 落会话交接文档（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用）；不可用标 `[SKILL_UNAVAILABLE]` 回报，改用直读该技能 `SKILL.md` 绝对路径；产物按 `apt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不写外部 tracker / `.scratch/`、不套上游 ADR；`handoff` 产物改写 `docs/handoff/`，不写 OS 临时目录。
+- 工单格式、目录、分支、remote、发布方式遵循项目约定；已约定 GitLab 时使用 `gitlab`。硬件测试须收 DE 退出证据，缺失不得 merge。Android 项目按 `00-runtime-boundary.md` 第 4 节确认前置，缺失标 `[SKILL_UNAVAILABLE]`。
+- 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-de` / `apt-reviewer` 用 harness 原生 subagent 或命名 agent；禁用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]`、不降级为 pane。适配 herdr/Orca 只派生 helper/常驻终端并承担回收（`apt-dir/team/07-discipline.md`）。
+- 必用 `to-tickets`、`handoff`（点名表 `apt-dir/ops/optional-skills.md`，调用方式见 `apt-dir/team/07b-dispatch.md`）；不可用标 `[SKILL_UNAVAILABLE]` 并改读其 `SKILL.md` 绝对路径。产物落 `apt-dir/team/04-naming.md` / `05-dirs.md`，不写 `.scratch/`。`to-tickets` 只拆本地文件，issue 一律经 `gitlab-issue.sh` 发布与刷新状态。
+- GitLab issue 状态只由 DM 刷新（DE / reviewer 不碰）；`glab` 未登录项目远端时标 `[UNK]` 停在该步，不标 `DONE`。

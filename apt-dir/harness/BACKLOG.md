@@ -20,7 +20,7 @@
    与 `codex.md` 的「不用嵌套进程伪造团队」不冲突的前提是：**派发方显式声明这是 X3 的兜底**，
    输出按「外部进程的独立结论」归档，不假装成主会话的子代理回报；需要共享上下文的活仍由本 pane 自代。
 2. **主 pane 自代** —— 记 `[SUBAGENT_UNAVAILABLE]`，零新增机制，代价是并行度归零；多单元任务串行执行。
-3. **换 harness 承载该角色** —— claude（`Agent`，`.claude/agents/<role>.md` 命名子代理，`subagent_type` 直接写角色名）、codebuddy（`Agent`，`general-purpose` + prompt 点名技能）、pi（`subagent` + `.pi/agents/<role>.md` 命名子代理）三家子代理均已实测跑通闭环，可作为结构性规避。
+3. **换 harness 承载该角色** —— claude（`Agent`，`.claude/agents/<role>.md` 命名子代理，`subagent_type` 直接写角色名）、codebuddy（`Agent`，`.codebuddy/agents/<role>.md` 命名子代理，`type` 直接写角色名；未铺时退回 `general-purpose` + prompt 点名）、pi（`subagent` + `.pi/agents/<role>.md` 命名子代理）三家子代理均已实测跑通闭环，可作为结构性规避。
 
 收口判据：X3 主判据（原生 `spawn_agent` 闭环）通过后，本节的第 1 档降为「可选并行手段」，不再是兜底。
 
@@ -76,8 +76,10 @@ pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__
 会去读 `.gitlab-ci.yml`、`gate_exists:` 会去读 registry 级别）；无执行者（`enforced_by: none`）
 一律 WARN 并计入 debt。
 
-当前 13 条硬规则：**有执行者 5 条**（3 × pi_coding_agent_tools 只读面、1 × 门、1 × CI），**debt 8 条** —— 主要是
-「de 不得改断言 / 不得 push」「pde/am/tm 不写产品代码」「dm 按授权 merge/push」「dir 未批 SPEC 不得进实现」
-「reviewer INCONCLUSIVE 不得判 PASS」。debt 不是"已保证"，讲的时候不要按保证讲。
-收口方向：① 把 pi-coding-agent 的工具面收窄**同样应用到 cbc**（`--tools` 由契约 `role_tools` 生成）；
-② 把「不得改断言 / 不得 push」定义成 diff 级判据放进 CI（按路径 / 分支的机检），而不是继续写在 md 里。
+当前 25 条硬规则：**有执行者 22 条**、**debt 3 条**（`apt-am` / `apt-tm` 不写产品代码无执行者；
+`apt-de` 不得 push/merge 在 pi 侧无执行者 —— pi 只有工具名 deny，无法表达「bash 里禁某条命令」）。
+只读面在三侧都已是引擎级：pi `inheritSkills` 模板 tools、claudecode `.claude/agents/`、codebuddy `.codebuddy/agents/`
+（后两者同一份 `role_tools` 生成，A6n / A6o 抓漂移，A8 的 `claudecode_agent_tools` / `codebuddy_agent_tools`
+真去读定义文件的 tools 行）。debt 不是"已保证"，讲的时候不要按保证讲。
+收口方向：① 把「不得改断言 / 不得 push」定义成 diff 级判据放进 CI（按路径 / 分支的机检），而不是继续写在 md 里；
+② `apt-am` / `apt-tm` 目前没有任何引擎级约束 —— 若将来把它们也做成命名子代理，可复用同一套 `*_agent_tools` 执行者。

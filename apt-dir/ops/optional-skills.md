@@ -11,7 +11,7 @@
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
 | `apt-am` | `handoff` | 拆调研任务（含渠道扫描）、复核与汇总整合后交接；派发 `apt-ae` 时透传 `research`（`rea` 由 AE 自持） |
-| `apt-tm` | `handoff`（另只读复用 `code-review` 检查点作设计输入） | 测试设计与证据收口后交接；派发 `apt-te` 时透传执行纪律 |
+| `apt-tm` | `handoff`（另只读复用 `code-review` 检查点作设计输入） | 旁路角色，仅用户点名时启用；测试设计与证据收口后交接；派发 `apt-te` 时透传执行纪律 |
 | `apt-te` | 无点名项 | 单域执行；定位失败时只读参考 `code-review` 检查点 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。
@@ -58,7 +58,7 @@ adb --version
 ```
 
 - 来源：`https://github.com/android/skills`；真实技能 `android-cli` 位于 `devtools/android-cli/`。`android-skills` 是技能集合/插件名，**不存在名为 `android-skill` 的统一目录**。
-- platform-tools 官方下载：`https://developer.android.com/tools/releases/platform-tools`；`adb` 不可用标 `[SKILL_UNAVAILABLE]` 并沿 DM/TM 回报线协调安装。
+- platform-tools 官方下载：`https://developer.android.com/tools/releases/platform-tools`；`adb` 不可用标 `[SKILL_UNAVAILABLE]` 并沿 DM（测试线旁路时为 TM）回报线协调安装。
 - 设备写操作仍需项目授权；安装技能或 platform-tools 不等于获得设备安装、卸载、启动、停止权限。
 
 ## 派发写法（B 增强版）

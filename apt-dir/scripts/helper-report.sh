@@ -6,7 +6,7 @@
 # 消息，回收门槛形同虚设（详见 ops/helper.md）。本脚本补上这条通道。
 #
 # 用法：bash helper-report.sh <主体角色> <正文文件> [--dry-run]
-#   <主体角色> ∈ apt-dir | apt-dm | apt-am | apt-tm（helper 的创建者）
+#   <主体角色> ∈ apt-dir | apt-dm | apt-am（helper 的创建者）
 #   <正文文件>  自包含的回报正文（结论 / 逐条判据读数 / 一 手出处 / 未决项）
 #   无需传「发送方」—— helper 身份由 HERDR_PANE_ID 的 label（{角色}-helper）推导；
 #   非 helper pane 调用会被拒绝（只有 helper 走这条单向通道）。
@@ -16,8 +16,8 @@
 # 本脚本**不发门铃**：helper 不走门铃互通、也不接受回程输入；主体靠收工扫收件箱发现回报。
 set -eu
 
-ROLE="${1:?usage: helper-report.sh <apt-dir|apt-dm|apt-am|apt-tm> <body-file> [--dry-run]}"
-BODY="${2:?usage: helper-report.sh <apt-dir|apt-dm|apt-am|apt-tm> <body-file> [--dry-run]}"
+ROLE="${1:?usage: helper-report.sh <apt-dir|apt-dm|apt-am> <body-file> [--dry-run]}"
+BODY="${2:?usage: helper-report.sh <apt-dir|apt-dm|apt-am> <body-file> [--dry-run]}"
 DRY=0; [ "${3:-}" = "--dry-run" ] && DRY=1
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apt.sh"
 apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&2; exit 2; }

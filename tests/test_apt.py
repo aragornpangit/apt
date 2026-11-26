@@ -194,6 +194,60 @@ class AptRegressionTests(unittest.TestCase):
             for role in vendored[0].get("used_by") or []:
                 self.assertTrue((skills / role / ".." / rel / "SKILL.md").resolve().is_file())
 
+    def test_named_agents_materialize_for_claudecode_and_codebuddy(self):
+        """命名子代理两侧同构：.claude/agents 与 .codebuddy/agents 都按契约 role_tools 铺到目标。
+
+        典型失效：源模板在仓里、生成器也跑过，但安装器没铺——子代理机制在目标项目里静默缺席，
+        DM 只能退回一次性 subagent，工具面白名单（如 reviewer 无 Write）形同虚设。
+        """
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        cbc_dir = (contract.get("harness_docs") or {}).get("codebuddy_agents_dir") or "codebuddy-agents"
+        aliases_all = contract.get("harness_tool_aliases") or {}
+        always_all = contract.get("harness_tool_always") or {}
+        subs = sorted(
+            r for r, v in (contract.get("skills") or {}).items()
+            if (v or {}).get("dispatch") == "subagent"
+        )
+        self.assertTrue(subs, "契约 skills 里没有 dispatch: subagent 的角色")
+
+        def expected(role, harness):
+            # 与 gen-role-agents.sh 同算法：别名 null 丢弃（如 claudecode 无 ToolSearch），再补 always
+            exp = []
+            for tok in [x.strip() for x in contract["role_tools"][role].split(",") if x.strip()]:
+                m = (aliases_all.get(harness) or {}).get(tok, tok)
+                if m and m not in exp:
+                    exp.append(m)
+            for a in always_all.get(harness) or []:
+                if a not in exp:
+                    exp.append(a)
+            return exp
+
+        src = REPO / "apt-dir/harness" / cbc_dir
+        for role in subs:
+            p = src / (role + ".md")
+            self.assertTrue(p.is_file(), "%s 缺 codebuddy 命名子代理定义" % role)
+            front = re.match(r"\A---\n(.*?)\n---\n", p.read_text(encoding="utf-8"), re.S)
+            self.assertIsNotNone(front, role)
+            self.assertIn("name: %s" % role, front.group(1))
+            got = [t.strip() for t in
+                   re.search(r"^tools:\s*(.+)$", front.group(1), re.M).group(1).split(",") if t.strip()]
+            self.assertEqual(got, expected(role, "codebuddy"), "%s tools 与契约不一致" % role)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "named-agents-project"
+            # `--harness` 只认单个 harness 名或 all（逗号串不拆），故分两次装到同一目标。
+            roots = {"codebuddy": ".codebuddy/agents", "claudecode": ".claude/agents"}
+            for h in roots:
+                raw = run("bash", INSTALL, target, "--harness", h)
+                self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            for role in subs:
+                for h, root in roots.items():
+                    f = target / root / (role + ".md")
+                    self.assertTrue(f.is_file(), "%s 未铺到 %s/<role>.md" % (role, root))
+                    text = f.read_text(encoding="utf-8")
+                    self.assertIn("tools: %s" % ", ".join(expected(role, h)), text, str(f))
+
     def test_broken_relative_link_fails_from_source_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "broken-link-project"
@@ -227,6 +281,7 @@ class AptRegressionTests(unittest.TestCase):
                         "apt-dir-helper",
                         "sequence-test",
                         body,
+                        "--worktree", f"path:{root}",
                         cwd=root,
                         env={"APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")},
                     )
@@ -240,10 +295,12 @@ class AptRegressionTests(unittest.TestCase):
             root = Path(tmp)
             body = root / "body.md"
             body.write_text("test\n", encoding="utf-8")
-            ok = run("bash", SEND, "apt-tm", "apt-dir", "dispatch", body, "--check-dir", cwd=root)
+            ok = run("bash", SEND, "apt-tm", "apt-dir", "dispatch", body, "--worktree",
+                     f"path:{root}", "--check-dir", cwd=root)
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
             self.assertEqual(ok.stdout.strip(), "OK")
-            bad = run("bash", SEND, "apt-tm", "apt-dm", "cross", body, "--check-dir", cwd=root)
+            bad = run("bash", SEND, "apt-tm", "apt-dm", "cross", body, "--worktree",
+                      f"path:{root}", "--check-dir", cwd=root)
             self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
     def _runtime_detect(self, env):
@@ -877,6 +934,9 @@ class AptRegressionTests(unittest.TestCase):
         self.assertTrue(tc["case_dir_optional"])
         self.assertTrue(tc["traceability"]["report_cases_from_plan"])
         self.assertEqual(tc["gate"]["judge"], "apt-dm")
+        # 测试线自 2026-11-26 起为旁路：仍登记为可派角色，但只有用户单独点名才启动。
+        self.assertIs(tc["in_main_flow"], False)
+        self.assertEqual(tc["entry"], "user_explicit_only")
         self.assertEqual(tc["gate"]["default"], "advisory")
         self.assertIn(tc["gate"]["default"], tc["gate"]["allowed"])
         handoff = tc["integration_handoff"]
@@ -1268,8 +1328,11 @@ with open(state_path) as f: state = json.load(f)
 if args[:2] == ['terminal', 'list']:
     terms = state.get('terminals', [])
     if '--worktree' in args:
-        want = args[args.index('--worktree') + 1].split(':', 1)[-1]
-        terms = [t for t in terms if str(t.get('worktreeId', '')).split('::')[-1] == want]
+        sel = args[args.index('--worktree') + 1]
+        if sel.startswith('path:'):
+            terms = [t for t in terms if str(t.get('worktreeId', '')).split('::', 1)[-1] == sel[5:]]
+        else:
+            terms = [t for t in terms if str(t.get('worktreeId', '')).split('::')[-1] == sel.split(':', 1)[-1]]
     print(json.dumps({'result': {'terminals': terms}}))
 elif args[:2] == ['terminal', 'send']:
     with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write(args[args.index('--terminal') + 1] + '\\n')
@@ -1292,32 +1355,79 @@ else:
             terms = [{"paneTitle": "apt-am", "handle": "h1", "worktreeId": "wt::proj",
                       "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1", "title": "摘要"}]
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
-            got = run("bash", ORCA_RESOLVE, "apt-am", env=env)
+            got = run("bash", ORCA_RESOLVE, "apt-am", "proj", env=env)
             self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
             self.assertIn("HANDLE=h1", got.stdout)
-            identified = run("bash", ORCA_RESOLVE, "apt-am", "--expect-session", "s1", env=env)
+            identified = run("bash", ORCA_RESOLVE, "apt-am", "proj", "--expect-session", "s1", env=env)
             self.assertEqual(identified.returncode, 0, identified.stdout + identified.stderr)
-            wrong = run("bash", ORCA_RESOLVE, "apt-am", "--expect-session", "s2", env=env)
+            wrong = run("bash", ORCA_RESOLVE, "apt-am", "proj", "--expect-session", "s2", env=env)
             self.assertNotEqual(wrong.returncode, 0)
+
+            # 门铃强制 worktree：缺 worktree 选择器直接拒绝（2026-11-26 用户裁定）
+            no_wt = run("bash", ORCA_RESOLVE, "apt-am", env=env)
+            self.assertEqual(no_wt.returncode, 2, no_wt.stdout + no_wt.stderr)
 
             terms.append({"paneTitle": "apt-am", "handle": "h2", "worktreeId": "wt::other",
                           "tabId": "t2", "leafId": "l2", "orcaSessionId": "s2"})
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
-            ambiguous = run("bash", ORCA_RESOLVE, "apt-am", env=env)
-            self.assertNotEqual(ambiguous.returncode, 0)
             filtered = run("bash", ORCA_RESOLVE, "apt-am", "other", env=env)
             self.assertEqual(filtered.returncode, 0, filtered.stdout + filtered.stderr)
             self.assertIn("HANDLE=h2", filtered.stdout)
+            # 同 worktree 撞名：两条都落在 proj 里 ⇒ 必须失败，不得任选其一
+            terms.append({"paneTitle": "apt-am", "handle": "h3", "worktreeId": "wt::proj",
+                          "tabId": "t3", "leafId": "l3", "orcaSessionId": "s3"})
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            ambiguous = run("bash", ORCA_RESOLVE, "apt-am", "proj", env=env)
+            self.assertNotEqual(ambiguous.returncode, 0)
+            self.assertIn("AMBIGUOUS", ambiguous.stderr)
+
+    def test_orca_resolve_registry_fallback_when_pane_title_missing(self):
+        """paneTitle 空（headless 下 set-pane-title 恒 stale）时按注册表 (路径一致 + tabId:leafId) 回查。
+
+        不回退 tab title —— 实测同 tab 内两个 pane 共享一个 title，标题根本不能区分 pane。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            wt_path = root / "proj"; wt_path.mkdir()
+            reg = root / ".apt/panes.tsv"; reg.parent.mkdir()
+            terms = [{"paneTitle": None, "handle": "h1", "worktreeId": f"wt::{wt_path}",
+                      "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1",
+                      "title": "dir&am"},
+                     {"paneTitle": None, "handle": "h9", "worktreeId": f"wt::{wt_path}",
+                      "tabId": "t1", "leafId": "l9", "orcaSessionId": "s9",
+                      "title": "dir&am"}]
+            state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
+            reg.write_text(f"apt-am\t{wt_path}\th1\tcodebuddy\tapt:apt-am:codebuddy\tt1\tl1\t1\n",
+                           encoding="utf-8")
+            got = run("bash", ORCA_RESOLVE, "apt-am", "path:" + str(wt_path), "--root", root, env=env)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn("HANDLE=h1", got.stdout)
+
+            # ① 登记的工作树与 --worktree 不符 ⇒ 拒发
+            other = run("bash", ORCA_RESOLVE, "apt-am", "path:" + str(root / "elsewhere"), "--root", root, env=env)
+            self.assertNotEqual(other.returncode, 0)
+            # ② 复合键在会上找不到（pane 已重建）⇒ 拒发
+            reg.write_text(f"apt-am\t{wt_path}\th1\tcodebuddy\tapt:apt-am:codebuddy\tt1\tlX\t1\n",
+                           encoding="utf-8")
+            miss = run("bash", ORCA_RESOLVE, "apt-am", "path:" + str(wt_path), "--root", root, env=env)
+            self.assertNotEqual(miss.returncode, 0)
+            self.assertIn("REGISTRY-MISS", miss.stderr)
+            # ③ 注册表里根本没有该角色，且没有任何 paneTitle ⇒ 拒发，不猜
+            reg.write_text("", encoding="utf-8")
+            none = run("bash", ORCA_RESOLVE, "apt-am", "path:" + str(wt_path), "--root", root, env=env)
+            self.assertNotEqual(none.returncode, 0)
+            self.assertIn("NOT-FOUND", none.stderr)
 
     def test_orca_send_re_resolves_handle_and_stops_on_ambiguity(self):
         """连续发送不得复用旧 handle、台账或 APT_ORCA_TERMINAL；撞名不得发送。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); state, log, env = self._fake_orca(root)
-            terms = [{"paneTitle": "apt-tm", "handle": "old", "worktreeId": "wt::proj",
+            terms = [{"paneTitle": "apt-tm", "handle": "old", "worktreeId": f"wt::{root}",
                       "tabId": "t", "leafId": "l", "orcaSessionId": "s"}]
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
             body = root / "body.md"; body.write_text("test\n")
-            args = ("bash", SEND, "apt-tm", "apt-dir", "test", body, "--worktree", "proj")
+            # 门铃不猜路径：worktree 必须是真实目录，故用 path: 直给
+            args = ("bash", SEND, "apt-tm", "apt-dir", "test", body, "--worktree", f"path:{root}")
             first = run(*args, cwd=root, env=env)
             self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
             terms[0]["handle"] = "new"
@@ -1332,6 +1442,27 @@ else:
             self.assertEqual(blocked.returncode, 5, blocked.stdout + blocked.stderr)
             self.assertEqual(log.read_text().splitlines(), ["old", "new"])
 
+    def test_send_msg_requires_worktree_and_fails_hard_on_unreadable_body(self):
+        """门铃默认强制 --worktree（缺省不落盘）；正文不可读/写后校验失败一律硬失败。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            run("git", "init", "-q", ".", cwd=root)
+            body = root / "body.md"; body.write_text("test\n", encoding="utf-8")
+            env = {"APT_ORCA_TERMINAL": "", "ORCA_CLI_COMMAND": "/nonexistent-orca",
+                   "APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")}
+
+            missing = run("bash", SEND, "apt-dm", "apt-dir", "x", body, cwd=root, env=env)
+            self.assertEqual(missing.returncode, 2, missing.stdout + missing.stderr)
+            self.assertEqual(list((root / "inbox").rglob("*.md")), [])
+
+            gone = run("bash", SEND, "apt-dm", "apt-dir", "x", root / "nope.md",
+                       "--worktree", f"path:{root}", cwd=root, env=env)
+            self.assertEqual(gone.returncode, 2, gone.stdout + gone.stderr)
+
+            ghost = run("bash", SEND, "apt-dm", "apt-dir", "x", body,
+                        "--worktree", "path:" + str(root / "no-such-worktree"), cwd=root, env=env)
+            self.assertEqual(ghost.returncode, 2, ghost.stdout + ghost.stderr)
+
     def test_inbox_prefix_follows_existing_project_dirs(self):
         """改名后存量项目（旧前缀 inbox/）不得分裂出新目录；新项目用契约当前前缀。"""
         with tempfile.TemporaryDirectory() as tmp:
@@ -1340,13 +1471,15 @@ else:
             root = Path(tmp).resolve()
             run("git", "init", "-q", ".", cwd=root)
             body = root / "body.md"; body.write_text("test\n", encoding="utf-8")
-            env = {"APT_HARNESS": "claudecode", "APT_PLATFORM": ""}
+            env = {"APT_HARNESS": "claudecode", "APT_PLATFORM": "", "ORCA_CLI_COMMAND": "/nonexistent-orca",
+                   "APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")}
+            wt = f"path:{root}"
 
             # 旧前缀从契约读，不在测试里写死（门 NAME 扫整仓旧名残留，写死会被判红）
             naming = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))["naming"]
             old_box = root / f"inbox/{naming['role_prefix_previous']}dm"
             old_box.mkdir(parents=True)
-            sent = run("bash", SEND, "apt-dm", "apt-dir", "old", body, env=env, cwd=root)
+            sent = run("bash", SEND, "apt-dm", "apt-dir", "old", body, "--worktree", wt, env=env, cwd=root)
             self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
             self.assertEqual(len(list(old_box.glob("*.md"))), 1, "信应落进旧前缀收件箱")
             self.assertFalse((root / f"inbox/{naming['role_prefix']}dm").exists(),
@@ -1360,7 +1493,7 @@ else:
 
             fresh = root / "fresh"; fresh.mkdir()
             run("git", "init", "-q", ".", cwd=fresh)
-            sent = run("bash", SEND, "apt-dm", "apt-dir", "new", body, env=env, cwd=fresh)
+            sent = run("bash", SEND, "apt-dm", "apt-dir", "new", body, "--worktree", f"path:{fresh}", env=env, cwd=fresh)
             self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
             self.assertEqual(len(list((fresh / f"inbox/{naming['role_prefix']}dm").glob("*.md"))), 1)
 

@@ -47,7 +47,7 @@ if [ -z "$ROOT" ]; then
 fi
 [ -d "$ROOT" ] || { echo "用法错：--root 不是目录：$ROOT" >&2; exit 2; }
 
-ROLES="${APT_MONITOR_ROLES:-${APT_INBOX_ROLES:-apt-dir apt-dm apt-am apt-tm}}"
+ROLES="${APT_MONITOR_ROLES:-${APT_INBOX_ROLES:-apt-dir apt-dm apt-am}}"
 STATE_DIR="$ROOT/monitor/state"
 LOG="$ROOT/monitor/ticks.tsv"
 NOW="$(date +%s)"

@@ -4,7 +4,7 @@
 set -eu
 ROLE="${1:?usage: msg-take.sh <role> <file>}"
 FILE="${2:?missing file}"
-# 角色白名单：apt-dir|apt-dm|apt-am|apt-tm，非法 exit 2（helper 无自己的 inbox，不作收件角色）
+# 角色白名单：apt-dir|apt-dm|apt-am，非法 exit 2（helper 无自己的 inbox，不作收件角色）
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apt.sh"
 apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&2; exit 2; }
 # 收件箱定位到主工作树根

@@ -240,3 +240,12 @@ checks:
   # 注入：给 reviewer 的定义补一个 Write（引擎级白名单，等于静默破「只读评审」）⇒ 门必须红。
   # 不用「清零 tools」那种写法：缺项与多项都要能单独抓住，这条只制造「多一项」。
   negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-reviewer.md'
+
+- file: 28-a6o-codebuddy-agents.sh
+  ids:
+  - A6o
+  level: block
+  desc: A6o codebuddy 命名子代理（.codebuddy/agents）定义与契约 role_tools 精确一致
+  # 注入：给 reviewer 的定义补一个 Write（工具白名单，等于静默破「只读评审」）⇒ 门必须红。
+  # 与 A6n 同理，只制造「多一项」，缺项与多项都能单独抓住。
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-reviewer.md'
