@@ -170,12 +170,48 @@ has_ext() { # $1=后缀（如 py）
   [ -n "$(find "$ROOT" -maxdepth 3 -name "*.$1" -not -path '*/.git/*' -print -quit 2>/dev/null)" ]
 }
 
+# 无扩展名入口的 shebang 探测（2026-11-26 修）：只看后缀与清单文件时，
+# 根目录一个 `#!/usr/bin/env python3` 的可执行脚本（如 `slugify`）判不出语言 ⇒
+# `unknown` ⇒ 四段全 N/A ⇒ 空门 INCONCLUSIVE，只能靠 --cmd 手工兜底；
+# 而「入口无扩展名」恰恰是不少需求自己要求的形态，不能为凑门去加后缀。
+# 只看根目录（非递归）的**无扩展名可执行文件**，第一行必须是 #!；解释器按 basename 归类，
+# 版本号与 `.exe`/`.cmd` 后缀剥掉。`#!/usr/bin/env python3` 取到的是 env —— 所以 env 之后
+# 那一跳要再取一次；`/bin/sh`、perl 等不猜，宁可 unknown 也不瞎判。
+shebang_lang() { # 输出 python/javascript/typescript，认不出输出空
+  local f first interp
+  for f in "$ROOT"/*; do
+    [ -f "$f" ] && [ -x "$f" ] || continue
+    case "${f##*/}" in *.*) continue ;; esac     # 有扩展名 ⇒ 归 has_ext/清单文件管
+    first="$(head -n 1 "$f" 2>/dev/null)"
+    case "$first" in '#!'*) ;; *) continue ;; esac
+    interp="${first#\#!}"
+    interp="${interp# }"
+    interp="${interp%% *}"
+    interp="${interp##*/}"
+    if [ "$interp" = env ]; then                  # #!/usr/bin/env python3
+      interp="${first#* }"
+      interp="${interp%% *}"
+      interp="${interp##*/}"
+    fi
+    interp="${interp%.exe}"; interp="${interp%.cmd}"
+    interp="${interp%%[0-9.]*}"
+    case "$interp" in
+      python) echo python; return ;;
+      node|nodejs|bun|deno) echo javascript; return ;;
+      tsx|ts-node) echo typescript; return ;;
+    esac
+  done
+}
+
 detect_lang() {
   if [ -f "$ROOT/pyproject.toml" ] || [ -f "$ROOT/setup.py" ] || has_ext py; then echo python; return; fi
   if [ -f "$ROOT/tsconfig.json" ]; then echo typescript; return; fi
   if [ -f "$ROOT/package.json" ]; then echo javascript; return; fi
   if [ -f "$ROOT/pom.xml" ] || [ -f "$ROOT/build.gradle" ] || [ -f "$ROOT/build.gradle.kts" ]; then echo java; return; fi
   if [ -f "$ROOT/CMakeLists.txt" ] || has_ext cpp || has_ext cc; then echo cpp; return; fi
+  # 清单文件与后缀都没给结论时才看 shebang：优先级不变，不会把 java/cpp 仓抢成 python。
+  local sh_lang; sh_lang="$(shebang_lang)"
+  if [ -n "$sh_lang" ]; then echo "$sh_lang"; return; fi
   echo unknown
 }
 
@@ -223,6 +259,37 @@ command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
 # 不默认收集整个子树（那会把 034-09 这类脚本式测试当 pytest 用例 ⇒ 永久 FAIL）。
 PY_SCOPE=""
 [ "${#SCOPE_PATHS[@]}" -gt 0 ] && PY_SCOPE="${SCOPE_PATHS[*]}"
+
+# 根目录无扩展名的 python 入口（shebang 探到的那几个）：mypy / ruff 都按后缀选文件，
+# 直接对目录跑会报 "There are no .py[i] files"（假 FAIL），`ruff check .` 则会静默漏掉它们（假绿）。
+# 认出来的入口一律用 `-` 从 stdin 喂源码，名字由调用方定，不在被审仓库里造临时文件。
+PY_ENTRIES=()
+if [ "$LANG_SEL" = python ]; then
+  for _f in "$ROOT"/*; do
+    [ -f "$_f" ] && [ -x "$_f" ] || continue
+    case "${_f##*/}" in *.*) continue ;; esac
+    case "$(head -n 1 "$_f" 2>/dev/null)" in
+      '#!'*python*) PY_ENTRIES+=("$_f") ;;
+    esac
+  done
+  unset _f
+fi
+# 根目录无扩展名的 python 入口（shebang 探到的那几个）：mypy / ruff 都按后缀选文件，
+# 直接对目录跑会报 "There are no .py[i] files"（假 FAIL），`ruff check .` 则会静默漏掉它们（假绿）。
+#   ruff  读 stdin：`ruff check --stdin-filename <名字> -`
+#   mypy  不读 stdin（`mypy -` 报 Cannot read file，实测 2.4.1），只能 `-c <源码>`
+# 两者都**不在被审仓库里造临时文件**，也不给源码加 `.py` 后缀。
+run_py_entries() { # $1=mypy|ruff  $2=stdin-filename（ruff 用）
+  local tool="$1" name="$2" e rc=0
+  for e in "${PY_ENTRIES[@]}"; do
+    if [ "$tool" = mypy ]; then
+      ( cd "$ROOT" && PATH="$GATE_PATH" mypy -c "$(cat "$e")" ) || rc=1
+    else
+      ( cd "$ROOT" && PATH="$GATE_PATH" ruff check --stdin-filename "$name" - ) < "$e" || rc=1
+    fi
+  done
+  return $rc
+}
 
 ROWS=(); FAILS=0; SKIPS=0; NAS=0; STRICT_SKIPS=0; RAN=0
 SEV_CRIT=0; SEV_HIGH=0; SEV_INFO=0
@@ -322,10 +389,24 @@ fi
 case "$LANG_SEL" in
   python)
     if [ -n "${OVERRIDE[typecheck]+set}" ]; then run_stage typecheck "${OVERRIDE[typecheck]}" || true
+    elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has mypy; then
+      if run_py_entries mypy "" >/dev/null 2>&1; then
+        RAN=$((RAN + 1)); emit typecheck PASS "mypy -c（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
+      else
+        RAN=$((RAN + 1)); emit typecheck FAIL "mypy -c（${#PY_ENTRIES[@]} 个无扩展名入口）" 1
+        run_py_entries mypy "" >&2 || true
+      fi
     elif has mypy; then run_stage typecheck mypy ${PY_SCOPE:-.} || true
     elif has pyright; then run_stage typecheck pyright ${PY_SCOPE} || true
     else skip_stage typecheck - "mypy/pyright 未安装"; fi
     if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
+    elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has ruff; then
+      if run_py_entries ruff "${PY_ENTRIES[0]##*/}" >/dev/null 2>&1; then
+        RAN=$((RAN + 1)); emit lint PASS "ruff check --stdin-filename（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
+      else
+        RAN=$((RAN + 1)); emit lint FAIL "ruff check --stdin-filename（${#PY_ENTRIES[@]} 个无扩展名入口）" 1
+        run_py_entries ruff "${PY_ENTRIES[0]##*/}" >&2 || true
+      fi
     elif has ruff; then run_stage lint ruff check ${PY_SCOPE:-.} || true
     elif has flake8; then run_stage lint flake8 ${PY_SCOPE:-.} || true
     else skip_stage lint - "ruff/flake8 未安装"; fi

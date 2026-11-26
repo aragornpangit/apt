@@ -15,6 +15,7 @@
 - **修 A6o 假绿**：初版门在 `set -u` 下解析不出 `role_tools` 映射时静默跳过全部比对、直接 rc=0；现改为逐角色精确比对，reviewer 补 `Write` 即红。
 - **门铃与工作树**：`send-msg.sh` 强制 `--worktree`（缺省 exit 2、不落盘），正文不可读/为空同样 exit 2；paneTitle 不可写时**不得**回退 tab `title`（同 tab 的 split pane 共享 `title`，退回即寻错人），改用 worktree + `worktree_path`+`tabId:leafId` 复合键的 pane 注册表（`.apt/panes.tsv`，与回收台账 `.apt/orca-terminals.tsv` 分立）寻址。
 - **DM 可派 AE（同日后继裁定，2026-11-26 用户裁定）**：`apt-dm` 在实施期遇技术选型、竞品、方案逆向等不确定性时，可直接派 `apt-ae` 做调研与分析（按问题拆成互不依赖单元并行派）；**派生者汇总整合其成果并管理其生命周期（起、停、回收）**，AE 只向派生者回报。该线产物落 `docs/dev/`，与 AM 的 `docs/analyst/` 不混算；AM 仍是其自身 AE 线报告的唯一写者。同步：`team.md` 原则 7/8、`team/01-org.md`、`team/06-workflow.md`、`team/07b-dispatch.md`、`team/07-discipline.md`、`ops/comms.md`、`ops/optional-skills.md`、`apt-dm` / `apt-am` / `apt-ae` SKILL、三侧 agent 模板与契约 `hermes_index`。
+- **修 review-gate 无扩展名入口**：`detect_lang()` 只按 `pyproject.toml`/`setup.py`/`*.py` 探测，根目录一个 `#!/usr/bin/env python3` 的可执行脚本被判 `unknown` ⇒ 四段全 N/A ⇒ `GATE INCONCLUSIVE`，只能靠 `--cmd` 手工兜底（2026-11-26 slugify 试跑实测）。现补 `shebang_lang()`：清单文件与后缀都给不出结论时才看根目录**可执行 + 无扩展名 + 首行 `#!`** 的文件（含 `env` 那一跳、剥版本号），认 `python`/`node`/`tsx` 等，其余不猜。typecheck 走 `mypy -c`、lint 走 `ruff check --stdin-filename`，两者都不给源码加后缀、不在被审仓库造临时文件；`mypy -` 读不了 stdin 是实测结论，别改回去。
 - 版本号升至 `7.5.0`。
 
 

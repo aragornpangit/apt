@@ -610,6 +610,62 @@ class AptRegressionTests(unittest.TestCase):
             self.assertNotIn("No module named pytest", result.stdout + result.stderr)
             self.assertNotIn("FAIL test", result.stdout)
 
+    def test_gate_detects_shebang_entry_without_extension(self):
+        """根目录只有一个 shebang-only 的无扩展名入口时，门必须认成 python 并**真跑**。
+
+        2026-11-26 实测缺陷：`detect_lang()` 只按 pyproject/setup.py/*.py 探测，`#!/usr/bin/env
+        python3` 的 `slugify` 判 unknown ⇒ 四段全 N/A ⇒ GATE INCONCLUSIVE（0 段真跑）。
+        而「入口无扩展名」是被审需求自己要求的形态，不能为凑门加 `.py` 后缀。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "slugify"
+            entry.write_text("#!/usr/bin/env python3\nprint('ok')\n", encoding="utf-8")
+            entry.chmod(0o755)
+            result = run("bash", GATE, "--root", root)
+            out = result.stdout + result.stderr
+            self.assertIn("PASS baseline", result.stdout, out)
+            self.assertNotIn("N/A typecheck", result.stdout, out)   # 认成 python 才会进本段
+            self.assertNotIn("语言未识别", result.stdout, out)
+            self.assertNotIn("GATE INCONCLUSIVE", result.stdout, out)
+
+    def test_gate_still_fails_shebang_entry_on_real_defect(self):
+        """负向：入口真有 lint 错时门必须 FAIL —— 不许只把 unknown 改成「空跑即 PASS」。
+
+        用 lint 不用 typecheck：typecheck 段可以被 `--cmd` 覆盖，真正在本缺陷路径上真跑的是
+        ruff 的 `--stdin-filename` 分支（曾把 rc 吞成 0 ⇒ 假绿，已被本用例咬住）。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "slugify"
+            entry.write_text("#!/usr/bin/env python3\nimport os\n", encoding="utf-8")   # F401 未使用
+            entry.chmod(0o755)
+            result = run("bash", GATE, "--root", root)
+            out = result.stdout + result.stderr
+            self.assertIn("lint", result.stdout, out)
+            self.assertTrue("FAIL lint" in result.stdout or "SKIP lint" in result.stdout, out)
+            if "SKIP lint" in result.stdout:          # 本机没 ruff：记 SKIP，不假 PASS
+                self.skipTest("本机无 ruff")
+            self.assertEqual(result.returncode, 1, out)
+            self.assertIn("GATE FAIL", result.stdout)
+
+    def test_gate_ignores_non_executable_and_extless_shebang_cases(self):
+        """探针只认『可执行 + 无扩展名 + #!』三条件同时成立，其余不许误判成 python。
+
+        非可执行的无扩展名文件、可执行但首行不是 #! 的文件都不能把仓判成 python；
+        可执行且 shebang 是 shell 的也不猜（宁可 unknown），免得让门对 shell 仓跑 mypy。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "notes").write_text("#!/usr/bin/env python3\n", encoding="utf-8")   # 无 x 位
+            sh = root / "run.sh"; sh.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+            sh.chmod(0o755)                                                           # 有扩展名
+            plain = root / "deploy"; plain.write_text("echo hi\n", encoding="utf-8")
+            plain.chmod(0o755)                                                        # 无 #!
+            result = run("bash", GATE, "--root", root, env={"PATH": "/usr/bin:/bin"})
+            self.assertIn("语言未识别", result.stdout, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+
     def test_gate_finds_baseline_in_copy_install_from_worktree_root(self):
         """copy 模式安装 + worktree 根 ⇒ 基线必须被找到（曾静默 SKIP 掉 ⇒ 空门给绿）。
 
