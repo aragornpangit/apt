@@ -12,10 +12,15 @@
 #
 # 票面 frontmatter 约定（create 成功后由脚本回写，幂等：已存在则只更新页脚块）：
 #   ---
+#   ---
 #   ticket: 089-01
 #   title: ...
-#   ## 问题描述 / ## 用户故事 / ## 解决方案 / ## ADR / ## 验收判据   ← 五个二级标题，缺一即拒发
 #   ---
+#
+# 正文必填段：问题描述 / 用户故事 / 解决方案 / ADR / 验收判据（缺一即拒发）。
+#   兼容两套标题：旧模板直接用这五个段名；271 起的新模板（`## 1 事实`／`## 2 修法`／
+#   `## 3 验收`／`## 5 ADR`）按**编号或关键词**映射到对应段（`事实|背景|现状`→问题描述、
+#   `修法|改动`→解决方案、`验收|判据`→验收判据）。**用户故事可缺省**（不造段）。
 #
 # 状态映射（脚本独占，别的角色不改）：
 #   open → 保持打开；review → label `apt:review`；merged → label `apt:merged` 且保持打开；
@@ -88,9 +93,79 @@ if gen:
     body = body[:gen.start()] + body[gen.end():]
 required = ["问题描述", "用户故事", "解决方案", "ADR", "验收判据"]
 heads = set(re.findall(r"^##\s+(.+?)\s*$", body, re.M))
-missing = [s for s in required if s not in heads]
+# 段名映射（271 起票面模板改为 `## 1 事实`/`## 2 修法`/`## 3 验收`/`## 5 ADR`）：
+# 按标题关键词把新模板的段认成五个必需段里的对应段，不要求改票面、也不造段。
+# 关键词按**去编号后的整段名相等**匹配（`事实`／`现状`），或用 `*` 结尾做宽匹配
+# （`修法*` 认 `修法`/`修法清单`，但 `验收*` 不会认 `验收判据外的…` 之类的无关段）。
+ALIAS = {
+    "问题描述": ("事实", "背景", "现状", "来源", "目标", "缺陷", "为什么",
+                "一句话", "依据", "硬约束", "硬性要求", "为什么需要"),
+    "解决方案": ("修法*", "改动*", "改法*", "解决方案*", "要做的事", "要做的事*",
+                "唯一改动*", "改动面*", "代码改动*", "变更*", "本票要改什么*",
+                "范围*", "允许改*", "目标*"),
+    "验收判据": ("验收", "验收判据", "判据*", "验收命令*", "验收判据*"),
+    "ADR": ("ADR", "决策记录", "架构决策", "为什么这样做", "技术选型",
+            "裁定*", "定案*", "决策*", "否决*"),
+}
+# 「用户故事」在两套模板里都没有对应段（241 张新票全无）⇒ 允许缺省；
+# 「ADR」同样允许缺省，但缺省时**不造内容**，只在 issue 正文留一行「本票无对应段」说明。
+OPTIONAL = ["用户故事", "ADR"]
+def norm(h):
+    # 去掉开头的编号：`§`／`#`＋数字＋可选小写后缀，后接分隔符（空白、`.`、`、`、`)`、全角）
+    # 再截掉第一个括号注释："§1 现状（…）"→"现状"；"1. 事实"→"事实"；"3bis 判据"→"判据"
+    h = re.sub(r"^[#§]?\s*\d+(?:\.\d+)*[a-z]?(?![A-Za-z0-9])[\s.、)．:]*", "", h).strip()
+    return re.split(r"[（(]", h, maxsplit=1)[0].strip()
+def _hit(h, key):
+    h = norm(h)
+    return h.startswith(key[:-1]) if key.endswith("*") else h == key
+
+# ---- 切段：取每个 `## ` 二级标题下的正文（`###` 及更深留在段内）----
+def split_sections(text):
+    out, cur, buf = [], None, []
+    for line in text.splitlines():
+        m = re.match(r"^##\s+(.+?)\s*$", line)
+        if m:
+            if cur is not None:
+                out.append((cur, "\n".join(buf).strip()))
+            cur, buf = m.group(1).strip(), []
+        elif cur is not None:
+            buf.append(line)
+    if cur is not None:
+        out.append((cur, "\n".join(buf).strip()))
+    return out
+
+sections = split_sections(body)
+# 每个规范段 → 命中它的票面段（按票面出现顺序，取第一个非空者作主源）
+hit = {s: [] for s in required}
+for s in required:
+    if s in heads:
+        hit[s] = [(h, c) for h, c in sections if h.strip() == s]
+for s, keys in ALIAS.items():
+    for h, c in sections:
+        if any(_hit(h, k) for k in keys) and (h, c) not in hit[s]:
+            hit[s].append((h, c))
+missing = [s for s in required if s not in OPTIONAL and not hit[s]]
 if cmd == "create" and missing:
     print("MISSING\t" + ",".join(missing)); raise SystemExit(2)
+# 必需段命中了但正文为空 ⇒ 视为缺（不拿空壳段充数）
+missing = [s for s in missing if s not in OPTIONAL or not hit[s]]
+if cmd == "create" and missing:
+    print("MISSING\t" + ",".join(missing)); raise SystemExit(2)
+
+# ---- 组装 issue 正文：五个规范段，每段带来源指针；缺省段写明「本票无对应段」----
+def fmt_section(field):
+    if not hit[field]:
+        return "## %s\n\n（本票票面无对应段，未在 issue 内补写。）" % field
+    h, c = hit[field][0]
+    src = "（源：票面《%s》）" % h
+    if len(hit[field]) > 1:
+        src = "（源：票面《%s》等 %d 段）" % (h, len(hit[field]))
+    return "## %s\n\n%s\n\n%s" % (field, src, c)
+
+issue_body = "\n\n".join(fmt_section(f) for f in required)
+issue_body += ("\n\n---\n\n票面原文：`%s`（本 issue 正文由票面段落**按段名映射**组装，"
+               "非逐字复制；每段首行给出源段指针。）" % path)
+
 title = meta.get("title") or ""
 if not title:
     h1 = re.search(r"^#\s+(.+)$", body, re.M)
@@ -101,10 +176,10 @@ out = {"ticket": meta.get("ticket", ""), "title": title,
        "issue": meta.get("gitlab_issue", ""), "url": meta.get("gitlab_issue_url", ""),
        "project": meta.get("gitlab_project", ""),
        "labels": re.split(r"[,\s]+", meta.get("labels", "")) if meta.get("labels") else [],
-       "body": body}
+       "body": issue_body}
 print("OK\t" + json.dumps(out, ensure_ascii=False))
 print("----BODY----")
-print(body)
+print(issue_body)
 PYT
 )" || { rc=$?; printf '%s\n' "$PARSED" | grep -q '^MISSING' && echo "gitlab-issue: 票面缺段：$(printf '%s\n' "$PARSED" | sed -n 's/^MISSING\t//p')（五段必填）" >&2; exit "${rc:-2}"; }
 JSON="$(printf '%s\n' "$PARSED" | sed -n 's/^OK\t//p')"
