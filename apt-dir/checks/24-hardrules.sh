@@ -205,9 +205,13 @@ done <<< "$A8_OUT"
 A8B_FAIL=0
 apt_scan_removed_roles() {
   python3 - "$REPO" <<'PYA8B'
-import os, sys
+import os, re, sys
 repo = sys.argv[1]
 needles = ("apt" + "-t" + "m", "apt" + "-t" + "e", "apt" + "_t" + "m", "apt" + "_t" + "e")
+# 纯角色缩写（TM / TE）同样算残留：文档里写「派 TM」时链接、目录、模板都查不出问题，
+# 但读的人会去找一个不存在的角色。只在**成词**时判（前后非字母数字/下划线），
+# 避免命中 tmux / system / itemize 之类的普通词。
+ABBREV = ("t" + "m", "t" + "e")
 # 收容目录、变更记录、门自身与它的登记处（本文件与 registry 必须点名才能扫）。
 # needles 用字面量拼接：门文本自身也在扫描范围内，直写字样会自己命中自己。
 ALLOW_FILES = {"24-hardrules.sh", "registry.yaml", "CHANGELOG.md", "README.md"}
@@ -215,6 +219,12 @@ ALLOW_FILES = {"24-hardrules.sh", "registry.yaml", "CHANGELOG.md", "README.md"}
 # 但整文件放行会留下死角：同类文件里真写一句「派给旧角色」也扫不到。故按**行**放行：
 # 只有该行同时带拒绝语义的 token 才免判；其余行照扫。
 BEHAVIOR_FILES = {"10-a6b-perharness.sh"}
+# 旧名的**专用形态**免判：`apt-tm` / `gone_tm` 这类把两个词拼起来的标识符——它们是
+# 「如何识别旧名」的实现，不是「要求派给旧角色」。只豁免紧贴的形态，不豁免纯缩写。
+IDENT = re.compile(r"[A-Za-z0-9_]*apt.?t[me][A-Za-z0-9_]*")
+# 删除裁定本身必须点名被删之物（「TM/TE 移出」「xxx 于 2026-11-26 移出」）：
+# 同一行里有删除语义的 token 即算记录，不算残留。
+REMOVAL_HINTS = ("移出", "退役", "attic/")
 REJECT_HINTS = ("dir_case", "assertEqual", "assertNotEqual", "assertNotIn",
                 "assertFalse", "returncode", "rc=2", "rc = 2", "拒绝", "拒发")
 # 扫描根：只扫随仓分发的文本（脚本/门/文档/测试/角色技能），不扫项目业务代码与临时目录。
@@ -241,7 +251,13 @@ for d in SCAN_DIRS:
                 continue
             in_behavior = fn in BEHAVIOR_FILES
             for i, line in enumerate(text.splitlines(), 1):
-                if not any(n in line for n in needles):
+                if any(h in line for h in REMOVAL_HINTS):
+                    continue  # 删除裁定/历史记录：点名被删之物是必须的
+                bare = IDENT.sub(" ", line)   # 去掉 apt-tm / gone_tm 这类拼接标识符
+                bare = bare.replace("apt" + "-t" + "m", " ").replace("apt" + "-t" + "e", " ")
+                hit = any(n in bare for n in needles) or any(
+                    re.search(r"(?<![A-Za-z0-9_])" + a + r"(?![A-Za-z0-9_])", bare) for a in ABBREV)
+                if not hit:
                     continue
                 if in_behavior and any(h in line for h in REJECT_HINTS):
                     continue  # 行为断言：直写旧名才判得出来

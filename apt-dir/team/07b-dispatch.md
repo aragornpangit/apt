@@ -24,7 +24,7 @@
 
 ## 测试线（已于 2026-11-26 整体移出）
 
-原 TM（测试设计与证据收口）与 TE（单域执行）两个角色连同 `docs/test/**`、`tests/e2e/**` 产物目录一并撤出 APT，历史件收在仓根 `attic/2026-11-26-tm-te-attic/`。主链上的验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；**不再有可点名的测试线角色**，任何「派 TM / 派 TE」的说法都属旧结构。
+原测试线两个角色（测试设计与证据收口 / 单域执行）连同 `docs/test/**`、`tests/e2e/**` 产物目录一并撤出 APT，历史件收在仓根 `attic/2026-11-26-tm-te-attic/`。主链上的验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；**不再有可点名的测试线角色**，任何「派测试线角色」的说法都属旧结构。
 
 独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 

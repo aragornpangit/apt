@@ -53,7 +53,7 @@ for artifact, owner in owners.items():
     ))
 # 写者必须是契约登记的角色（数据一致性）。
 # 2026-11-18 改：原实现拿 owner→artifact 算「重复写者」，等价于要求「一人只能拥有一个产物目录」，
-# 测试线上线后 tm 同时拥有 plan/case/report/tests/e2e 四个目录，该断言直接假 FAIL。
+# 旧测试线角色名下曾有 plan/case/report/tests/e2e 四个目录，该断言会假 FAIL。
 # 现在断言真正的不变量：写者已登记、且同一产物不在两处重复声明（dict 键天然唯一，故只查登记）。
 registered = set((contract.get("skills") or {}).keys())
 for artifact, owner in owners.items():

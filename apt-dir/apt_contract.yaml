@@ -394,7 +394,7 @@ third_party_skills:
       note: "仅 claudecode plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
     # 层 3：ECC / pstack 整套不引入；superpowers 不进 role_skills / A6f 硬机检。
     # handoff 已移除条件层（2026-11-23）：解锁副本 ~/.agents/skills-unlocked/handoff 已铺齐，
-    # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am/tm），受 A6f 硬校验。
+    # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am），受 A6f 硬校验。
     android_project:
       roles: [apt-dm, apt-de]
       required: [android-cli, android-skills, platform-tools]
@@ -626,8 +626,8 @@ closure_budgets:
   # Android 前置」各复述一份，六处已漂移。现统一到 apt-dir/team/00-runtime-boundary.md，SKILL.md 只留
   # 一行指针。代价是每个角色多读这一份文档 44 行（dir 274→306 / dm 259→308 / reviewer 280→307），
   # 收益是细则只在一处、门能查一致性。净账：角色正文各自缩短（dir -351B / dm -416B / reviewer -193B）。
-  pane_max: 320         # 实测（2026-11-25；tm 于 2026-11-26 移出）：dir 306 / dm 308 / am 143
-  subagent_max: 600     # 实测（2026-11-25；te 于 2026-11-26 移出）：reviewer 307 / de 103 / pde 97 / ae 100
+  pane_max: 320         # 实测（2026-11-25）：dir 306 / dm 308 / am 143
+  subagent_max: 600     # 实测（2026-11-25）：reviewer 307 / de 103 / pde 97 / ae 100
   on_demand:
     # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）

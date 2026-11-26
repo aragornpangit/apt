@@ -23,7 +23,7 @@ mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human
 INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
   "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
 [ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
-# 2026-11-26 用户裁定（DIR 373）：TM/TE 移出 APT，不再建 tm 收件箱。
+# 2026-11-26 用户裁定（DIR 373）：测试线移出 APT，收件箱只建 dir/dm/am 三个。
 mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am}
 
 # 装到项目自己的技能目录；--skip-skills 只建目录，供 launch 独占安装决策。

@@ -42,9 +42,9 @@ test -f ~/.agents/skills/reverse-engineer-anything/SKILL.md
 
 仓库根目录本身不是可发现技能；必须链接 `.agents/skills/reverse-engineer-anything`。已有目录不覆盖、不自动 pull；安装失败保留错误并使用上述 vendored 离线回退，不能宣称用户级安装成功。装技能仍不等于注册 REA MCP。
 
-## Android 项目条件依赖（DM / DE / TM / TE）
+## Android 项目条件依赖（DM / DE）
 
-只有 Android 项目启用。四个角色开工前须确认 `android-cli`、Android skills 集合和 platform-tools；非 Android 项目不安装、不阻塞。
+只有 Android 项目启用。这两个角色开工前须确认 `android-cli`、Android skills 集合和 platform-tools；非 Android 项目不安装、不阻塞。
 
 ```bash
 # 获取 Android 官方技能仓（也可由维护者集中准备）
@@ -56,7 +56,7 @@ adb --version
 ```
 
 - 来源：`https://github.com/android/skills`；真实技能 `android-cli` 位于 `devtools/android-cli/`。`android-skills` 是技能集合/插件名，**不存在名为 `android-skill` 的统一目录**。
-- platform-tools 官方下载：`https://developer.android.com/tools/releases/platform-tools`；`adb` 不可用标 `[SKILL_UNAVAILABLE]` 并沿 DM（测试线旁路时为 TM）回报线协调安装。
+- platform-tools 官方下载：`https://developer.android.com/tools/releases/platform-tools`；`adb` 不可用标 `[SKILL_UNAVAILABLE]` 并沿 DM 回报线协调安装。
 - 设备写操作仍需项目授权；安装技能或 platform-tools 不等于获得设备安装、卸载、启动、停止权限。
 
 ## 派发写法（B 增强版）

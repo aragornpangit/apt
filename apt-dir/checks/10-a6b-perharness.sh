@@ -148,7 +148,8 @@ if [ -f "$SEND" ]; then
   # 方向规则里一律按**未知角色**拒绝 —— 作为收方或发方都应 rc=2，不得复活。
   # 「移除」的守卫在 24-hardrules.sh 的 A8b 残留扫描（仓内任何旧角色字样即 FAIL，本门与
   # registry 白名单除外）；这里只保留两条行为断言，确认旧收件箱地址真的发不出去。
-  gone_tm="apt-""tm"   # 拼出：A8b 残留门扫全仓，直写字样即自中
+  # A8b 残留门扫全仓，直写旧角色名会自中；拼出地址既避开它，也证明「只认字符不认构造」。
+  gone_tm="apt-""t""m"
   dir_case "$gone_tm"   apt-dir            2
   dir_case apt-dir      "$gone_tm"         2
   dir_case apt-dm       apt-dm             2
