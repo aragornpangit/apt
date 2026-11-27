@@ -15,6 +15,19 @@ LABEL="${ROLE}-helper"
 
 # 公共库必须在第一次用 apt_herdr 之前 source（此前放在下面，导致本脚本恒报 pane list 失败）
 
+# 平台分支：herdr 按 label 查 pane_id；orca 按 paneTitle(+worktree) 现查 handle（不读台账寻址）
+PLATFORM="$(bash "$APT_SCRIPTS_DIR_REAL/runtime-detect.sh" 2>/dev/null || true)"
+WT_SEL=""; HANDLE=""
+if [ "$PLATFORM" = orca ]; then
+  WT_SEL="path:$(apt_root)"
+  HANDLE="$(EXISTING="$(apt_orca_resolve "$LABEL" "$WT_SEL" 2>/dev/null || true)" \
+    python3 -c 'import os;print("".join(l[7:] for l in os.environ.get("EXISTING","").splitlines() if l.startswith("HANDLE=")))')"
+  if [ -z "$HANDLE" ]; then
+    echo "$LABEL not found (already closed?)"
+    exit 0
+  fi
+  pane="$HANDLE"
+else
 if ! list="$(apt_herdr pane list --workspace "${HERDR_WORKSPACE_ID:-}" 2>/dev/null)"; then
   echo "ERROR: herdr pane list 失败，无法确认 $LABEL 状态（不按已关闭处理）" >&2
   exit 4
@@ -28,6 +41,7 @@ if [ -z "$pane" ]; then
     echo "$LABEL not found (already closed?)"
     exit 0
   fi
+fi
 fi
 
 # 收件箱定位到主工作树根（与 send-msg / msg-take 同口径；在 worktree 里跑也指回主树）
@@ -43,6 +57,18 @@ if [ "$FORCE" != 1 ] && { [ -n "$unread" ] || [ -n "$doing" ]; }; then
 fi
 
 echo "人工确认清单（关闭 $LABEL 前逐项确认）：① 回报已入账 ② worktree 已 git worktree remove（由关闭者确认）③ 未读自动判（本脚本按 ${LABEL}2${ROLE} 方向查过）"
+if [ "$PLATFORM" = orca ]; then
+  if [ "$DRY" = 1 ]; then echo "+ orca terminal close --terminal $pane"; else
+    "${ORCA_CLI_COMMAND:-orca}" terminal close --terminal "$pane" || exit 4
+    # 台账 ② 该 helper 的寻址行随终端一起清；台账 ① 由 orca-reap.sh 按 handle 清
+    REG="$root/.apt/panes.tsv"
+    if [ -f "$REG" ]; then
+      _tmp="$(mktemp)"; awk -F'\t' -v r="$LABEL" '$1!=r' "$REG" > "$_tmp" || true; mv "$_tmp" "$REG"
+    fi
+    echo "closed $LABEL ($pane)（orca；派生者终端不受影响）"
+  fi
+  exit 0
+fi
 if [ "$DRY" = 1 ]; then echo "+ herdr pane close $pane"; else
   apt_herdr pane close "$pane"
   echo "closed $LABEL ($pane)（派生者 pane 与所在 tab 保留）"

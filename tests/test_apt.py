@@ -1256,6 +1256,15 @@ if args[:2] == ['terminal', 'list']:
 elif args[:2] == ['terminal', 'send']:
     with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write(args[args.index('--terminal') + 1] + '\\n')
     print('{}')
+elif args[:2] == ['terminal', 'create']:
+    title = args[args.index('--title') + 1]
+    t = {'paneTitle': title, 'handle': 'h-' + title, 'worktreeId': 'wt::' + args[args.index('--worktree') + 1].split('::')[-1].split('/', 1)[-1],
+         'tabId': 't-new', 'leafId': 'l-new'}
+    with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write('create ' + title + '\\n')
+    print(json.dumps({'result': {'terminal': t}}))
+elif args[:2] == ['terminal', 'close']:
+    with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write('close ' + args[args.index('--terminal') + 1] + '\\n')
+    print('{}')
 elif args[:2] == ['agent', 'show']:
     places = state.get('sessions', {}).get(args[2], [])
     print(json.dumps({'result': {'places': places}}))
@@ -1336,6 +1345,81 @@ else:
             none = run("bash", ORCA_RESOLVE, "apt-am", "path:" + str(wt_path), "--root", root, env=env)
             self.assertNotEqual(none.returncode, 0)
             self.assertIn("NOT-FOUND", none.stderr)
+
+    def test_helper_orca_spawn_report_close(self):
+        """DM-helper 在 Orca 下也要能派生/回报/回收（helper 是分身，不是角色）。
+
+        三个脚本各走一条 orca 分支：spawn 建终端 + 双台账；report 从注册表认身份；
+        close 用 terminal close 并清注册表行。同时守住「裸跑无 helper」。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); state, log, env = self._fake_orca(root)
+            state.write_text(json.dumps({"terminals": [], "sessions": {}}))
+            env = dict(env, APT_PLATFORM="orca")
+            spawn = REPO / "apt-dir/scripts/spawn-helper.sh"
+            confirm = REPO / "apt-dir/scripts/helper-report.sh"
+            close = REPO / "apt-dir/scripts/close-helper.sh"
+
+            # 裸跑（none）不得起 helper：helper 只在运行平台下存在
+            bare = run("bash", spawn, "apt-dm", "probe", cwd=root,
+                       env=dict(env, APT_PLATFORM="none"))
+            self.assertEqual(bare.returncode, 2, bare.stdout + bare.stderr)
+
+            got = run("bash", spawn, "apt-dm", "拆两票", cwd=root, env=env)
+            self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+            self.assertIn("apt-dm-helper", got.stdout)
+            # 任务随派生一次性下发：create 之后只有两条 send（启动命令 + 技能），外加任务那条
+            actions = [l.split(" ", 1)[0] for l in log.read_text().splitlines()]
+            self.assertEqual(actions.count("create"), 1)
+            self.assertEqual(actions.count("h-apt-dm-helper"), 3)
+            reg = (root / ".apt/panes.tsv").read_text(encoding="utf-8")
+            self.assertTrue(reg.startswith("apt-dm-helper\t"), reg)
+            self.assertIn("h-apt-dm-helper", (root / ".apt/orca-terminals.tsv").read_text())
+
+            # 幂等：同一工作树再派生 ⇒ 只报已存在，不再 create（paneTitle 命中，不依赖台账）
+            terms = json.loads(state.read_text()).get("terminals", [])
+            terms.append({"paneTitle": "apt-dm-helper", "handle": "h-apt-dm-helper", "worktreeId": f"wt::{root}",
+                          "tabId": "t-new", "leafId": "l-new"})
+            state.write_text(json.dumps({"terminals": terms, "sessions": {}}))
+            again = run("bash", spawn, "apt-dm", "再来", cwd=root, env=env)
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            self.assertIn("已存在", again.stdout)
+            self.assertEqual(log.read_text().count("create "), 1)
+
+            # 分身回报：身份从注册表认，落 inbox/apt-dm，方向 apt-dm-helper2apt-dm
+            body = root / "report.md"; body.write_text("结论：两票已拆\n", encoding="utf-8")
+            rep = run("bash", confirm, "apt-dm", body, cwd=root, env=env)
+            self.assertEqual(rep.returncode, 0, rep.stdout + rep.stderr)
+            files = sorted((root / "inbox/apt-dm").glob("*.md"))
+            self.assertEqual(len(files), 1)
+            self.assertRegex(files[0].name, r"^001-apt-dm-helper2apt-dm-")
+            # 非分身身份拒发
+            bad = run("bash", confirm, "apt-dm", body, cwd=root,
+                      env=dict(env, APT_HELPER_ROLE="apt-am"))
+            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+
+            # 有未读回报时拒绝回收，--force 才放行
+            refuse = run("bash", close, "apt-dm", cwd=root, env=env)
+            self.assertEqual(refuse.returncode, 3, refuse.stdout + refuse.stderr)
+            done = run("bash", close, "apt-dm", "--force", cwd=root, env=env)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("close h-apt-dm-helper", log.read_text())
+            self.assertNotIn("apt-dm-helper", (root / ".apt/panes.tsv").read_text())
+
+        # helper 是分身，不进 DM 的三种子代理清单（那是角色，helper 不是）
+        cfg = REPO / "apt-dir"
+        dm_skill = (REPO / "apt-dm/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("apt-dm-helper", dm_skill)
+        contract = yaml.safe_load((cfg / "apt_contract.yaml").read_text(encoding="utf-8"))
+        self.assertNotIn("helper", "".join(contract["skills"]))
+
+    def test_helper_scripts_dispatch_on_platform(self):
+        """三个 helper 脚本都经 runtime-detect 选平台，不再硬绑 herdr。"""
+        for name in ("spawn-helper.sh", "helper-report.sh", "close-helper.sh"):
+            text = (REPO / "apt-dir/scripts" / name).read_text(encoding="utf-8")
+            with self.subTest(script=name):
+                self.assertIn("runtime-detect.sh", text)
+                self.assertNotIn("仅 herdr 部署可用", text)
 
     def test_orca_send_re_resolves_handle_and_stops_on_ambiguity(self):
         """连续发送不得复用旧 handle、台账或 APT_ORCA_TERMINAL；撞名不得发送。"""

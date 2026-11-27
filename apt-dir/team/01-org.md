@@ -15,7 +15,7 @@
 - **DM 可派 AE（2026-11-26 用户裁定）**：实施期遇到技术选型、竞品、方案逆向等不确定性时，DM 直接派 `apt-ae`（按问题拆成互不依赖单元并行派），由 DM 汇总整合其成果；AE 生命周期（起、停、回收）归派生者。该线产物落 DM 域（`docs/dev/`），不并入 `docs/analyst/`。
 - DIR 拟制 PRD，**用户显式批准该版本**后才交 PDE；DIR 批准 SPEC 后，把 SPEC 与集成交接文件路径交 DM。
 - DM 只从已批准 SPEC 启动：`to-tickets` 拆票后逐票建 GitLab issue（`gitlab-issue.sh create`，五段必填），再建开发 worktree 派 DE；每票评审通过后一次合流，merge/push 后逐票刷 issue 状态，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。DM 不再调度测试线角色（2026-11-26 起已移出，验收由 DM 另派 reviewer 完成）。
-- merge、push、回滚、发布是四项不同操作，执行权都仅归 DM，不能移交 DE、reviewer、helper、DIR 或其他角色。
+- merge、push、回滚、发布是四项不同操作，执行权都仅归 DM，不能移交 DE、reviewer、helper、DIR 或其他角色。DM 容量不足时可派生 `apt-dm-helper`（本体分身，非角色）：派活、汇总审核、回收归 DM，四权不移交（[`../ops/helper.md`](../ops/helper.md)）。
 - AM 是其 AE 线调研报告的唯一写者（DM 派出的 AE 由 DM 收口，不并入 AM 报告）；DE 是所分配功能分支唯一实现写者与 committer，但不自建 worktree。
 - 开发线内部自行闭环；只有需求/SPEC/验收变化及跨域冲突交 DIR。
 - 代码验收只在开发线内完成；DIR 核对需求、文档与调研证据，不抽检代码。

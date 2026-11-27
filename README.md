@@ -22,8 +22,8 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 
 - 主流程保留：`install-skills.sh`、`check-apt.sh`、`check-closure.sh`、`harness-matrix.sh`、`review-gate.sh`、`worktree.sh`、`init-project.sh`、`publish.sh`。
 - 精简保留：`harness-detect.sh`、`runtime-detect.sh`（`apt-dir/scripts/`）；仓级维护脚本 `scripts/install-third-party-skills.sh`、`scripts/fetch-style-baselines.sh`、`scripts/sync-mattpocock-codex-compat.sh`（不随安装分发）。
-- 完整脚本清单以契约 `apt-dir/apt_contract.yaml` 的 `core_scripts` / `optional_scripts` 为准（现 46 个），本段只列主流程与精简保留项；漏登记会被 A4/REG 门拦住。
-- 可选运行适配器：收件箱、Orca 启动与回收、CodeBuddy 复核健康门、特定二进制兼容补丁；不作为角色开工前置，详见 [`apt-dir/OPS.md`](apt-dir/OPS.md)。herdr 与 Orca 是两个并列的可选运行平台，由 `runtime-detect.sh` 判定后二选一启用；都是 harness 运行环境，不是 harness。
+- 完整脚本清单以契约 `apt-dir/apt_contract.yaml` 的 `core_scripts` / `optional_scripts` 为准（现 47 个），本段只列主流程与精简保留项；漏登记会被 A4/REG 门拦住。
+- 可选运行适配器：收件箱、Orca 启动与回收、CodeBuddy 复核健康门、特定二进制兼容补丁；不作为角色开工前置，详见 [`apt-dir/OPS.md`](apt-dir/OPS.md)。herdr 与 Orca 是两个并列的可选运行平台，由 `runtime-detect.sh` 判定后二选一启用；都是 harness 运行环境，不是 harness。常驻角色容量不足时可按 [`apt-dir/ops/helper.md`](apt-dir/ops/helper.md) 派生本体分身（`{角色}-helper`，非角色，两平台皆支持），由本体派活、汇总审核并回收。
 
 ## 安装
 

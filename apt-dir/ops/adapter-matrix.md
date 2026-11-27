@@ -5,7 +5,7 @@
 | 类别 | 脚本 / 文档 | 启用条件 |
 |---|---|---|
 | 收件箱 | `send-msg.sh`、`msg-take.sh`、`msg-done.sh`、`comms.md` | 跨 pane 角色不能使用原生返回通道 |
-| helper | `spawn-helper.sh`、`helper-report.sh`、`close-helper.sh`、`helper.md` | 需要临时 helper pane 时；完成即回收，不作为派发通道 |
+| helper | `spawn-helper.sh`、`helper-report.sh`、`close-helper.sh`、`helper.md` | 常驻角色需要临时分身时；herdr 与 orca 均支持，完成即回收，不作为派发通道 |
 | 文件占用 | `file-claim.sh`、`file-claim.md` | 同一 worktree 内多写者需要协调 |
 | herdr | `setup-team.sh`、`launch.sh`、`runtime.md`、`lib-apt.sh apt_herdr_*` | `runtime-detect.sh` ⇒ herdr 时启用；`label → pane_id` 每次现查 |
 | Orca | `orca-resolve.sh`、`orca-launch.sh`、`orca-reap.sh`、`orca-fix-cli-impl.sh`、`orca-pane-snapshot.sh`、`orca-yolo-check.sh`、`harness/orca.md` | `runtime-detect.sh` ⇒ orca 时启用；每次发送实时唯一解析，台账只作回收 |

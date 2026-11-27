@@ -24,8 +24,9 @@
   **不建 pane**（禁 `orca terminal create` / `orca agent launch` / `herdr pane create`），
   **不自我派生同名 agent**，只向派发者回报，结束即回收。
 - **派发只走 subagent**（`team.md` 原则 8）：一律用 harness 原生 subagent 或命名 agent；不可用标
-  `[UNK]` 回报，**不降级为 pane**。采用 herdr / Orca 适配时只派生 helper / 常驻终端，**派生即产生回收
-  责任**：完成、失败、放弃都要收尾（见 [`07-discipline.md`](07-discipline.md)）。
+  `[UNK]` 回报，**不降级为 pane**。采用 herdr / Orca 适配时只派生 helper（本体分身，非角色；两平台皆可，
+  见 [`../ops/helper.md`](../ops/helper.md)）或常驻终端，**派生即产生回收责任**：完成、失败、放弃都要收尾
+  （见 [`07-discipline.md`](07-discipline.md)）。
 
 ## 3. 平台细节按需读（本文件不发命令）
 

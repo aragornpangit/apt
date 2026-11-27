@@ -34,6 +34,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 ## 与 herdr 适配器的差异（两平台并列，按 `runtime-detect.sh` 二选一）
 
 - `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 只在 herdr 运行时可用；Orca 下用本文的 Orca 原生命令替代，不伪造多代理。`msg-done.sh` 只操作文件，两个平台都可用。
+- helper 分身**两个平台都支持**（`spawn-helper.sh` 按 `runtime-detect.sh` 选分支）：orca 侧用 `orca terminal create --title {角色}-helper` 起终端、三步投递、双台账登记，`close-helper.sh` 用 `terminal close` 回收并清注册表行。语义仍见 [`../ops/helper.md`](../ops/helper.md)：非角色、单向回报、四权不移交。
 - Orca 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担；herdr 门铃由 `send-msg.sh` + `apt_pane_by_label` 现查 `label → pane_id` 后 `pane send-text` + `send-keys enter` 承担。两者都发送后按三步复核提交，见 [`../ops/runtime.md`](../ops/runtime.md)。
 - `file-claim.sh` 仍可用于同一 worktree 内多写者协调；跨 worktree 的隔离由 Orca 物理边界保证。
 

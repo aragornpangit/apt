@@ -4,9 +4,12 @@
 #   本体 pane agent_status == working（本体在忙）且该角色有 ≥1 条待办超过 10 分钟未处理；
 #   是否派生由本体判断，判据只作参考。
 #   旧口径「忙不过来 / 回报积压 / 仍有待办 三条同时成立」因无可观测判据而废弃（从不触发）。
-#   ⇒ 在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split 出新 pane 并 rename 为 {角色}-helper（不另建 helper tab）
+#   ⇒ herdr：在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split 出新 pane 并 rename 为 {角色}-helper（不另建 helper tab）
+#   ⇒ orca ：`orca terminal create` 起一个标题为 {角色}-helper 的终端，handle 与 pane 注册表分别登记，
+#             供 close-helper.sh / helper-report.sh 按 paneTitle 现查（不缓存 handle）
 #   ⇒ 代启动 harness 并输同角色技能命令（apt-dir→apt-dir、apt-dm→apt-dm、apt-am→apt-am；前缀按 harness 走 `apt_skill_cmd`）
 #   harness：默认 codebuddy；备选 pi-coding-agent / opencode2 / codex / claudecode（--harness 或 $APT_HARNESS；$APT_HARNESS_CMD 可整体覆盖）
+# 平台：herdr（在派生者 pane 内执行，需 HERDR_PANE_ID）或 orca（需 orca CLI 可用）；由 runtime-detect.sh 的同一判据选择
 # 生命周期由创建者（本体角色）维护：建立、改名（label 漂移自愈）、任务完成回收（close-helper.sh 关 pane；派生者 pane 与所在 tab 保留）
 # 独占动作不移交：硬件设备写操作归 apt-dm/apt-dir 本体、merge/push 归 apt-dm 本体
 # 分身语义（用户裁定）：技能同主体（apt-dir→/apt-dir、apt-dm→/apt-dm、apt-am→/apt-am）；任务随 spawn 一次性下发，此后不接受任何输入框内容；
@@ -34,7 +37,14 @@ done
 apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&2; exit 2; }
 LABEL="${ROLE}-helper"
 SKILL_NAME="$ROLE"
-[ -n "${HERDR_PANE_ID:-}" ] || { echo "缺少 HERDR_PANE_ID（在派生者 pane 内执行本脚本）" >&2; exit 2; }
+
+# ---- 运行平台：与 runtime-detect.sh 同一判据；判不出（unknown）不猜 --------------
+# herdr 在派生者 pane 内执行，需要 HERDR_PANE_ID；orca 需要 CLI 可用。两者都没有即裸跑，无 helper。
+PLATFORM="$(bash "$APT_SCRIPTS_DIR_REAL/runtime-detect.sh" 2>/dev/null || true)"
+if [ -z "$PLATFORM" ] || [ "$PLATFORM" = "unknown" ]; then
+  echo "spawn-helper: 运行平台判不出或冲突（runtime-detect 返回 '${PLATFORM:-空}'），不猜平台" >&2; exit 2
+fi
+[ "$PLATFORM" = "none" ] && { echo "spawn-helper: 无 harness 运行平台（裸跑），helper 只在 herdr / orca 下启用" >&2; exit 2; }
 
 
 HARNESS="$(apt_harness_name "$HARNESS_ARG")" || exit 2
@@ -49,12 +59,14 @@ PROMPT="$(apt_skill_prompt "$HARNESS" "$SKILL_NAME" "$TASK_PROMPT" "$ROLE")"
 
 h() { if [ "$DRY" = 1 ]; then echo "+ $*" >&2; else "$@"; fi; }
 pane_by_label() { apt_pane_by_label "$1"; }
-pane_status() { apt_pane_status "$1"; }
-# 就绪判据：轮询 agent_status 不再是 unknown（与 setup-team.sh 同判据）
-wait_ready() { apt_wait_ready "$1" 60 || true; }
-# 档位复验（第六十三次，与 setup-team.sh 同一判据）：非自动档的 pane 每次工具调用都要人批准
+# 就绪判据：轮询 agent_status 不再是 unknown（与 setup-team.sh 同判据）。
+# 只有 herdr 能查 agent_status；orca 侧由投递回执（--wait-submit）代替，故这里只等 herdr。
+wait_ready() { [ "$PLATFORM" = herdr ] || return 0; apt_wait_ready "$1" 60 || true; }
+# 档位复验（第六十三次，与 setup-team.sh 同一判据）：非自动档的 pane 每次工具调用都要人批准。
+# 判据读 pane 的 argv，只有 herdr 有该查询；orca 侧 start_cmd 自带 yolo 档，不再复验。
 verify_auto_mode() {
   local pane="$1" rc=0
+  [ "$PLATFORM" = herdr ] || return 0
   apt_pane_auto_mode "$pane" || rc=$?
   case "$rc" in
     0) echo "auto-mode OK: $pane" ;;
@@ -75,7 +87,7 @@ start_pane() {
     [ -z "$TASK" ] || echo "+ [dry] task → $pane（一次性下发，此后不接受输入框内容）: $(printf '%s\n' "$TASK" | head -1)" >&2
     return 0
   fi
-  local st; st="$(pane_status "$pane")"
+  local st; st="$(apt_pane_status "$pane")"
   if [ "$st" != "unknown" ]; then
     echo "already running (agent_status=$st): $pane -- 不重发启动命令"
     return 0
@@ -101,25 +113,112 @@ start_pane() {
   verify_auto_mode "$pane"
 }
 
-# 1) 幂等：helper pane 已存在 ⇒ 不重建
-existing="$(pane_by_label "$LABEL")"
+# 1) 幂等：helper 已存在 ⇒ 不重建（herdr 按 label，orca 按 paneTitle，均在指定工作树内现查）
+ROOT="$(apt_root)"; [ -n "$ROOT" ] || ROOT="$PWD"
+WT_SEL="path:$PWD"
+if [ "$PLATFORM" = herdr ]; then
+  existing="$(pane_by_label "$LABEL")"
+else
+  existing="$(EXISTING="$(apt_orca_resolve "$LABEL" "$WT_SEL" 2>/dev/null || true)" \
+    python3 -c 'import os;print("".join(l[7:] for l in os.environ.get("EXISTING","").splitlines() if l.startswith("HANDLE=")))')"
+fi
 if [ -n "$existing" ]; then
   echo "已存在 $LABEL ($existing)"
   exit 0
 fi
 
-# 2) 在派生者所在 tab 内、从派生者 pane 向下 split 出本次 helper 的 pane
-#    不另建 helper tab：helper 与派生者同 tab，关闭 helper 不影响 tab 与派生者。
-if [ "$DRY" = 1 ]; then
-  h herdr pane split "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus
-  h herdr pane rename "<new-pane>" "$LABEL"
-  pane="<new-pane>"
-else
-  pane="$(apt_herdr pane split "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id // empty')"
-  [ -n "$pane" ] || { echo "ERROR: pane split 失败（$LABEL）" >&2; exit 4; }
-  apt_herdr pane rename "$pane" "$LABEL"
+if [ "$PLATFORM" = herdr ]; then
+  # 2) 在派生者所在 tab 内、从派生者 pane 向下 split 出本次 helper 的 pane
+  #    不另建 helper tab：helper 与派生者同 tab，关闭 helper 不影响 tab 与派生者。
+  [ -n "${HERDR_PANE_ID:-}" ] || { echo "缺少 HERDR_PANE_ID（herdr 下须在派生者 pane 内执行）" >&2; exit 2; }
+  if [ "$DRY" = 1 ]; then
+    h herdr pane split "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus
+    h herdr pane rename "<new-pane>" "$LABEL"
+    pane="<new-pane>"
+  else
+    pane="$(apt_herdr pane split "$HERDR_PANE_ID" --direction down --ratio 0.5 --cwd "$PWD" --no-focus | jq -r '.result.pane.pane_id // empty')"
+    [ -n "$pane" ] || { echo "ERROR: pane split 失败（$LABEL）" >&2; exit 4; }
+    apt_herdr pane rename "$pane" "$LABEL"
+  fi
+  # 3) 代启动 harness 并装载同角色技能
+  start_pane "$pane"
+  echo "spawned $LABEL ($pane) in tab of $HERDR_PANE_ID"
+  exit 0
 fi
 
-# 3) 代启动 harness 并装载同角色技能
-start_pane "$pane"
-echo "spawned $LABEL ($pane) in tab of $HERDR_PANE_ID"
+# ---------------- orca 分支 ----------------
+# 与 herdr 同一语义：create 终端 → 回执解析 handle → 台账登记 → 三步投递。
+# 两处与 herdr 不同（都是 Orca 的机制事实）：
+#   ① 不能指定「派生者 tab 内 split」，只能按 --worktree 建独立终端；不因此改判常驻 pane 规则。
+#   ② 改标题要 `terminal rename`；headless 下 `set-pane-title` 不可靠，故 helper 身份以
+#      寻址注册表 .apt/panes.tsv 为准（orca-resolve.sh 的第 ② 条路径）。
+ORCA="${ORCA_CLI_COMMAND:-orca}"
+command -v "$ORCA" >/dev/null 2>&1 || { echo "spawn-helper: 找不到 $ORCA" >&2; exit 3; }
+orca_send() {  # <handle> <text>：Orca 投递三步，须显式 --enter
+  h "$ORCA" terminal send --terminal "$1" --text "$2" --enter --wait-submit 15
+}
+if [ "$DRY" = 1 ]; then
+  echo "+ $ORCA terminal create --worktree $WT_SEL --title $LABEL --command '$HARNESS_CMD' --json"
+  if [ "$FIRST_PROMPT" = 1 ]; then
+    echo "+ [dry] send first prompt（技能+任务合一）→ <new-handle>: APT_PANE_ROLE=$LABEL"
+  else
+    echo "+ [dry] send $HARNESS_CMD → <new-handle>"
+    echo "+ [dry] send $(apt_skill_cmd "$HARNESS" "$SKILL_NAME") → <new-handle>"
+    [ -z "$TASK" ] || echo "+ [dry] task → <new-handle>（一次性下发，此后不接受输入框内容）: $(printf '%s\n' "$TASK" | head -1)"
+  fi
+  echo "+ 登记 $ROOT/.apt/orca-terminals.tsv（回收）与 .apt/panes.tsv（寻址兜底）"
+  exit 0
+fi
+out="$("$ORCA" terminal create --worktree "$WT_SEL" --title "$LABEL" --command "$HARNESS_CMD" --json 2>&1)" || {
+  echo "spawn-helper: orca terminal create 失败：$out" >&2; exit 4; }
+handle="$(printf '%s' "$out" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+r=d.get("result",{}); t=r.get("terminal") or r
+print(t.get("handle",""))' 2>/dev/null || true)"
+[ -n "$handle" ] || { echo "spawn-helper: 已创建但没解析到 handle，原始回执：$out" >&2; exit 5; }
+
+if [ "$START" = 0 ]; then
+  echo "skip start: $handle"
+else
+  if [ "$FIRST_PROMPT" = 1 ]; then
+    # 技能与任务合成首轮 prompt，避免角色先自行开工
+    orca_send "$handle" "APT_PANE_ROLE=$LABEL $PROMPT"
+  else
+    orca_send "$handle" "$HARNESS_CMD"
+    orca_send "$handle" "$(apt_skill_cmd "$HARNESS" "$SKILL_NAME")"
+    # 任务一次性下发：此后不再向该终端发任何输入框内容
+    [ -z "$TASK" ] || orca_send "$handle" "$TASK"
+  fi
+fi
+
+# 台账 ① 回收（orca-reap.sh 只读它关终端）；台账 ② 寻址（pane_key 能拆才写，半截登记会被判 REGISTRY-MISS）
+pane_key="$(printf '%s' "$out" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+r=d.get("result",{}); t=r.get("terminal") or r
+tab=t.get("tabId"); leaf=t.get("leafId")
+print(tab+":"+leaf if tab and leaf else "")' 2>/dev/null || true)"
+if [ -z "$pane_key" ]; then
+  pane_key="$("$ORCA" terminal list --json 2>/dev/null | python3 -c 'import json,sys
+h=sys.argv[1]
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for t in (d.get("result",d).get("terminals") or []):
+    if t.get("handle")==h and t.get("tabId") and t.get("leafId"):
+        print(t["tabId"]+":"+t["leafId"]); break' "$handle" 2>/dev/null || true)"
+fi
+[ -n "$pane_key" ] || pane_key="-"
+mkdir -p "$ROOT/.apt"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$handle" "$ROLE" "$HARNESS" "$WT_SEL" "$(date +%s)" "$pane_key" >> "$ROOT/.apt/orca-terminals.tsv"
+_tab="${pane_key%%:*}"; _leaf="${pane_key#*:}"
+if [ "$pane_key" != "-" ] && [ -n "$_tab" ] && [ -n "$_leaf" ]; then
+  _reg="$ROOT/.apt/panes.tsv"
+  if [ -f "$_reg" ]; then
+    _tmp="$(mktemp)"; awk -F'\t' -v r="$LABEL" '$1!=r' "$_reg" > "$_tmp" || true; mv "$_tmp" "$_reg"
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$LABEL" "$PWD" "$handle" "$HARNESS" "$LABEL" "$_tab" "$_leaf" "$(date +%s)" >> "$_reg"
+fi
+echo "spawned $LABEL ($handle) in worktree $PWD（orca）"
+echo "完成后回收：bash $APT_SCRIPTS_DIR_REAL/close-helper.sh $ROLE" >&2

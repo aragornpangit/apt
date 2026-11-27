@@ -51,7 +51,8 @@ WT="${WT:-path:$PWD}"
 # 解析选择器 -> 绝对路径：注册表与 resolver 都按路径认工作树（name 只是 orca 的选择器写法）
 case "$WT" in
   path:*) WT_PATH="${WT#path:}" ;;
-  *)      WT_PATH="$PWD" ;;
+  */*) WT_PATH="${WT#*:}" ;;             # path:/id:/name: 等非 path 选择器：注册表只存路径，记空
+  *)      WT_PATH="" ;;
 esac
 
 # ---- 一角色一 harness（运行时建议 #1）-----------------------------------------

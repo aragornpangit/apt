@@ -1,15 +1,23 @@
-# 可选：helper 适配器
+# 可选：helper 适配器（常驻角色的临时分身）
 
-helper 是常驻 pane 角色（`apt-dir` / `apt-dm` / `apt-am`）的临时执行分身，不是必需角色。只有待办可独立拆分、额外容量有收益且本体仍在处理其他工作时才启用。仅 herdr 部署可用（`spawn-helper.sh` 需要 `HERDR_PANE_ID`）。
+helper 是常驻 pane 角色（`apt-dir` / `apt-dm` / `apt-am`）的临时执行分身，**不是角色**：契约 `skills:` 与 `naming.roles` 里都没有它，它没有自己的 `run_id`，用的是本体技能（`apt-dm-helper` 加载的就是 `apt-dm`）。只有在待办可独立拆分、额外容量有收益、且本体仍在处理其他工作时才启用；是否派生由本体判断。
+
+判据（可观测，2026-11-04 裁定）：本体 pane 处于工作态、且同一角色有 ≥1 条待办超过 10 分钟未处理；旧口径「忙不过来 / 回报积压 / 仍有待办 三条同时成立」因无可观测判据已废弃。
+
+## 派生 → 派活 → 汇总裁
 
 ```bash
 bash apt-dir/scripts/spawn-helper.sh <apt-dir|apt-dm|apt-am> "<任务>"
+bash apt-dir/scripts/helper-report.sh <本体角色> <回报正文文件>   # 分身侧执行
+bash apt-dir/scripts/close-helper.sh <apt-dir|apt-dm|apt-am>      # 本体侧回收
 ```
 
-- 任务随创建一次下发，写清输入、边界、产物和回报；helper pane 已存在时脚本不重建，直接视为已就绪。
-- helper pane 在派生者所在 tab 内、从派生者 pane 向下 split 生成（label `{角色}-helper`），不另建 helper tab。
-- helper 使用与本体相应的角色能力，不建立独立上下级关系。
-- 默认无独立收件箱，成果用 `helper-report.sh` 单向写回本体。
-- helper 不承担独立裁决；merge、push、回滚、发布四权都不可移交，始终由 `apt-dm` 本体执行。共享设备操作仍按项目授权。
+- **派生**：平台由 `runtime-detect.sh` 判定，herdr 与 orca **都支持**。
+  - herdr：在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split，label `{角色}-helper`（需在派生者 pane 内执行）。
+  - orca：`orca terminal create` 起一个 title 为 `{角色}-helper` 的终端，登记回收台账 `.apt/orca-terminals.tsv` 与寻址注册表 `.apt/panes.tsv`；headless 下 `set-pane-title` 不可靠，身份以注册表为准。
+  - 裸跑（`none`）无 helper，`unknown`（两平台标记冲突）直接拒绝、不猜。
+- **派活**：任务随派生**一次性**下发，写清输入、边界、产物和回报；此后不再向它发送任何输入框内容。技能同本体（`apt-dir`→`apt-dir` / `apt-dm`→`apt-dm` / `apt-am`→`apt-am`）。
+- **汇总审核**：helper 默认无独立收件箱、不收件，成果用 `helper-report.sh` **单向**写回本体（`inbox/<本体>/`，方向 `{角色}-helper2{角色}`，无门铃）；本体扫箱收取、核验后自行入账，结论归本体。
+- **不承担独立裁决**：merge、push、回滚、发布四权都不可移交，始终由 `apt-dm` 本体执行；硬件设备写操作同样归本体。共享设备操作仍按项目授权。
 
-完成后用 `close-helper.sh` 回收。关闭前确认成果已入账、工作区已清理、相关消息已收口；保留派生者 pane 与所在 tab，不连带关闭其他 pane。
+完成后用 `close-helper.sh` 回收（herdr 关 pane；orca `terminal close` 并清注册表行）。关闭前确认成果已入账、工作区已清理、相关消息已收口；保留派生者 pane / 终端，不连带关闭其他资源。孤儿回收：`orca-reap.sh` 按台账统一处理。
