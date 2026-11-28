@@ -110,6 +110,25 @@ if flow.get("hardware_exit_required_after_test"):
         )
     )))
 
+# ---- ②b 派发权限（2026-11-28）：开发线派发权只属 DM，DIR 不得直派 ----
+# 起因：harness 主会话（pi --approve / claude / codebuddy）对被派发角色没有引擎级调用白名单 ——
+# 只要 `.pi/agents/apt-de.md` 之类命名 agent 存在，DIR 就能 subagent 直派；契约无可机读派发矩阵，
+# 门也没有这条断言 ⇒ 越权不会被发现（2026-11-28 实测：herdr 里 DIR pane 直接派了 apt-de）。
+# 结构断言，不锁整句：只要求「禁令词 + 两个开发线被派发角色名 + 归属角色」同时出现。
+team_md_path = os.path.join(os.path.dirname(contract_path), "team.md")
+try:
+    team_md = open(team_md_path, encoding="utf-8").read()
+except OSError:
+    team_md = ""
+dir_ban = all(t in director for t in ("不得直派", "apt-de", "apt-reviewer", "apt-dm"))
+team_ban = all(t in team_md for t in ("不得直派", "apt-de", "apt-reviewer", "apt-dm"))
+dm_owns_dev = all(t in dm for t in ("apt-de", "apt-reviewer", "派发"))
+checks += [
+    ("DIR 不得直派开发线", dir_ban),
+    ("团队规范写明开发线派发权", team_ban),
+    ("DM 承接开发线派发", dm_owns_dev),
+]
+
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
 # 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
 # token 出现在 AM 正文（AM 负责把契约声明的渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；

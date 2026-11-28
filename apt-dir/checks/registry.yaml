@@ -173,6 +173,8 @@ checks:
   env: |
     sed -i 's/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/' apt-dm/SKILL.md apt-de/SKILL.md
     sed -i 's/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g' apt-dir/team/00-runtime-boundary.md
+    # 派发权限负控（2026-11-28）：删掉「不得直派」禁令行 ⇒ A6i 新增的三条断言必须变红。
+    sed -i '/不得直派/d' apt-dir/SKILL.md apt-dir/team.md
 - file: 18-a6m-vendored.sh
   ids:
   - A2
