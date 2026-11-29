@@ -21,8 +21,18 @@ pass=0; fail=0
 ok()  { printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
 bad() { printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
 
+# 解释器解析（同 checks/_lib.sh 与 run-negative.sh 的思路）：PATH 上第一个 python3 未必带 PyYAML，
+# 而本测试要读契约 YAML。少了这一步，在「Hermes 自带 python 排在 PATH 首位」的机器上会假红
+# （实测：报 ModuleNotFoundError，看起来像测试挂了，其实是解释器选错）。
+PY="$(command -v python3)"
+python3 -c 'import yaml' >/dev/null 2>&1 || {
+  for c in /usr/bin/python3 python3.12 python3.13 python3.11 python3.10; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+}
+
 # 契约里的当前版本（判据的基准，不在测试里写死版本号）
-CUR_VER="$(python3 -c "import yaml,sys;print(yaml.safe_load(open(sys.argv[1]))['version'])" "$REPO/apt-dir/apt_contract.yaml")"
+CUR_VER="$("$PY" -c "import yaml,sys;print(yaml.safe_load(open(sys.argv[1]))['version'])" "$REPO/apt-dir/apt_contract.yaml")"
 [ -n "$CUR_VER" ] || { echo "读不到契约 version"; exit 1; }
 
 R="$(mktemp -d)"; trap 'rm -rf "$R"' EXIT

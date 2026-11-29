@@ -4,6 +4,16 @@
 #           pending = 尚未补负控（run-negative.sh 只报 PENDING，不算通过）。
 # expect：  按什么形态算「负控通过」。缺省 = rc=1（判据失败）；`warn` = rc=0 且输出含 WARN
 #           （warn 级门的正确断言不是「变红」）；数字 = 该退出码。rc=2/3/4 一律不算通过。
+# expect_token：**必填**（由 A10 门强制）。注入后门的输出里必须出现的失败标识 —— 取该门为
+#           被注入那条规则打印的 FAIL/WARN 行文本（如 `FAIL 版本不同号`、`流程 研究目录`）。
+#           为什么：只判 rc 抓不到「断言被删掉后由别的断言顺带变红」——退出码照样 1，负控打
+#           OK，而那条规则已经没人守。带 token 的样本 = rc 形态 + 每条 token 都命中 + 注入真
+#           的改了副本，缺一即 FAIL；「红了但没命中」单独计入 blind。
+#           可以是列表：列表里**每条**都必须出现（粗粒度样本，如「删掉整块 workflow_contract」
+#           会同时踩多条断言，只盯一条的话那条被删了就没人发现）。
+#           注意别把易变内容写进 token（临时路径、计数、行数）——它会随运行变。
+# inject_must_change：可选，默认 1。注入后副本必须与注入前不同（按类型/权限/大小/路径逐项比），
+#           防「sed 目标行早被改掉、样本静默空转」。只改环境变量、不改文件的样本要显式置 0。
   # env：     可选。跑该门时额外注入的环境变量（`$PWD` 为副本根）；用于需要外部基线的门
   #           （如 A3c 的 APT_RATCHET_BASE_YAML —— 副本无 .git，门自取不到 git 基线）。
   #           片段在四个 APT_* 变量被清空导出之后、门启动之前执行，**同一副本只跑一次**。
@@ -24,18 +34,21 @@ checks:
   level: block
   desc: A1 版本同号（含公共引言）
   negative: 'sed -i ''0,/^version: /s//version: 9.9.9/'' apt-de/SKILL.md'
+  expect_token: "版本不同号"
 - file: 02-a2-frontmatter.sh
   ids:
   - A2
   level: block
   desc: A2 技能 frontmatter 与声明清单
   negative: 'sed -i ''0,/^description: .*/s//description: /'' apt-de/SKILL.md'
+  expect_token: "技能 apt-de：description 缺失或为空"
 - file: 03-a2b-contract.sh
   ids:
   - A2b
   level: block
   desc: A2b 契约 skills 条目字段格式
   negative: 'sed -i ''0,/kind: pane/s//kind: bogus/'' apt-dir/apt_contract.yaml'
+  expect_token: "契约角色 apt-dir：kind 非法"
 - file: 04-a3-dirs.sh
   ids:
   - A3
@@ -46,6 +59,7 @@ checks:
   # 不能用 init-project.sh / install-skills.sh：两者都按「是不是技能仓」拒绝在副本内落地。
   # 删之前断言目录在 —— 布局一改样本自己报错，而不是悄悄变成一条永远绿的负控。
   negative: 'mkdir -p docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff,test/{plan,case,report}} && d=docs/test/report && [ -d "$d" ] && rmdir "$d"'
+  expect_token: "目录缺失 docs/test/report"
   # 副本里留着全套 scripts/（与维护仓一字不差），判定会正确地认成维护仓而 SKIP；先模拟
   # 安装形态：把**所有**仓级脚本移出 ROOT、契约 repo_scripts 清空（安装后的技能目录树就是
   # 这样：一个仓级脚本也没有），再把 APT_CHECK_ROOT 指到副本根、打开产物目录检查。
@@ -72,6 +86,7 @@ checks:
   level: block
   desc: A3b 操作手册任务拆分与技能预算
   negative: 'sed -i ''s/  apt-dir: 4500/  apt-dir: 100/'' apt-dir/apt_contract.yaml'
+  expect_token: "技能超预算 apt-dir"
 - file: 26-a3c-budget-ratchet.sh
   ids:
   - A3c
@@ -85,6 +100,7 @@ checks:
   # 先 grep -c 确认旧值只出现一次（下次上调预算时这里会立刻失配、负控报「样本本身失败」，
   # 而不是静默放过），再 sed 重写到临时文件后 mv，避开 sed -i 与引号嵌套。
   negative: 'cp apt-dir/apt_contract.yaml .apt-ratchet-base.yaml && n=$(grep -c "^  apt-dir: 4500$" apt-dir/apt_contract.yaml) && [ "$n" = 1 ] && sed "s/^  apt-dir: 4500$/  apt-dir: 4600/" apt-dir/apt_contract.yaml > .c.tmp && mv .c.tmp apt-dir/apt_contract.yaml'
+  expect_token: "预算棘轮：skill_budgets 涨 100"
   env: 'APT_RATCHET_BASE_YAML=$PWD/.apt-ratchet-base.yaml'
 - file: 06-a4-scripts.sh
   ids:
@@ -93,18 +109,21 @@ checks:
   level: block
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
+  expect_token: "core_scripts 脚本缺失或不可执行 review-gate.sh"
 - file: 07-a5-harness.sh
   ids:
   - A5
   level: block
   desc: A5 harness 矩阵完整性
   negative: sed -i '0,/^    start_cmd:/s//    xstart_cmd:/' apt-dir/harness_matrix.yaml
+  expect_token: "harness codebuddy 字段不完整"
 - file: 08-a5b-platform.sh
   ids:
   - A5b
   level: block
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
+  expect_token: "运行平台适配文档缺失或为空：orca.md"
 - file: 09-a6-loading.sh
   ids:
   - A6
@@ -115,6 +134,7 @@ checks:
   negative: >-
     sed -i 's/harness-detect\.sh/XX-detect.sh/g; s/runtime-detect\.sh/XX-rt.sh/g' apt-de/SKILL.md
     && mv apt-dir/team/00-runtime-boundary.md apt-dir/team/00-gone.md
+  expect_token: "技能 apt-de 缺两轴环境探测要求"
 - file: 10-a6b-perharness.sh
   ids:
   - A5
@@ -122,6 +142,7 @@ checks:
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
   negative: 'sed -i ''s/^inheritSkills: false/inheritSkills: true/'' apt-dir/harness/pi-coding-agent-agents/apt-de.md'
+  expect_token: "agent apt-de.md 缺 inheritSkills"
 - file: 11-a6c-pi-coding-agent-agents.sh
   ids:
   - A6c
@@ -131,6 +152,7 @@ checks:
   # 把模板 skills 清单里的第一个三方技能写成带 disable-model-invocation: true 的副本 ——
   # 这正是门要抓的那类被过滤技能。清单从模板现读，不写死技能名（改名/换表后样本仍有效）。
   negative: 'n=$(python3 -c "import re,sys;t=open(\"apt-dir/harness/pi-coding-agent-agents/apt-de.md\",encoding=\"utf-8\").read();m=re.search(r\"^skills:\s*(.+)$\",t,re.M);print(m.group(1).split(\",\")[0].strip())") && [ -n "$n" ] && mkdir -p ".agents/skills/$n" && printf -- "---\nname: %s\ndisable-model-invocation: true\n---\n" "$n" > ".agents/skills/$n/SKILL.md"'
+  expect_token: "filtered by disable-model-invocation"
   env: 'APT_CHECK_ROOT=$PWD'
 - file: 12-a6e-thirdparty.sh
   ids:
@@ -140,6 +162,7 @@ checks:
   # warn 级门的负控 = 「必须出现 WARN」：把矩阵里的用户级落点改成不存在的路径，
   # 门必须报出 not linked 的 WARN（且仍 rc=0）。样本只改副本里的矩阵，不碰真实 HOME。
   negative: 'sed -i ''s#^      dir_user: .agents/skills$#      dir_user: .agents/skills-does-not-exist#'' apt-dir/harness_matrix.yaml'
+  expect_token: "**未就绪**（契约 role_skills 要求）"
   expect: warn
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
 - file: 13-a6f-role-skills.sh
@@ -149,6 +172,7 @@ checks:
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
   negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md
+  expect_token: "角色 apt-ae：必用声明行缺 research,rea"
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
   - A6g
@@ -156,18 +180,21 @@ checks:
   desc: A6g pi-coding-agent 子代理模板白名单覆盖 role_skills
   # 注入形态不绑定具体技能名：改白名单条目会让样例静默失效（2026-11-22 实测踩过）。
   negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-coding-agent-agents/apt-ae.md'
+  expect_token: "模板 apt-ae：白名单缺 research"
 - file: 15-a6h-baseline.sh
   ids:
   - A6h
   level: block
   desc: A6h 评审基线 / 可执行静态门 / 安全边界
   negative: rm -f apt-reviewer/references/cpp.md
+  expect_token: "基线缺失：cpp.md"
 - file: 16-a6i-workflow.sh
   ids:
   - A6i
   level: block
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
+  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告"]
   # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
   # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
   env: |
@@ -183,6 +210,7 @@ checks:
   level: block
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
   negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
+  expect_token: "used_by 里的 apt-zzz 不是契约角色"
 - file: 19-a6d-core-scripts.sh
   ids:
   - A6d
@@ -190,12 +218,14 @@ checks:
   level: block
   desc: A6d 仓级脚本登记 / A7 文档链接
   negative: rm -f scripts/fetch-style-baselines.sh
+  expect_token: "断链 THIRD_PARTY_NOTICES.md"
 - file: 21-registry.sh
   ids:
   - REG
   level: block
   desc: 门目录 registry 与文件一一对应
   negative: rm -f apt-dir/checks/registry.yaml
+  expect_token: "registry.yaml 无法解析"
 - file: 22-closure.sh
   ids:
   - CLOSURE
@@ -204,12 +234,14 @@ checks:
   # 样本不许把上限写死成具体数字（2026-11-25 踩过：预算 350→320 后 sed 变空操作，门照样绿、
   # 负控假通过）。改成按行首 `pane_max:` 把数值换成 10，与当前值无关。
   negative: 'sed -i ''s/^\(  pane_max:\) *[0-9][0-9]*/\1 10/'' apt-dir/apt_contract.yaml'
+  expect_token: ["must-read=", "10行"]
 - file: 23-naming.sh
   ids:
   - NAME
   level: block
   desc: '项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）'
   negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
+  expect_token: "旧名残留："
 
 - file: 24-hardrules.sh
   ids:
@@ -218,6 +250,7 @@ checks:
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）＋ A8b 已移除角色残留扫描
   # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
   negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
+  expect_token: "执行者类型非法：fantasy_kind"
 
 - file: 25-ci-yaml.sh
   ids:
@@ -226,6 +259,7 @@ checks:
   desc: A9 CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout）
   # 注入：往 stages 序列里插一个键（7a5122a 的真实事故）⇒ 门必须红。
   negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'
+  expect_token: ".gitlab-ci.yml 不是合法 YAML"
 
 - file: 27-a6n-claudecode-agents.sh
   ids:
@@ -235,6 +269,7 @@ checks:
   # 注入：给 reviewer 的定义补一个 Write（引擎级白名单，等于静默破「只读评审」）⇒ 门必须红。
   # 不用「清零 tools」那种写法：缺项与多项都要能单独抓住，这条只制造「多一项」。
   negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-reviewer.md'
+  expect_token: "claude 命名子代理 apt-reviewer：tools 与契约不一致"
 
 - file: 28-a6o-codebuddy-agents.sh
   ids:
@@ -244,3 +279,14 @@ checks:
   # 注入：给 reviewer 的定义补一个 Write（工具白名单，等于静默破「只读评审」）⇒ 门必须红。
   # 与 A6n 同理，只制造「多一项」，缺项与多项都能单独抓住。
   negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-reviewer.md'
+  expect_token: "cbc 命名子代理 apt-reviewer：tools 与契约不一致"
+
+- file: 29-a-neg-tokens.sh
+  ids:
+  - A10
+  level: block
+  desc: A10 负控样本声明了「失败标识」（expect_token）
+  # 注入：删掉 registry 里所有 expect_token 行（等于退回「只验 rc」的老负控）⇒ 门必须红。
+  # 用 sed 而不是 python 改 YAML：registry 里满是注释，round-trip 会把注释全冲掉。
+  negative: 'sed -i ''/expect_token:/d'' apt-dir/checks/registry.yaml'
+  expect_token: "负控缺 expect_token"

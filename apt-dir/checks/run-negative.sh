@@ -6,6 +6,13 @@
 #   默认（block 级门）期望 rc=1（判据失败）。rc=0 说明门抓不到；rc=2/3/4 说明门根本
 #   没跑到判据（用法错 / 缺依赖 / INCONCLUSIVE）—— 这两种都不算负控通过。
 #   条目可声明 `expect: warn`（warn 级门：必须 rc=0 且输出里真出现 WARN）或 `expect: <码>`。
+#   **expect_token（P0-1，2026-11-28）**：注入后门的输出里必须出现的失败标识（取该门自己的
+#   FAIL/WARN 行文本）。可以是字符串，也可以是列表（列表 = 每一条都必须出现；粗粒度样本
+#   比如「删掉整块 workflow_contract」会同时踩好几条断言，只盯一条的话那条被删了就没人发现）。只判「rc 非 0」抓不到「断言被删掉后由别的断言顺带变红」——退出码照样
+#   是 1，负控打 OK，而那条规则其实已经没人守了。带 token 的条目 = rc 形态 + token 命中 + 注入
+#   真的改了副本，三者缺一即 FAIL。红了但没命中 token 计入 `blind`（门正在退化成摆设的计数）。
+#   **inject_must_change（可选，默认 1）**：注入后副本必须与源不同；置 0 可豁免（注入只改环境
+#   变量的样本）。防「sed 目标行早被改掉、样本静默空转」。
 #   2026-11-22 修：此前只判「退出码非 0」，门因缺依赖崩掉也算「按预期变红」。
 # 没有负控样本的条目（negative: pending）本脚本只报 PENDING，不算通过。
 #
@@ -54,8 +61,8 @@ trap 'rm -rf "$PY_SHIM"; cleanup' EXIT
 # 解析时按最左 4 个 \x1f 切一刀，剩下的整块就是 `env` —— 不能用 `awk -F'\x1f' '{print $1}'`：
 # awk 对多行输入逐行处理，`env` 块里的每一行都会被各自打印出来（file 变成多行，过滤全不匹配）。
 # 记录尾部的短读（不到 \x1e 就 EOF）也要处理，故 read 带 `|| [ -n "$row" ]`。
-# 字段：file  negative  level  expect  env
-pass=0; failn=0; pending=0
+# 字段：file  negative  level  expect  expect_token  inject_must_change  env
+pass=0; failn=0; pending=0; blind=0
 while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   file="${row%%$'\x1f'*}"
   if [ -z "$file" ]; then continue; fi
@@ -65,6 +72,10 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   level="${rest%%$'\x1f'*}"
   rest="${rest#*$'\x1f'}"
   expect="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  tok="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  mustchange="${rest%%$'\x1f'*}"
   genv="${rest#*$'\x1f'}"
   if [ -n "$ONLY" ] && [ "$file" != "$ONLY" ]; then continue; fi
   if [ "$neg" = "pending" ] || [ -z "$neg" ]; then
@@ -81,8 +92,19 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   # 在刚 mkdir 出来的 XXXX 目录上会拼出「前一个临时目录 + 新名」的混合路径（实测：门的
   # ROOT 指向一个不存在的目录，所有 "$ROOT/..." 判空，负控恒假绿）。`cd -P` 强制回真实目录。
   REALWORK="$( cd -P "$work" && pwd -P )" || { printf 'FAIL     %-26s 副本目录不可进入\n' "$file"; failn=$((failn+1)); continue; }
+  # 注入前指纹（文件大小+路径；不含 .git）：用于判定样本是否真的改动了副本。
+  # 为什么：样本是 sed/grep 写死的文本替换，目标行一旦合法地改过（比如清单里加了一条），
+  # 它就不再匹配 —— 门拿到的是「没被注入的副本」，照样绿，负控却打 OK（实测过的假绿）。
+  # 指纹含类型/权限/大小：只数文件会漏掉「只改了目录结构」（A3 的 mkdir+rmdir）与
+  # 「只改了可执行位」（A4 的 chmod -x）—— 实测这两种都被误判成「注入未生效」。
+  fp() { ( cd -P "$1" && find . -mindepth 1 -not -path './.git/*' -printf '%y\t%m\t%s\t%p\n' ) | LC_ALL=C sort | md5sum | cut -c1-32; }
+  fp_before="$(fp "$REALWORK")"
   if ! ( cd -P "$REALWORK" && PATH="$PY_SHIM:$PATH" bash -c "$neg" ) >/dev/null 2>&1; then
     printf 'FAIL     %-26s 负控样本本身执行失败：%s\n' "$file" "$neg"
+    failn=$((failn+1)); continue
+  fi
+  if [ "${mustchange:-1}" != 0 ] && [ "$fp_before" = "$(fp "$REALWORK")" ]; then
+    printf 'FAIL     %-26s 注入未生效（副本与注入前逐文件一致）—— 样本已空转，这条负控不再证明任何事\n' "$file"
     failn=$((failn+1)); continue
   fi
   # 跑该门，并按声明核对「失败形态」。
@@ -102,6 +124,9 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   case "${expect:-}" in
     warn) v=1 ;;
   esac
+  # 带 expect_token 的条目必须 verbose：VERBOSE=0 时 _lib.sh 把门 stdout 整个丢进 /dev/null，
+  # token 永远找不到，全表会假红（实测：这条不改，加了 token 等于自伤）。
+  [ -n "${tok:-}" ] && v=1
   # 单行链里的 `;` 是「多条语句」的意思：整条链写成一行时，后面的清空/补默认语句会被
   # 粘到 `;` 之后只作用于最后一条（`A=1; B=2` 里 A 只在第一个语句生效），所以先拆成多行。
   # 多行块（含 heredoc）原样照抄：heredoc 正文里本来就可能有 `;`，不能再动。
@@ -153,25 +178,60 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
     printf 'APT_CHECK_VERBOSE=%s exec /usr/bin/bash "apt-dir/checks/%s"\n' "$v" "$file"
   } > "$RUNNER"
   # 片段里的相对路径按副本根解析：进副本目录执行。
-  out="$( cd -P "$REALWORK" && /usr/bin/bash "$RUNNER" 2>&1 )"; rc=$?
+  # PATH 带上 PY_SHIM：示例 env 片段里的裸 `python3`（A3 用 python3 改契约）与门自身的
+  # python 解析都要落在带 PyYAML 的解释器上。本机 PATH 上第一个 python3（Hermes 自带）没有
+  # PyYAML —— 不给 shim，片段会 ModuleNotFoundError，看起来像「门崩了」。
+  out="$( cd -P "$REALWORK" && PATH="$PY_SHIM:$PATH" /usr/bin/bash "$RUNNER" 2>&1 )"; rc=$?
+  # APT_NEG_DUMP=<dir>：把每个样本的门输出/退出码落盘（补 expect_token 时用它采候选，
+  # 平时不设则不落盘）。只在排查/迁移时开。
+  if [ -n "${APT_NEG_DUMP:-}" ]; then
+    mkdir -p "$APT_NEG_DUMP" 2>/dev/null || true
+    printf '%s\n' "$out" > "$APT_NEG_DUMP/${file}.out" 2>/dev/null || true
+    printf 'rc=%s\n' "$rc" > "$APT_NEG_DUMP/${file}.rc" 2>/dev/null || true
+  fi
   # 97 = env 片段自己失败（见生成器里的 `set -e` + ERR trap）。这时门根本没跑，必须单独报 ——
   # 否则会和「门崩了 rc=2」混在一起，看不出是注入没做上。
   if [ "$rc" = 97 ]; then
     printf 'FAIL     %-26s env 片段执行失败（注入未生效），门未运行：\n%s\n' "$file" "$out"
     failn=$((failn+1)); continue
   fi
+  # token 命中判定（P0-1，2026-11-28）：rc 对 ≠ 「因为被注入的那条规则而红」。
+  # 无 token 的条目退回旧判定（迁移期兼容），但在输出里点名说明，避免看的人以为它验过了。
+  # tok 可以是 \x1d 分隔的多条（列表），每条都必须出现；misses 收集没命中的那些。
+  tok_hit=0; tok_miss=""
+  if [ -n "${tok:-}" ]; then
+    tok_hit=1
+    # `|| [ -n "$_t" ]` 不可省：最后一行没有换行符时 bash 的 read 返回非 0，
+    # 循环体整个被跳过 —— tok_hit 会留 1，**单条 token 的样本等于没检查**（实测：
+    # 假门把断言删掉后仍被判「命中」）。这正是这条修复自己要防的那类假绿。
+    while IFS= read -r _t || [ -n "${_t:-}" ]; do
+      [ -n "$_t" ] || continue
+      printf '%s' "$out" | grep -qF -- "$_t" || { tok_hit=0; tok_miss="$tok_miss|$_t"; }
+    done < <(printf '%s' "$tok" | tr $'\x1d' '\n')
+    tok_miss="${tok_miss#|}"
+  fi
   case "${expect:-}" in
     warn)
       if [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'WARN'; then
-        printf 'OK       %-26s 注入后按预期告警（rc=0 且有 WARN）\n' "$file"; pass=$((pass+1))
+        if [ -n "${tok:-}" ] && [ "$tok_hit" = 0 ]; then
+          printf 'FAIL     %-26s 注入后确有 WARN，但不是 <%s> —— 该断言可能已失效或被绕过\n' "$file" "$tok_miss"
+          failn=$((failn+1)); blind=$((blind+1))
+        else
+          printf 'OK       %-26s 注入后按预期告警（rc=0，命中 <%s>）\n' "$file" "$(printf '%s' "${tok:-WARN}" | tr $'\x1d' ',')"
+          pass=$((pass+1))
+        fi
       else
         printf 'FAIL     %-26s 期望 rc=0 且输出含 WARN，实得 rc=%s%s\n' "$file" "$rc" \
           "$(printf '%s' "$out" | grep -q 'WARN' || printf '，输出里没有 WARN')"
         failn=$((failn+1))
       fi ;;
     ''|1)
-      if [ "$rc" = 1 ]; then
-        printf 'OK       %-26s 注入后按预期变红（rc=1 判据失败）\n' "$file"; pass=$((pass+1))
+      if [ "$rc" = 1 ] && [ -n "${tok:-}" ] && [ "$tok_hit" = 0 ]; then
+        printf 'FAIL     %-26s 门红了，但不是因为 <%s> —— 被注入的那条规则已无人守（多半是断言被删/被绕过）\n' "$file" "$tok_miss"
+        failn=$((failn+1)); blind=$((blind+1))
+      elif [ "$rc" = 1 ]; then
+        printf 'OK       %-26s 注入后按预期变红（rc=1，命中 <%s>）\n' "$file" "$(printf '%s' "${tok:-（未声明 token，只验 rc）}" | tr $'\x1d' ',')"
+        pass=$((pass+1))
       elif [ "$rc" = 0 ]; then
         printf 'FAIL     %-26s 注入违规后仍然全绿（这条门抓不到）\n' "$file"; failn=$((failn+1))
       else
@@ -179,8 +239,11 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
         failn=$((failn+1))
       fi ;;
     *)
-      if [ "$rc" = "$expect" ]; then
-        printf 'OK       %-26s 注入后 rc=%s（按条目声明）\n' "$file" "$rc"; pass=$((pass+1))
+      if [ "$rc" = "$expect" ] && [ -n "${tok:-}" ] && [ "$tok_hit" = 0 ]; then
+        printf 'FAIL     %-26s rc=%s 符合声明，但输出里没有 <%s> —— 红的不是被注入的那条规则\n' "$file" "$rc" "$tok_miss"
+        failn=$((failn+1)); blind=$((blind+1))
+      elif [ "$rc" = "$expect" ]; then
+        printf 'OK       %-26s 注入后 rc=%s（命中 <%s>）\n' "$file" "$rc" "$(printf '%s' "${tok:-（未声明 token）}" | tr $'\x1d' ',')"; pass=$((pass+1))
       else
         printf 'FAIL     %-26s 期望 rc=%s，实得 rc=%s\n' "$file" "$expect" "$rc"; failn=$((failn+1))
       fi ;;
@@ -188,14 +251,22 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
 done < <("$PY" - "$CHECKS_DIR/registry.yaml" <<'PYNEG'
 import sys, yaml
 reg = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
-print('\x1e'.join('\x1f'.join(str(e.get(k, d)) for k, d in
-    (('file',''),('negative','pending'),('level',''),('expect',''),('env','')))
+
+def toks(e):
+    v = e.get('expect_token', '')
+    if isinstance(v, (list, tuple)):
+        return '\x1d'.join(str(x) for x in v)
+    return '' if v is None else str(v)
+print('\x1e'.join('\x1f'.join([str(e.get('file','')), str(e.get('negative','pending')),
+    str(e.get('level','')), str(e.get('expect','')), toks(e),
+    str(e.get('inject_must_change','')), str(e.get('env',''))])
     for e in reg.get('checks') or []), end='')
 PYNEG
 )
 
 echo
-echo "负控结果：ok=$pass fail=$failn pending=$pending"
+echo "负控结果：ok=$pass fail=$failn pending=$pending blind=$blind"
+[ "$blind" = 0 ] || echo "blind=$blind：有样本「红了但没命中声明的失败标识」——门在退化成摆设，见上面逐条 FAIL"
 [ "$failn" = 0 ] || exit 1
 # pending 也阻断（2026-11-25 修）：此前 pending 只打印不失败，CI 长期绿着 25 条里有几条是空的。
 # 契约口径是「无负控的 check 视为未实现」—— 未实现就不该算绿。要临时豁免必须显式放行：

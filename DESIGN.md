@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数）· 依据：契约 7.5.0、`apt-dir/checks/`（26 个门脚本 + `registry.yaml` 26 条）、七角色 SKILL.md。
+> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数）· 依据：契约 7.5.0、`apt-dir/checks/`（27 个门脚本 + `registry.yaml` 27 条）、七角色 SKILL.md。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
