@@ -207,6 +207,49 @@ run_glab() {
   "$GLAB_BIN" "$@"
 }
 
+# 状态族：`state --to X` 只在这四个标签里做增删，其它标签（bug / priority::* 等
+# 第三方标签）原样保全 —— label 是**集合**语义，只做并集必然留下 `apt:open` 与
+# `apt:done` 并存（2026-11-30 实测 #150/#151/#152 三次收口全中）。
+STATE_FAMILY="apt:open apt:review apt:merged apt:done"
+
+# 项目路径转 API 段（bcr/bcr-nh → bcr%2Fbcr-nh）；`glab api` 不替调用方转义。
+url_enc() { "$PY" -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
+
+# 把 `glab api` / `issue view --output json` 的 JSON 折成一行 TSV：state<TAB>labels<TAB>web_url。
+# 解析不出来（非 JSON / 没有 labels 键）⇒ 非零退出，由调用方判失败。
+json_state_line() {
+  "$PY" -c 'import json,sys
+try: d = json.load(sys.stdin)
+except Exception: raise SystemExit(1)
+if not isinstance(d, dict) or "labels" not in d: raise SystemExit(1)
+labels = [x.get("name") if isinstance(x, dict) else x for x in (d.get("labels") or [])]
+print("%s\t%s\t%s" % (d.get("state") or "", ",".join(str(x) for x in labels), d.get("web_url") or ""))' 2>/dev/null
+}
+
+# 读 issue 现状：优先 `glab api`（可解析、带 web_url）；回退 `issue view --output json`。
+# 两个来源都空/解析不了 ⇒ 返回非零（调用方 exit 4，不按「空标签」静默算）。
+# 不用人类可读输出：glab 1.130.0 的 `issue view` 没有 `URL:` 行，`sed` 永不命中
+# 而页脚被写成 `(未取到)` —— 占位成功比失败更坏。
+issue_state() {
+  local raw line
+  raw="$("$GLAB_BIN" api "projects/$(url_enc "$PROJECT")/issues/$ISSUE" 2>/dev/null || true)"
+  line="$(printf '%s' "$raw" | json_state_line)" || line=""
+  if [ -z "$line" ]; then
+    raw="$("$GLAB_BIN" issue view "$ISSUE" --repo "$PROJECT" --output json 2>/dev/null || true)"
+    line="$(printf '%s' "$raw" | json_state_line)" || line=""
+  fi
+  [ -n "$line" ] || return 1
+  printf '%s' "$line"
+}
+
+# in_list <needle> <空格分隔的表>
+in_list() {
+  local needle="$1" x
+  for x in $2; do [ "$x" = "$needle" ] && return 0; done
+  return 1
+}
+count_csv() { local n=0 x; for x in $(printf '%s' "$1" | tr ',' ' '); do n=$((n + 1)); done; echo "$n"; }
+
 # 标签按状态映射；先确保存在（已存在时 glab 返回非零也放过）
 STATE_LABEL=""; FINAL=""
 case "${CMD}:${TO}" in
@@ -231,22 +274,76 @@ print(hit[0]["iid"] if hit else "")' "$TITLE")"
 fi
 [ -n "$ISSUE" ] || die "state 需要票面已有 gitlab_issue:（先跑 create）"
 
+# 收敛而不是并集：目标集合 = {STATE_LABEL} ∪ {当前非状态族标签}，只做差集动作。
+ADDED=""; REMOVED=""; FINAL_LABELS=""; CUR_STATE=""; CUR_LABELS=""; CUR_LIST=""; CUR_URL=""
 if [ "$CMD" = state ]; then
-  run_glab issue update "$ISSUE" --repo "$PROJECT" --label "$STATE_LABEL" || exit 4
-  [ -n "$FINAL" ] && { run_glab issue close "$ISSUE" --repo "$PROJECT" || exit 4; }
+  if [ "$DRY" = 1 ]; then
+    # --dry-run 仍不联网（判据 4）：算不出差集，就把真跑会发的命令连同触发条件打出来。
+    echo "+ glab api projects/$(url_enc "$PROJECT")/issues/$ISSUE   # 读当前标签，算差集"
+    echo "+ glab issue update $ISSUE --repo $PROJECT --label $STATE_LABEL   # 仅当 $STATE_LABEL 缺失"
+    echo "+ glab issue update $ISSUE --repo $PROJECT --unlabel <$STATE_FAMILY 中非 $STATE_LABEL 者>   # 仅当有残留"
+    [ -n "$FINAL" ] && echo "+ glab issue close $ISSUE --repo $PROJECT   # 仅当尚未 closed（已 closed 即成功）"
+    echo "（dry-run：以上两条 update 都空则一次调用都不发 —— 已是目标态）"
+  else
+    ST="$(issue_state)" || ST=""
+    [ -n "$ST" ] || { echo "gitlab-issue: 读不到 issue #$ISSUE 的当前标签（glab api / issue view 均失败）；不按空标签算" >&2; exit 4; }
+    CUR_STATE="$(printf '%s' "$ST" | cut -f1)"
+    CUR_LABELS="$(printf '%s' "$ST" | cut -f2)"
+    CUR_URL="$(printf '%s' "$ST" | cut -f3)"
+    # 标签在 JSON 里是数组，折成 TSV 时用逗号拼（机检行也用逗号）；遍历前换成空格。
+    CUR_LIST="$(printf '%s' "$CUR_LABELS" | tr ',' ' ')"
+    in_list "$STATE_LABEL" "$CUR_LIST" || ADDED="$STATE_LABEL"
+    for l in $CUR_LIST; do
+      in_list "$l" "$STATE_FAMILY" || continue
+      [ "$l" = "$STATE_LABEL" ] && continue
+      REMOVED="$REMOVED${REMOVED:+,}$l"
+    done
+    if [ -n "$ADDED" ]; then
+      run_glab issue update "$ISSUE" --repo "$PROJECT" --label "$ADDED" || exit 4
+    fi
+    if [ -n "$REMOVED" ]; then
+      run_glab issue update "$ISSUE" --repo "$PROJECT" --unlabel "$REMOVED" || exit 4
+    fi
+    # 已 closed 时不再发 close：glab 的 close 对已关闭 issue 可能非零，
+    # 而「已是目标态」必须零副作用（幂等判据 N3 就数这几条变更调用）。
+    if [ -n "$FINAL" ] && [ "$CUR_STATE" != closed ]; then
+      run_glab issue close "$ISSUE" --repo "$PROJECT" || exit 4
+    fi
+    # 收尾的目标集合（供机检）：非状态族标签在前，状态标签收尾。
+    for l in $CUR_LIST; do
+      in_list "$l" "$STATE_FAMILY" && continue
+      FINAL_LABELS="$FINAL_LABELS${FINAL_LABELS:+,}$l"
+    done
+    FINAL_LABELS="$FINAL_LABELS${FINAL_LABELS:+,}$STATE_LABEL"
+  fi
 fi
 
 [ "$DRY" = 1 ] && exit 0
 
+# 页脚 URL：`glab api … .web_url` 优先（可解析、稳定），回落 state 路径已读到的 web_url、
+# 再回落 `issue view --output json`；**全都取不到就 exit 4**，且不写页脚 —— 以前这里
+# 拿 `sed -n 's/^URL: *//p'` 解析人类可读输出，1.130.0 已无 `URL:` 行 ⇒ 落盘 `(未取到)`。
+case "$URL" in '' | '(未取到)') URL="" ;; esac
+if [ -z "$URL" ]; then
+  URL="${CUR_URL:-}"
+fi
+if [ -z "$URL" ]; then
+  URL="$(issue_state 2>/dev/null | cut -f3)" || URL=""
+fi
+[ -n "$URL" ] || {
+  printf 'ISSUE=%s\n' "$ISSUE"
+  echo "gitlab-issue: 取不到 issue #$ISSUE 的 URL（glab api web_url / issue view --output json 均为空）；票面页脚未改写" >&2
+  exit 4
+}
+
 # 回写票面页脚块（幂等：已存在则替换整块，不存在则追加到文末）
-URL="${URL:-$(run_glab issue view "$ISSUE" --repo "$PROJECT" 2>/dev/null | sed -n 's/^URL: *//p' | head -1)}"
 "$PY" - "$TICKET" "$ISSUE" "$URL" "$PROJECT" <<'PYW'
 import re, sys
 path, issue, url, project = sys.argv[1:5]
 text = open(path, encoding="utf-8").read()
 block = "<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n" \
         "gitlab_project: %s\ngitlab_issue: %s\ngitlab_issue_url: %s\n" \
-        "<!-- /gen:gitlab-issue -->" % (project, issue, url or "(未取到)")
+        "<!-- /gen:gitlab-issue -->" % (project, issue, url)  # url 已在上面保证非空
 pat = re.compile(r"<!-- gen:gitlab-issue.*?<!-- /gen:gitlab-issue -->", re.S)
 if pat.search(text):
     text = pat.sub(lambda _: block, text)
@@ -255,3 +352,7 @@ else:
 open(path, "w", encoding="utf-8").write(text)
 PYW
 printf 'ISSUE=%s\nURL=%s\nPROJECT=%s\n' "$ISSUE" "$URL" "$PROJECT"
+if [ "$CMD" = state ]; then
+  printf 'ISSUE=%s STATE=%s ADDED=%s REMOVED=%s LABELS=%s\n' \
+    "$ISSUE" "$TO" "$(count_csv "$ADDED")" "$(count_csv "$REMOVED")" "$FINAL_LABELS"
+fi
