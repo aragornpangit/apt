@@ -9,6 +9,7 @@
 调用台账），所以无网 / 无 glab 的机器也能跑。
 """
 
+import difflib
 import hashlib
 import json
 import os
@@ -294,6 +295,86 @@ class GitlabIssueTests(unittest.TestCase):
                          ["apt:review", "priority::high"])
         self.assertEqual(self.read_state(5)["state"], "opened", "review 不关 issue")
         self.assertIn("LABELS=priority::high,apt:review", result.stdout)
+
+    # ---- N5 幂等（起点就是目标态）：已 closed + apt:done，--to done 零变更、rc=0 ----
+    def test_n5_state_done_when_already_done_and_closed(self):
+        # 起点即目标态：既不缺 apt:done，也没有残留状态族标签，且已 closed。
+        # 桩的 `issue close` 对已关闭 issue 返回非零 ⇒ 若多发一条 close，rc 会变 4。
+        self.seed_issue(labels=["apt:done"], state="closed")
+        self.write_ticket(issue=5, url=ISSUE_URL)
+        before = sha256(self.ticket)
+
+        result = self.run_state("done")          # 内含 rc=0 断言
+
+        self.assertEqual(self.mutations(), [],
+                         "已 done 且已关闭时一条 --label/--unlabel/close 都不许发")
+        self.assertNotIn("issue close", "\n".join(self.calls()))
+        self.assertEqual(self.read_state(5)["labels"], ["apt:done"])
+        self.assertEqual(self.read_state(5)["state"], "closed")
+        self.assertIn("ADDED=0 REMOVED=0", result.stdout)
+        self.assertIn("STATE=done", result.stdout)
+        self.assertIn("LABELS=apt:done", result.stdout)
+        self.assertEqual(sha256(self.ticket), before, "幂等：票面字节不变")
+
+    # ---- N6 非法目标：rc=2（用法错，不是 glab 失败）、零副作用、票面字节不变 ----
+    def test_n6_illegal_to_label_fails_without_side_effects(self):
+        self.seed_issue(labels=["apt:open"], state="opened")
+        self.write_ticket(issue=5, url=ISSUE_URL)
+        before = sha256(self.ticket)
+        ticket_before = self.ticket.read_text(encoding="utf-8")
+
+        result = self.run_script("state", "--ticket", self.ticket, "--to", "apt:foo",
+                                 "--root", self.root)
+
+        # 非法 --to 是**用法错**（exit 2），不能伪装成 glab 调用失败（4）——
+        # 两种故障得能分开，头注释的退出码契约不动。
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(self.mutations(), [], "非法目标不得发任何变更调用")
+        # 只允许联网前的 `auth status` 探活；不许读 issue、不许写
+        self.assertEqual([c for c in self.calls() if c != "auth status"], [],
+                         "非法目标不该再去读/写 issue")
+        self.assertEqual(self.read_state(5)["labels"], ["apt:open"], "issue 标签不得被动")
+        self.assertEqual(self.read_state(5)["state"], "opened")
+        self.assertEqual(sha256(self.ticket), before,
+                         "票面字节不变（sha256 %s）" % before)
+        self.assertEqual(self.ticket.read_text(encoding="utf-8"), ticket_before)
+        self.assertIn("--to", result.stderr)
+        # 允许的取值要全部列给调用方，才能当场改对
+        for allowed in ("review", "merged", "done", "open"):
+            self.assertIn(allowed, result.stderr)
+
+    # ---- 页脚门：刷新只改 `gitlab_issue_url:` 一行，其它字节不动 ----
+    def test_footer_refresh_changes_only_url_line(self):
+        self.seed_issue(labels=["apt:open"], state="opened")
+        self.write_ticket(issue=5, url="(未取到)")     # 历史残票的占位形态（#155/#156）
+        before = self.ticket.read_text(encoding="utf-8")
+
+        result = self.run_state("merged")
+        self.assertIn("STATE=merged", result.stdout, "必须是 merged 这一趟改的页脚")
+
+        after = self.ticket.read_text(encoding="utf-8")
+        diff = list(difflib.unified_diff(before.splitlines(), after.splitlines(),
+                                         fromfile="before", tofile="after",
+                                         lineterm="", n=0))
+        removed = [ln[1:] for ln in diff if ln.startswith("-") and not ln.startswith("---")]
+        added = [ln[1:] for ln in diff if ln.startswith("+") and not ln.startswith("+++")]
+        self.assertEqual(removed, ["gitlab_issue_url: (未取到)"],
+                         "页脚刷新只许动 URL 那一行的旧值；实际 diff：\n" + "\n".join(diff))
+        self.assertEqual(added, ["gitlab_issue_url: %s" % ISSUE_URL],
+                         "页脚刷新只许动 URL 那一行的新值；实际 diff：\n" + "\n".join(diff))
+        self.assertNotIn("(未取到)", after)
+        self.assertIn("gitlab_issue: 5", after, "其它页脚键一个字都不许动")
+        self.assertIn("gitlab_project: %s" % PROJECT, after)
+        # 块前（frontmatter + 正文）逐行一致，块后无新增内容
+        marker = "<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->"
+        before_lines, after_lines = before.splitlines(), after.splitlines()
+        head = before_lines.index(marker)
+        self.assertEqual(after_lines[:head], before_lines[:head],
+                         "页脚之前（frontmatter + 正文）必须逐字节一致")
+        self.assertEqual(after_lines[head:],
+                         [marker, "gitlab_project: %s" % PROJECT, "gitlab_issue: 5",
+                          "gitlab_issue_url: %s" % ISSUE_URL, "<!-- /gen:gitlab-issue -->"],
+                         "页脚块整块只有 URL 行的值变了")
 
     # ---- 判据 4：--dry-run 仍不联网、不发变更、不写页脚 ----
     def test_dry_run_does_not_touch_network_or_footer(self):

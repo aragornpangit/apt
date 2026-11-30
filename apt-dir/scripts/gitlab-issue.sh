@@ -336,18 +336,29 @@ fi
   exit 4
 }
 
-# 回写票面页脚块（幂等：已存在则替换整块，不存在则追加到文末）
+# 回写票面页脚块（幂等）。两种走法：
+#   ① 已有 `gen:gitlab-issue` 块 ⇒ **只改 `gitlab_issue_url:` 那一行**，块内其它键与
+#      块外正文一个字节都不动（判据：刷新后 `diff` 只 1 增 1 删）；块里若缺这一行则补上。
+#   ② 无块（首次 create）⇒ 追加整块到文末。
 "$PY" - "$TICKET" "$ISSUE" "$URL" "$PROJECT" <<'PYW'
 import re, sys
 path, issue, url, project = sys.argv[1:5]
 text = open(path, encoding="utf-8").read()
-block = "<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n" \
-        "gitlab_project: %s\ngitlab_issue: %s\ngitlab_issue_url: %s\n" \
-        "<!-- /gen:gitlab-issue -->" % (project, issue, url)  # url 已在上面保证非空
+url_line = "gitlab_issue_url: %s" % url
 pat = re.compile(r"<!-- gen:gitlab-issue.*?<!-- /gen:gitlab-issue -->", re.S)
-if pat.search(text):
-    text = pat.sub(lambda _: block, text)
+m = pat.search(text)
+if m:
+    blk = m.group(0)
+    # 只替换 URL 行（用 lambda 当替换值，避免 `\\1`/反斜杠转义坑）
+    new = re.sub(r"(?m)^gitlab_issue_url:.*$", lambda _: url_line, blk, count=1)
+    if not re.search(r"(?m)^gitlab_issue_url:", blk):
+        new = blk.replace("<!-- /gen:gitlab-issue -->",
+                          url_line + "\n<!-- /gen:gitlab-issue -->")
+    text = text[:m.start()] + new + text[m.end():]
 else:
+    block = "<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n" \
+            "gitlab_project: %s\ngitlab_issue: %s\n%s\n" \
+            "<!-- /gen:gitlab-issue -->" % (project, issue, url_line)
     text = text.rstrip("\n") + "\n\n" + block + "\n"
 open(path, "w", encoding="utf-8").write(text)
 PYW
