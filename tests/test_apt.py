@@ -1618,6 +1618,26 @@ else:
             self.assertFalse((legacy / names[0]).is_symlink())
             self.assertIn("UNLINK", made.stdout)
 
+    def test_install_skills_pi_user_agents_dir(self):
+        """--user / TARGET==$HOME 时 pi 白名单必须落到 pi-subagents 真正扫的用户级目录。
+
+        2026-11-30 实测：pi-subagents 1.x 扫 ~/.pi/agent/agents/，**不扫** ~/.pi/agents/。
+        此前把 ~ 当 target 会静默装到死路径，现象是主会话有 apt-* 技能、子代理报 Unknown agent。
+        项目目标 .pi/agents/ 行为不变（test_project_permissions.sh 断言）。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            env = {"HOME": str(home)}
+            made = run("bash", str(INSTALL), "--user", "--harness", "pi-coding-agent",
+                       "--no-artifact-check", env=env)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            user_agents = home / ".pi/agent/agents"
+            self.assertTrue((user_agents / "apt-reviewer.md").is_symlink(), made.stdout)
+            self.assertIn("skills: apt-reviewer",
+                          (user_agents / "apt-reviewer.md").read_text(encoding="utf-8"))
+            self.assertFalse((home / ".pi/agents").exists(),
+                             "用户级不得再落到死路径 ~/.pi/agents/")
+
     def test_dispatch_roles_are_pane_or_subagent_only(self):
         """常驻角色 pane、被派发角色 subagent：契约与四个派发角色正文必须一致。
 

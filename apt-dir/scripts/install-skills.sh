@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
-# 用法：bash install-skills.sh <project-root> [--copy] [--harness all|claudecode,codebuddy,codex,hermes,opencode2,pi-coding-agent] [--require-artifacts|--no-artifact-check]
+# 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|claudecode,codebuddy,codex,hermes,opencode2,pi-coding-agent] [--require-artifacts|--no-artifact-check]
+# --user：目标固定为 $HOME；pi 子代理白名单落到 $HOME/.pi/agent/agents/（pi-subagents 用户级目录），
+#         不是项目级 .pi/agents/ —— 后者在 $HOME 下是死路径，详见下方 pi agents 段落注释。
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
 #   .agents/skills/    ← codex / opencode2 / pi-coding-agent / hermes（pi-coding-agent 的项目级 .agents/skills 需 --approve 才可见）
@@ -18,19 +20,28 @@ TARGET=""
 MODE=link
 HARNESS="all"
 CHECK_ARTIFACTS="${APT_CHECK_ARTIFACTS:-auto}"
+USER_MODE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --copy|copy) MODE=copy ;;
     link) MODE=link ;;
+    --user) USER_MODE=1 ;;
     --harness) HARNESS="${2:?missing harness list}"; shift ;;
     --require-artifacts) CHECK_ARTIFACTS=1 ;;
     --no-artifact-check) CHECK_ARTIFACTS=0 ;;
-    -*) echo "unknown arg: $1（只认 --copy、--harness 与 --require-artifacts）" >&2; exit 2 ;;
+    -*) echo "unknown arg: $1（只认 --copy、--user、--harness 与 --require-artifacts）" >&2; exit 2 ;;
     *) TARGET="$1" ;;
   esac
   shift
 done
-[ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--require-artifacts]" >&2; exit 2; }
+if [ "$USER_MODE" = 1 ]; then
+  if [ -n "$TARGET" ] && [ "$TARGET" != "$HOME" ]; then
+    echo "拒绝：--user 的目标固定是 $HOME（收到 $TARGET）" >&2; exit 2
+  fi
+  TARGET="$HOME"
+else
+  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
+fi
 
 REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
 # 目标目录不存在时自动创建（2026-11-06：此前直接 `cd` 失败，报错落在 set -e 的 line 33，提示无用）
@@ -166,9 +177,20 @@ done
 # 这些定义用 inheritSkills: false + skills: 精确白名单把角色技能注入子代理（见 harness/pi-coding-agent.md「子代理」）。
 case " $HARNESS " in
   *" all "*|*" pi-coding-agent "*)
-    mkdir -p "$TARGET/.pi/agents"
+    # pi-subagents 的两级 agent 目录（2026-11-30 实测 pi-subagents 1.x）：
+    #   项目级 <target>/.pi/agents/        —— 官方项目 agent 目录（test_project_permissions.sh 仍断言此处）
+    #   用户级 $HOME/.pi/agent/agents/     —— 官方 user agent 目录
+    # 它**不扫** $HOME/.pi/agents/：此前把 `~` 当 target 会静默装到死路径，
+    # 现象是主会话有 apt-* 技能、子代理却报 Unknown agent。
+    # 因此 TARGET==$HOME（或 --user）时自动切到用户级，项目目标行为不变。
+    if [ "$USER_MODE" = 1 ] || [ "$TARGET" = "$HOME" ]; then
+      PI_AGENTS_DIR="$HOME/.pi/agent/agents"
+    else
+      PI_AGENTS_DIR="$TARGET/.pi/agents"
+    fi
+    mkdir -p "$PI_AGENTS_DIR"
     # 清理源模板中已不存在的旧 agent 定义（改名遗留不会自动消失，不写死旧名）
-    for f in "$TARGET/.pi/agents/"*.md; do
+    for f in "$PI_AGENTS_DIR/"*.md; do
       [ -e "$f" ] || [ -L "$f" ] || continue
       b="$(basename "$f")"
       [ -f "$REPO/apt-dir/harness/pi-coding-agent-agents/$b" ] || rm -f "$f"
@@ -176,10 +198,10 @@ case " $HARNESS " in
     for f in "$REPO/apt-dir/harness/pi-coding-agent-agents/"*.md; do
       b="$(basename "$f")"
       [ "$b" = "README.md" ] && continue
-      rm -f "$TARGET/.pi/agents/$b"
-      if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.pi/agents/$b"; else ln -sfn "$f" "$TARGET/.pi/agents/$b"; fi
+      rm -f "$PI_AGENTS_DIR/$b"
+      if [ "$MODE" = "copy" ]; then cp "$f" "$PI_AGENTS_DIR/$b"; else ln -sfn "$f" "$PI_AGENTS_DIR/$b"; fi
     done
-    echo "pi-coding-agent agents -> $TARGET/.pi/agents ($MODE)"
+    echo "pi-coding-agent agents -> $PI_AGENTS_DIR ($MODE)"
     ;;
 esac
 

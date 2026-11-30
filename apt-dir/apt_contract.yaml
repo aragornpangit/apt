@@ -82,9 +82,12 @@ harness_permission_files:
     # 没列的工具子代理根本调不出来（reviewer 不给 Write ⇒ 回执 tools-used 里就没有 Write）。
     note: 命名子代理工具面见 .claude/agents/<role>.md（由契约 role_tools 生成）
   pi-coding-agent:
-    project_settings: null                        # pi-coding-agent 无命令级权限文件；角色白名单走 .pi/agents/*.md
+    project_settings: null                        # pi-coding-agent 无命令级权限文件；角色白名单走 agent 定义
     role_settings_dir: null
-    note: 白名单由 .pi/agents/<role>.md 的 tools/skills 承载（项目级）
+    # 2026-11-30：用户级技能发现（~/.agents/skills）与子代理白名单是两套目录，不能互相顶替。
+    # 白名单：项目 <root>/.pi/agents/<role>.md；用户 ~/.pi/agent/agents/<role>.md（install-skills.sh --user）。
+    # pi-subagents 不扫 ~/.pi/agents/。
+    note: 白名单由 <root>/.pi/agents/<role>.md（项目）或 ~/.pi/agent/agents/<role>.md（用户）的 tools/skills 承载
   codex:
     project_settings: null
     role_settings_dir: null
@@ -356,7 +359,7 @@ third_party_skills:
   role_skills:
     # 2026-11-23：handoff 加入四位总监/经理的必用层——DIR 统筹交接、DM 拆单后交接、
     # AM 调研汇总后交接；解锁副本已铺齐全 harness，不再是条件加载项。
-    apt-dir: [grill-me, grill-with-docs, handoff]
+    apt-dir: [grill-me, grill-with-docs, grilling, handoff]
     apt-pde: [to-spec]
     apt-dm: [to-tickets, handoff]
     apt-de: [tdd, implement, code-review]
