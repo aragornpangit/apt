@@ -69,15 +69,32 @@ BASE = {
     "report": "# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n",
 }
 
-# (名称, 覆盖/新增, 期望判定, 必现缺陷片段, 允许的伴随报错片段)
-# 2026-11-26 用户裁定（DIR 373）：测试线 artifact 门（A6k 用例闭环 / 报告 SHA / 计划派生源 /
-# handoff SHA / 计划命名规则）随 TM/TE 一并移出，随之退役全部五例——它们期望的 FAIL 已没有
-# 执行者，留着就是测量一个不存在的门。剩下的两例仍然真实可测：产物目录（A3）与
-# 技能安装形态（A1/A2 骨架）—— 它们与测试线无关，仍在门内。
+# 产物/技能缺陷注入语料。2026-11-26 测试线移出后原有 5 例退役、只剩 1 正 1 负（缺目录），
+# 评测几乎失去区分度。2026-11-30 按「现存门真实判据」补回有区分度的负向用例。
+#
+# 重要边界：A6i 只做「角色 SKILL.md 是否提及某职责词」的文本门，并不读真实产物文件
+# （DESIGN §3 的产物 schema 校验至今未实现，见 BACKLOG D1）。因此这里注入的是
+# **门真正会判的结构缺陷**，不虚构「删产物字段会红」的假语料——那等于测量一个不存在的门。
+# 语料（全部已验证对安装副本 SKILL.md 敏感）：
+#   - missing_report_dir   A3 产物目录门（回归保留）
+#   - role_missing_skill   A6f 角色必用技能门——安装副本删掉 apt-de 的必用声明必须红
+#   - dm_no_merge_token    A6i 流程职责门——安装副本删掉 DM 正文的 merge_commit 提及必须红
+#   - frontmatter_missing  A2 frontmatter 门——安装副本删掉 apt-de 的 description 必须红
+#   - budget_exceeded      A3b 技能预算门——安装副本 apt-de SKILL.md 灌水超预算必须红
+# 刻意不注入 A1 版本/A6 两轴探测类缺陷：A1 优先读 $REPO 源树（副本注入看不见），
+# A6 有「指向边界文档」的回退支路（只删 SKILL.md 探测行不会红）——两者都不适合做副本注入语料。
 CASES = [
-    ("good",               {},                                                  "PASS", [], []),
-    ("missing_report_dir", {"del_report_dir": True},                             "FAIL",
+    ("good",                  {},                                               "PASS", [], []),
+    ("missing_report_dir",    {"del_report_dir": True},                          "FAIL",
      ["目录缺失 docs/test/report"], ["缺目录 docs/test/report"]),
+    ("role_missing_skill",    {"patch_skill": ("apt-de", "必用声明删除")},       "FAIL",
+     ["无「必用」声明行"], []),
+    ("dm_no_merge_token",     {"patch_skill": ("apt-dm", "删 merge_commit 提及")}, "FAIL",
+     ["GitLab 完成"], []),
+    ("frontmatter_missing",   {"patch_skill": ("apt-de", "删 description")},     "FAIL",
+     ["description 缺失或为空"], []),
+    ("budget_exceeded",       {"patch_skill": ("apt-de", "灌水超预算")},        "FAIL",
+     ["技能超预算 apt-de"], []),
 ]
 
 
@@ -92,6 +109,35 @@ def build(case_dir, patch):
             fh.write(val)
     if patch.get("del_report_dir"):
         shutil.rmtree(os.path.join(case_dir, "docs/test/report"), ignore_errors=True)
+    # 注入安装副本内的技能正文缺陷（seed 是 --copy 安装，SKILL.md 是真实文件）。
+    # 只改被本用例点名的角色，避免误伤其它门造成噪声。
+    if patch.get("patch_skill"):
+        role, how = patch["patch_skill"]
+        for base in (".codebuddy/skills", ".agents/skills"):
+            f = os.path.join(case_dir, base, role, "SKILL.md")
+            if not os.path.exists(f):
+                continue
+            # copytree(symlinks=True) 后 .agents/skills 的副本可能仍是软链，指向源树 SKILL.md。
+            # 直接 open(f,'w') 会写穿到源仓 — 必须先把软链换成 case_dir 内的实文件副本。
+            if os.path.islink(f):
+                src = os.path.realpath(f)
+                os.unlink(f)
+                shutil.copyfile(src, f)
+            case_root = os.path.realpath(case_dir)
+            if os.path.commonpath([os.path.realpath(f), case_root]) != case_root:
+                continue  # 防御：绝不写 case_dir 之外的路径
+            t = open(f, encoding="utf-8").read()
+            if how == "必用声明删除":
+                t = "\n".join(ln for ln in t.splitlines() if "必用" not in ln)
+            elif how == "删 merge_commit 提及":
+                t = t.replace("merge_commit", "COMMITREF")
+            elif how == "删 description":
+                t = "\n".join(
+                    ("" if ln.startswith("description:") else ln)
+                    for ln in t.splitlines())
+            elif how == "灌水超预算":
+                t = t + "\n" + ("<!-- padding 超预算测试 -->\n" * 400)
+            open(f, "w", encoding="utf-8").write(t)
 
 
 rows = []

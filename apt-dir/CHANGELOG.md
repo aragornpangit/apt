@@ -19,7 +19,12 @@
 - **修 review-gate 无扩展名入口**：`detect_lang()` 只按 `pyproject.toml`/`setup.py`/`*.py` 探测，根目录一个 `#!/usr/bin/env python3` 的可执行脚本被判 `unknown` ⇒ 四段全 N/A ⇒ `GATE INCONCLUSIVE`，只能靠 `--cmd` 手工兜底（2026-11-26 slugify 试跑实测）。现补 `shebang_lang()`：清单文件与后缀都给不出结论时才看根目录**可执行 + 无扩展名 + 首行 `#!`** 的文件（含 `env` 那一跳、剥版本号），认 `python`/`node`/`tsx` 等，其余不猜。typecheck 走 `mypy -c`、lint 走 `ruff check --stdin-filename`，两者都不给源码加后缀、不在被审仓库造临时文件；`mypy -` 读不了 stdin 是实测结论，别改回去。
 - **DIR 直接必用 `grilling`（2026-11-30）**：`third_party_skills.role_skills.apt-dir` 与 `apt-dir/SKILL.md` 的「必用」声明行加入 `grilling` —— 此前它只是 `grill-me` / `grill-with-docs` 的转发目标，现也由 DIR 直接调用做压力访谈；`ops/optional-skills.md` 的派发点名表与铺设说明同步。A6f 按「必用声明子句」机检，技能名须落在第一个全角括号前才计入，不能靠转发链里的提及顶替。
 - **修 install-skills.sh 的 pi 白名单落点（2026-11-30）**：pi-subagents 1.x 的用户级 agent 目录是 `~/.pi/agent/agents/`，不扫 `~/.pi/agents/` —— 此前把 `~` 当 target 会静默装到死路径，现象是主会话有 apt-* 技能、子代理报 `Unknown agent`。脚本新增 `--user`（目标固定 `$HOME`，白名单落 `~/.pi/agent/agents/`），`TARGET==$HOME` 时同样自动切用户级；**项目目标 `.pi/agents/` 行为不变**（`test_project_permissions.sh` 断言仍成立）。契约 `harness_permission_files.pi-coding-agent`、矩阵 `subagent_channel` 与 `07b-dispatch.md` 同步「用户级技能发现 ≠ 子代理白名单」。
-- 版本号升至 `7.5.0`。
+- **审计收口 P1/P2（2026-11-30，隔离 worktree `apt/design-eval-closure`）**：
+  - `DESIGN.md` 把 §9「落地顺序」改成**落地状态看板**，三态（已落地/进行中/未落地已登记 BACKLOG）唯一跟踪悬空设计；P2/P6（产物 schema）与 P7（`apt trace`）明确登记进 `harness/BACKLOG.md` D1/D3，两条 debt 登记 D2（判据 + owner，不虚称已保证）。
+  - 能力评测第 1 层语料从 1 正 1 负扩到 1 正 5 负（A3 目录 / A6f 必用技能 / A6i 流程职责 / A2 frontmatter / A3b 预算），每例必须命中指定 FAIL 片段；`build()` 修 `copytree(symlinks=True)` 下 `.agents/skills` 软链写穿源树的问题（unlink + copyfile + `commonpath` 防御，绝不写 case_dir 外）。**刻意不注入 A1 版本 / A6 两轴探测类语料**：A1 读 `$REPO` 源树、A6 有边界文档回退支路，副本注入看不见/不红。
+  - 行为评测补「契约 `role_permissions` 或被测角色 SKILL.md 变更 ⇒ 合入前必须跑一次 `--record` 并把结果路径写进提交说明」为硬纪律，DM 列验收判据、reviewer 核验留档；缺留档按证据缺口（同 INCONCLUSIVE 口径），不当 PASS。
+  - **opencode2 自动档降权**：`harness_matrix.yaml` 的 `start_cmd` 去掉 `--auto`（改非自动档），契约 `harness_authorizations.opencode2` 改 `auto_mode_authorized: false` 并写明「权限载具 opencode.json 未实测坐实」；`tests/test_apt.py` 把 `test_harness_auto_mode_requires_explicit_authorization` 改为与 A5 门同口径的**条件式**断言（仅带自动档才要求授权，非自动档不得登记 true），新增 `test_opencode2_auto_mode_denied_until_verified` 锁住本次降权。`lib-apt.sh` 注释同步。
+  - 版本号升至 `7.5.0`。
 
 
 ## 7.4.0 · 2026-11-25

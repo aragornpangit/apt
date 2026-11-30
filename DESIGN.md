@@ -118,17 +118,24 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 - 预算上调 = 在 PR 里同时给出"删掉/下沉了什么"，否则 CI 拒绝（棘轮）。
 - CHANGELOG 只记"为什么变"，不重述 diff（diff 本身在 git 里）。
 
-## 9. 落地顺序（四个可独立验收的 PR）
+## 9. 落地状态看板
 
-| # | 内容 | 验收判据 | 风险 |
+下表是各项设计的**唯一状态源**。状态只允许 `✅ 已落地` / `🚧 进行中` / `📋 未落地（已登记 BACKLOG）` 三种；
+未落地项必须在 `apt-dir/harness/BACKLOG.md` 有对应条目（含判据），不允许"写了设计却无人跟踪"。
+
+> **枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
+
+| # | 内容 | 状态 | 验收判据 / 备注 |
 |---|---|---|---|
-| P1 | 门拆分 + registry + 负控 | ✅ 已完成：1228 行单体 → `checks/` 26 个门脚本 + `registry.yaml`（26 条）+ `check-all.sh` + `run-negative.sh`（ok=26 / fail=0 / pending=0）；旧输出逐字节一致（差异来自新增 REG 门自身） | 低（语义不变） |
-| P2 | 七类产物 schema 化 + 门校验 | 现有 3 个真实产物通过；故意删一个必填字段必须红 | 中（需补齐历史产物字段） |
-| P3 | 闭包预算（must-read/on-demand）+ 条件加载 | ✅ 2026-11-21 完成：`closure_budgets` 入库、`check-closure.sh` 进门与 CI；`ops/optional-skills.md`(104 行) 与 `team/07b-dispatch.md`(84 行) 对 9 个角色改判为 on-demand；pane 上限由 500 降到 350（**历史叙述；现行上限以 `closure_budgets` 的 350 为准**）且全绿；负控=抽掉声明即回 489/350 变红 | 低（只动路由） |
-| P4 | 子代理形态自述 + 常驻闭包瘦身 | 5 份子代理 SKILL.md 各一行「我是子代理、不得派生 pane」（等额删减换预算）；dir/dm 闭包降到 ≤350 | 中（改正文，受棘轮约束） |
-| P5 | **确定性分层**：硬规则 → 执行者 | ✅ 2026-11-22：契约 `role_permissions`（规则×执行者）＋ A8 门记账（无执行者计 debt）；权限面落**项目级**（pi-coding-agent `.pi/agents/*.md`、cbc/claudecode 项目 settings 的 deny，实测引擎拒绝）；pi 模板 frontmatter 由契约生成；`assert-guard.sh`（断言净放松）＋ `run-behavior-evals.sh`（行为红线，5 例）；硬规则 25 条，有执行者 22 / debt 3；只读面在三侧（pi 模板 tools、claudecode `.claude/agents/`、codebuddy `.codebuddy/agents/`）均为引擎级白名单 | 低 |
+| P1 | 门拆分 + registry + 负控 | ✅ 已落地 | 1228 行单体 → `checks/` 分节 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
+| P2 | 七类产物 schema 化 + 门校验 | 📋 未落地（已登记 BACKLOG） | 磁盘无 `apt-dir/artifacts/*.schema.yaml`，`checks/` 无 schema 校验；见 BACKLOG D1，判据：每类 schema 齐备 + 删必填字段必须红 |
+| P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准（本文历史数字 350 已过期） |
+| P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 5 份子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内 |
+| P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
+| P6 | §3 产物 schema / 字段校验 | 📋 未落地（已登记 BACKLOG） | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1，不重复开条目 |
+| P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 全仓仅本文出现，无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点 |
 
-## 10. 明确不做
+## 10. 演进规则
 
 - 不引入外部 tracker / 数据库：事实源仍是 git + artifacts。
 - 不为了"看起来工程化"增加文档数量；本章程之外的文档一律进 `attic/` 或按需 references。

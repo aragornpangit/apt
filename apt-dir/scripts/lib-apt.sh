@@ -285,7 +285,7 @@ apt_pane_is_cbc() {
 #   codebuddy  --permission-mode auto（子代理另配 --subagent-permission-mode auto）
 #   claudecode  --dangerously-skip-permissions
 #   codex      --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
-#   opencode2   --auto
+#   opencode2   --auto（2026-11-30 起矩阵 start_cmd 已去掉，但 argv 探测仍识别，兼容历史会话）
 #   pi-coding-agent --approve（pi --help 无 yolo/审批开关，--approve 即最宽松档）
 #   hermes     --yolo
 # 返回：0 = 自动档；1 = 非自动档；2 = 拿不到 argv（无法判定，调用方决定是告警还是放过）

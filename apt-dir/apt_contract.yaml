@@ -534,8 +534,12 @@ harness_authorizations:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--dangerously-bypass-approvals-and-sandbox 连沙箱一并放行"
   opencode2:
-    auto_mode_authorized: true
-    scope: "仅在用户已授权的工作仓内；--auto 自动批准"
+    auto_mode_authorized: false
+    # 2026-11-30 本仓审计：矩阵 start_cmd 已去掉 --auto（降为非自动档），
+    # 且 harness_permission_files.opencode2 的 opencode.json 权限载具标注「未验证」——
+    # 权限载具未坐实时不放行自动档，与 team/11-security.md「自动档以用户已授权为前提」一致。
+    # 若将来实测坐实 opencode.json 的 permission 载具并显式授权该工作仓，再改回 true 并补 start_cmd 的 --auto。
+    scope: "自动档未授权：权限载具 opencode.json 未实测坐实；须用户显式授权工作仓且实测通过后才允许开 --auto"
   hermes:
     auto_mode_authorized: true
     scope: "仅在用户已授权的工作仓内；--yolo 自动批准；更严档用 APT_HARNESS_CMD 覆盖"

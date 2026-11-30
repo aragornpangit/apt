@@ -8,12 +8,13 @@
 # first_prompt 启动是否接受首轮 prompt；tree_mode 会话树；doorbell 门铃检测名。
 #
 # 启动档使用各 harness 的自动模式，减少逐次审批阻塞；仍是显式权限选择，不等于无限权限。
+# 例外：opencode2 的权限载具未实测坐实，默认非自动档（见下方 start_cmd 与契约 harness_authorizations）。
 # 参数一律以 `<harness> --help` 实测为准，逐项写在 start_cmd：
 #   codebuddy       --permission-mode auto + --subagent-permission-mode auto（CLI: codebuddy/cbc）
 #   claudecode      --dangerously-skip-permissions（CLI: claude）
 #   codex           --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
 #   hermes          --yolo
-#   opencode2       --auto（CLI: opencode）
+#   opencode2       --auto（CLI: opencode；2026-11-30 起 start_cmd 已去掉 --auto，权限载具 opencode.json 未实测坐实，不默认放行）
 #   pi-coding-agent --approve（CLI: pi；pi --help 无 yolo/审批开关，--approve 是其最宽松档）
 harnesses:
   codebuddy:
@@ -59,7 +60,7 @@ harnesses:
       dir_project_extra: .opencode/skills
     # 2026-11-06 用户裁定：opencode v2 用 @<skill-id> 显式引用技能（斜杠清单不全，/to-spec 等不生效）
     slash_prefix: "@"
-    start_cmd: "opencode --auto"
+    start_cmd: "opencode"   # 2026-11-30 降为非自动档：权限载具 opencode.json 未实测坐实，不默认放行 --auto
     skill_prefix: null
     subagent_skill: invoke
     first_prompt: false

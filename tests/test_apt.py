@@ -838,14 +838,34 @@ class AptRegressionTests(unittest.TestCase):
                 r"--dangerously-bypass-approvals-and-sandbox|--yolo|--auto|"
                 r"--approve|--permission-mode[ =]auto)( |;|$)", cmd))
             entry = auth.get(name) or {}
-            self.assertTrue(
-                entry.get("auto_mode_authorized") is True,
-                "%s 用自动档但未登记 auto_mode_authorized" % name,
-            )
-            self.assertTrue(
-                (entry.get("scope") or "").strip(),
-                "%s 未登记授权范围 scope" % name,
-            )
+            # 与 A5 门同口径：只有 start_cmd 真带自动档时才要求登记授权与范围；
+            # 非自动档（如 2026-11-30 降权的 opencode2）不得被强行登记成「已授权」。
+            if auto:
+                self.assertTrue(
+                    entry.get("auto_mode_authorized") is True,
+                    "%s 用自动档但未登记 auto_mode_authorized" % name,
+                )
+                self.assertTrue(
+                    (entry.get("scope") or "").strip(),
+                    "%s 未登记授权范围 scope" % name,
+                )
+            else:
+                self.assertNotEqual(
+                    entry.get("auto_mode_authorized"), True,
+                    "%s 非自动档却登记 auto_mode_authorized=true（危险档默认成合规）" % name)
+
+    def test_opencode2_auto_mode_denied_until_verified(self):
+        """opencode2 权限载具未实测坐实，不得默认放行 --auto（2026-11-30 审计 P2）。"""
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        matrix = yaml.safe_load(
+            (REPO / "apt-dir/harness_matrix.yaml").read_text(encoding="utf-8")
+        )
+        entry = (contract.get("harness_authorizations") or {}).get("opencode2") or {}
+        self.assertNotEqual(entry.get("auto_mode_authorized"), True)
+        self.assertNotIn(
+            "--auto", (matrix.get("harnesses") or {}).get("opencode2", {}).get("start_cmd", ""))
 
     def test_ci_runs_structure_check_and_tests(self):
         """必须有 CI 强制跑自检与回归测试 —— 否则契约漂移会再次进 master。
