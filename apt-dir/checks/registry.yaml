@@ -171,8 +171,14 @@ checks:
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
-  negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md
-  expect_token: "角色 apt-ae：必用声明行缺 research,rea"
+  # 一条样本同时注入两个违规，覆盖两个「必用声明」保护点：
+  #   - apt-ae 的 research/rea（原有）
+  #   - apt-dir 的 grilling（2026-11-28 b46584b 新加入 role_skills，此前无负控）
+  # expect_token 用列表要求两条 FAIL 都出现——若「apt-dir 必用 grilling」这条规则被删掉，
+  #   apt-dir 那条 FAIL 就不会打印，token 命中不全 ⇒ 负控 FAIL，保护点不会静默失效。
+  # apt-dir 的 sed 只删 clause（第一个全角括号前）内的 ` / `grilling``，不动后面转发链里的提及。
+  negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's# \\/ `grilling`##' apt-dir/SKILL.md"
+  expect_token: ["角色 apt-ae：必用声明行缺 research,rea", "角色 apt-dir：必用声明行缺 grilling"]
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
   - A6g
