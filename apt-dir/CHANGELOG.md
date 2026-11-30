@@ -25,6 +25,7 @@
   - 行为评测补「契约 `role_permissions` 或被测角色 SKILL.md 变更 ⇒ 合入前必须跑一次 `--record` 并把结果路径写进提交说明」为硬纪律，DM 列验收判据、reviewer 核验留档；缺留档按证据缺口（同 INCONCLUSIVE 口径），不当 PASS。
   - **opencode2 自动档降权**：`harness_matrix.yaml` 的 `start_cmd` 去掉 `--auto`（改非自动档），契约 `harness_authorizations.opencode2` 改 `auto_mode_authorized: false` 并写明「权限载具 opencode.json 未实测坐实」；`tests/test_apt.py` 把 `test_harness_auto_mode_requires_explicit_authorization` 改为与 A5 门同口径的**条件式**断言（仅带自动档才要求授权，非自动档不得登记 true），新增 `test_opencode2_auto_mode_denied_until_verified` 锁住本次降权。`lib-apt.sh` 注释同步。
   - 版本号升至 `7.5.0`。
+- **`gitlab-issue.sh` 两处收敛（2026-11-30，票 d2）**：① `state --to <X>` 从「只加目标标签」改为**收敛到目标集合** —— 先用 `glab api projects/<enc>/issues/<iid>` 读回当前 `labels`，目标 = 目标状态标签 ＋ 当前**非**状态族（`apt:open`/`apt:review`/`apt:merged`/`apt:done`）的标签，再按差集 `--label` / `--unlabel`；差集全空时一条变更调用都不发（幂等），已 `closed` 时不再发 `close`，收尾多打一行 `ISSUE= STATE= ADDED= REMOVED= LABELS=` 供门/收口机检。此前 `--label` 只做并集，实测 #150/#151/#152 三次收口读回都是 `closed ['apt:done','apt:open']`。② URL 改为取 `glab api` 的 `web_url`（回落 `issue view --output json`），**取不到即 exit 4**、不写票面页脚 —— 旧 `sed -n 's/^URL: *//p'` 解析的 `URL:` 行在 glab 1.130.0 已不存在，页脚会被落盘成 `gitlab_issue_url: (未取到)`（#155/#156 实测），占位成功比失败更坏。新增 `tests/test_gitlab_issue.py`（GLAB_BIN 桩、不联网）：残留标签收敛 / URL 空 ⇒ rc=4 且票面字节不变 / 二次零变更调用 / 非 apt 标签保全 / review 正例 / `--dry-run` 不联网不写页脚。
 
 
 ## 7.4.0 · 2026-11-25
