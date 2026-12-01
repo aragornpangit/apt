@@ -13,6 +13,7 @@ description: 单 agent 快速档。何时使用：单人、小改动（≤5 文�
 1. **澄清 + 计划**：目标、边界、验收、要改的文件，≤10 行；写进 `docs/dev/plan.md` 或 commit 说明。
 2. **实现**：TDD 三律——先写会红的测试并跑红 → 最小实现转绿 → 绿后自审 diff 与覆盖；遵守项目现有风格与测试方式。
 3. **验证 + 提交**：
+   - 脚本路径：项目根用 `apt-dir/scripts/…`；在 worktree 内用 `$APT_SCRIPTS/…` 绝对路径（独立 checkout 没有 `apt-dir/`）。
    - `bash apt-dir/scripts/review-gate.sh --root .`；PASS 才算完成，**INCONCLUSIVE 不得当 PASS**。
    - 有基线时：`bash apt-dir/scripts/assert-guard.sh --base <base> --head HEAD`。
    - `git commit` 到功能分支，显式列出改动路径。
