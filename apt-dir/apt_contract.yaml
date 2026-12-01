@@ -507,6 +507,10 @@ workflow_contract:
     approved_input: [已批准, 已核准, 批准, 通过]
     test_exit: [退出, 收尾, 停止]
     no_pass_without_evidence: [不得判 PASS, 不判 PASS, 无证据不判]
+    # DIR 不得直派开发线（2026-11-28）：禁令词 + 被派发角色名同现即算覆盖，不锁整句。
+    no_direct_dispatch: [不得直派, 不许直派, 禁止直派, 不可直派]
+    # PRD 用户批准：用「用户」+ 批准同义/近义表述覆盖，不锁固定句子。
+    user_approval: [用户, 客户, 需求方]
     # 调研命中分档（2026-11-18）：三档都要在 AM 报告里出现，避免只报“找到了”不报可用性。
     reuse_tiers: [现成可用, 接近可借鉴, 仅思路]
 

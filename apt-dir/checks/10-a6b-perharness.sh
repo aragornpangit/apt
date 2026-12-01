@@ -85,7 +85,7 @@ if [ -x "$DETECT" ]; then ok "harness-detect.sh 可执行"; else bad "harness-de
 detect_case() {
   local argv="$1" want="$2" out rc
   out="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" APT_PANE_ARGV="$argv" APT_DETECT_NO_PARENT=1 bash "$DETECT" 2>/dev/null)"; rc=$?
-  if [ "$out" = "$want" ]; then ok "harness-detect: [$argv] ⇒ $want"; else bad "harness-detect: [$argv] ⇒ [$out]（期望 $want）"; fi
+  if [ "$out" = "$want" ] && [ "$rc" = 0 ]; then ok "harness-detect: [$argv] ⇒ $want"; else bad "harness-detect: [$argv] ⇒ [$out] rc=$rc（期望 $want rc=0）"; fi
   return 0
 }
 if [ -x "$DETECT" ]; then

@@ -133,7 +133,7 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 4 份活跃子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内（原 5 份含已移出的 te） |
 | P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
 | P6 | §3 产物 schema / 字段校验 | 📋 未落地（已登记 BACKLOG） | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1，不重复开条目 |
-| P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 全仓仅本文出现，无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点 |
+| P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点（§7 为设计描述，BACKLOG/CHANGELOG 亦有提及） |
 
 ## 10. 演进规则
 

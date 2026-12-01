@@ -115,13 +115,34 @@ while IFS=$'\t' read -r st role line extra; do
   esac
 done <<< "$A6C_PARITY"
 
-# 硬断言：这几句是各副本的“决定行为的句子”，必须在副本里逐字出现
-assert_contains() {
-  grep -qF "$2" "$1" && ok "pi-coding-agent 副本 $3 含关键判据" || bad "pi-coding-agent 副本 $3 缺关键判据：$2"
-}
-assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-reviewer.md" "GATE INCONCLUSIVE" "reviewer/无一段真跑过不得判 PASS"
-assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-ae.md"        "只归 AE"           "ae/REA 只归 AE"
-assert_contains "$REPO/apt-dir/harness/pi-coding-agent-agents/apt-de.md"        "四权只属"          "de/四权只属 apt-dm"
+# 硬断言：副本必须含「契约 pi_coding_agent_invariants 为该角色声明的判据句」之一。
+# 2026-12-01 修：原先逐字锁死三条英文/中文片段（GATE INCONCLUSIVE / 只归 AE / 四权只属），
+# 与契约「不使用固定措辞作为内容正确性的断言」立场冲突，换措辞即假 FAIL。现改为从契约
+# 读取短语集合，命中任一同义判据即算覆盖；短语本身可随措辞演进在契约里扩充。
+A6C_ASSERT_OUT="$(python3 - "$REPO" "$CONTRACT_YAML" <<'PYASSERT'
+import os, sys, yaml
+repo, contract_path = sys.argv[1:3]
+c = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
+inv = c.get("pi_coding_agent_invariants") or {}
+for role, phrases in sorted(inv.items()):
+    p = os.path.join(repo, "apt-dir", "harness", "pi-coding-agent-agents", role + ".md")
+    try: text = open(p, encoding="utf-8").read()
+    except OSError: text = ""
+    hit = [ph for ph in phrases if ph in text]
+    if hit:
+        print("OK\t%s\t命中判据句：%s" % (role, " / ".join(hit)))
+    else:
+        print("FAIL\t%s\t副本缺全部判据句（want 任一：%s）" % (role, " / ".join(phrases)))
+PYASSERT
+)"
+while IFS=$'\t' read -r st role what; do
+  [ -n "${st:-}" ] || continue
+  case "$st" in
+    OK)   ok "pi-coding-agent 副本 $role：$what" ;;
+    FAIL) bad "pi-coding-agent 副本 $role：$what" ;;
+  esac
+done <<< "$A6C_ASSERT_OUT"
+[ -n "$A6C_ASSERT_OUT" ] || { bad "A6c 副本判据断言未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 # 2026-11-26 用户裁定（DIR 373）：测试执行角色已移出 APT（模板与 SKILL 均在 attic），不再断言其副本。
 
 # 契约声明的不变量：正典与副本两边都必须有（任一边删句即红）

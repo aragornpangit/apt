@@ -27,7 +27,9 @@ CBC_SUBDIR = ((c.get("harness_docs") or {}).get("codebuddy_agents_dir")
 # 仓级维护脚本按契约 repo_scripts「不随安装分发」⇒ 装到项目里的副本根本没有这些文件，
 # 于是行为用例与 CI job 断言必然判 FAIL —— 项目根本管不了 CI，装了 APT 反而全门禁红。
 # 判据：仓级执行者只在维护仓里核；项目模式下标 SKIP（执行者仍在上游仓生效，不是 debt）。
-REPO_MODE = os.path.isfile(os.path.join(repo, ".gitlab-ci.yml")) and os.path.isfile(
+# 与 _lib.sh 的 REPO_MODE 不是一回事：本变量只判「仓级执行者(ci_gate/evals)的载体是否齐全」，
+# 即能不能在本仓真正核到 CI job / 行为用例，而 _lib.sh 那个判「被检目录是不是维护仓」。
+CI_CAPABLE = os.path.isfile(os.path.join(repo, ".gitlab-ci.yml")) and os.path.isfile(
     os.path.join(repo, "scripts", "run-behavior-evals.sh"))
 
 def tools_of(role):
@@ -148,7 +150,7 @@ for role in sorted(rp):
                 print("FAIL\t%s\tinstall-skills.sh 未按契约渲染项目级权限文件 %s" % (label, rel)); continue
         elif chk.startswith("behavior_case:"):
             name = chk.split(":", 1)[1].strip()
-            if not REPO_MODE:
+            if not CI_CAPABLE:
                 print("SKIP\t%s\t行为用例 %s 在上游维护仓核（项目副本无仓级脚本）" % (label, name))
                 enforced += 1
                 continue
@@ -164,7 +166,7 @@ for role in sorted(rp):
                 print("FAIL\t%s\t脚本 %s 不存在或未在 core/optional_scripts 登记" % (label, name)); continue
         elif chk.startswith("ci_job_exists:"):
             want = chk.split(":", 1)[1].strip()
-            if not REPO_MODE:
+            if not CI_CAPABLE:
                 print("SKIP\t%s\tCI job %s 在上游维护仓核（项目副本无 CI 配置）" % (label, want))
                 enforced += 1
                 continue
