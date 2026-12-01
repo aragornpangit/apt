@@ -30,8 +30,6 @@ MATRIX="$SCRIPT_DIR/harness-matrix.sh"   # A5/A5b 共用（原脚本 220 行定�
 # 且 ROOT 就是这些脚本所在的仓根。
 # 注意：扫描脚本用 $REPO 下的契约（不是可能被 APT_CONTRACT_YAML 指到别处的 $CONTRACT_YAML），
 # 且要在 _lib.sh 自己的 PATH shim 之后跑 —— 副本里的 bare `python3` 未必带 PyYAML。
-REPO_MODE=0
-
 # 解释器解析：APT_PYTHON 优先；否则挑一个真能 import yaml 的 python3，并用 PATH shim 钉住，
 # 让本目录下所有 `python3` 调用（21 个 check 文件、被调脚本）都落到同一个解释器。
 PY="${APT_PYTHON:-}"
@@ -72,7 +70,7 @@ c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 print("\n".join(c.get("repo_scripts") or []))' "$_rc" 2>/dev/null)
 # 清单读空（契约缺键/依赖坏）不能当成「全满足」——否则一坏就变维护仓，A3 又静默 SKIP。
 if [ "$_rp" = 0 ] && [ "$_list" = 1 ]; then REPO_MODE=1; fi
-unset _rc _p _n _f _rp _list
+unset _rc _p _f _rp _list
 if [ "$REPO_MODE" = 1 ]; then DOCS_DIR="$ROOT/apt-dir"; else DOCS_DIR="$ROOT/docs"; fi
 
 exec 3>&1

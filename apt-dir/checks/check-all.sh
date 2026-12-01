@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # check-all.sh —— 统一入口（P1）：按文件名顺序跑 checks/[0-9]*.sh。
 # 用法：bash apt-dir/checks/check-all.sh [--verbose] [项目根目录]
-# 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖。（与拆分前一致）
+# 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖；4=INCONCLUSIVE（有门一段都没真跑过）。
+# 语义（契约 exit_codes）： definite FAIL(1) 优先于 INCONCLUSIVE(4) —— 有真失败就别用
+# 「无法判定」掩盖；只有无任何 FAIL、但至少一门 INCONCLUSIVE 时整体才是 4，绝不当 PASS。
 set -u
 V="${APT_CHECK_VERBOSE:-0}"
 ROOT_ARG="$PWD"
@@ -52,13 +54,24 @@ if ! command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APT_PYTHON:-pyt
   exit 3
 fi
 fail=0
+inconclusive=0
 echo "项目根：    $ROOT"
 echo "技能目录：  $SKILLS_DIR"
 echo "docs 目录： $DOCS_DIR"
 echo "结构契约：  $CONTRACT_YAML"
 for f in "$CHECKS_DIR"/[0-9]*.sh; do
-  bash "$f" || fail=1
+  rc=0
+  bash "$f" || rc=$?
+  case "$rc" in
+    1|2) fail=1 ;;                                       # 判据失败 / 用法错：确凿失败，优先
+    3|4) [ "$inconclusive" = 1 ] || inconclusive=1 ;;     # 缺依赖 / 无法判定：记下但不覆盖 FAIL
+  esac
 done
 echo
-if [ "$fail" = 0 ]; then echo "ALL_PASS" >&3; else echo "HAS_FAIL" >&3; fi
-exit "$fail"
+if [ "$fail" != 0 ]; then
+  echo "HAS_FAIL" >&3; exit 1
+elif [ "$inconclusive" = 1 ]; then
+  echo "INCONCLUSIVE" >&3; exit 4
+else
+  echo "ALL_PASS" >&3; exit 0
+fi

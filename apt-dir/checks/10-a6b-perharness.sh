@@ -49,6 +49,7 @@ if [ -d "$PI_AG" ]; then
 import os,yaml
 c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")) or {}
 print(" ".join(sorted(r for r,v in (c.get("skills") or {}).items() if (v or {}).get("dispatch")=="subagent")))')"
+  [ -n "$WANT_AG" ] || { bad "A6b 检查未产出结果（契约 skills 解析段异常/损坏）"; exit "$fail"; }
   for r in $WANT_AG; do
     if [ -s "$PI_AG/$r.md" ]; then ok "pi-coding-agent agent 定义 $r.md"; else bad "pi-coding-agent agent 定义缺失或为空：$r.md（契约标了 dispatch: subagent）"; fi
   done
@@ -84,7 +85,7 @@ if [ -x "$DETECT" ]; then ok "harness-detect.sh 可执行"; else bad "harness-de
 detect_case() {
   local argv="$1" want="$2" out rc
   out="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" APT_PANE_ARGV="$argv" APT_DETECT_NO_PARENT=1 bash "$DETECT" 2>/dev/null)"; rc=$?
-  if [ "$out" = "$want" ]; then ok "harness-detect: [$argv] ⇒ $want"; else bad "harness-detect: [$argv] ⇒ [$out]（期望 $want）"; fi
+  if [ "$out" = "$want" ] && [ "$rc" = 0 ]; then ok "harness-detect: [$argv] ⇒ $want"; else bad "harness-detect: [$argv] ⇒ [$out] rc=$rc（期望 $want rc=0）"; fi
   return 0
 }
 if [ -x "$DETECT" ]; then

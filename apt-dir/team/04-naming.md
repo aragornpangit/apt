@@ -18,21 +18,11 @@
 - 每条验收项编号 `{seq}.ac{NN}`，同一 `{seq}` 自增且不重用。
 - `.ac` 是 PRD 验收空间，不是 E2E 计划标记；SPEC 判据逐条回指承接的 `{seq}.ac{NN}`。
 
-## 测试线（`.tp` / `.tc` / `.tr`）
+## 保留字（编号空间）
 
-- 保留字集合仅 `ev` / `tp` / `tc` / `tr` / `ac`；带字母编号永不作票号。
-- 只有两类计划：
-  - `cross-tickets`：默认，来源同号 SPEC，计划与报告使用该 SPEC 的 `{seq}`。
-  - `cross-spec`：来源 PRD，文件名使用 PRD 的 `{seq}`，正文至少引用两个不同且现存的 SPEC。
-- `tp` / `tc` / `tr` 是三个独立计数空间；报告一次执行一个新 `trNN`，只有更正已发布报告才升 V。
-- 文件名：
-  - 计划 `{seq}.tp{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/plan/`
-  - 用例 `{seq}.tc{NN}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/case/`（可选）
-  - 报告 `{seq}.tr{NN}-{tier}-{slug}-{YYMMDD-HHMM}-V{N}.md` → `docs/test/report/`
-- 计划内用例表是权威索引，须含 `{seq}.tc{NN}`、接缝 ID、前置、步骤、预期、证据形式与上游判据；无接缝不得入场。
-- 报告不得引用计划外用例，必须写实跑集成 SHA。
-- `tests/e2e/` 仅沿用为通用自动化用例代码目录，文件名须含 `{seq}.tc{NN}`；它不是测试计划 tier。
-- 日志、截图、trace 放主树 `artifacts/test/{seq}.tr{NN}-{YYMMDD-HHMM}/`，报告只留命令、退出码、路径与大小。
+- 保留字集合仅 `ev` / `ac`；带字母编号永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
+- 历史保留字 `tp` / `tc` / `tr` 随测试线于 2026-11-26 整体移出而退役，不得再新建此类编号；
+  其命名规范见 `attic/2026-11-26-tm-te-attic/`（仅留档，非现行规范）。
 
 ## 集成交接文件
 

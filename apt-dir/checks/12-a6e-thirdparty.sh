@@ -48,6 +48,7 @@ for rel in dirs:
             print("OK\t%s\t%s" % (rel, n))
 PYSK
 )"
+[ -n "$A6E_OUT" ] || { bad "A6e 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 while IFS=$'\t' read -r st who what extra; do
   [ -n "${st:-}" ] || continue
   case "$st" in

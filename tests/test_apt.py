@@ -1521,7 +1521,7 @@ else:
             self.assertEqual(len(list((fresh / f"inbox/{naming['role_prefix']}dm").glob("*.md"))), 1)
 
     def test_tm_te_worktrees_share_sha_and_are_destroyed(self):
-        """TM 可为多个 TE 串行建/收同 SHA 的独立 worktree，主树证据保留。"""
+        """已移出角色：TM 可为多个 TE 串行建/收同 SHA 的独立 worktree，主树证据保留。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             run("git", "init", "-q", ".", cwd=root)
@@ -1690,7 +1690,7 @@ else:
             self.assertIn(token, team)
 
     def test_dispatch_wording_has_no_default_escape_hatch(self):
-        """通用文档不得再写「默认用 subagent」——那正是 TE 被 pane 派发的原始措辞。"""
+        """已移出角色：通用文档不得再写「默认用 subagent」——那正是 TE 被 pane 派发的原始措辞。"""
         for rel in ("README.md", "apt-dir/OPS.md", "apt-dir/team/01-org.md",
                     "apt-dir/team/02-runtime.md", "apt-dir/team/10-pane-role.md"):
             text = (REPO / rel).read_text(encoding="utf-8")

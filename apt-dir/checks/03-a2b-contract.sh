@@ -42,6 +42,7 @@ else:
         print("OK\t%s\tkind=%s run_id=%s dispatch=%s" % (role, kind, rid, want_dispatch))
 PYK
 )"
+[ -n "$A2B_OUT" ] || { bad "A2b 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a2b_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue

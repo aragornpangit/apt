@@ -19,7 +19,6 @@
 - 工单：目标、输入、判据、文件边界、依赖、状态、验证、`gitlab_issue`、`review_commit`、`merge_commit`、`push_remote`；硬件另记设备与退出证据。
 - 调研：问题、结论、来源或复现命令、证据分级、限制、对比、Proposal。
 - integration handoff：`seq`、`spec_version`、`status: READY`、完整 `merge_commit`；DM 单写。
-- 测试计划 / 报告（仅旁路测试线）：tier、追溯矩阵、接缝、用例表、实跑 SHA、命令与退出码、覆盖矩阵、复现命令、隔离清单；不写 PASS/FAIL 裁决。
 
 字段可按项目模板调整；格式完整不能替代内容可验证。
 

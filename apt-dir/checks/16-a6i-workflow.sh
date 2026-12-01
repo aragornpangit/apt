@@ -76,7 +76,8 @@ checks += [
      and "`DONE`" in dm and "merge_commit" in dm and "review_commit" in dm),
 ]
 checks += [
-    ("PRD 用户批准", flow.get("prd_approver") == "user" and "用户" in director and "用户" in pde),
+    ("PRD 用户批准", flow.get("prd_approver") == "user"
+     and covered(director, "user_approval") and covered(pde, "user_approval")),
 ]
 for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
@@ -120,8 +121,8 @@ try:
     team_md = open(team_md_path, encoding="utf-8").read()
 except OSError:
     team_md = ""
-dir_ban = all(t in director for t in ("不得直派", "apt-de", "apt-reviewer", "apt-dm"))
-team_ban = all(t in team_md for t in ("不得直派", "apt-de", "apt-reviewer", "apt-dm"))
+dir_ban = covered(director, "no_direct_dispatch") and all(t in director for t in ("apt-de", "apt-reviewer", "apt-dm"))
+team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in ("apt-de", "apt-reviewer", "apt-dm"))
 dm_owns_dev = all(t in dm for t in ("apt-de", "apt-reviewer", "派发"))
 checks += [
     ("DIR 不得直派开发线", dir_ban),
@@ -162,6 +163,7 @@ for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)
 PYFLOW
 )"
+[ -n "$A6I_OUT" ] || { bad "A6i 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6i_fail=0
 while IFS=$'\t' read -r st what; do
   [ -n "${st:-}" ] || continue

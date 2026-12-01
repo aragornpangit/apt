@@ -29,12 +29,14 @@ else
     fi
   fi
   if [ -z "$BASE" ]; then
-    ok "预算棘轮：无可用 git 基线（origin/master / HEAD~1 均缺失），跳过"
-    exit "$fail"
+    # 无基线 ⇒ 本门一段可执行判据都没跑，按契约 exit_codes 是 INCONCLUSIVE(4)，
+    # 不得报 PASS（否则「删掉整个棘轮执行逻辑」在缺 .git 的副本里照样绿，负控也测不到）。
+    echo "INCONCLUSIVE 预算棘轮：无可用 git 基线（origin/master / HEAD~1 均缺失），无法判定"
+    exit 4
   fi
   if ! git -C "$REPO" rev-parse --verify -q "$BASE" >/dev/null 2>&1; then
-    ok "预算棘轮：基线 $BASE 不存在，跳过"
-    exit "$fail"
+    echo "INCONCLUSIVE 预算棘轮：基线 $BASE 不存在，无法判定"
+    exit 4
   fi
   # 契约路径取**当前**契约的实际路径：可以是契约目录（apt-dir）下的同名文件，
   # 也可以是仓库根的同名文件（`_lib.sh` 默认就是后者，临时仓库/换位部署都靠这一条）。
@@ -43,8 +45,8 @@ else
     if git -C "$REPO" cat-file -e "$cand" 2>/dev/null; then BASE_YAML="$cand"; break; fi
   done
   if [ -z "$BASE_YAML" ]; then
-    ok "预算棘轮：基线 $BASE 无契约文件，跳过"
-    exit "$fail"
+    echo "INCONCLUSIVE 预算棘轮：基线 $BASE 无契约文件，无法判定"
+    exit 4
   fi
 fi
 

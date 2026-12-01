@@ -68,6 +68,7 @@ if sec:
               "FAIL\t安全边界未被引用\tteam.md 未链接 11-security.md")
 PYBASE
 )"
+[ -n "$A6H_OUT" ] || { bad "A6h 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6h_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue

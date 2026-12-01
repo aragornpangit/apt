@@ -76,6 +76,7 @@ for role in have:
     print("OK\t%s\t%s" % (role, ", ".join(got)))
 PYAO
 )"
+[ -n "$A6O_OUT" ] || { bad "A6o 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6o_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue

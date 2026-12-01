@@ -97,7 +97,10 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   # 它就不再匹配 —— 门拿到的是「没被注入的副本」，照样绿，负控却打 OK（实测过的假绿）。
   # 指纹含类型/权限/大小：只数文件会漏掉「只改了目录结构」（A3 的 mkdir+rmdir）与
   # 「只改了可执行位」（A4 的 chmod -x）—— 实测这两种都被误判成「注入未生效」。
-  fp() { ( cd -P "$1" && find . -mindepth 1 -not -path './.git/*' -printf '%y\t%m\t%s\t%p\n' ) | LC_ALL=C sort | md5sum | cut -c1-32; }
+  # 指纹 = 路径/类型/权限/大小 + 每个普通文件的内容哈希。加入内容哈希是因为等长文本替换
+  # （如 `s/enable/disable` 这类同长改动）只靠 %s 看不出来 —— 会把「注入已生效」误判成空转（假红）。
+  # 目录（%y=d）无内容可哈希，跳过；仍保留类型/权限/大小以覆盖「只改目录结构/可执行位」的样本。
+  fp() { ( cd -P "$1" && find . -mindepth 1 -not -path './.git/*' -printf '%y\t%m\t%s\t%p\n' | LC_ALL=C sort && find . -type f -not -path './.git/*' -print0 | LC_ALL=C sort -z | xargs -0 -r md5sum ) | LC_ALL=C sort | md5sum | cut -c1-32; }
   fp_before="$(fp "$REALWORK")"
   if ! ( cd -P "$REALWORK" && PATH="$PY_SHIM:$PATH" bash -c "$neg" ) >/dev/null 2>&1; then
     printf 'FAIL     %-26s 负控样本本身执行失败：%s\n' "$file" "$neg"

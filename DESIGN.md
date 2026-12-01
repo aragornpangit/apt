@@ -41,7 +41,7 @@
 | # | 发现 | 影响 | 处置 |
 |---|---|---|---|
 | F1 | 本文件 v1 把形态写反（de/reviewer 设为常驻、am 设为按需） | 与契约 `skills.dispatch` 直接冲突，按它执行会导致被派发角色无法按子代理派发 | **已修正**（本节） |
-| F2 | 4 个常驻角色正文都写了「禁 terminal create / pane create」；5 个子代理角色正文**一次都没写**自己是子代理、不得自我派生 pane | 子代理（尤其 de/reviewer）可能自行派生 pane，破坏「一个常驻角色一个 pane」 | ✅ 已落地（2026-11-22 复核：5 份子代理 SKILL.md 均含「形态：子代理…不建 pane」自述） |
+| F2 | 3 个常驻角色正文都写了「禁 terminal create / pane create」；4 个子代理角色正文**一次都没写**自己是子代理、不得自我派生 pane | 子代理（尤其 de/reviewer）可能自行派生 pane，破坏「一个常驻角色一个 pane」 | ✅ 已落地（2026-11-22 复核：4 份子代理 SKILL.md 均含「形态：子代理…不建 pane」自述；原 5 份含已移出的 te） |
 | F3 | 闭包统计把「仅路径引用」当成必读 | am 实测 1005 行里有 674 行是 REA 的**回退路径**，不是必读；误判会把预算定歪 | 指标改两档：`must-read`（必读文档）与 `on-demand`（只出现路径） |
 | F4 | am（常驻）是最大单点上下文：必读 331 行 + 674 行 REA 回退路径 | 常驻 pane 长期占着最肥的引用 | ✅ 已解：REA 归 AE 且标 on-demand（am 不再引用），am must-read 1005→331→143 |
 
@@ -87,9 +87,9 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 
 ## 5. 上下文经济：按形态的双预算 + 棘轮
 
-现状只有 `skill_budgets`（按字节，2800–4800 B），且一路只涨：`dir 4500→4700`、`dm 4700→4800`、`reviewer` 注释写明「再挤就超预算」。预算没有下降通道，等于没有预算。而且它只管 SKILL.md，不管**引用闭包**——真正的加载成本在闭包里。
+现状只有 `skill_budgets`（按字节，现 3000–5000 B），且一路只涨：`apt-am` 4150→4500→4800→5000、`apt-dm` 4500→4700、`apt-ae` 3000→3400（历史涨幅详见 CHANGELOG）；预算没有下降通道，等于没有预算。而且它只管 SKILL.md，不管**引用闭包**——真正的加载成本在闭包里。
 
-改成**三档预算**（`closure_budgets`，单位=must-read 行数）：
+改成**双档预算**（`closure_budgets`，单位=must-read 行数）：
 
 | 形态 | 角色 | must-read 上限 | 现状（修正后） |
 |---|---|---|---|
@@ -130,10 +130,10 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 | P1 | 门拆分 + registry + 负控 | ✅ 已落地 | 1228 行单体 → `checks/` 分节 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
 | P2 | 七类产物 schema 化 + 门校验 | 📋 未落地（已登记 BACKLOG） | 磁盘无 `apt-dir/artifacts/*.schema.yaml`，`checks/` 无 schema 校验；见 BACKLOG D1，判据：每类 schema 齐备 + 删必填字段必须红 |
 | P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准（本文历史数字 350 已过期） |
-| P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 5 份子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内 |
+| P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 4 份活跃子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内（原 5 份含已移出的 te） |
 | P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
 | P6 | §3 产物 schema / 字段校验 | 📋 未落地（已登记 BACKLOG） | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1，不重复开条目 |
-| P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 全仓仅本文出现，无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点 |
+| P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点（§7 为设计描述，BACKLOG/CHANGELOG 亦有提及） |
 
 ## 10. 演进规则
 

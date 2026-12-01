@@ -56,27 +56,24 @@ seed, check, work = sys.argv[1:4]
 
 FILES = {
     "spec":    "docs/pd/spec/089-spec-checkout-260118-1100-V1.md",
-    "case":    "docs/test/case/089.tc01-checkout-260118-1100-V1.md",
-    "plan":    "docs/test/plan/089.tp01-cross-tickets-checkout-260118-1100-V1.md",
-    "report":  "docs/test/report/089.tr01-cross-tickets-checkout-260118-1100-V1.md",
+    "analyst": "docs/analyst/089-analysis-260118-1100-V1.md",
     "handoff": "docs/handoff/089-integration-260118-1100-V1.md",
 }
 
 BASE = {
-    "spec":   "# 089 spec\n",
-    "case":   "# 089.tc01\n",
-    "plan":   "# 089.tp01\n覆盖 089.tc01\n",
-    "report": "# 089.tr01\n覆盖 089.tc01\nref: 0123abc4567\n",
+    "spec":    "# 089 spec\n",
+    "analyst": "# 089 调研报告\n",
 }
 
-# 产物/技能缺陷注入语料。2026-11-26 测试线移出后原有 5 例退役、只剩 1 正 1 负（缺目录），
-# 评测几乎失去区分度。2026-11-30 按「现存门真实判据」补回有区分度的负向用例。
+# 产物/技能缺陷注入语料。2026-11-26 测试线移出后原测试用例产物语料退役；
+# 2026-11-30 按「现存门真实判据」补回有区分度的负向用例，2026-12-01 随测试线目录
+# 从 artifact_dirs 彻底移除，把缺目录语料从 docs/test/report 改指 docs/analyst。
 #
 # 重要边界：A6i 只做「角色 SKILL.md 是否提及某职责词」的文本门，并不读真实产物文件
 # （DESIGN §3 的产物 schema 校验至今未实现，见 BACKLOG D1）。因此这里注入的是
 # **门真正会判的结构缺陷**，不虚构「删产物字段会红」的假语料——那等于测量一个不存在的门。
 # 语料（全部已验证对安装副本 SKILL.md 敏感）：
-#   - missing_report_dir   A3 产物目录门（回归保留）
+#   - missing_analyst_dir  A3 产物目录门（回归保留）
 #   - role_missing_skill   A6f 角色必用技能门——安装副本删掉 apt-de 的必用声明必须红
 #   - dm_no_merge_token    A6i 流程职责门——安装副本删掉 DM 正文的 merge_commit 提及必须红
 #   - frontmatter_missing  A2 frontmatter 门——安装副本删掉 apt-de 的 description 必须红
@@ -85,8 +82,8 @@ BASE = {
 # A6 有「指向边界文档」的回退支路（只删 SKILL.md 探测行不会红）——两者都不适合做副本注入语料。
 CASES = [
     ("good",                  {},                                               "PASS", [], []),
-    ("missing_report_dir",    {"del_report_dir": True},                          "FAIL",
-     ["目录缺失 docs/test/report"], ["缺目录 docs/test/report"]),
+    ("missing_analyst_dir", {"del_report_dir": True},                          "FAIL",
+     ["目录缺失 docs/analyst"], ["缺目录 docs/analyst"]),
     ("role_missing_skill",    {"patch_skill": ("apt-de", "必用声明删除")},       "FAIL",
      ["无「必用」声明行"], []),
     ("dm_no_merge_token",     {"patch_skill": ("apt-dm", "删 merge_commit 提及")}, "FAIL",
@@ -108,7 +105,7 @@ def build(case_dir, patch):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(val)
     if patch.get("del_report_dir"):
-        shutil.rmtree(os.path.join(case_dir, "docs/test/report"), ignore_errors=True)
+        shutil.rmtree(os.path.join(case_dir, "docs/analyst"), ignore_errors=True)
     # 注入安装副本内的技能正文缺陷（seed 是 --copy 安装，SKILL.md 是真实文件）。
     # 只改被本用例点名的角色，避免误伤其它门造成噪声。
     if patch.get("patch_skill"):
