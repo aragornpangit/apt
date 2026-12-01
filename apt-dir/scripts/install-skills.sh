@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
-# 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|claudecode,codebuddy,codex,hermes,opencode2,pi-coding-agent] [--require-artifacts|--no-artifact-check]
+# 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...] [--profile lite|standard|full] [--require-artifacts|--no-artifact-check]
 # --user：目标固定为 $HOME；pi 子代理白名单落到 $HOME/.pi/agent/agents/（pi-subagents 用户级目录），
 #         不是项目级 .pi/agents/ —— 后者在 $HOME 下是死路径，详见下方 pi agents 段落注释。
 #
@@ -19,6 +19,7 @@ set -eu
 TARGET=""
 MODE=link
 HARNESS="all"
+PROFILE="standard"
 CHECK_ARTIFACTS="${APT_CHECK_ARTIFACTS:-auto}"
 USER_MODE=0
 while [ $# -gt 0 ]; do
@@ -27,13 +28,18 @@ while [ $# -gt 0 ]; do
     link) MODE=link ;;
     --user) USER_MODE=1 ;;
     --harness) HARNESS="${2:?missing harness list}"; shift ;;
+    --profile) PROFILE="${2:?missing profile}"; shift ;;
     --require-artifacts) CHECK_ARTIFACTS=1 ;;
     --no-artifact-check) CHECK_ARTIFACTS=0 ;;
-    -*) echo "unknown arg: $1（只认 --copy、--user、--harness 与 --require-artifacts）" >&2; exit 2 ;;
+    -*) echo "unknown arg: $1（只认 --copy、--user、--harness、--profile 与 --require-artifacts）" >&2; exit 2 ;;
     *) TARGET="$1" ;;
   esac
   shift
 done
+case "$PROFILE" in
+  lite|standard|full) ;;
+  *) echo "bad profile: $PROFILE（want lite|standard|full）" >&2; exit 2 ;;
+esac
 if [ "$USER_MODE" = 1 ]; then
   if [ -n "$TARGET" ] && [ "$TARGET" != "$HOME" ]; then
     echo "拒绝：--user 的目标固定是 $HOME（收到 $TARGET）" >&2; exit 2
@@ -68,6 +74,39 @@ for d in $out; do
   case " $DIRS " in *" $d "*) ;; *) DIRS="$DIRS $d" ;; esac
 done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
+
+# ---- Lite 档（2026-12-01）：单 agent 快速档 ------------------------------------
+# 只装 apt-lite 一个技能 + review-gate/assert-guard + 规范基线；不装角色、checks、team/ops。
+# 不跑 check-apt：Lite 没有契约门禁这套流程，验证只靠 review-gate + assert-guard。
+if [ "$PROFILE" = "lite" ]; then
+  lite_rel=""
+  for rel in $DIRS; do
+    mkdir -p "$TARGET/$rel"
+    rm -rf "$TARGET/$rel/apt-lite"
+    if [ "$MODE" = "copy" ]; then
+      cp -r "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
+    else
+      ln -sfn "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
+    fi
+    [ -n "$lite_rel" ] || lite_rel="$rel"
+    echo "lite skill -> $TARGET/$rel/apt-lite ($MODE)"
+  done
+  mkdir -p "$TARGET/apt-dir/scripts" "$TARGET/apt-reviewer"
+  cp "$REPO/apt-dir/apt_contract.yaml" "$TARGET/apt-dir/"
+  cp "$REPO/apt-dir/scripts/review-gate.sh" "$REPO/apt-dir/scripts/assert-guard.sh" "$TARGET/apt-dir/scripts/"
+  chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
+  rm -rf "$TARGET/apt-reviewer/references"
+  cp -r "$REPO/apt-reviewer/references" "$TARGET/apt-reviewer/"
+  cat <<EOF
+apt-lite ready: $TARGET
+  skill      : $TARGET/$lite_rel/apt-lite
+  gate       : $TARGET/apt-dir/scripts/review-gate.sh
+  assert     : $TARGET/apt-dir/scripts/assert-guard.sh
+  baseline   : $TARGET/apt-reviewer/references
+下一步：读 apt-lite/SKILL.md，按「澄清 → 实现 → 验证提交」三步走。
+EOF
+  exit 0
+fi
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks"
 SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer"

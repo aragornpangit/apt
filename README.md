@@ -2,6 +2,8 @@
 
 **APT（A Product-team Toolkit，原名 APDT）—— 多角色软件交付技能包（multi-role software delivery skill pack）。**
 
+先看 **[QUICKSTART.md](QUICKSTART.md)**：默认只走 5 步薄路径，PRD/调研/issue/handoff/board 按需启用。
+
 agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师；把 PRD → SPEC → ticket → 实现 → 评审 → 集成交接 → 测试 固化为角色职责、权限边界、产物格式与回报线，用契约与机检保证产物闭合。技能可独立使用，也可组合成团队。
 
 通用协作原则见 [`apt-dir/team.md`](apt-dir/team.md)；可选完整团队拓扑见 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
