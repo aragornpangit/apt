@@ -4,12 +4,16 @@
 # 但此前没有任何 CI 强制它们跑过 —— 契约与磁盘漂移（新脚本未登记）就是这样直接进了 master，
 # 导致仓库自检 exit=1、16 个回归测试里 7 个失败。
 #
-# 五条门禁：
+# 七条门禁：
 #   check        —— 结构与行为自检（契约 / 矩阵 / 脚本分层 / 链接 / 流程口径）
 #   negative     —— 每道门注入一条违规必须变红（无负控的门视为未实现）
 #   test         —— 回归测试（真实 worktree 增删、静态门退出码、安装与检查闭环）
-#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（`git ls-files '*.sh'`，现 84 个；此前无人做过语法检查）
-#   shell-tests  —— tests/test_*.sh 自证套件（11 个套件原先没有任何 job 调用，红着也能进 master）
+#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（`git ls-files '*.sh'`，当前 99 个）
+#   shell-tests  —— tests/test_*.sh 自证套件（当前 16 个套件）
+#   thirdparty   —— 第三方适配器落点自检（只读、不联网）
+#   evals        —— 能力评测第 1 层（带标签语料的漏报/误报率）
+# 注：以上计数为撰写时快照，以 `git ls-files '*.sh' | wc -l`、`ls tests/test_*.sh | wc -l`、
+# `ls apt-dir/checks/[0-9]*.sh | wc -l` 实测为准。
 #
 # 与 pre-commit hook 的分工：pre-commit 拦「误提交内网地址 / 凭证」，只查暂存内容；
 # CI 跑全量自检与测试，两道门互补。

@@ -65,6 +65,7 @@ for item in vend:
         print("OK\t%s\t%s（references %d）" % (name, path, nref))
 PYVD
 )"
+[ -n "$A6M_OUT" ] || { bad "A6m 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6m_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue

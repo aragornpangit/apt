@@ -196,6 +196,7 @@ while IFS=$'\t' read -r st who what; do
     FAIL)          bad "$who：$what"; a8_fail=1 ;;
   esac
 done <<< "$A8_OUT"
+[ -n "$A8_OUT" ] || { bad "A8 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 [ "$a8_fail" = 0 ] || fail=1
 
 # ---- A8b) 已移除角色的残留扫描（2026-11-26 用户裁定，DIR 373） ----
@@ -254,9 +255,11 @@ for d in SCAN_DIRS:
                 if any(h in line for h in REMOVAL_HINTS):
                     continue  # 删除裁定/历史记录：点名被删之物是必须的
                 bare = IDENT.sub(" ", line)   # 去掉 apt-tm / gone_tm 这类拼接标识符
-                bare = bare.replace("apt" + "-t" + "m", " ").replace("apt" + "-t" + "e", " ")
-                hit = any(n in bare for n in needles) or any(
-                    re.search(r"(?<![A-Za-z0-9_])" + a + r"(?![A-Za-z0-9_])", bare) for a in ABBREV)
+                # 大小写不敏感（2026-12-01 修）：此前只匹配小写 tm/te，team.md 的
+                # 「DM/TM」大写写法漏网——所谓「整体移出」残留扫描因此留了盲区。
+                bare_ci = bare.lower()
+                hit = any(n in bare_ci for n in needles) or any(
+                    re.search(r"(?<![A-Za-z0-9_])" + a + r"(?![A-Za-z0-9_])", bare_ci) for a in ABBREV)
                 if not hit:
                     continue
                 if in_behavior and any(h in line for h in REJECT_HINTS):

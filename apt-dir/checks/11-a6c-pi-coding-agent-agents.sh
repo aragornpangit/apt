@@ -53,6 +53,7 @@ while IFS=$'\t' read -r st who what extra; do
     FAIL) bad "pi-coding-agent agent $who: $what —— $extra"; a6c_fail=1 ;;
   esac
 done <<< "$A6C_OUT"
+[ -n "$A6C_OUT" ] || { bad "A6c 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 [ "$a6c_fail" = 0 ] || fail=1
 
 # 内容断言（2026-11-21 加）：pi-coding-agent 副本是 pi-coding-agent 实际执行的正文，浓缩时不许丢掉关键判据。
@@ -164,5 +165,6 @@ while IFS=$'\t' read -r st role what; do
     FAIL) bad "pi-coding-agent 不变量 $role $what" ;;
   esac
 done <<< "$A6C_INV"
+[ -n "$A6C_INV" ] || { bad "A6c 不变量检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 
 exit "$fail"

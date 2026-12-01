@@ -45,6 +45,7 @@ else:
         print("OK\t%s\t%s" % (role, ",".join(names) or "(无必用技能，含降级与分平台)"))
 PYSK
 )"
+[ -n "$A6F_OUT" ] || { bad "A6f 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6f_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue

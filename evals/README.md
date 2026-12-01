@@ -8,19 +8,21 @@
 
 - 入口：`bash scripts/run-capability-evals.sh`
 - 做法：用 `init-project.sh` + `install-skills.sh --copy` 播一个基线项目 → 每个用例复制一份，
-  按语料注入**已知缺陷**（缺报告目录）→ 以 `APT_CHECK_ARTIFACTS=1` 跑产物门 → 比对：
+  按语料注入**已知缺陷**（缺产物目录 / 关键判据句缺失等）→ 以 `APT_CHECK_ARTIFACTS=1` 跑产物门 → 比对：
   - **判定正确率**：该 PASS 的 PASS、该 FAIL 的 FAIL
   - **漏报 recall**：注入的缺陷必须出现在报错里（目标 1.0）
   - **误报**：正向用例里出现与本例无关的 FAIL 行（目标 0）
 - 退出码：全对且无误报 → `CAPABILITY_PASS`（0）；否则 `CAPABILITY_FAIL`（1）。
 - 语料维护在脚本内的 `CASES`；新增缺陷类型时**同时**加一个「该缺陷必须被报出」的用例。
 - 2026-11-26（DIR 373）：测试线移出后，原四例缺陷（计划用例 / 报告 SHA / 计划命名 / handoff SHA）
-  的判据随 A6k 门一并退役，语料只余「缺报告目录」一例负向 + 一例正向。
-- 2026-11-30（本仓审计 P1）：上述收缩让第 1 层几乎失去区分度。按**现存门真实判据**补回负向语料：
+  的判据随 A6k 门一并退役。
+- 2026-11-30（本仓审计 P1）：按**现存门真实判据**补回负向语料：
   `role_missing_skill`（安装副本删掉 apt-de 必用声明 → A6f）、`dm_no_merge_token`（删 DM 正文的
   `merge_commit` → A6i「GitLab 完成」）、`frontmatter_missing`（删 apt-de 的 description → A2）、
-  `budget_exceeded`（apt-de SKILL.md 灌水超预算 → A3b）；连同回归保留的 `missing_report_dir`
-  （A3）与正向 `good`，共 6 例。每例必须命中指定 FAIL 片段。
+  `budget_exceeded`（apt-de SKILL.md 灌水超预算 → A3b）。
+- 2026-12-01（测试线目录彻底移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
+  目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向已退役的 `docs/test/report`）；与正向
+  `good` 合计 6 例。每例必须命中指定 FAIL 片段。
 - **刻意不注入 A1 版本 / A6 两轴探测类缺陷**：A1 优先读 `$REPO` 源树（安装副本的注入看不见）；
   A6 有「指向边界文档」的回退支路（只删 SKILL.md 的探测行不会红）。两者都不适合做副本注入语料。
 - **刻意不注入「产物字段缺失」类语料**：A6i 只校验角色正文是否提及职责词，不读真实产物文件

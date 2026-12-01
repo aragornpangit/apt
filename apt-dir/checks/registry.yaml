@@ -58,8 +58,8 @@ checks:
   # 造出产物目录（下面就是 init-project.sh 的 mkdir 行，保持逐字一致），再删其中一个。
   # 不能用 init-project.sh / install-skills.sh：两者都按「是不是技能仓」拒绝在副本内落地。
   # 删之前断言目录在 —— 布局一改样本自己报错，而不是悄悄变成一条永远绿的负控。
-  negative: 'mkdir -p docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff,test/{plan,case,report}} && d=docs/test/report && [ -d "$d" ] && rmdir "$d"'
-  expect_token: "目录缺失 docs/test/report"
+  negative: 'mkdir -p docs/{pd/{prd,spec},dev/tickets,analyst,human/{human-arch,human-plan},handoff} && d=docs/analyst && [ -d "$d" ] && rmdir "$d"'
+  expect_token: "目录缺失 docs/analyst"
   # 副本里留着全套 scripts/（与维护仓一字不差），判定会正确地认成维护仓而 SKIP；先模拟
   # 安装形态：把**所有**仓级脚本移出 ROOT、契约 repo_scripts 清空（安装后的技能目录树就是
   # 这样：一个仓级脚本也没有），再把 APT_CHECK_ROOT 指到副本根、打开产物目录检查。

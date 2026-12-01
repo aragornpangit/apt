@@ -162,6 +162,7 @@ for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)
 PYFLOW
 )"
+[ -n "$A6I_OUT" ] || { bad "A6i 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6i_fail=0
 while IFS=$'\t' read -r st what; do
   [ -n "${st:-}" ] || continue

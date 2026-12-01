@@ -3,7 +3,7 @@
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
 version: 7.5.0
-date: "2026-11-25"
+date: "2026-11-26"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）

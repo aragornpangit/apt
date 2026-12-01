@@ -93,7 +93,7 @@ Codex 默认使用 yolo：`codex --dangerously-bypass-approvals-and-sandbox`（�
 
 ## 维护
 
-- 版本号单一来源是 `apt-dir/apt_contract.yaml` 的 `version:`；改版本用 `bump-version.sh <X.Y.Z> --date <YYYY-MM-DD>`（同步 team.md 与 9 份 SKILL.md）。
+- 版本号单一来源是 `apt-dir/apt_contract.yaml` 的 `version:`；改版本用 `bump-version.sh <X.Y.Z> --date <YYYY-MM-DD>`（同步 team.md 与 7 份 SKILL.md）。
 - **每个版本打一次 tag** `vX.Y.Z` 并推送：下游靠 tag pin 版本；CI 在 tag 流水线里校验 `tag == 契约 version`，不一致即红。
 - 变更写进 `apt-dir/CHANGELOG.md`，并说明判据是否变化；被吸收的方案放 `attic/`。
 

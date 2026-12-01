@@ -49,6 +49,7 @@ else:
     print("OK	每个 job 都有 timeout（default=%s）" % (def_job.get("timeout") or "按 job"))
 PYCI
 )"
+[ -n "$A9_OUT" ] || { bad "A9 检查未产出结果（Python 解析段异常/CI 配置损坏）"; exit "$fail"; }
 a9_fail=0
 while IFS=$'\t' read -r st what; do
   [ -n "${st:-}" ] || continue

@@ -48,6 +48,7 @@ for fn in sorted(os.listdir(tdir)):
               % (role, ",".join(dead)))
 PYAG
 )"
+[ -n "$A6G_OUT" ] || { bad "A6g 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 a6g_fail=0
 while IFS=$'\t' read -r st who what; do
   [ -n "${st:-}" ] || continue
