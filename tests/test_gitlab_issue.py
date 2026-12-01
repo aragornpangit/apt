@@ -195,7 +195,7 @@ class GitlabIssueTests(unittest.TestCase):
         fm = ["---", "ticket: d2-test", "title: 测试票：gitlab-issue.sh 自证",
               "gitlab_project: %s" % PROJECT, "---", "", TICKET_BODY]
         if frontmatter_issue is not None:
-            fm.insert(3, "gitlab_issue: %s" % frontmatter_issue)
+            fm.insert(3, f"gitlab_issue: {frontmatter_issue}")
         text = "\n".join(fm)
         if issue is not None:
             for _ in range(gen_blocks):
@@ -413,7 +413,7 @@ class GitlabIssueTests(unittest.TestCase):
         self.assertNotIn("issue create", "\n".join(self.calls()),
                          "零 glab issue create 调用 —— 静默跳过再回显编号正是本票的缺陷本身")
         self.assertNotIn("ISSUE_VERIFIED", result.stdout, "失败路径不得回显任何验证结论")
-        self.assertEqual(sha256(self.ticket), before, "票面字节不变（sha256 %s）" % before)
+        self.assertEqual(sha256(self.ticket), before, f"票面字节不变（sha256 {before}）")
 
     # d31-2：--adopt-existing + 远端 title 一致 ⇒ 沿用已有号，rc=0、ISSUE_VERIFIED=adopted
     def test_d31_2_adopt_existing_with_matching_title(self):
@@ -510,7 +510,7 @@ class GitlabIssueTests(unittest.TestCase):
         text = self.ticket.read_text(encoding="utf-8")
         self.assertEqual(text.count("<!-- gen:gitlab-issue"), 1, "gen 块永不重复")
         self.assertEqual(text.count("gitlab_issue:"), 1)
-        self.assertIn("gitlab_issue_url: %s" % ISSUE_URL, text)
+        self.assertIn(f"gitlab_issue_url: {ISSUE_URL}", text)
 
 
     # d31-6：d29 的真实形态 —— 号手填在 frontmatter（无 gen 块）⇒ 沿用后号只存一处
