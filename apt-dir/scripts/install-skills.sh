@@ -109,7 +109,7 @@ EOF
 fi
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks"
-SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer"
+SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer apt-lite"
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
 # 为什么要跟着装：apt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，
 # 而 REA MCP 的注册与引擎安装不属技能层（技能正文自己写了这一点）。
