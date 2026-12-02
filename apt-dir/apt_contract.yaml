@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.5.0
-date: "2026-11-26"
+version: 7.6.0
+date: "2026-12-01"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -249,6 +249,7 @@ version_sources:
   - apt-de/SKILL.md
   - apt-ae/SKILL.md
   - apt-reviewer/SKILL.md
+  - apt-lite/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
 # 2026-11-22 项目改名时由散落在散文里的名字收拢到这里 —— 改名/换品牌只改这一段，
@@ -310,15 +311,56 @@ platform_docs:
   - orca.md
 
 # 技能预算：每个角色 SKILL.md 的字节上限（机检 A3b 控上限，A3c 控棘轮）。
-# 这里只放机器读的数值；每次涨价的理由记在 CHANGELOG.md 对应版本条目里。
+# 2026-12-01 瘦身：预算整体下调，用上限逼后续不再膨胀；涨价仍须 AUTHORIZED-BY。
 skill_budgets:
-  apt-dir: 4500
-  apt-dm: 4700
-  apt-am: 5000
-  apt-pde: 3000
-  apt-de: 3200
+  apt-dir: 4200
+  apt-dm: 4500
+  apt-am: 4700
+  apt-pde: 2500
+  apt-de: 3100
   apt-ae: 3400
-  apt-reviewer: 3600
+  apt-reviewer: 3100
+  apt-lite: 2200
+
+# 交付档位（2026-12-01 瘦身）：默认 Standard，只有明确需要时才升 Full。
+# 角色技能仍全部安装（磁盘成本低），但默认只启用 standard.roles；其余按需点名。
+profiles:
+  default: standard
+  lite:
+    roles: [apt-lite]
+    artifacts: [commit]
+    issue_tracking: off
+    research: off
+    handoff: off
+    dm_pool: false
+    gates: [review-gate, assert-guard]
+  standard:
+    roles: [apt-dir, apt-dm, apt-de, apt-reviewer]
+    optional: [apt-pde, apt-am, apt-ae]
+    artifacts: [spec, ticket, review]
+    issue_tracking: optional
+    research: optional
+    handoff: on_demand
+    dm_pool: false
+    gates: [runtime, review-gate, assert-guard]
+  full:
+    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer]
+    artifacts: [prd, spec, ticket, review, handoff, issue, research]
+    issue_tracking: required
+    research: on_demand
+    handoff: required
+    dm_pool: experiment
+    gates: [all, negative, evals]
+
+# Lite 档（2026-12-01）：单 agent 快速档。它不是角色，不进 skills / role_skills，
+# 也不参与角色编排；只共用 review-gate 与 assert-guard 两个脚本。
+lite_skill:
+  name: apt-lite
+  path: apt-lite
+  budget: 2200
+  shared_scripts: [review-gate.sh, assert-guard.sh]
+  baseline_dir: apt-reviewer/references
+  install: "install-skills.sh --profile lite"
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -357,19 +399,16 @@ third_party_skills:
   # A6f 正向机检与 tests/ 从此读，不在脚本里写死角色映射；每个角色 SKILL.md 必须含
   # 下列技能名 + 分平台调用方式 + [SKILL_UNAVAILABLE] 降级，缺一即 FAIL。
   role_skills:
-    # 2026-11-23：handoff 加入四位总监/经理的必用层——DIR 统筹交接、DM 拆单后交接、
-    # AM 调研汇总后交接；解锁副本已铺齐全 harness，不再是条件加载项。
-    apt-dir: [grill-me, grill-with-docs, grilling, handoff]
+    # 2026-12-01 瘦身：必用层只保留「缺了就做不了本职」的技能。
+    # grill-me / grill-with-docs / handoff 仍安装、仍可点名，但不再作为 DIR/DM/AM 开工前置；
+    # `grilling` 保留，因为它是 grill-* 的转发目标，也是 DIR 直接压力访谈的入口。
+    apt-dir: [grilling]
     apt-pde: [to-spec]
-    apt-dm: [to-tickets, handoff]
-    apt-de: [tdd, implement, code-review]
+    apt-dm: [to-tickets]
+    apt-de: [tdd]
     apt-reviewer: [code-review]
-    # rea 是 REA MCP（不在 names 安装清单）；作为 apt-ae 的必用取证通道登记。
-    # 分工：`research` 是技能（进 skills 白名单）；`rea` 是 MCP server，pi-coding-agent 侧只能由模板的
-    # `tools: mcp:rea` 表达（写进 skills 会解析不到——2026-11-22 实测）。A6g 只校验 names 内的
-    # 条目进白名单，故 rea 不参与白名单要求；其可达性由 tests/ 的 REA 注册态断言守住。
     apt-ae: [research, rea]
-    apt-am: [handoff]
+    apt-am: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这三个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -632,13 +671,11 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
 # 这里只放机器读的数值与实测读数；历次调整的理由记在 CHANGELOG.md。
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
-  baseline_date: "2026-11-25"
-  # 2026-11-25 上调说明（P1-d 收敛运行时边界）：此前每个角色把「两轴探测 / 不建 pane / $APT_SCRIPTS /
-  # Android 前置」各复述一份，六处已漂移。现统一到 apt-dir/team/00-runtime-boundary.md，SKILL.md 只留
-  # 一行指针。代价是每个角色多读这一份文档 44 行（dir 274→306 / dm 259→308 / reviewer 280→307），
-  # 收益是细则只在一处、门能查一致性。净账：角色正文各自缩短（dir -351B / dm -416B / reviewer -193B）。
-  pane_max: 320         # 实测（2026-11-25）：dir 306 / dm 308 / am 143
-  subagent_max: 600     # 实测（2026-11-25）：reviewer 307 / de 103 / pde 97 / ae 100
+  baseline_date: "2026-12-01"
+  # 2026-12-01 瘦身：常驻 pane 320→300，子代理 600→400。
+  # 这不是「少读一份文档」，而是用上限压住默认加载面：超了只能条件加载或下沉。
+  pane_max: 300         # 实测（2026-12-01）：dir 297 / dm 183 / am 143
+  subagent_max: 400     # 实测（2026-12-01）：reviewer 306 / de 98 / pde 87 / ae 100
   on_demand:
     # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
@@ -677,5 +714,8 @@ check_registry:
   runner: apt-dir/checks/check-all.sh
   negative_runner: apt-dir/checks/run-negative.sh
   entry_shim: apt-dir/scripts/check-apt.sh
+  # 默认运行面（2026-12-01 瘦身）：只跑「角色开工/技能加载会立刻踩到」的门。
+  # 全量（27 门 + 负控）留给 CI 与 --maintenance；改契约/矩阵/链接时务必跑全量。
+  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A8, CLOSURE]
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]

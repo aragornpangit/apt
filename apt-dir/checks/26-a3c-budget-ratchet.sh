@@ -10,6 +10,14 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A3c) 预算棘轮（skill_budgets 涨价须授权） =="
+# 项目副本没有维护仓的基线（repo_scripts / origin/master），预算棘轮不适用；
+# 但若副本本身有 git 基线（如单元测试的临时仓），仍按正常判据跑。
+if [ "${REPO_MODE:-0}" = 0 ] \
+   && ! git -C "$REPO" rev-parse --verify -q HEAD~1 >/dev/null 2>&1 \
+   && ! git -C "$REPO" rev-parse --verify -q origin/master >/dev/null 2>&1; then
+  echo "SKIP 预算棘轮：项目副本无维护基线"
+  exit 0
+fi
 
 BASE_YAML_FILE="${APT_RATCHET_BASE_YAML:-}"
 BASE=""

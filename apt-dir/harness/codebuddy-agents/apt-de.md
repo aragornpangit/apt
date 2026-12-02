@@ -8,6 +8,7 @@ tools: Read, Grep, Glob, Bash, Edit, Write, Skill, ToolSearch
 
 - 只在任务分配的工作区和文件边界内编辑，遵守项目现有约定。
 - 运行相关测试与自审；在本 worktree 功能分支上 commit，只提交自己的路径；不 merge、不 push。
+- TDD 三律：先写会红的测试 → 最小实现转绿 → 绿后自审 diff 与覆盖；`tdd` 技能不可用也不停工。
 - 不 merge、不 push、不发布、不回滚；四权只属 apt-dm。共享设备写操作须经授权并记录。
 - Android 项目须确认 `android-cli`、Android skills 集合和 platform-tools（含 adb），缺失回报 DM。
 - 在手机、开发板等硬件或模拟器上运行程序时，测试结束必须退出自己启动的实例并回报设备状态。

@@ -82,6 +82,33 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("OK ", result.stdout)
         self.assertGreater(len(result.stdout.splitlines()), 10)
 
+    def test_runtime_profile_runs_subset_and_stays_green(self):
+        """默认运行面只跑开工门；全量门（如 A3b/A3c）不在 --runtime 里。"""
+        result = run(
+            "bash", CHECK, "--runtime", "--verbose", REPO,
+            env={"APT_SKILLS_DIR": str(REPO)},
+        )
+        self.assert_pass(result)
+        self.assertIn("== A1)", result.stdout)
+        self.assertIn("== A6i)", result.stdout)
+        self.assertNotIn("== A3b)", result.stdout)
+        self.assertNotIn("== A3c)", result.stdout)
+
+    def test_thin_kit_defaults_are_locked(self):
+        """瘦身锁：默认档 5 步、必用技能只留本职、闭包上限不得再涨。"""
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        self.assertEqual(contract["profiles"]["default"], "standard")
+        self.assertEqual(
+            contract["profiles"]["standard"]["roles"],
+            ["apt-dir", "apt-dm", "apt-de", "apt-reviewer"],
+        )
+        rs = contract["third_party_skills"]["role_skills"]
+        self.assertEqual(rs["apt-dir"], ["grilling"])
+        self.assertEqual(rs["apt-dm"], ["to-tickets"])
+        self.assertEqual(rs["apt-am"], [])
+        self.assertEqual(contract["closure_budgets"]["pane_max"], 300)
+        self.assertEqual(contract["closure_budgets"]["subagent_max"], 400)
+
     def test_skill_entries_are_small_and_have_no_forced_startup(self):
         # 角色清单从契约读，不 glob 磁盘：磁盘上未登记的 WIP 技能目录（如尚未纳入契约的
         # 新角色）会把这个断言变成“谁先建目录谁弄红 CI”，而登记与否由契约 A2 管。
@@ -149,6 +176,32 @@ class AptRegressionTests(unittest.TestCase):
             result = self.installed_check(target, skills)
             self.assert_pass(result)
             self.assertEqual(result.stdout.strip(), "ALL_PASS")
+
+    def test_lite_profile_installs_only_single_agent_surface(self):
+        """Lite 是单 agent 快速档：只装 apt-lite + review-gate/assert-guard + 基线。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "lite-project"
+            raw = run("bash", INSTALL, target, "--profile", "lite", "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            self.assertTrue((skills / "apt-lite/SKILL.md").is_file())
+            self.assertFalse((skills / "apt-dm").exists())
+            self.assertFalse((target / "apt-dir/checks").exists())
+            self.assertTrue((target / "apt-dir/scripts/review-gate.sh").is_file())
+            self.assertTrue((target / "apt-dir/scripts/assert-guard.sh").is_file())
+            self.assertTrue((target / "apt-reviewer/references/python.md").is_file())
+            text = (skills / "apt-lite/SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("review-gate.sh", text)
+            self.assertIn("assert-guard.sh", text)
+            self.assertIn("INCONCLUSIVE", text)
+
+    def test_three_profiles_are_declared(self):
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        self.assertEqual(contract["profiles"]["default"], "standard")
+        self.assertEqual(contract["profiles"]["lite"]["roles"], ["apt-lite"])
+        self.assertEqual(contract["profiles"]["full"]["dm_pool"], "experiment")
+        self.assertEqual(contract["lite_skill"]["name"], "apt-lite")
+        self.assertEqual(contract["skill_budgets"]["apt-lite"], 2200)
 
     def test_vendored_skills_align_contract_disk_and_installer(self):
         """仓内 vendored 第三方技能必须三处对齐：契约 ∈ 磁盘 ∈ 安装器。
@@ -750,13 +803,10 @@ class AptRegressionTests(unittest.TestCase):
         role_skills = contract["third_party_skills"]["role_skills"]
         source = REPO / "apt-de/SKILL.md"
         backup = source.read_text(encoding="utf-8")
-        # 把必用声明里的 implement / code-review 去掉（保留别处提及）。
+        # 把必用声明里的 tdd 换成一个未声明技能（保留别处提及）。
         stripped = backup.replace(
-            "- 必用 `tdd` / `implement` / `code-review`",
-            "- 必用 `tdd`",
-        ).replace(
-            "`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用",
-            "转发链随角色约定",
+            "- 必用 `tdd`（",
+            "- 必用 `grilling`（",
         )
         self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
         # 不修改工作树里的受跟踪文件：在临时技能目录里放一份被改坏的 apt-de，

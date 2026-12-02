@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # check-all.sh —— 统一入口（P1）：按文件名顺序跑 checks/[0-9]*.sh。
-# 用法：bash apt-dir/checks/check-all.sh [--verbose] [项目根目录]
+# 用法：bash apt-dir/checks/check-all.sh [--verbose] [--runtime] [项目根目录]
 # 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖；4=INCONCLUSIVE（有门一段都没真跑过）。
 # 语义（契约 exit_codes）： definite FAIL(1) 优先于 INCONCLUSIVE(4) —— 有真失败就别用
 # 「无法判定」掩盖；只有无任何 FAIL、但至少一门 INCONCLUSIVE 时整体才是 4，绝不当 PASS。
 set -u
 V="${APT_CHECK_VERBOSE:-0}"
+RUNTIME=0
 ROOT_ARG="$PWD"
 while [ $# -gt 0 ]; do
   case "$1" in
     --verbose) V=1 ;;
+    --runtime) RUNTIME=1 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) ROOT_ARG="$1" ;;
   esac
@@ -53,6 +55,25 @@ if ! command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APT_PYTHON:-pyt
   echo "check-all: 依赖缺失（rc=3），未检查任何判据" >&2
   exit 3
 fi
+
+# --runtime（2026-12-01 瘦身）：只跑「角色开工/技能加载会立刻踩到」的门。
+# 列表在契约 check_registry.runtime_ids，不在本脚本写死；全量仍由 CI 与默认调用跑。
+RUNTIME_FILES=""
+if [ "$RUNTIME" = 1 ]; then
+  RUNTIME_FILES="$(python3 - "$CONTRACT_YAML" "$CHECKS_DIR/registry.yaml" <<'PY'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+reg = yaml.safe_load(open(sys.argv[2], encoding="utf-8")) or {}
+ids = set((c.get("check_registry") or {}).get("runtime_ids") or [])
+if not ids:
+    sys.exit(2)
+for e in reg.get("checks") or []:
+    if ids & set(e.get("ids") or []):
+        print(e.get("file", ""))
+PY
+)" || { echo "runtime profile 解析失败（契约缺 runtime_ids 或 registry 不可解析）" >&3; exit 4; }
+  [ -n "$RUNTIME_FILES" ] || { echo "INCONCLUSIVE：runtime profile 未选中任何门" >&3; exit 4; }
+fi
 fail=0
 inconclusive=0
 echo "项目根：    $ROOT"
@@ -60,6 +81,9 @@ echo "技能目录：  $SKILLS_DIR"
 echo "docs 目录： $DOCS_DIR"
 echo "结构契约：  $CONTRACT_YAML"
 for f in "$CHECKS_DIR"/[0-9]*.sh; do
+  if [ "$RUNTIME" = 1 ] && ! printf '%s\n' "$RUNTIME_FILES" | grep -qxF "$(basename "$f")"; then
+    continue
+  fi
   rc=0
   bash "$f" || rc=$?
   case "$rc" in

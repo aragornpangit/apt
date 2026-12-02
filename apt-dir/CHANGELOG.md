@@ -1,6 +1,18 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.5.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.6.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.6.0 · 2026-12-01
+
+本版收「瘦身 + 三档」：**Standard 成为默认**，Lite 作为单 agent 精简档，Full 保留为重装档。
+
+- **三档模型**：契约 `profiles: { default: standard, lite, standard, full }`。Standard 启用 `dir/dm/de/reviewer`，5 步流程；Lite 只启用 `apt-lite` 单 agent，3 步；Full 保留 7 角色、PRD/调研/issue/handoff/pool。
+- **Lite 最小面**：新增 `apt-lite/SKILL.md`（澄清 → TDD 实现 → `review-gate` + `assert-guard` + commit），不进 `skills`/`role_skills`，不参与角色编排；`install-skills.sh --profile lite` 只装该技能 + 两个共享脚本 + 规范基线。
+- **默认薄路径**：`check-apt --runtime` 只跑 9 道开工门；全量 27 门留给 CI 与 `--maintenance`。`profiles.standard.artifacts` 只留 SPEC/ticket/review，issue/handoff/board/pool 按需。
+- **必用技能收缩**：DIR → `grilling`；DM → `to-tickets`；AM → 无必用；DE → `tdd`（TDD 三律内联）；reviewer → `code-review`。
+- **预算下调**：`skill_budgets` 全面下调并新增 `apt-lite`；`closure_budgets` pane 320→300、subagent 600→400。
+- **文档入口**：新增 `QUICKSTART.md`（三档 + 默认 5 步 + Lite 3 步）；`06-workflow.md` 先给默认 5 步，9 步完整模式按需展开。
+
 
 ## 7.5.0 · 2026-11-26
 

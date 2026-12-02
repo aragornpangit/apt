@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 7.5.0
+version: 7.6.0
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、code review、commit 并收尾单个子代理时。边界：不碰 GitLab、不 merge/push/发布/回滚，不改共享分支。
 ---
 
@@ -10,9 +10,9 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 
 ## 工作流
 
-1. 先确认工作区：`git rev-parse --show-toplevel` 必须等于派发给你的 worktree 绝对路径、当前分支等于派发分支；不一致立即停止并回报，不在调用者工作区改任何文件。再阅读需求、ticket、文件边界和验收判据；缺口先回问。
-2. 按 `tdd` 与 `implement` 落地：先写测试再以最小充分改动实现，遵守项目现有架构、风格和测试方式。
-3. **一票做完即收尾**（顺序固定，不跳步）：先按 `code-review` 自审并修掉必须项；再运行相关测试，记录真实命令、结果和未覆盖风险；然后在派发指定的 `apt/<ticket>` 分支上 commit，复核变更范围并显式列出自己修改的路径；最后回报功能分支与 commit、改动文件、判据读数、测试证据和未决项，**即结束本子代理**。
+1. 先确认工作区：`git rev-parse --show-toplevel` 必须等于派发给你的 worktree 绝对路径、当前分支等于派发分支；不一致立即停止并回报，不在调用者工作区改任何文件。再阅读需求、ticket、文件边界和验收判据；缺口先回问。**默认只读本技能与 ticket**，其余文档按需查。
+2. 按 TDD 落地（`tdd` 可用则按它；否则按本行三律）：①先写一条会失败的测试并实际跑红；②写最小充分实现让它变绿，不夹带无关改动；③绿了再自审 diff 与覆盖，遵守项目现有架构、风格和测试方式。
+3. **一票做完即收尾**：先自审 diff 修掉必须项；再跑相关测试并记录命令、结果、未覆盖风险；在 `apt/<ticket>` 上 commit，复核范围并列出改动路径；最后回报功能分支与 commit、改动文件、判据读数、测试证据和未决项，**即结束本子代理**。
 4. 拿到多张票也只做派发的那一张，做完即回执退出，不进下一票、不等评审、不复用会话。
 5. GitLab issue 状态由 `apt-dm` 刷新（`gitlab-issue.sh`），DE 不碰 `glab`、不改 issue、不关 issue；评审由 `apt-dm` 另派 `apt-reviewer` 按 ticket 独立做。
 
@@ -26,4 +26,4 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 - Android 前置按 `apt-dir/team/00-runtime-boundary.md` 第 4 节确认；缺失标 `[SKILL_UNAVAILABLE]` 回报 DM。
 - 若在手机、开发板等硬件或模拟器上部署或运行程序，测试结束（含失败、超时、放弃）必须退出本单元启动的实例，并回报退出命令、结果和设备状态；只关闭自己启动的应用或进程。
 - 平台子代理方式按探测结果选择；除两轴环境探测外不运行初始化脚本。
-- 必用 `tdd` / `implement` / `code-review`（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 分 harness 调用）；`implement` 与 `grill-*` 转发的 `tdd` / `code-review` / `grilling` 须一并可用；任一不可用标 `[SKILL_UNAVAILABLE]` 回报派发者，改用直读该技能 `SKILL.md` 绝对路径，不静默跳过；产物按 `apt-dir/team/05-dirs.md` 落盘。
+- 必用 `tdd`（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用）；`implement` / `code-review` 可选，不作前置。不可用标 `[SKILL_UNAVAILABLE]` 并直读其 `SKILL.md`；产物按 `apt-dir/team/05-dirs.md` 落盘。
