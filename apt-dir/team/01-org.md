@@ -11,7 +11,7 @@
 ```
 
 - DIR 负责需求与跨域裁决；不确定性存在时派 AM，常规明确需求可跳过外部调研并记录原因。
-- AM 把渠道扫描（通用 9 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告到 `docs/analyst/`，必含 Proposal。
+- AM 把渠道扫描（契约 12 个：通用 10 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告到 `docs/analyst/`，必含 Proposal。
 - **DM 可派 AE（2026-11-26 用户裁定）**：实施期遇到技术选型、竞品、方案逆向等不确定性时，DM 直接派 `apt-ae`（按问题拆成互不依赖单元并行派），由 DM 汇总整合其成果；AE 生命周期（起、停、回收）归派生者。该线产物落 DM 域（`docs/dev/`），不并入 `docs/analyst/`。
 - DIR 拟制 PRD，**用户显式批准该版本**后才交 PDE；DIR 批准 SPEC 后，把 SPEC 与集成交接文件路径交 DM。
 - DM 只从已批准 SPEC 启动：`to-tickets` 拆票（默认本地票；要外部跟踪时用 `gitlab-issue.sh create` 发 GitLab issue，五段必填），再建开发 worktree 派 DE；每票评审通过后一次合流，merge/push 后逐票刷 issue 状态，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。DM 不再调度测试线角色（2026-11-26 起已移出，验收由 DM 另派 reviewer 完成）。

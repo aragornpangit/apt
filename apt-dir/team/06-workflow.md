@@ -17,7 +17,7 @@
 ## 完整模式
 
 1. **澄清**：DIR 与用户确认目标、范围外、约束、产物和验收口径。
-2. **调研**：需要取证时 DIR 派 AM；AM 拆 8 渠道给 AE 并行取证、复核分档，写含 Proposal 的调研报告（本线唯一报告写者），只报 DIR。**2026-11-26 用户裁定**：实施期 DM 也可就地派 AE 做调研分析，由 DM 汇总整合并管理其生命周期，产物落 `docs/dev/`，不进 `docs/analyst/`，不并入 AM 报告。
+2. **调研**：需要取证时 DIR 派 AM；AM 按契约 `research_channels` 的 12 个渠道拆给 AE 并行取证、复核分档，写含 Proposal 的调研报告（本线唯一报告写者），只报 DIR。**2026-11-26 用户裁定**：实施期 DM 也可就地派 AE 做调研分析，由 DM 汇总整合并管理其生命周期，产物落 `docs/dev/`，不进 `docs/analyst/`，不并入 AM 报告。
 3. **需求固化**：DIR 拟制 PRD，**用户显式批准该版本**后，PDE 用 `to-spec` 起草 SPEC；DIR 批准 SPEC 后连同集成分支起点交 DM。
 4. **拆单**：DM 用 `to-tickets` 把 SPEC 拆成票（`docs/dev/tickets/`）。**默认只拆本地票**；SPEC 或 DIR 要求外部跟踪时才用 `gitlab-issue.sh create` 发 GitLab issue（五段必填：问题描述、用户故事、解决方案、ADR、验收判据）。
 5. **实施**：DM 为每票建开发 worktree，**`--base` 必填**（同轮各票共用本轮集成分支或 DIR 指定起点，契约 `dev_worktree`）。DE **一票一子代理**：`tdd`（三律已内联）→ `commit` → 回执并结束；`implement` / `code-review` 可选加速，不作前置。不自建 worktree、不碰 GitLab。

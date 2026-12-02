@@ -18,7 +18,7 @@
 
 第三方来源直接使用契约中的公开 URL；需要准备依赖时显式运行 `scripts/install-third-party-skills.sh --bootstrap`，普通派发不隐式联网。REA 的安装、验证与回退**只归 AE**（AM 不代办、不透传、不验证）；AE 缺 REA 时标 `[SKILL_UNAVAILABLE]` 回报，AM 只按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 显式准备依赖，失败时 AE 走仓内 vendored 直读回退。
 
-调研派发附需求摘要、允许来源、时间/版本窗口与脱敏要求；AM 拆 8 渠道给 AE，AE 留痕回报，AM 复核分三档并写唯一含 Proposal 报告。
+调研派发附需求摘要、允许来源、时间/版本窗口与脱敏要求；AM 按契约 12 个渠道拆给 AE，AE 留痕回报，AM 复核分三档并写唯一含 Proposal 报告。
 
 产品线保持：DIR 拟制 PRD → **用户显式批准该 PRD 版本** → PDE 起草 SPEC → DIR 批准 SPEC → DM。PDE 不得把 DIR 拟制当成用户批准。
 

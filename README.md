@@ -14,7 +14,7 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 - `apt-dm`：评估输入、工单拆分、开发安排与授权整合。
 - `apt-de`：指定 worktree 功能分支内的实现、测试与 commit（不 merge / push）。
 - `apt-reviewer`：以 ticket 为单位的独立评审（子代理，不参与被审实现）；静态门为 `apt-dir/scripts/review-gate.sh`，规范基线在 `apt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
-- `apt-am`：接调研需求后拆分任务（含渠道扫描（通用 9 个，视觉项目另加 2 个））、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
+- `apt-am`：接调研需求后拆分任务（含渠道扫描：契约 `research_channels` 共 12 个，通用 10 个、视觉项目另加 2 个）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
 
