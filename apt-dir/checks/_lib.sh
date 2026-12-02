@@ -73,6 +73,28 @@ if [ "$_rp" = 0 ] && [ "$_list" = 1 ]; then REPO_MODE=1; fi
 unset _rc _p _f _rp _list
 if [ "$REPO_MODE" = 1 ]; then DOCS_DIR="$ROOT/apt-dir"; else DOCS_DIR="$ROOT/docs"; fi
 
+# 安装档位（2026-12-02）：install-skills.sh 写 <target>/apt-dir/.apt-profile；
+# 维护仓没有该文件 = 全量口径。A2/A6f/A6i/A6m 据此只校验本档实际安装的角色。
+APT_PROFILE="${APT_PROFILE:-}"
+if [ -z "$APT_PROFILE" ] && [ -f "$ROOT/apt-dir/.apt-profile" ]; then
+  APT_PROFILE="$(head -n1 "$ROOT/apt-dir/.apt-profile" 2>/dev/null | tr -d '[:space:]')"
+fi
+export APT_PROFILE
+
+# 本档实际安装的角色清单；无档位标记时 = 契约 skills 全量。
+apt_installed_roles() {
+  python3 - "$CONTRACT_YAML" "$APT_PROFILE" <<'PYROLE'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+p = (sys.argv[2] or "").strip()
+if not p:
+    print("\n".join((c.get("skills") or {}).keys()))
+else:
+    for r in ((c.get("profiles") or {}).get(p) or {}).get("roles") or []:
+        print(r)
+PYROLE
+}
+
 exec 3>&1
 if [ "$VERBOSE" != 1 ]; then exec 1>/dev/null; fi
 fail=0

@@ -49,6 +49,6 @@ else:
 PYFM
 )"
   if [ -z "$err" ]; then ok "技能 $skill frontmatter"; else bad "技能 $skill：$err"; fi
-done < <(python3 -c 'import os,yaml;[print(k) for k in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"))["skills"]]')
+done < <(apt_installed_roles)
 
 exit "$fail"

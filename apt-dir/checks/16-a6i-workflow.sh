@@ -12,12 +12,16 @@ echo "== A6i) 产品 / 调研链与工作区职责 =="
 #   ② 覆盖断言：契约 workflow_contract.flow_keywords 给同义关键词集合；
 #      角色命中任一即算覆盖该职责，不锁定整句。
 # 内容是否真正做对由评审与测试验证（见 team/09-check.md），机检只管结构事实。
-A6I_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$MATRIX_YAML" <<'PYFLOW'
+A6I_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$MATRIX_YAML" "$APT_PROFILE" <<'PYFLOW'
 import os, sys, yaml
-skills_dir, contract_path, matrix_path = sys.argv[1:4]
+skills_dir, contract_path, matrix_path, profile = sys.argv[1:5]
 contract = yaml.safe_load(open(contract_path, encoding="utf-8"))
 matrix = yaml.safe_load(open(matrix_path, encoding="utf-8"))
 flow = contract.get("workflow_contract") or {}
+# 按档裁剪（2026-12-02）：standard 不装 am/ae/pde，涉及这些角色的断言跳过；无档位 = 全量。
+all_roles = set((contract.get("skills") or {}).keys())
+installed = set(((contract.get("profiles") or {}).get(profile) or {}).get("roles") or []) if profile else all_roles
+chain = {"apt-am", "apt-ae", "apt-pde"} <= installed
 
 def text(role):
     path = os.path.join(skills_dir, role, "SKILL.md")
@@ -47,6 +51,8 @@ checks = []
 # （DIR 批 SPEC、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
 owners = flow.get("artifact_owners") or {}
 for artifact, owner in owners.items():
+    if owner not in installed:
+        continue
     checks.append((
         "归属 %s→%s" % (artifact, owner),
         artifact in roles.get(owner, ""),
@@ -61,24 +67,29 @@ for artifact, owner in owners.items():
 
 # ---- ② 覆盖断言：职责关键词 ----
 checks += [
-    ("研究目录", research_dir == "docs/analyst" and research_dir in am),
-    ("AE 并行", flow.get("research_parallel_agents") == "apt-ae" and "apt-ae" in am and covered(am, "parallel")),
-    ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
-    # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
-    # 2026-11-26 用户裁定：DM 可直派 AE ⇒ AE 的回报对象是「派发者」，AM 与 DM 任一出现即可
-    ("AE 不代写报告", research_dir not in ae and ("AM" in ae or "DM" in ae)),
     ("PRD 责任", flow.get("prd_owner") == "apt-dir" and "PRD" in director),
-    ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
     ("SPEC 审批", flow.get("spec_approver") == "apt-dir" and covered(director, "approve") and "apt-dm" in director),
     ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
     ("Worktree 归 DM", flow.get("worktree_creator") == "apt-dm" and "worktree.sh" in dm),
     ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
      and "`DONE`" in dm and "merge_commit" in dm and "review_commit" in dm),
 ]
-checks += [
-    ("PRD 用户批准", flow.get("prd_approver") == "user"
-     and covered(director, "user_approval") and covered(pde, "user_approval")),
-]
+# 调研/SPEC 链的断言只在装了 am/ae/pde 的档（full）执行；standard 档按档裁剪。
+if chain:
+    checks += [
+        ("研究目录", research_dir == "docs/analyst" and research_dir in am),
+        ("AE 并行", flow.get("research_parallel_agents") == "apt-ae" and "apt-ae" in am and covered(am, "parallel")),
+        ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
+        # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
+        ("AE 不代写报告", research_dir not in ae and ("AM" in ae or "DM" in ae)),
+        ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
+    ]
+else:
+    checks.append(("调研/SPEC 链按档裁剪", True))
+approve_ok = flow.get("prd_approver") == "user" and covered(director, "user_approval")
+if "apt-pde" in installed:
+    approve_ok = approve_ok and covered(pde, "user_approval")
+checks.append(("PRD 用户批准", approve_ok))
 for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
 android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
@@ -149,14 +160,15 @@ checks += [
 # token 出现在 AM 正文（AM 负责把契约声明的渠道全部拆给 AE），并断言 AE 承接执行与留痕职责；
 # 「现成可用 / 接近可借鉴 / 仅思路」三档由 AM 复核后给出，纳入覆盖断言。
 # 走关键词集合与 token 精确匹配，不锁定整句 —— 措辞可变，渠道与分档不可省。
-chans = flow.get("research_channels") or []
-checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
-for ch in chans:
-    if not isinstance(ch, dict):
-        checks.append(("调研渠道条目非法", False)); continue
-    tok = ch.get("token") or ""
-    checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
-checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "检索式" in ae)))
+if chain:
+    chans = flow.get("research_channels") or []
+    checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
+    for ch in chans:
+        if not isinstance(ch, dict):
+            checks.append(("调研渠道条目非法", False)); continue
+        tok = ch.get("token") or ""
+        checks.append(("渠道 %s" % (ch.get("name") or "?"), bool(tok) and tok in am))
+    checks.append(("AE 执行渠道扫描", "渠道" in ae and ("留痕" in ae or "检索式" in ae)))
 # ---- ③b 推送远端策略（2026-11-22 用户裁定：只推项目远程 GitLab）----
 # 数据在 workflow_contract.push_policy；DM 正文必须与之一致（避免 agent 自行新增远端）。
 pp = flow.get("push_policy") or {}
@@ -170,8 +182,9 @@ try:
 except OSError:
     wf = ""
 checks.append(("工作流文档写明循环", "循环" in wf or "回到第 1 步" in wf))
-for tier in (kw.get("reuse_tiers") or []):
-    checks.append(("可复用分档 %s" % tier, tier in am))
+if chain:
+    for tier in (kw.get("reuse_tiers") or []):
+        checks.append(("可复用分档 %s" % tier, tier in am))
 
 for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)

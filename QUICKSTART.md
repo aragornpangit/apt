@@ -12,14 +12,14 @@ PRD、调研、GitLab issue、handoff、公告板都是按需项，不是开工�
 ## 1. 装上
 
 ```bash
-# Standard（默认）
+# Standard（默认，只装 dir/dm/de/reviewer 四个角色技能）
 bash apt-dir/scripts/init-project.sh <项目根>          # 产物目录（可选）
 bash apt-dir/scripts/install-skills.sh <项目根>
 
 # Lite（单 agent 最小面：只装 apt-lite + review-gate/assert-guard + 基线）
 bash apt-dir/scripts/install-skills.sh <项目根> --profile lite
 
-# Full（全角色 + 全门禁）
+# Full（7 角色全开 + REA + 全门禁）
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full
 ```
 

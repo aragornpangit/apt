@@ -8,13 +8,17 @@ echo "== A6m) 仓内 vendored 第三方技能（契约 → 磁盘 → 安装器�
 # 也不会被 A6e 覆盖（A6e 只看用户级落点）。如果三处（契约 / 目录 / 安装器）不对齐，
 # 最典型的失效是「apt-ae 引用了 ../reverse-engineer-anything/SKILL.md，
 # 但目标项目里根本没这个目录」—— 安上去了也读不到，静默降级。
-A6M_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$SCRIPT_DIR/install-skills.sh" <<'PYVD'
+A6M_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$SCRIPT_DIR/install-skills.sh" "$APT_PROFILE" <<'PYVD'
 import os, re, sys, yaml
 try:
     import yaml as _y
 except Exception:
     print("FAIL\t-	缺 PyYAML"); sys.exit(0)
-skills_dir, contract, installer = sys.argv[1:]
+skills_dir, contract, installer, profile = sys.argv[1:]
+if profile and profile != "full":
+    # standard / lite 档不装 vendored（REA 只服务 apt-ae），A6m 的「目录必须在技能根下」
+    # 对裁剪档不成立；源码仓与 full 档仍全量校验。
+    print("SKIP\t-\tvendored 仅 full 档安装（当前 profile=%s）" % profile); sys.exit(0)
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 tp = c.get("third_party_skills") or {}
 vend = tp.get("vendored") or []

@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.8.2
+version: 7.9.0
 date: "2026-12-02"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
@@ -343,7 +343,8 @@ skill_budgets:
   apt-lite: 2200
 
 # 交付档位（2026-12-01 瘦身）：默认 Standard，只有明确需要时才升 Full。
-# 角色技能仍全部安装（磁盘成本低），但默认只启用 standard.roles；其余按需点名。
+# 2026-12-02：install-skills.sh 按本段 roles 裁剪技能落点（standard 只装 4 角色，
+# full 装 7 角色 + vendored REA），换档会清理上一档残留。
 profiles:
   default: standard
   lite:
@@ -692,15 +693,19 @@ repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-pa
 # 这里只放机器读的数值与实测读数；历次调整的理由记在 CHANGELOG.md。
 # on_demand 里的通配命中不计入预算，但必须真被该角色引用，否则算陈旧声明。
 closure_budgets:
-  baseline_date: "2026-12-01"
+  baseline_date: "2026-12-02"
   # 2026-12-01 瘦身：常驻 pane 320→300，子代理 600→400。
-  # 这不是「少读一份文档」，而是用上限压住默认加载面：超了只能条件加载或下沉。
-  pane_max: 300         # 实测（2026-12-01）：dir 297 / dm 183 / am 143
-  subagent_max: 400     # 实测（2026-12-01）：reviewer 306 / de 98 / pde 87 / ae 100
+  # 2026-12-02 再瘦身：07-discipline 拆分（钩子/严重度/superpowers 下沉 07b）、
+  #   helper / 02-runtime 降为 on-demand ⇒ dir 299→223 / dm 185→162 / ae 100→83 / pde 89→72。
+  # 上限不动；实际读数以 check-closure.sh --verbose 为准。
+  pane_max: 300         # 实测（2026-12-02）：dir 223 / dm 162 / am 130
+  subagent_max: 400     # 实测（2026-12-02）：reviewer 306 / de 99 / pde 72 / ae 83
   on_demand:
-    # 下列两份是「要动手时才翻」的手册/模板，不是角色开工的必读：
+    # 下列是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
     #   team/07b-dispatch.md   = 分平台派发与调用模板（真派发时查）
+    #   ops/helper.md          = helper 分身适配器（仅启用时读）
+    #   team/02-runtime.md     = 平台适配细则（仅需要平台能力时读）
     # 声明为 on_demand 的角色在 SKILL.md 里仍保留引用路径（门要求），但不计入 must-read。
     apt-dir:
       - apt-dir/ops/optional-skills.md
@@ -708,18 +713,21 @@ closure_budgets:
     apt-dm:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/ops/helper.md
     apt-am:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-pde:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/team/02-runtime.md
     apt-de:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-ae:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/team/02-runtime.md
       - reverse-engineer-anything/SKILL.md
     apt-reviewer:
       - apt-dir/ops/optional-skills.md

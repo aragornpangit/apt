@@ -1,6 +1,6 @@
 ---
 name: apt-am
-version: 7.8.2
+version: 7.9.0
 description: 分析经理。何时使用：收到调研需求、需要拆分取证单元、并行派发分析工程师、复核证据并汇总含 Proposal 的报告时。边界：不改需求、工单或业务实现，不复制候选代码。
 ---
 
@@ -19,7 +19,7 @@ description: 分析经理。何时使用：收到调研需求、需要拆分取�
 
 ## 边界
 
-- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：两轴探测、判不出报派发者、被派发角色不建 pane；脚本用 `$APT_SCRIPTS` 绝对路径（worktree 内没有 `apt-dir/`）；本角色常驻单 pane，按稳定角色标签识别、不以 tab 为判据，每次发送前实时现查当次地址、不缓存。判为 herdr/orca 时把 pane 名改为本角色名。
+- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：两轴探测、判不出报派发者、被派发角色不建 pane；脚本用 `$APT_SCRIPTS` 绝对路径（worktree 内没有 `apt-dir/`）；本角色常驻单 pane，身份与寻址规则见该文档第 2 节。判为 herdr/orca 时把 pane 名改为本角色名。
 - 需求与验收口径由需求负责人确认；跨域交派发者协调。
 - **AM 不亲自扫渠道**：拆任务、复核、汇总与落盘归 AM；逐渠道检索、留痕与回报归 AE。
 - 线索平台只作线索，关键事实回仓库或可复现命令核实，搜索命中不算证据。

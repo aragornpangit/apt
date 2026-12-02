@@ -32,12 +32,13 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 ## 安装
 
 ```bash
-bash apt-dir/scripts/install-skills.sh <项目根>
+bash apt-dir/scripts/install-skills.sh <项目根>                 # 默认 standard：dir/dm/de/reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --copy
+bash apt-dir/scripts/install-skills.sh <项目根> --profile full  # 7 角色 + REA
 bash apt-dir/scripts/install-skills.sh <项目根> --harness claudecode,codebuddy
 ```
 
-默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。安装器负责技能落点与结构检查，不创建产品目录；维护日志和变更历史不进入核心安装。
+默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--profile lite` 只装 `apt-lite`；`--profile standard` 只装 4 个默认角色技能；`--profile full` 装 7 角色 + `reverse-engineer-anything`。换档重跑会清掉上一档的残留技能目录。安装器负责技能落点与结构检查，不创建产品目录；维护日志和变更历史不进入核心安装。
 
 `--copy` 会在 `<项目根>/apt-dir/.apt-install.json` 写一份版本戳（版本 / commit / 安装时间）。技能仓升级后用
 `bash apt-dir/scripts/install-stamp.sh check` 自查项目副本是否漂移（rc=1 即需重跑 `install-skills.sh --copy`）；

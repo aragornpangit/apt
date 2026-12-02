@@ -195,6 +195,30 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn("assert-guard.sh", text)
             self.assertIn("INCONCLUSIVE", text)
 
+    def test_install_profiles_ship_their_role_sets(self):
+        """standard 只装 4 角色；full 装 7 角色 + REA；换档清理上一档残留。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "proj"
+            skills = target / ".codebuddy/skills"
+            std = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy")
+            self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
+            for r in ("apt-dir", "apt-dm", "apt-de", "apt-reviewer"):
+                self.assertTrue((skills / r / "SKILL.md").is_file(), r)
+            for r in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
+                self.assertFalse((skills / r).exists(), r)
+            self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "standard")
+
+            full = run("bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy")
+            self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
+            for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
+                      "apt-reviewer", "reverse-engineer-anything"):
+                self.assertTrue((skills / r).exists(), r)
+
+            back = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy")
+            self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
+            for r in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
+                self.assertFalse((skills / r).exists(), r)
+
     def test_three_profiles_are_declared(self):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
@@ -1081,19 +1105,20 @@ class AptRegressionTests(unittest.TestCase):
         """
         for role in ("apt-dir", "apt-dm", "apt-am"):
             text = (REPO / role / "SKILL.md").read_text()
-            self.assertIn("稳定角色标签", text, role)
-            self.assertIn("不以 tab 为判据", text, role)
-            # 统一寻址抽象必须写在角色正文里：模型只读这一份就开始找人
-            self.assertIn("实时现查当次地址", text, role)
-            self.assertIn("不缓存", text, role)
+            # 口径（2026-12-02）：身份/寻址细则只在 00-runtime-boundary 写全；
+            # 角色正文可以写全，也可以只留指针，但指针必须指向真写全的那份文档。
+            self.assertIn("00-runtime-boundary.md", text, role)
+            self.assertIn("身份与寻址规则", text, role)
             # 旧的双链写法不得回流
             self.assertNotIn("paneName → terminalHandle → agent", text, role)
             self.assertNotIn("paneLabel → paneID → agent", text, role)
+        boundary = (REPO / "apt-dir/team/00-runtime-boundary.md").read_text()
+        for phrase in ("稳定角色标签", "一个角色一个 pane", "不以 tab 为判据",
+                       "实时现查当次地址", "不缓存"):
+            self.assertIn(phrase, boundary, "00-runtime-boundary.md")
         for doc in ("apt-dir/team/02-runtime.md", "apt-dir/team/10-pane-role.md"):
             page = (REPO / doc).read_text()
-            for phrase in ("稳定角色标签", "一个常驻角色一个 pane", "不以 tab 为判据",
-                           "实时现查当次地址", "不缓存"):
-                self.assertIn(phrase, page, doc)
+            self.assertIn("00-runtime-boundary.md", page, doc)
             self.assertNotIn("paneName → terminalHandle → agent", page)
             self.assertNotIn("paneLabel → paneID → agent", page)
         # herdr 更正后的寻址事实：label → pane_id，每次现查

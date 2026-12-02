@@ -10,7 +10,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 
 ## 技能
 
-- `install-skills.sh <worktree> --copy --harness all` 把 8 个技能（7 角色 + `apt-lite`）铺到四处 skills 落点（`.agents/`、`.claude/`、`.opencode/`、`.codebuddy/`，见 `harness_matrix.yaml` 的 `install_all_dirs`；pi 另加 `.pi/agents/` 一处子代理定义）；worktree 内 `check-apt.sh` 应 `ALL_PASS`。
+- `install-skills.sh <worktree> --copy --harness all` 按档铺设技能：`standard` 装 4 个角色技能（dir/dm/de/reviewer），`full` 装 7 角色 + `reverse-engineer-anything`。落点为四处 skills 目录（`.agents/`、`.claude/`、`.opencode/`、`.codebuddy/`，见 `harness_matrix.yaml` 的 `install_all_dirs`；pi 另加 `.pi/agents/` 一处子代理定义）；worktree 内 `check-apt.sh` 应 `ALL_PASS`。
 - `orca skills installed --json` 列出用户安装的技能（含 apt-\*，各带 selector id）；项目级 `.agents/skills` 优先于用户级同名技能。
 - `orca skills list/get` 只服务 Orca 自带的版本匹配指南，`skills get apt-dir` 报 `Unknown skill topic`，不是缺陷。
 - `orca skills share` 会发布外链，需 Settings → Share Skills 与用户显式授权，不作为团队通信默认前提。

@@ -12,14 +12,18 @@ echo "== A6f) 角色必用第三方技能（B 增强版，硬 FAIL） =="
 # 否定句（「本角色不需要 code-review」）照样 PASS；且 `rea` 会被 `research`／`already`
 # 等词顺带满足。现改为：取「必用」声明**子句**（到第一个全角括号前）里的反引号 token
 # 集合，按集合成员精确比对 —— 否定句不在该子句，同一行后半句的提及也不能顶替声明。
-A6F_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" <<'PYSK'
+A6F_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$APT_PROFILE" <<'PYSK'
 import os, re, sys, yaml
-skills_dir, contract = sys.argv[1], sys.argv[2]
+skills_dir, contract, profile = sys.argv[1], sys.argv[2], sys.argv[3]
 c = yaml.safe_load(open(contract, encoding="utf-8"))
 rs = (c.get("third_party_skills") or {}).get("role_skills")
 if rs is None:
     print("FAIL\t-\t契约缺 third_party_skills.role_skills")
 else:
+    # 按档裁剪（2026-12-02）：standard 只装 4 角色，未安装的角色不参与必用技能断言。
+    if profile:
+        allowed = set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+        rs = {r: n for r, n in rs.items() if r in allowed}
     for role, names in rs.items():
         f = os.path.join(skills_dir, role, "SKILL.md")
         if not os.path.isfile(f):

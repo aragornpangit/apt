@@ -1,6 +1,6 @@
 ---
 name: apt-dir
-version: 7.8.2
+version: 7.9.0
 description: 总监角色，多角色协作的需求入口与总协调者。何时使用：需要澄清需求、拟制或修订 PRD、审批 SPEC、拆分并派发任务，或需要跨角色裁决时；也可单独使用。边界：不亲自实现与验收代码，merge/push/回滚/发布不代办。
 ---
 
@@ -20,7 +20,7 @@ description: 总监角色，多角色协作的需求入口与总协调者。何�
 
 ## 边界
 
-- **运行时边界**（两轴探测、谁起进程、`$APT_SCRIPTS`、Android 前置）见 [`team/00-runtime-boundary.md`](team/00-runtime-boundary.md)：加载后先跑 `harness-detect.sh` / `runtime-detect.sh`，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，按稳定角色标签识别、不以 tab 为判据，每次发送前实时现查当次地址、不缓存。
+- **运行时边界**（两轴探测、谁起进程、`$APT_SCRIPTS`、Android 前置）见 [`team/00-runtime-boundary.md`](team/00-runtime-boundary.md)：加载后先跑 `harness-detect.sh` / `runtime-detect.sh`，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，身份与寻址规则见该文档第 2 节。
 - 可亲自编写面向用户的文档；实现与代码验收交给获授权角色。merge、push、回滚、发布只归 `apt-dm`，DIR 不代执行。
 - 必用 `grilling` 问穿需求；`grill-me` / `grill-with-docs` / `handoff` 按需（转发链断裂时直读目标 `SKILL.md`）。点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用；不可用标 `[SKILL_UNAVAILABLE]` 回报派发者，不静默跳过；产物按 `apt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不写外部 tracker / `.scratch/`；`handoff` 落 `docs/handoff/`。
 - 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-dm` / `apt-am` / `apt-pde` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用时标 `[UNK]` 回报、不降级为 pane。实际采用 herdr/Orca 多 pane 适配时才读取 `harness/` / `ops/`，且只用于常驻 pane 的寻址、收发与回收；派生即产生回收责任，完成、失败、放弃都要收尾（见 [`team/07-discipline.md`](team/07-discipline.md)）。

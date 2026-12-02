@@ -47,7 +47,7 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 - **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。**AE 有两个合法派发者（2026-11-26 用户裁定）**：调研线 `apt-am`，实施期调研分析 `apt-dm`。**谁派谁收口** —— 派生者汇总整合 AE 成果并管理其生命周期（起、停、回收）；AE 只向派生者回报。两条线产物不混算：AM 线落 `docs/analyst/`，DM 线落 `docs/dev/`（票在 `tickets/`，调研在 `analyst/`）。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
 - pi-coding-agent 使用 `pi-coding-agent-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。**用户级技能发现 ≠ 子代理白名单**：`~/.agents/skills/` 只让主会话看见技能，子代理白名单须装在 `<root>/.pi/agents/`（项目）或 `~/.pi/agent/agents/`（`install-skills.sh --user`）；pi-subagents 不扫 `~/.pi/agents/`，装错即主会话有技能、子代理报 `Unknown agent`。
 - reviewer 加载按 harness：codebuddy invoke；claudecode 命名子代理（`.claude/agents/apt-reviewer.md`，`subagent_type: apt-reviewer`）或未落定义时给绝对路径直读；codex 给绝对路径直读；opencode2 单独纯 `@apt-reviewer`；pi-coding-agent 用命名 agent。
-- 每次发送前按当前运行平台实时现查当次地址、撞名/缺失即停、不缓存：herdr 走 `label → pane_id`（[`../ops/runtime.md`](../ops/runtime.md)），Orca 按 paneTitle（可带 worktree）解析 handle（[`../harness/orca.md`](../harness/orca.md)）。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
+- 寻址与身份规则见 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节；平台命令：herdr 走 `label → pane_id`（[`../ops/runtime.md`](../ops/runtime.md)），Orca 按 paneTitle（可带 worktree）解析 handle（[`../harness/orca.md`](../harness/orca.md)）。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 - 具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。
 
 ## 并行派单前的 `[P]` 检查（静态声明）

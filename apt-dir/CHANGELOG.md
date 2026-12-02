@@ -1,6 +1,17 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.8.2`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.9.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.9.0 · 2026-12-02
+
+本版是 **standard 档瘦身**：安装面按契约裁剪、dir 闭包减负、可选适配文档下沉。
+
+- **安装器按档裁剪（修契约与实现矛盾）**：`install-skills.sh` 从契约 `profiles.<档>.roles` 读角色清单，不再写死 8 个技能。standard 只装 4 角色（dir/dm/de/reviewer），full 装 7 角色 + vendored REA；换档会清理上一档残留技能与命名子代理定义；写 `<target>/apt-dir/.apt-profile` 供门禁识别。
+- **门禁按档过滤**：A2 / A6f / A6i / A6m 读 `.apt-profile`，只校验本档实际安装的角色（维护仓无该文件 = 全量口径）。
+- **dir 闭包 299→223**：`07-discipline.md` 只留核心纪律（Git / 并行 / 派生回收 / 硬件 / 评审），把生命周期钩子、严重度分级、superpowers 同构下沉到按需的 `07b-discipline-advanced.md`。
+- **可选适配文档下沉**：`ops/helper.md`（dm）、`team/02-runtime.md`（ae/pde）改为 on-demand ⇒ dm 185→162、ae 100→83、pde 89→72。
+- **寻址规则单一出处**：02 / 10 / 07b 与 am / dir / dm 正文只留指针，细则只在 `00-runtime-boundary.md` 第 2 节写全。
+- 版本号升至 `7.9.0`。
 
 ## 7.8.2 · 2026-12-02
 

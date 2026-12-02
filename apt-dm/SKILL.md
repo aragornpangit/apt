@@ -1,6 +1,6 @@
 ---
 name: apt-dm
-version: 7.8.2
+version: 7.9.0
 description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工单、建开发 worktree、派发实现与独立评审，或按项目授权执行 merge/push 时。边界：不亲自实施、不修改验收判据、不代工程师 commit。
 ---
 
@@ -22,7 +22,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 
 ## 边界
 
-- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：两轴探测，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，按稳定角色标签识别，每次发送前实时现查当次地址、不缓存、不以 tab 为判据。
+- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：两轴探测，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，身份与寻址规则见该文档第 2 节。
 - 不直接实施、不修改验收判据、不代工程师 commit；merge、push、回滚、发布不移交。
 - 工单格式、目录、分支、remote、发布方式遵循项目约定；已约定 GitLab 时用 `gitlab`。硬件测试须收 DE 退出证据，缺失不得 merge。Android 项目按 `00-runtime-boundary.md` 第 4 节确认前置，缺失标 `[SKILL_UNAVAILABLE]`。
 - 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-de` / `apt-reviewer` / `apt-ae`（调研分析）用原生 subagent 或命名 agent；禁用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，不可用标 `[UNK]`、不降级为 pane。容量不足可按 `apt-dir/ops/helper.md` 派生 `apt-dm-helper` 分身（非角色）：派活、汇总审核、回收归自己，四权不移交。

@@ -92,6 +92,7 @@ if [ "$PROFILE" = "lite" ]; then
     echo "lite skill -> $TARGET/$rel/apt-lite ($MODE)"
   done
   mkdir -p "$TARGET/apt-dir/scripts" "$TARGET/apt-reviewer"
+  printf 'lite\n' > "$TARGET/apt-dir/.apt-profile"
   cp "$REPO/apt-dir/apt_contract.yaml" "$TARGET/apt-dir/"
   cp "$REPO/apt-dir/scripts/review-gate.sh" "$REPO/apt-dir/scripts/assert-guard.sh" "$TARGET/apt-dir/scripts/"
   chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
@@ -109,15 +110,38 @@ EOF
 fi
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks"
-SKILLS="apt-dir apt-dm apt-am apt-pde apt-de apt-ae apt-reviewer apt-lite"
+# 装哪些角色技能由契约 profiles.<档>.roles 决定（2026-12-02）：
+#   lite 已在上面单独处理；standard = dir/dm/de/reviewer；full = 7 角色。
+# 角色清单是单一来源，脚本不再写死（此前 standard 与 full 同路径，装了全部 8 个）。
+SKILLS="$(awk -v p="$PROFILE" '
+  $0 == "  " p ":" { inprof=1; next }
+  inprof && /^  [a-zA-Z_]+:/ { inprof=0 }
+  inprof && /^    roles:/ { gsub(/[][,]/, ""); for (i=2;i<=NF;i++) print $i; exit }
+' "$REPO/apt-dir/apt_contract.yaml")"
+[ -n "$SKILLS" ] || { echo "install-skills: 契约 profiles.$PROFILE.roles 为空或缺失" >&2; exit 3; }
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
-# 为什么要跟着装：apt-ae 的 `rea` 取证需要在目标项目里能直接读到技能正文与其 references/，
-# 而 REA MCP 的注册与引擎安装不属技能层（技能正文自己写了这一点）。
+# 只在启用 apt-ae 的档（full）安装：REA 是 AE 的取证回退，standard 档不装。
 # 用 awk 直接读契约，不引入新的 python3 依赖。
-VENDORED="$(awk '
+VENDORED=""
+VENDORED_ALL="$(awk '
   /^  vendored:/ { inv=1; next }
   inv && /^  [a-zA-Z_]+:/ { inv=0 }
   inv && /^[[:space:]]+path:/ { print $2 }
+' "$REPO/apt-dir/apt_contract.yaml")"
+SKILLS_SP=" $(printf '%s' "$SKILLS" | tr '\n' ' ') "
+role_selected() { case "$SKILLS_SP" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+case "$SKILLS_SP" in
+  *" apt-ae "*) VENDORED="$VENDORED_ALL" ;;
+esac
+# 档位标记：装在 <target>/apt-dir/.apt-profile，供 check-apt 识别「这是按档裁剪的安装」
+# （standard 只装 4 角色，A2/A6f/A6i/A6m 据此过滤；维护仓没有该文件 = 全量口径）。
+mkdir -p "$TARGET/apt-dir"
+printf '%s\n' "$PROFILE" > "$TARGET/apt-dir/.apt-profile"
+# 契约登记的全部角色（用于清掉上一档留下的技能目录，换档不残留）。
+ALL_ROLES="$(awk '
+  /^skills:/ { f=1; next }
+  f && /^[a-zA-Z_]+:/ { f=0 }
+  f && /^  apt-[a-z-]+:/ { sub(/^  /,""); sub(/:.*/,""); print }
 ' "$REPO/apt-dir/apt_contract.yaml")"
 # 历史改名遗留：旧技能名不会自动消失（软链会变断链、副本会变孤儿目录），安装时显式清理。
 # 名单不写死在这里：由契约 naming 段生成「当前前缀×历史短名 + 旧前缀×全部短名」，
@@ -134,6 +158,10 @@ LEGACY_SKILLS="$(awk '
 for rel in $DIRS; do
   mkdir -p "$TARGET/$rel"
   for s in $LEGACY_SKILLS; do rm -rf "$TARGET/$rel/$s"; done
+  # 换档清理：契约登记、但本档不装的角色技能目录必须删掉（否则 full→standard 会残留）。
+  for s in $ALL_ROLES; do
+    case "$SKILLS_SP" in *" $s "*) ;; *) rm -rf "$TARGET/$rel/$s" ;; esac
+  done
   for s in $SKILLS; do
     # 目标已存在且是实体目录（旧版复制/旧落点）时必须先删，否则 ln -sfn 会把软链建到目录里面
     rm -rf "$TARGET/$rel/$s"
@@ -156,7 +184,12 @@ for rel in $DIRS; do
   echo "skills -> $TARGET/$rel ($MODE)"
   # vendored 第三方技能：与角色技能同层落点，但**不是** apt 角色（不参与 A2 的 skills 断言）。
   # 同样先删再建：软链模式整目录软链（hermes skills_guard 不跟目录外软链）。
-  for v in $VENDORED; do
+  # 本档不装时也要清掉上一档留下的目录（full→standard）。
+  for v in $VENDORED_ALL; do
+    case " $VENDORED " in
+      *" $v "*) ;;
+      *) rm -rf "$TARGET/$rel/$v"; continue ;;
+    esac
     [ -d "$REPO/$v" ] || { echo "WARN: 契约登记的 vendored 技能缺目录 $v" >&2; continue; }
     rm -rf "$TARGET/$rel/$v"
     if [ "$MODE" = "copy" ]; then cp -r "$REPO/$v" "$TARGET/$rel/$v"; else ln -sfn "$REPO/$v" "$TARGET/$rel/$v"; fi
@@ -237,6 +270,9 @@ case " $HARNESS " in
     for f in "$REPO/apt-dir/harness/pi-coding-agent-agents/"*.md; do
       b="$(basename "$f")"
       [ "$b" = "README.md" ] && continue
+      role="${b%.md}"
+      # 按档裁剪：standard 只给 de/reviewer 装命名子代理定义。
+      role_selected "$role" || { rm -f "$PI_AGENTS_DIR/$b"; continue; }
       rm -f "$PI_AGENTS_DIR/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$PI_AGENTS_DIR/$b"; else ln -sfn "$f" "$PI_AGENTS_DIR/$b"; fi
     done
@@ -258,6 +294,8 @@ case " $HARNESS " in
     done
     for f in "$REPO/apt-dir/harness/claudecode-agents/"*.md; do
       b="$(basename "$f")"
+      role="${b%.md}"
+      role_selected "$role" || { rm -f "$TARGET/.claude/agents/$b"; continue; }
       rm -f "$TARGET/.claude/agents/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.claude/agents/$b"; else ln -sfn "$f" "$TARGET/.claude/agents/$b"; fi
     done
@@ -278,6 +316,8 @@ case " $HARNESS " in
     done
     for f in "$REPO/apt-dir/harness/codebuddy-agents/"*.md; do
       b="$(basename "$f")"
+      role="${b%.md}"
+      role_selected "$role" || { rm -f "$TARGET/.codebuddy/agents/$b"; continue; }
       rm -f "$TARGET/.codebuddy/agents/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.codebuddy/agents/$b"; else ln -sfn "$f" "$TARGET/.codebuddy/agents/$b"; fi
     done
@@ -291,11 +331,11 @@ FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
 if [ "$CHECK_ARTIFACTS" = 1 ]; then
   # 2026-11-20 修：此前 else 分支只传 APT_SKILLS_DIR，check-apt.sh 缺省按 0 处理 ⇒
   # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。
-  APT_CHECK_ARTIFACTS=1 APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET" \
+  APT_CHECK_ARTIFACTS=1 APT_PROFILE="$PROFILE" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET" \
     || { echo "install-skills: 产物目录校验失败（--require-artifacts）；先跑 init-project.sh 建目录" >&2; exit 1; }
 else
   # auto / --no-artifact-check：只校验技能落点，产物目录由 init-project.sh 负责。
-  APT_CHECK_ARTIFACTS=0 APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET"
+  APT_CHECK_ARTIFACTS=0 APT_PROFILE="$PROFILE" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" "$TARGET"
 fi
 # 角色权限面（2026-11-22）：**只写项目级**（契约 enforcement_scope: project）。
 # 承载：<target>/.codebuddy/settings.json 与 <target>/.claude/settings.json 的 permissions.deny
