@@ -20,13 +20,19 @@
 #   --strict 把「该跑却没跑成」的 SKIP 也算失败（默认）；--no-strict 恢复旧的宽松判定。
 #   --baseline-diff 独立模式（票 d52 / DIR 137 §一）：只判「本票新增」的体例违规，不跑四段门。
 #           从 --baseline-ref（缺省 git merge-base HEAD origin/master）导出基线树，跑同一
-#           mypy/ruff 命令，指纹落 <root>/docs/test/baselines/<lang>-<sha>.fp（入库、可复用），
+#           mypy/ruff 命令，指纹落 <root>/docs/test/baselines/<lang>-<sha>.fp（入库、可复现），
 #           再跑本树同命令，逐 scope 出 `### BASELINE_LINT …ok=yes|no`；new_fp > 0 时逐条点名
 #           `### BASELINE_LINT_NEW`。任一 scope new_fp>0 ⇒ rc=1；全 0 ⇒ rc=0；有 scope 判不了
 #           （工具缺失/输出不可解析）⇒ rc=4（不给「部分绿」：摘掉 mypy 就等于拿到该 scope 的
-#           全部新增豁免）。.fp 加载时校验文件名 sha / 头 sha / 段 count / 段 fpsha256，不符 ⇒
-#           `### BASELINE_FP_TAMPERED` + rc=1 且不重算（不给手改 .fp 换豁免留通道）；基线 sha 变了
-#           就重算并清掉同 lang 的旧 .fp（`### BASELINE_FP_STALE`），目录不留未引用件。
+#           全部新增豁免）。
+#           信任链（DIR 154 §二，d52-fix1）：**每次运行都重算基线**并与入库 .fp 逐条比对，
+#           不以「.fp 自哈希自洽」为由信任存件 —— 重算≠存件 ⇒ `### BASELINE_FP_MISMATCH` + rc=1；
+#           结构校验（文件名 sha / 头 sha / 段 count / 段 fpsha256）不符 ⇒ `### BASELINE_FP_TAMPERED`
+#           + rc=1；当前 `ruff|mypy --version` 与 .fp 头记录不符 ⇒ `### BASELINE_TOOL_DRIFT` + rc=1
+#           （不得静默用旧基线）。三者都不提供「跳过验证」的开关；要重生基线就删掉该 .fp 重跑
+#           （头里留了生成命令与工具版本）。基线 sha 变化时只清**本 lang、本 sha** 的中断遗留件
+#           （`### BASELINE_FP_STALE`），其它 sha 的入库件保留并报 `### BASELINE_FP_KEPT`
+#           （并行 MR 基线禁删，DIR 154 §三-1）。
 #           与 --strict 可同时给（本模式没有可 SKIP 的段，--strict 不影响本模式判定）。
 #
 # 输出：每段一行 PASS|FAIL|SKIP|N/A <stage> <command> rc=<n>；末行 GATE PASS|GATE FAIL|GATE INCONCLUSIVE。
@@ -400,15 +406,19 @@ skip_stage() { emit "$1" SKIP "${2:--}" 0 "${3:-}"; }
 #   1) 从 --baseline-ref（缺省 git merge-base HEAD origin/master）用 git archive 导出基线树
 #      （不在被审仓里造目录）；
 #   2) 在基线树上跑同一 mypy / ruff 命令，指纹（规则码:相对路径:消息，去行号列号）排序后
-#      落 <root>/docs/test/baselines/<lang>-<sha>.fp（一行一条发现、保留重复；入库可复现，
-#      第二次起直接复用，不重算）；
+#      落 <root>/docs/test/baselines/<lang>-<sha>.fp（一行一条发现、保留重复；入库可复现）；
 #   3) 在本树跑同一命令，new_fp = 本树 − 基线、removed_fp = 基线 − 本树；
 #   4) 逐 scope 一行 `### BASELINE_LINT …ok=yes|no`，new_fp>0 时逐条 `### BASELINE_LINT_NEW …`。
 # 退出码：任一 scope new_fp>0 ⇒ 1；全 0 ⇒ 0（head_fp 仍 >0 也是 0）；一个 scope 都判不了 ⇒ 4
 #（空门不得给绿，口径同本脚本的 INCONCLUSIVE）。
-# 边界：不改 mypy/ruff 配置、不清理既存欠账；`.fp` **不是**豁免通道 —— 加载时校验文件头 sha
-# 与文件名、每段 count 与行数、fpsha256 与段内内容，任一不符即 `### BASELINE_FP_TAMPERED` + rc=1，
-# 且**不**静默重算（否则手改 .fp 把违规抹掉就永远看不见）。
+# 边界：不改 mypy/ruff 配置、不清理既存欠账；`.fp` **不是**豁免通道 ——
+# 信任链（DIR 154 §二，d52-fix1）：**每次运行都重算基线**，与入库 .fp 逐条比对（多重集，
+# cmp 级），重算≠存件 ⇒ `### BASELINE_FP_MISMATCH` + rc=1。**“自哈希自洽”不是信任依据**：
+# 伪造者可以连同 count/fpsha256 一起重算来自证（评审 d7e63e02 的 logs/bypass.out 利用路径），
+# 所以结构校验（文件名 sha / 头 sha / 段 count / 段 fpsha256）只当第一道粗筛：
+# 不符 ⇒ `### BASELINE_FP_TAMPERED` + rc=1。工具版本漂移（当前 `--version` ≠ .fp 头）⇒
+# `### BASELINE_TOOL_DRIFT` + rc=1（不得静默用旧基线）。两者都不给“跳过验证”开关：
+# 要重生就删掉该 .fp 重跑（头里留了生成命令与工具版本）。
 bd_scopes() {  # 本模式覆盖的 scope（票 §3 判据只到 python 的 ruff/mypy）
   case "$LANG_SEL" in python) echo "ruff mypy" ;; esac
 }
@@ -606,8 +616,9 @@ PYEOF
 }
 
 baseline_diff_mode() {
-  local scopes sc src tool fpname fp fpdir base_commit base_sha ref
+  local sc scopes src tool fpname fp fpdir base_commit base_sha ref
   local base_n head_n new_n removed_n ok sc_rc head_rc need_write=0 judged=0 failflag=0 unsupported=0
+  local stored_scopes="" tool_stored tool_now stored_n recomp_n dump dump_rc _sample _stale _other
   local -a sections=()
 
   scopes="$(bd_scopes)"
@@ -633,7 +644,8 @@ baseline_diff_mode() {
   fi
   base_commit="$(git -C "$ROOT" rev-parse "$ref^{commit}")"
   base_sha="$(git -C "$ROOT" rev-parse --short=12 "$base_commit")"
-  mkdir -p "$bd_tmp/base" "$bd_tmp/sec" || { echo "review-gate: 临时目录不可用：$bd_tmp" >&2; return 3; }
+  mkdir -p "$bd_tmp/base" "$bd_tmp/stored" "$bd_tmp/recomp" \
+    || { echo "review-gate: 临时目录不可用：$bd_tmp" >&2; return 3; }
   if ! git -C "$ROOT" archive --format=tar "$base_commit" | tar -xf - -C "$bd_tmp/base"; then
     echo "review-gate: 基线树导出失败（$base_commit）" >&2
     return 2
@@ -641,12 +653,13 @@ baseline_diff_mode() {
   fpdir="$ROOT/docs/test/baselines"; fpname="$LANG_SEL-$base_sha.fp"; fp="$fpdir/$fpname"
   mkdir -p "$fpdir" || { echo "review-gate: 无法创建 $fpdir" >&2; return 2; }
 
-  # 已有 .fp ⇒ 先校验再用；校验不过就判红，不重算（重算等于把 tamper 洗掉）。
-  local stored="" dump dump_rc
+  # 已有 .fp ⇒ 先做结构粗筛（文件名 sha / 头 sha / 段 count / 段 fpsha256）。
+  # 注意：结构自洽**不是**信任依据（DIR 154 §二）—— 伪造者可以连带 count/fpsha256 一起
+  # 重算来自证；真正的判据在下面每个 scope 的「重算基线 vs 存件逐条比对」。
   if [ -f "$fp" ]; then
-    dump="$(bd_store read "$fp" "$base_sha" "$bd_tmp/sec" 2>&1)"; dump_rc=$?
+    dump="$(bd_store read "$fp" "$base_sha" "$bd_tmp/stored" 2>&1)"; dump_rc=$?
     case "$dump_rc" in
-      0) stored="${dump#OK }" ;;
+      0) stored_scopes=" ${dump#OK } " ;;
       5) echo "### BASELINE_FP_TAMPERED scope=all fp=docs/test/baselines/$fpname reason=${dump#TAMPER }"; return 1 ;;
       *) echo "review-gate: 读基线指纹失败（$fp）：$dump" >&2; return 3 ;;
     esac
@@ -658,24 +671,44 @@ baseline_diff_mode() {
       unsupported=1
       continue
     fi
-    case " $stored " in
+    # 1) 无条件重算基线（默认验证路径：存件是否存在都要重算，不看自哈希只看重算值）
+    bd_run "$sc" "$bd_tmp/base" "$bd_tmp/$sc.base.log" base; sc_rc=$?
+    if ! bd_fps "$sc" "$bd_tmp/base" "$bd_tmp/$sc.base.log" > "$bd_tmp/recomp/$sc.fps"; then
+      echo "### BASELINE_DIFF_UNSUPPORTED scope=$sc reason=基线命令输出无法解析"
+      unsupported=1
+      continue
+    fi
+    if [ "$sc_rc" -ge 2 ] && [ ! -s "$bd_tmp/recomp/$sc.fps" ]; then
+      echo "### BASELINE_DIFF_UNSUPPORTED scope=$sc reason=基线命令失败且无可解析问题（rc=$sc_rc）"
+      unsupported=1
+      continue
+    fi
+    tool_now="$(PATH="$GATE_PATH" "$sc" --version 2>/dev/null | head -n 1)"
+    tool="$tool_now"; src=recomputed
+    # 2) 有存件 ⇒ 先比工具版本，再逐条比对重算值与存件（任一项不符即判红，绝不静默采用旧基线）
+    case "$stored_scopes" in
       *" $sc "*)
-        src=stored
-        tool="$(sed -n 's/^tool=//p' "$bd_tmp/sec/$sc.meta" 2>/dev/null | head -n 1)" ;;
-      *)
-        src=recomputed; need_write=1
-        bd_run "$sc" "$bd_tmp/base" "$bd_tmp/$sc.base.log" base; sc_rc=$?
-        if ! bd_fps "$sc" "$bd_tmp/base" "$bd_tmp/$sc.base.log" > "$bd_tmp/sec/$sc.fps"; then
-          echo "### BASELINE_DIFF_UNSUPPORTED scope=$sc reason=基线命令输出无法解析"
-          unsupported=1
-          continue
+        tool_stored="$(sed -n 's/^tool=//p' "$bd_tmp/stored/$sc.meta" 2>/dev/null | head -n 1)"
+        if [ "$tool_stored" != "$tool_now" ]; then
+          echo "### BASELINE_TOOL_DRIFT scope=$sc path=docs/test/baselines/$fpname fp_tool=${tool_stored:--} current_tool=${tool_now:--}"
+          echo "review-gate: .fp 头的工具版本与本机不一致，旧基线不得静默使用；用同一版本重算：" >&2
+          echo "  rm -f docs/test/baselines/$fpname && bash apt-dir/scripts/review-gate.sh --root <项目根> --lang $LANG_SEL --baseline-diff --baseline-ref=$base_sha" >&2
+          return 1
         fi
-        if [ "$sc_rc" -ge 2 ] && [ ! -s "$bd_tmp/sec/$sc.fps" ]; then
-          echo "### BASELINE_DIFF_UNSUPPORTED scope=$sc reason=基线命令失败且无可解析问题（rc=$sc_rc）"
-          unsupported=1
-          continue
+        stored_n="$(awk 'END{print NR}' "$bd_tmp/stored/$sc.fps")"
+        recomp_n="$(awk 'END{print NR}' "$bd_tmp/recomp/$sc.fps")"
+        if ! cmp -s "$bd_tmp/stored/$sc.fps" "$bd_tmp/recomp/$sc.fps"; then
+          _sample="$(diff "$bd_tmp/stored/$sc.fps" "$bd_tmp/recomp/$sc.fps" 2>/dev/null \
+                     | sed -n 's/^[<>] //p' | head -n 1)"
+          echo "### BASELINE_FP_MISMATCH scope=$sc path=docs/test/baselines/$fpname stored_fp=$stored_n recomputed_fp=$recomp_n"
+          [ -n "$_sample" ] && echo "### BASELINE_FP_MISMATCH_SAMPLE scope=$sc fp=$_sample"
+          echo "review-gate: 入库 .fp 与重算基线不一致（存件被改过或工具/环境不同），不得用它判 new_fp；" >&2
+          echo "  确认后重生：rm -f docs/test/baselines/$fpname 再跑一次 --baseline-diff（头里留生成命令与工具版本）" >&2
+          return 1
         fi
-        tool="$(PATH="$GATE_PATH" "$sc" --version 2>/dev/null | head -n 1)" ;;
+        echo "### BASELINE_FP_VERIFY scope=$sc stored_fp=$stored_n recomputed_fp=$recomp_n match=yes"
+        src=stored+verified ;;
+      *) need_write=1 ;;
     esac
 
     bd_run "$sc" "$ROOT" "$bd_tmp/$sc.head.log" head; head_rc=$?
@@ -689,7 +722,7 @@ baseline_diff_mode() {
       unsupported=1
       continue
     fi
-    sort "$bd_tmp/sec/$sc.fps" > "$bd_tmp/$sc.base.sorted"
+    sort "$bd_tmp/recomp/$sc.fps" > "$bd_tmp/$sc.base.sorted"
     sort "$bd_tmp/$sc.head.fps" > "$bd_tmp/$sc.head.sorted"
     if ! bd_diff "$bd_tmp/$sc.base.sorted" "$bd_tmp/$sc.head.sorted" \
                  "$bd_tmp/$sc.new" "$bd_tmp/$sc.removed" > "$bd_tmp/$sc.counts"; then
@@ -712,17 +745,23 @@ baseline_diff_mode() {
 
   if [ "$need_write" = 1 ] && [ "${#sections[@]}" -gt 0 ]; then
     bd_store write "$fp" "$LANG_SEL" "$base_sha" "${BASELINE_REF:-merge-base(HEAD,origin/master)=$base_sha}" \
-      "$base_commit" "$bd_tmp/sec" ${sections[@]+"${sections[@]}"} >/dev/null \
+      "$base_commit" "$bd_tmp/recomp" ${sections[@]+"${sections[@]}"} >/dev/null \
       || { echo "review-gate: 写基线指纹失败：$fp" >&2; return 3; }
-    # 基线 commit 变了（origin/master 前进 ⇒ merge-base 变）就会多出新 sha 的 .fp；
-    # 旧 sha 的文件不再被任何运行引用，留着就是判据 6 的「无未引用件」破口 ⇒ 写新的时候顺手清掉，
-    # 但必须明确报一行，不能默默删仓里的文件。
-    for _stale in "$fpdir/$LANG_SEL"-*.fp; do
+    # STALE 清理收窄（DIR 154 §三-1）：**只允许动本 lang、本 sha 的件**，且只清中断遗留件
+    # （如写到一半留下的 `python-<sha>.fp.tmp`）；本体 $fp 由 bd_store 覆写，不走 rm。
+    # 其它 sha 的 .fp 是并行 MR 已入库的基线，删掉就是毁别人的证据 —— 禁删。
+    for _stale in "$fpdir/$LANG_SEL-$base_sha"*.fp*; do
       [ -e "$_stale" ] || continue
       [ "$_stale" = "$fp" ] && continue
       rm -f "$_stale" && echo "### BASELINE_FP_STALE path=${_stale#"$ROOT"/} action=removed"
     done
   fi
+  # 其它 sha 的存件一律保留，并如实报告（不能让 STALE 清理被读成「同 lang 全清」）。
+  for _other in "$fpdir/$LANG_SEL"-*.fp; do
+    [ -e "$_other" ] || continue
+    [ "$_other" = "$fp" ] && continue
+    echo "### BASELINE_FP_KEPT path=${_other#"$ROOT"/} action=retained"
+  done
   if [ -f "$fp" ]; then
     echo "### BASELINE_FP_FILE path=docs/test/baselines/$fpname sha256=$(sha256sum "$fp" | awk '{print $1}') written=$need_write"
   fi

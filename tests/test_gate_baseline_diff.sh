@@ -6,12 +6,17 @@
 #   P2 本树新增一条违规 ⇒ new_fp≥1、逐条点名 `### BASELINE_LINT_NEW`、rc=1；撤销后回到 rc=0
 #   P3 修掉基线里的错 ⇒ removed_fp≥1、head_fp<base_fp、rc=0（不许因为「值不同」判红）
 #   P4 同时新增两条、修掉两条 ⇒ base_fp==head_fp 但 new_fp=2 ⇒ rc=1
-#   P5 复用：第二次起不重算基线（`### BASELINE_FP … source=stored`），读数不变
+#   P5 默认验证：第二次起**仍重算基线**并与存件逐条比对（`source=stored+verified` +
+#      `BASELINE_FP_VERIFY … match=yes`），读数与首次逐字相同
 #   P6 不加 --baseline-diff 时四段门读数不变（回归）
 #   N1 手改 .fp 里一行指纹（不动文件名 sha）⇒ `### BASELINE_FP_TAMPERED` + rc=1（且不静默重算）
 #   N2 .fp 段内 count 与行数不符 ⇒ TAMPERED + rc=1
 #   N3 --baseline-ref 不存在 ⇒ rc=2（不静默判绿）
 #   N4 非 python 语言 ⇒ UNSUPPORTED + rc=4（空门不得给绿）
+#   F1 伪造：手写指纹进段 + count+1 + 重算 fpsha256（自哈希自洽）⇒ 默认必须重算基线比对，
+#      重算≠存件 ⇒ TAMPERED/MISMATCH + rc≠0；任何情形下都不许 new_fp=0 ok=yes rc=0（判据 7）
+#   D1 .fp 头 ruff 版本与当前不一致 ⇒ `### BASELINE_TOOL_DRIFT` + rc≠0；还原后 rc=0（判据 8）
+#   P9 STALE 收窄（判据 9）：只清本 lang/本 sha 的遗留件，其它 sha 的 .fp 保留并如实报告
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 G="$HERE/../apt-dir/scripts/review-gate.sh"
@@ -83,12 +88,16 @@ hdsha="$(sed -n 's/^# sha: //p' "$FP" 2>/dev/null | head -n1)"
 [ "$rubase" -ge 2 ] 2>/dev/null && ok "P1d 基线 ruff 指纹数 base_fp=$rubase（≥2，说明吃到了既存欠账）" \
   || bad "P1d base_fp 读数异常：'$rubase'"
 
-# ---------- P5：复用（不重算基线）+ 读数不变 ----------
+# ---------- P5：默认重算 + 存件比对（不是「有存件就跳过」）+ 读数不变 ----------
+# d52-fix1（DIR 154 §二）：存件自哈希通过也不能直接信任，必须重算基线并与存件逐条比对。
 out2="$(GATE 2>&1)"; rc2=$?
-{ [ "$rc2" = 0 ] && printf '%s' "$out2" | grep -q 'source=stored'; } \
-  && ok "P5 第二次起复用 .fp（source=stored）、rc 仍 0" || bad "P5 复用失败 rc=$rc2"
+{ [ "$rc2" = 0 ] \
+  && printf '%s' "$out2" | grep -q 'source=stored+verified' \
+  && printf '%s' "$out2" | grep -q '^### BASELINE_FP_VERIFY scope=ruff .*match=yes'; } \
+  && ok "P5 第二次起仍重算基线并比对存件（source=stored+verified）、rc 仍 0" \
+  || bad "P5 默认验证缺失 rc=$rc2"
 { [ "$(printf '%s' "$out" | grep '^### BASELINE_LINT' )" = "$(printf '%s' "$out2" | grep '^### BASELINE_LINT')" ]; } \
-  && ok "P5b 复用与重算的 BASELINE_LINT 读数逐字相同" || bad "P5b 复用/重算读数不一致"
+  && ok "P5b 重算+比对与首次生成的 BASELINE_LINT 读数逐字相同" || bad "P5b 复用/重算读数不一致"
 
 # ---------- P2：新增一条违规 ⇒ new_fp≥1、点名、rc=1 ----------
 printf '\n\ndef brand_new():\n    leftover = 3  # F841\n    return 0\n' >> "$R/app.py"
@@ -186,6 +195,68 @@ out="$(GATE 2>&1)"; rc=$?
 { [ "$rc" = 0 ]; } && ok "N2b 还原 .fp 后 rc=0（tamper 判定不误伤正常件）" || bad "N2b 还原后 rc=$rc"
 rm -f "$FP.orig"
 
+# ---------- F1（判据 7 / 评审 P1 利用路径）：伪造一条 ruff 指纹进段 + count+1 + 重算 fpsha256 ----------
+# 旧实现只校验「.fp 自洽」（头 sha/count/fpsha256）⇒ 伪造段自哈希一改就自洽（自证），于是
+# 伪造的基线把本树的新增违规洗成「既存欠账」：new_fp=0 ok=yes rc=0。
+# 新口径（DIR 154 §二）：默认必须重算基线并与入库 .fp 逐条比对，重算≠存件 ⇒ 判红。
+cp -a "$FP" "$FP.orig"
+python3 - "$FP" <<'PY'
+import hashlib, sys
+p = sys.argv[1]
+lines = open(p, encoding="utf-8").read().splitlines()
+i = lines.index("# @scope ruff")
+j = i + 1
+meta = {}
+while lines[j].startswith("#"):
+    k, _, v = lines[j].lstrip("#").strip().partition(":")
+    meta[k.strip()] = v.strip()
+    j += 1
+n = int(meta["count"])
+body = sorted(lines[j:j + n] + ["F841:app.py:forged baseline entry"])
+sha = hashlib.sha256("".join(x + "\n" for x in body).encode()).hexdigest()
+head = []
+for ln in lines[i + 1:j]:
+    if ln.startswith("# count: "):
+        ln = "# count: %d" % len(body)
+    elif ln.startswith("# fpsha256: "):
+        ln = "# fpsha256: %s" % sha
+    head.append(ln)
+open(p, "w", encoding="utf-8").write(
+    "\n".join(lines[:i + 1] + head + body + lines[j + n:]) + "\n")
+PY
+out="$(GATE 2>&1)"; rc=$?
+if [ "$rc" != 0 ] && printf '%s' "$out" | grep -qE '^### BASELINE_FP_(TAMPERED|MISMATCH)'; then
+  ok "F1 伪造指纹（count+1、fpsha256 重算）⇒ BASELINE_FP_MISMATCH/TAMPERED + rc=$rc≠0"
+else
+  bad "F1 rc=$rc（伪造 .fp 被当成可信基线 ⇒ 判据 7 红）$(printf '%s' "$out" | grep '^###' | tr '\n' ' ')"
+fi
+if [ "$rc" = 0 ] && printf '%s' "$out" | grep -qE 'new_fp=0 .*ok=yes'; then
+  bad "F1b 出现 new_fp=0 ok=yes rc=0（P1 绕过未堵）"
+else
+  ok "F1b 未出现 new_fp=0 ok=yes rc=0"
+fi
+cp -a "$FP.orig" "$FP"; rm -f "$FP.orig"
+
+# ---------- D1（判据 8 / P2-2）：.fp 头工具版本与当前 ruff 不一致 ⇒ TOOL_DRIFT + rc≠0 ----------
+cp -a "$FP" "$FP.orig"
+python3 - "$FP" <<'PY'
+import sys
+p = sys.argv[1]
+out, done = [], False
+for ln in open(p, encoding="utf-8").read().splitlines():
+    if not done and ln.startswith("# tool: ruff "):
+        ln, done = "# tool: ruff 0.0.1-nonexistent", True
+    out.append(ln)
+open(p, "w", encoding="utf-8").write("\n".join(out) + "\n")
+PY
+out="$(GATE 2>&1)"; rc=$?
+{ [ "$rc" != 0 ] && printf '%s' "$out" | grep -q '^### BASELINE_TOOL_DRIFT'; } \
+  && ok "D1 .fp 头 ruff 版本漂移 ⇒ BASELINE_TOOL_DRIFT + rc=$rc≠0" \
+  || bad "D1 rc=$rc $(printf '%s' "$out" | grep '^###' | tr '\n' ' ')"
+cp -a "$FP.orig" "$FP"; rm -f "$FP.orig"
+out="$(GATE 2>&1)"; rc=$?
+{ [ "$rc" = 0 ]; } && ok "D1b 还原 .fp 头版本后 rc=0（漂移判定不误伤正常件）" || bad "D1b 还原后 rc=$rc"
+
 # ---------- N3：--baseline-ref 不存在 ⇒ rc=2 ----------
 out="$(bash "$G" --root "$R" --lang python --baseline-diff --baseline-ref=nosuchref 2>&1)"; rc=$?
 { [ "$rc" = 2 ]; } && ok "N3 基线 ref 不存在 ⇒ rc=2" || bad "N3 rc=$rc"
@@ -220,23 +291,44 @@ out="$(bash "$G" --root "$D" --lang python --baseline-diff --baseline-ref=master
   || bad "P8 rc=$rc $(printf '%s' "$out" | grep '^###' | tr '\n' ' ')"
 rm -rf "$D"
 
-# ---------- P9：基线 sha 变了（origin/master 前进）⇒ 旧 .fp 被清掉并报 STALE ----------
-# 否则 <lang>-<旧 sha>.fp 会变成没任何运行引用的残留件（判据 6 的破口）。
+# ---------- P9（判据 9 / DIR 154 §三-1 收窄）：STALE 只许动本 lang、本 sha 的件 ----------
+# 旧口径（已作废，DIR 154 §三-2）：基线 sha 一变就把同 lang 的其它 .fp 全 rm ——
+# 并行 MR 已入库的基线件会被静默删掉，且「不得删他 sha 文件」是新判据的明文禁止项。
+# 新口径：只清本 lang、本 sha 的遗留件（如写到一半的 .fp.tmp）；其它 sha 的件保留并如实报 KEPT。
 E="$(mktemp -d)"
 ( cd "$E" && git init -q -b master . && git config user.email t@t && git config user.name t \
   && printf 'def a():\n    u = 1\n    return 0\n' > app.py && git add -A && git commit -qm base1 \
   && git checkout -q -b feat && git commit -q --allow-empty -m f1 )
 out="$(bash "$G" --root "$E" --lang python --baseline-diff --baseline-ref=master 2>&1)"
 f1="$(printf '%s' "$out" | sed -n 's/^### BASELINE_FP_FILE path=\(.*\) sha256=.*/\1/p')"
+sha1="$(basename "$f1" .fp | sed 's/^python-//')"
 # 让 merge-base 前进：master 上再提交一笔，然后把它合进本分支
 ( cd "$E" && git checkout -q master && echo '# touch' >> app.py && git commit -q -am base2 \
   && git checkout -q feat && git merge -q --no-edit master )
+sha2="$(cd "$E" && git rev-parse --short=12 master)"
+cp -a "$E/$f1" "$E/f1.before"
+# 本 sha 的遗留件（模拟上次写到一半崩掉的临时件）：只许清这个
+: > "$E/docs/test/baselines/python-$sha2.fp.tmp"
 out="$(bash "$G" --root "$E" --lang python --baseline-diff --baseline-ref=master 2>&1)"; rc=$?
+{ [ "$rc" = 0 ] \
+  && printf '%s' "$out" | grep -q "^### BASELINE_FP_STALE path=docs/test/baselines/python-$sha2.fp.tmp action=removed" \
+  && [ ! -e "$E/docs/test/baselines/python-$sha2.fp.tmp" ]; } \
+  && ok "P9 本 sha（$sha2）的遗留件被清并报 BASELINE_FP_STALE" \
+  || bad "P9 rc=$rc $(printf '%s' "$out" | grep '^### BASELINE_FP' | tr '\n' ' ')"
+# 他 sha 件必须还在、逐字节未动，并如实报 KEPT（不再无声删除）
+{ [ -f "$E/$f1" ] && cmp -s "$E/$f1" "$E/f1.before" \
+  && printf '%s' "$out" | grep -q "^### BASELINE_FP_KEPT path=docs/test/baselines/python-$sha1.fp action=retained"; } \
+  && ok "P9b 他 sha（$sha1）的 .fp 保留：仍在、逐字节未动、如实报 BASELINE_FP_KEPT" \
+  || bad "P9b 他 sha 件被动过或未报告 $(printf '%s' "$out" | grep '^### BASELINE_FP' | tr '\n' ' ')"
 n="$(ls "$E/docs/test/baselines" | wc -l)"
-{ [ "$rc" = 0 ] && [ "$n" = 1 ] && printf '%s' "$out" | grep -q "^### BASELINE_FP_STALE path=$f1 action=removed"; } \
-  && ok "P9 基线 sha 变 ⇒ 旧 .fp 清掉并报 BASELINE_FP_STALE（只剩 1 个件）" \
-  || bad "P9 rc=$rc 剩>$n 件 $(printf '%s' "$out" | grep '^### BASELINE_FP' | tr '\n' ' ')"
-rm -rf "$E"
+{ [ "$n" = 2 ]; } && ok "P9c 目录恰好剩 2 个件（本 sha + 他 sha），无未引用件" \
+  || bad "P9c 剩 $n 件：$(ls "$E/docs/test/baselines" | tr '\n' ' ')"
+# 再跑一次：他 sha 件不得被“顺手清”掉（写新件时不重复清）
+bash "$G" --root "$E" --lang python --baseline-diff --baseline-ref=master >/dev/null 2>&1
+{ [ -f "$E/$f1" ] && cmp -s "$E/$f1" "$E/f1.before"; } \
+  && ok "P9d 重复运行后他 sha 件仍在且未变（STALE 清理不累积成“删光其它件”）" \
+  || bad "P9d 重复运行把他 sha 件清掉了"
+rm -f "$E/f1.before"; rm -rf "$E"
 rm -rf "$R"
 
 echo "----"
