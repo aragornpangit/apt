@@ -56,7 +56,8 @@ if [ ! -d "$TP_SRC" ]; then
   exit 0
 fi
 
-ROLES="$(cd "$REPO" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
+# apt-lite 是 lite 档的单 agent 技能，不是 7 角色之一，也不装进 full 档；本套件只校验角色。
+ROLES="$(cd "$REPO" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | grep -v '^apt-lite$' | tr '\n' ' ')"
 [ -n "$ROLES" ] || { echo "读不到角色目录（$REPO/apt-*/）" >&2; exit 3; }
 
 # 契约侧事实：角色 → 必用技能；explicit_only；vendored
@@ -88,7 +89,7 @@ fi
 PROJ="$(mktemp -d "${TMPDIR:-/tmp}/apt-18proj.XXXXXX")"
 trap 'rm -rf "$PROJ"' EXIT
 for h in $HARNESSES; do
-  bash "$S/install-skills.sh" "$PROJ" --harness "$h" >/dev/null 2>&1 || { echo "install-skills.sh --harness $h 失败" >&2; exit 3; }
+  bash "$S/install-skills.sh" "$PROJ" --harness "$h" --profile full >/dev/null 2>&1 || { echo "install-skills.sh --harness $h 失败" >&2; exit 3; }
 done
 
 EXPLICIT="$(ks explicit -)"

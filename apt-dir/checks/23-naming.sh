@@ -17,15 +17,17 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 echo "== NAME) 项目命名与磁盘一致（契约 naming:）=="
-NAME_OUT="$(python3 - "$CONTRACT_YAML" "$REPO" "$SKILLS_DIR" <<'PYNAME'
+NAME_OUT="$(python3 - "$CONTRACT_YAML" "$REPO" "$SKILLS_DIR" "$APT_PROFILE" <<'PYNAME'
 import os, sys, yaml
 
-contract_path, repo, skills_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+contract_path, repo, skills_dir, profile = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 try:
     contract = yaml.safe_load(open(contract_path, encoding='utf-8')) or {}
 except Exception as exc:  # 解析失败必须当场变红，不能静默当通过
     print(f'FAIL\t契约不可解析：{exc}')
     raise SystemExit
+# 按档裁剪（2026-12-02）：未安装的角色不参与 version_sources 可解析 / 覆盖断言。
+installed = set(((contract.get('profiles') or {}).get(profile) or {}).get('roles') or []) if profile else None
 
 naming = contract.get('naming') or {}
 if not naming:
@@ -94,6 +96,10 @@ if bad_dirs == 0:
 missing = []
 for src in (contract.get('version_sources') or []):
     src = str(src)
+    if installed is not None and src.startswith('apt-') and src.endswith('/SKILL.md'):
+        sk = src.split('/')[0]
+        if sk not in installed:
+            continue
     if os.path.exists(os.path.join(repo, src)):
         continue
     if os.path.isfile(os.path.join(skills_dir, os.path.basename(os.path.dirname(src)), 'SKILL.md')):
@@ -108,6 +114,8 @@ if not missing:
 # 这条堵的是 A1 的自证循环 —— A1 的待检清单取自被测契约自身，把某个角色从清单里删掉，
 # A1 仍绿；NAME 门在这里交叉断言「skills 键 ⊆ version_sources 的顶层目录」。
 vs_dirs = {str(s).split('/')[0] for s in (contract.get('version_sources') or [])}
+if installed is not None:
+    want = want & installed
 uncovered = sorted(want - vs_dirs)
 for key in uncovered:
     print(f'FAIL\tversion_sources 未覆盖角色：{key}')

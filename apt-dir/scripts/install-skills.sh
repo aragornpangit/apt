@@ -133,11 +133,8 @@ role_selected() { case "$SKILLS_SP" in *" $1 "*) return 0 ;; *) return 1 ;; esac
 case "$SKILLS_SP" in
   *" apt-ae "*) VENDORED="$VENDORED_ALL" ;;
 esac
-# 档位标记：装在 <target>/apt-dir/.apt-profile，供 check-apt 识别「这是按档裁剪的安装」
-# （standard 只装 4 角色，A2/A6f/A6i/A6m 据此过滤；维护仓没有该文件 = 全量口径）。
-mkdir -p "$TARGET/apt-dir"
-printf '%s\n' "$PROFILE" > "$TARGET/apt-dir/.apt-profile"
-# 契约登记的全部角色（用于清掉上一档留下的技能目录，换档不残留）。
+# 档位标记在下面 apt-dir/ 重建完成后写（copy 模式会 rm -rf 整个 apt-dir/，
+# 早写会被抹掉 —— 实测标准档安装后 .apt-profile 消失 ⇒ check-apt 当全量口径判，误报缺角色）。
 ALL_ROLES="$(awk '
   /^skills:/ { f=1; next }
   f && /^[a-zA-Z_]+:/ { f=0 }
@@ -221,6 +218,10 @@ else
     || echo "WARN: 版本戳写入失败，项目无法自查 copy 版本是否漂移" >&2
 fi
 chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
+
+# 档位标记：放在 apt-dir/ 重建之后（copy 模式 rm -rf 会抹掉早写的标记）。
+# 供 check-apt 识别「这是按档裁剪的安装」；维护仓没有该文件 = 全量口径。
+printf '%s\n' "$PROFILE" > "$TARGET/apt-dir/.apt-profile"
 
 # 清理旧版 APT 文档镜像；项目自己的其他 docs 内容不动。
 # 唯一入口为 <target>/apt-dir/team.md 与 OPS.md，避免双源和重复上下文。

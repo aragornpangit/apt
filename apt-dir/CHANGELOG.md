@@ -1,6 +1,15 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.9.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.9.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.9.1 · 2026-12-02
+
+本版修 7.9.0 瘦身引入的 CI 回归（master 流水线 check/negative/thirdparty 绿，但 evals/shell-tests/test 红）。三处根因：
+
+- **安装器档位标记被 copy 模式抹掉**：`install-skills.sh` 的 copy 分支 `rm -rf "$apt-dir"` 重建，把先写的 `.apt-profile` 删了 ⇒ check-apt 误按全量口径判，报「技能缺失 apt-am/apt-pde/apt-ae」。现把写标记移到 apt-dir/ 重建之后。
+- **夹具/测试假设默认=全量**：`tests/test_apt.py` 四个用例、`run-capability-evals.sh`、`test_matrix_herdr_thirdparty.sh` 显式 `--profile full`；后者 ROLES 排除 `apt-lite`（lite 档单 agent 技能，不是 7 角色）。
+- **A1 / NAME 门未按档过滤**：full 档不装 `apt-lite`，但 `version_sources` 仍列它 ⇒ A1「版本源缺失」、NAME「version_sources 无法解析」。现两门按 `APT_PROFILE` 跳过未安装角色的版本源。
+- 本地全绿：check / closure / 负控（27/0）/ evals（6/6）/ shell-tests / 82 用例回归。
 
 ## 7.9.0 · 2026-12-02
 

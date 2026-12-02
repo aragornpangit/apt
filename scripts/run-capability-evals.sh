@@ -46,7 +46,7 @@ trap cleanup EXIT
 SEED="$WORK/seed"
 mkdir -p "$SEED"
 bash "$INIT" "$SEED" --no-check >/dev/null 2>&1 || { echo "capability-evals: init 失败"; exit 1; }
-bash "$INSTALL" "$SEED" --harness codebuddy --copy >/dev/null 2>&1 || { echo "capability-evals: install 失败"; exit 1; }
+bash "$INSTALL" "$SEED" --harness codebuddy --copy --profile full >/dev/null 2>&1 || { echo "capability-evals: install 失败"; exit 1; }
 
 "$PY" - "$SEED" "$CHECK" "$WORK" <<'PYEVAL'
 """产物门能力评测：逐例播种「已知缺陷」的产物集，统计判定正确率 / 漏报 / 误报。"""

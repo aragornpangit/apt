@@ -52,7 +52,7 @@ class AptRegressionTests(unittest.TestCase):
         # 产物目录由 init-project.sh 显式建立；技能安装只负责技能与检查。
         init = run("bash", INIT, target, "--no-check")
         self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
-        args = ["bash", INSTALL, target, "--harness", "codebuddy"]
+        args = ["bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full"]
         if copy:
             args.append("--copy")
         result = run(*args)
@@ -150,7 +150,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_link_install_needs_no_fixed_project_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "generic-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             self.assertFalse((target / "docs/pd").exists())
             skills = target / ".codebuddy/skills"
@@ -167,7 +167,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_copy_install_is_self_contained(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full")
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             self.assertFalse((target / "apt-dir/CHANGELOG.md").exists())
@@ -261,7 +261,7 @@ class AptRegressionTests(unittest.TestCase):
                 )
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "vendored-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             rel = vendored[0].get("path") or vendored[0]["name"]
@@ -315,7 +315,7 @@ class AptRegressionTests(unittest.TestCase):
             # `--harness` 只认单个 harness 名或 all（逗号串不拆），故分两次装到同一目标。
             roots = {"codebuddy": ".codebuddy/agents", "claudecode": ".claude/agents"}
             for h in roots:
-                raw = run("bash", INSTALL, target, "--harness", h)
+                raw = run("bash", INSTALL, target, "--harness", h, "--profile", "full")
                 self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             for role in subs:
                 for h, root in roots.items():
@@ -327,7 +327,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_broken_relative_link_fails_from_source_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "broken-link-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             (target / "docs").mkdir()
@@ -514,14 +514,14 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "empty"
             root.mkdir()
-            failed = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            failed = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts", "--profile", "full")
             self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
             self.assertIn("产物目录校验失败", failed.stdout + failed.stderr)
             self.assertIn("目录缺失 docs/pd/prd", failed.stdout + failed.stderr)
 
             init = run("bash", INIT, root, "--no-check")
             self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
-            ok = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts")
+            ok = run("bash", INSTALL, root, "--harness", "codebuddy", "--require-artifacts", "--profile", "full")
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
             self.assertIn("ALL_PASS", ok.stdout)
 
@@ -750,7 +750,7 @@ class AptRegressionTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-proj"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full")
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             run("git", "init", "-q", ".", cwd=target)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
