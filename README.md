@@ -18,7 +18,7 @@ agent-skills 形式：常驻 pane 承载总监/经理、subagent 承载工程师
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
 
-角色数量和组合由任务决定，不要求固定组织、pane 或目录。默认产品线是 DIR 按需派 AM 调研 → AM 写含 Proposal 的报告 → DIR 拟制 PRD → **用户批准 PRD** → PDE 写 SPEC → DIR 批准。开发线是 DM 拆 ticket 并建开发 worktree → DE 实现和 commit → reviewer 独立审核 → DM merge/push、标 DONE，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDD-HHMM}-V{N}.md`。**DM 亦可就地派 `apt-ae` 做实施期调研分析**（2026-11-26 用户裁定）：由 DM 汇总整合 AE 成果并管理其生命周期，产物落 `docs/dev/`，与 AM 的 `docs/analyst/` 不混算。**测试线已于 2026-11-26 整体移出**（原 TM/TE 两个技能连同产物目录一并撤出，历史件收在 `attic/`），主链验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。merge、push、回滚、发布四权都只归 DM。多 pane 适配器按需启用，见 [`apt-dir/ops/runtime.md`](apt-dir/ops/runtime.md)。
+角色数量和组合由任务决定，不要求固定组织、pane 或目录。默认产品线是 DIR 按需派 AM 调研 → AM 写含 Proposal 的报告 → DIR 拟制 PRD → **用户批准 PRD** → PDE 写 SPEC → DIR 批准。开发线是 DM 拆 ticket 并建开发 worktree → DE 实现和 commit → reviewer 独立审核 → DM merge/push、标 DONE，并把完整 `merge_commit` 原子写入 `docs/handoff/{seq}-integration-{YYMMDDHHMM}-V{N}.md`。**DM 亦可就地派 `apt-ae` 做实施期调研分析**（2026-11-26 用户裁定）：由 DM 汇总整合 AE 成果并管理其生命周期，产物落 `docs/dev/analyst/`，与 AM 的 `docs/analyst/` 不混算。**测试线已于 2026-11-26 整体移出**（原 TM/TE 两个技能连同产物目录一并撤出，历史件收在 `attic/`），主链验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成。merge、push、回滚、发布四权都只归 DM。多 pane 适配器按需启用，见 [`apt-dir/ops/runtime.md`](apt-dir/ops/runtime.md)。
 
 ## 脚本分层
 
@@ -100,6 +100,7 @@ Codex 默认使用 yolo：`codex --dangerously-bypass-approvals-and-sandbox`（�
 - 变更写进 `apt-dir/CHANGELOG.md`，并说明判据是否变化；被吸收的方案放 `attic/`。
 
 - 角色正文只写职责与完成条件；共享原则以 `team.md` 为唯一来源。
+- 文档命名以 `apt-dir/team/04-naming.md` 为正文、契约 `naming_contract` 为机器可读事实源（PRD `prd{seq}-…`、SPEC `spc{seq}-…`、工单 `spc{seq}.tck{NN}-…`、工单期调研 `spc{seq}.tck{NN}.ana{NN}-…`，时间戳 `YYMMDDHHMM`）。
 - 平台机器事实只改 `harness_matrix.yaml`；操作适配器只在对应任务中加载。
 - 修改公开技能、脚本接口、契约、矩阵或链接后运行结构检查和相关测试。
 - 回归测试：`python3 -m unittest discover -s tests -v`。

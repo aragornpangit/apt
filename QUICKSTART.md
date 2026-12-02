@@ -68,6 +68,7 @@ bash apt-dir/scripts/check-apt.sh .             # 全量：改契约/矩阵/脚�
 ## 7. 读什么
 
 - 协作原则：[`apt-dir/team.md`](apt-dir/team.md)
+- 文档命名：[`apt-dir/team/04-naming.md`](apt-dir/team/04-naming.md)（机器可读副本在契约 `naming_contract`）
 - 默认/完整流程：[`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)
 - 契约（唯一事实源）：[`apt-dir/apt_contract.yaml`](apt-dir/apt_contract.yaml)
 - Lite 正文：[`apt-lite/SKILL.md`](apt-lite/SKILL.md)

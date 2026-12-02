@@ -1,6 +1,21 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.6.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.7.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 7.7.0 · 2026-12-02
+
+本版按 2026-12-02 用户裁定重定**文档命名与落点**，属下游可见的破坏性变更；旧件保留追溯，不批量改名。
+
+- **新命名（契约 `naming_contract` 为机器可读事实源）**：时间戳统一 `YYMMDDHHMM`（12 位无分隔）。
+  - PRD：`prd{seq}-{slug}-{YYMMDDHHMM}-V{N}.md` → `docs/pd/prd/`（DIR）
+  - SPEC：`spc{seq}-{slug}-{YYMMDDHHMM}-V{N}.md` → `docs/pd/spec/`（PDE）
+  - 工单：`spc{seq}.tck{NN}-{slug}-{YYMMDDHHMM}-V{N}.md` → `docs/dev/tickets/`（DM）
+  - 工单期调研：`spc{seq}.tck{NN}.ana{NN}-{YYMMDDHHMM}-V{N}.md` → `docs/dev/analyst/`（DM 派 AE、DM 收口）
+  - 保留字扩为 `ev` / `ac` / `tck` / `ana`；PRD 与 SPEC 共用同一 `{seq}`。
+- **落点与归属**：`docs/dev/analyst` 加入 `artifact_dirs` 与 `artifact_owners`（apt-dm）；`init-project.sh` 建该目录；A6i 新增命名文档 / 契约 / 目录 / 归属一致性断言。
+- **解析器**：`ticket-parallel-check.sh` 支持 `spc{seq}.tck{NN}`（`--batch 089` 仍可）；旧票命名仅作兼容。
+- **文档**：`team/04-naming.md`、`05-dirs.md`、`01-org.md`、`06-workflow.md`、`07b-dispatch.md`、角色正文、README / QUICKSTART、组织图同步。
+- 版本号升至 `7.7.0`。
 
 ## 7.6.1 · 2026-12-02
 

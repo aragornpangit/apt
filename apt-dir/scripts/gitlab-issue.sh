@@ -13,7 +13,7 @@
 # 票面 frontmatter 约定（create 成功后由脚本回写，幂等：已存在则只更新页脚块）：
 #   ---
 #   ---
-#   ticket: 089-01
+#   ticket: spc089.tck01
 #   title: ...
 #   ---
 #

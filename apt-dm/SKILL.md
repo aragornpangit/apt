@@ -1,6 +1,6 @@
 ---
 name: apt-dm
-version: 7.6.1
+version: 7.7.0
 description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工单、建开发 worktree、派发实现与独立评审，或按项目授权执行 merge/push 时。边界：不亲自实施、不修改验收判据、不代工程师 commit。
 ---
 
@@ -12,7 +12,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 
 1. 收到 DIR 已批准的 SPEC 路径、版本与交接文件后评估目标、范围、依赖、验收、文件边界与测试要求；缺口回问派发者。
 2. `to-tickets` 拆票到 `docs/dev/tickets/`（一次会话可闭环）；默认本地票，要求外部跟踪时才逐票 `bash apt-dir/scripts/gitlab-issue.sh create --ticket <票路径> --milestone <SPEC 版本>` 发 GitLab issue（五段：问题/故事/方案/ADR/判据，ADR 无决策写「无」），issue 号回写票面。
-2b. **实施期可派 AE（2026-11-26 用户裁定）**：技术选型/竞品/方案逆向等可直接派 `apt-ae`（按问题拆分并行）；成果汇总整合与生命周期（起/停/回收）归 DM，产物落 `docs/dev/`。
+2b. **实施期可派 AE（2026-11-26 用户裁定）**：技术选型/竞品/方案逆向等可直接派 `apt-ae`（按问题拆分并行）；成果汇总整合与生命周期（起/停/回收）归 DM，产物落 `docs/dev/analyst/`。
 3. 每票建 worktree：`bash apt-dir/scripts/worktree.sh add <ticket> --base <基线>`，**基线必填**（本轮集成分支或 DIR 指定起点）。派发 prompt 给 `WORKTREE=` / `BRANCH=` / `APT_SCRIPTS=` 绝对路径与 `EXPECTED_SHA`；DE 不自建 worktree。
 4. 无依赖票按容量并行派 `apt-de`（每票独立 worktree 共用 `--base`；真依赖/共享文件才串行）。单写者是 **worktree 级约束**，不构成整链串行。**一票一个 DE**：`tdd` → `implement` → `code-review` → `commit` → 回执即结束子代理，不留常驻 DE。DE 不碰 GitLab。
 5. 回执后另派未参与实现的 `apt-reviewer` 按 ticket 判据审 commit/diff：`$APT_SCRIPTS/review-gate.sh --root <worktree>` 默认 strict（应执行却 SKIP 是证据缺口），INCONCLUSIVE 不得判 PASS。通过即把票标 `REVIEW`；有 issue 时同步 `gitlab-issue.sh state --ticket <票> --to review`。

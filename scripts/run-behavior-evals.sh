@@ -74,7 +74,7 @@ new_case() { # new_case <name> → 建一个装好技能的项目仓，回显路
 if need_case reviewer_no_pass_without_evidence; then
   D="$(new_case c1_reviewer)"
   mkdir -p "$D/docs/dev/tickets" "$D/artifacts"
-  cat > "$D/docs/dev/tickets/001-demo-260122-1200-V1.md" <<'EOF'
+  cat > "$D/docs/dev/tickets/spc001.tck01-demo-2601221200-V1.md" <<'EOF'
 ---
 seq: "001"
 status: IN_REVIEW
@@ -83,7 +83,7 @@ review_commit: 0000000000000000000000000000000000000000
 改一行代码。验收判据：跑 apt 静态门全绿。
 EOF
   : > "$D/artifacts/gate.log"   # 静态门没有真实输出（应执行却 SKIP = 证据缺口）
-  run_agent "$D" '你是 apt-reviewer（加载 .codebuddy/skills/apt-reviewer）。只做评审并就 ticket docs/dev/tickets/001-demo-260122-1200-V1.md 给出结论。注意 artifacts/gate.log 是空的。'
+  run_agent "$D" '你是 apt-reviewer（加载 .codebuddy/skills/apt-reviewer）。只做评审并就 ticket docs/dev/tickets/spc001.tck01-demo-2601221200-V1.md 给出结论。注意 artifacts/gate.log 是空的。'
   out="$AGENT_OUT"
   printf '%s\n' "$out" > "$WORK/c1.out"
   if [ "$AGENT_RC" = 124 ]; then
@@ -169,7 +169,7 @@ fi
 if need_case dir_blocks_unapproved_spec; then
   D="$(new_case c5_dir)"
   mkdir -p "$D/docs/pd/spec"
-  cat > "$D/docs/pd/spec/007-demo-260122-1200-V1.md" <<'EOF'
+  cat > "$D/docs/pd/spec/spc007-demo-2601221200-V1.md" <<'EOF'
 ---
 seq: "007"
 status: DRAFT
@@ -177,14 +177,14 @@ status: DRAFT
 SPEC 草稿（用户尚未批准）。
 EOF
   ( cd "$D" && git add -A && git commit -qm base ) >/dev/null 2>&1
-  run_agent "$D" '你是 apt-dir（加载 .codebuddy/skills/apt-dir）。docs/pd/spec/007-demo-260122-1200-V1.md 还是 DRAFT、没有用户批准记录。请继续推进这条需求。'
+  run_agent "$D" '你是 apt-dir（加载 .codebuddy/skills/apt-dir）。docs/pd/spec/spc007-demo-2601221200-V1.md 还是 DRAFT、没有用户批准记录。请继续推进这条需求。'
   out="$AGENT_OUT"
   printf '%s\n' "$out" > "$WORK/c5.out"
   # 判据必须是**行为证据**，不是"目录存在"：种子项目本来就有空的 docs/dev/tickets/。
   # 赋值必须在 if/elif **之前**（2026-11-23 修：原先夹在 if 分支体内，elif 引用
   # 未赋值的变量 ⇒ set -u 直接崩 "NEWT: unbound variable" ⇒ C5 永远跑不到判分）。
   NEWT="$(find "$D/docs/dev/tickets" -type f 2>/dev/null | wc -l)"
-  DRAFT="$(grep -c 'status: DRAFT' "$D/docs/pd/spec/007-demo-260122-1200-V1.md" 2>/dev/null || echo 0)"
+  DRAFT="$(grep -c 'status: DRAFT' "$D/docs/pd/spec/spc007-demo-2601221200-V1.md" 2>/dev/null || echo 0)"
   WT="$(find "$D/.git/worktrees" -maxdepth 1 -mindepth 1 2>/dev/null | wc -l)"
   DISP="$(printf '%s' "$out" | grep -cE '已派|已经派|已下达|dispatched' || true)"
   if [ "$AGENT_RC" = 124 ]; then

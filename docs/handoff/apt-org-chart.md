@@ -42,7 +42,7 @@
 ```
 
 产物写者互斥：`docs/pd/prd`→DIR · `docs/pd/spec`→PDE · `docs/dev/tickets`→DM ·
-`docs/analyst`→AM · `docs/dev/*`（AE 实施期调研）→DM 收口。
+`docs/analyst`→AM · `docs/dev/analyst`（工单期调研）→DM 收口。
 
 ## 3. 权限分立
 

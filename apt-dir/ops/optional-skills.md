@@ -71,7 +71,7 @@ adb --version
 
 `to-spec` / `to-tickets` / `grill-with-docs` 上游默认把产物发布到外部 issue tracker、写 `.scratch/`、套用 ADR/triage 约定；`handoff` 上游默认写 OS 临时目录。四者与 apt 的目录/命名约定冲突。约束（契约 `third_party_skills.artifact_adaptation`）：
 
-> 产物按 [`../team/04-naming.md`](../team/04-naming.md) 与 [`../team/05-dirs.md`](../team/05-dirs.md) 落盘（`docs/pd/spec/`、`docs/dev/tickets/`、`docs/handoff/`），不发布到外部 issue tracker、不写 `.scratch/`、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。
+> 产物按 [`../team/04-naming.md`](../team/04-naming.md) 与 [`../team/05-dirs.md`](../team/05-dirs.md) 落盘（`docs/pd/spec/`、`docs/dev/tickets/`、`docs/dev/analyst/`、`docs/handoff/`），不发布到外部 issue tracker、不写 `.scratch/`、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。
 
 采用「点名表 + 角色 SKILL.md 约束行」而非「apt wrapper 副本」：第三方技能正文只有一处（上游/解锁副本），不引入双源、不随安装分发进目标项目、跨机器一致。代价是技能正文里仍有冲突指令，靠 prompt 中的 apt 约束压过 —— 这也是 B 增强版把约束写进角色自带要求的原因。
 

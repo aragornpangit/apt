@@ -69,14 +69,25 @@ def parse(p):
         i+=1
     return par, touches
 
+def ids(name):
+    """返回 (票号, SPEC 序号)。新格式 spc{seq}.tck{NN}-…；旧格式 {seq}.{NN}-ticket-… 仅作兼容。"""
+    m=re.match(r'^spc(\d+)\.tck(\d+)', name)
+    if m:
+        return f"spc{m.group(1)}.tck{m.group(2)}", m.group(1)
+    m=re.match(r'^(\d+)(?:\.(\d+))?', name)
+    if m:
+        return m.group(0), m.group(1)
+    return name.split('-')[0], None
+
+b=re.sub(r'^spc','',batch) if batch else ''
 rows=[]
 for p in sorted(glob.glob(os.path.join(tdir,'*.md'))):
     name=os.path.basename(p)
-    tid=name.split('-')[0]
+    tid,spec=ids(name)
     par,touches=parse(p)
     if par is None: continue          # 旧票：按串行处理，不参与检查
-    if batch and not tid.startswith(batch+'.') and tid!=batch: continue
-    rows.append({'id':tid,'file':name,'batch':tid.split('.')[0],'parallel':par,'touches':touches})
+    if b and spec != b: continue
+    rows.append({'id':tid,'file':name,'batch':spec,'parallel':par,'touches':touches})
 
 def overlap(a,b):
     for x in a:

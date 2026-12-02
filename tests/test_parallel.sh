@@ -6,7 +6,7 @@
 #   N2 parallel:true 但 touches 为空        ⇒ PARALLEL-NO-SCOPE，rc=1
 #   P1 同批两票 touches 不相交               ⇒ rc=0
 #   P2 旧票（无 parallel 声明）              ⇒ 不报、rc=0（向后兼容）
-#   P3 跨批（089.x vs 090.x）相交            ⇒ 不报（只在同 SPEC 内判）
+#   P3 跨批（spc089.* vs spc090.*）相交    ⇒ 不报（只在同 SPEC 内判）
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 S="$HERE/../apt-dir/scripts/ticket-parallel-check.sh"
@@ -22,52 +22,52 @@ mkroot() {
 
 # ---------- N1：同批并行且改动面相交 ----------
 R="$(mkroot)"
-cat > "$R/docs/dev/tickets/089.15-ticket-a.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc089.tck15-a.md" <<'EOF'
 ---
 parallel: true
 touches:
   - ncnn-android-yolo11/libyolo/
 ---
-# 089.15
+# spc089.tck15
 EOF
-cat > "$R/docs/dev/tickets/089.16-ticket-b.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc089.tck16-b.md" <<'EOF'
 ---
 parallel: true
 touches:
   - ncnn-android-yolo11/libyolo/yolo11_obb.cpp
 ---
-# 089.16
+# spc089.tck16
 EOF
 out="$(bash "$S" --root "$R" 2>&1)"; rc=$?
 case "$out" in
-  *PARALLEL-OVERLAP*089.15*) [ "$rc" = 1 ] && ok "N1 同批并行且 touches 相交 ⇒ OVERLAP，rc=1";;
+  *PARALLEL-OVERLAP*spc089.tck15*) [ "$rc" = 1 ] && ok "N1 同批并行且 touches 相交 ⇒ OVERLAP，rc=1";;
   *) bad "N1 rc=$rc out=$(printf '%s' "$out" | head -2 | tr '\n' ' ')";;
 esac
 
 # ---------- N2：声明并行但没写改动面 ----------
-cat > "$R/docs/dev/tickets/089.17-ticket-c.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc089.tck17-c.md" <<'EOF'
 ---
 parallel: true
 ---
-# 089.17
+# spc089.tck17
 EOF
 sed -i '/parallel: true$/{N;}' /dev/null 2>/dev/null || true
 out2="$(bash "$S" --root "$R" 2>&1)"; rc2=$?
 case "$out2" in
-  *PARALLEL-NO-SCOPE*089.17*) [ "$rc2" = 1 ] && ok "N2 parallel 无 touches ⇒ NO-SCOPE，rc=1";;
+  *PARALLEL-NO-SCOPE*spc089.tck17*) [ "$rc2" = 1 ] && ok "N2 parallel 无 touches ⇒ NO-SCOPE，rc=1";;
   *) bad "N2 rc=$rc2 out=$(printf '%s' "$out2" | head -3 | tr '\n' ' ')";;
 esac
 rm -rf "$R"
 
 # ---------- P1：不相交 ⇒ 通过 ----------
 R="$(mkroot)"
-cat > "$R/docs/dev/tickets/090.01-ticket-a.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc090.tck01-a.md" <<'EOF'
 ---
 parallel: true
 touches: [src/a/, src/b/]
 ---
 EOF
-cat > "$R/docs/dev/tickets/090.02-ticket-b.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc090.tck02-b.md" <<'EOF'
 ---
 parallel: true
 touches:
@@ -86,7 +86,7 @@ out="$(bash "$S" --root "$R" 2>&1)"; rc=$?
 [ "$rc" = 0 ] && ok "P2 旧票（无 parallel）⇒ 不报、rc=0" || bad "P2 rc=$rc"
 
 # ---------- P3：跨批相交不报 ----------
-cat > "$R/docs/dev/tickets/092.01-ticket-a.md" <<'EOF'
+cat > "$R/docs/dev/tickets/spc092.tck01-a.md" <<'EOF'
 ---
 parallel: true
 touches: [src/shared/]

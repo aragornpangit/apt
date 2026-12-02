@@ -55,7 +55,7 @@ import os, shutil, subprocess, sys
 seed, check, work = sys.argv[1:4]
 
 FILES = {
-    "spec":    "docs/pd/spec/089-spec-checkout-260118-1100-V1.md",
+    "spec":    "docs/pd/spec/spc089-checkout-2601181100-V1.md",
     "analyst": "docs/analyst/089-analysis-260118-1100-V1.md",
     "handoff": "docs/handoff/089-integration-260118-1100-V1.md",
 }
