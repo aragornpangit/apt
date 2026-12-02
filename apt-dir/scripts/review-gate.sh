@@ -33,6 +33,14 @@
 #           （头里留了生成命令与工具版本）。基线 sha 变化时只清**本 lang、本 sha** 的中断遗留件
 #           （`### BASELINE_FP_STALE`），其它 sha 的入库件保留并报 `### BASELINE_FP_KEPT`
 #           （并行 MR 基线禁删，DIR 154 §三-1）。
+#           P2 收口（票 d59 / DIR 156 §二）：①**base 身份可机读且不受输入摆布** —— 每次运行都打
+#           `### BASELINE_BASE ref=<ref> commit=<sha>`；解析出的 commit == HEAD 就是「自证绿」通道
+#           （base_fp 必然 == head_fp ⇒ new_fp=0 ok=yes），一律 rc=2 且**不写** .fp；②`KEPT` 件也要
+#           过结构校验（不看 want_sha），伪造/手写件 ⇒ `### BASELINE_FP_FOREIGN_INVALID` + rc≠0；
+#           ③STALE 清理在**验证路径**也跑（canonical .fp 在场时本 sha 的 .fp.tmp/.fp.orig/.fp.bak
+#           同样清并报），他 sha 件一律不删；④base/head 的 pyproject.toml|ruff.toml|.ruff.toml
+#           sha256 不同 ⇒ `### BASELINE_CONFIG_DRIFT` + 判红（配置漂移会让新增违规被吞成 new_fp=0）；
+#           ⑤成功与失败路径末尾都恰打一行 `### BASELINE_DIFF_RESULT rc=<n>`（多 scope 失败也只 1 行）。
 #           与 --strict 可同时给（本模式没有可 SKIP 的段，--strict 不影响本模式判定）。
 #
 # 输出：每段一行 PASS|FAIL|SKIP|N/A <stage> <command> rc=<n>；末行 GATE PASS|GATE FAIL|GATE INCONCLUSIVE。
@@ -615,10 +623,11 @@ with open(path, "w", encoding="utf-8") as f:
 PYEOF
 }
 
-baseline_diff_mode() {
-  local sc scopes src tool fpname fp fpdir base_commit base_sha ref
+bd_body() {
+  local sc scopes src tool fpname fp fpdir base_commit base_sha ref head_commit
   local base_n head_n new_n removed_n ok sc_rc head_rc need_write=0 judged=0 failflag=0 unsupported=0
   local stored_scopes="" tool_stored tool_now stored_n recomp_n dump dump_rc _sample _stale _other
+  local _cfg _bsha _hsha _odump _orc
   local -a sections=()
 
   scopes="$(bd_scopes)"
@@ -644,12 +653,36 @@ baseline_diff_mode() {
   fi
   base_commit="$(git -C "$ROOT" rev-parse "$ref^{commit}")"
   base_sha="$(git -C "$ROOT" rev-parse --short=12 "$base_commit")"
+  head_commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+  # base 身份无条件可机读（票 d59 P2-1）：此前只能从 `### BASELINE_FP path=<lang>-<sha>.fp`
+  # 的文件名反推 base sha，且 --baseline-ref 写错（如 =HEAD）时静默给出 rc=0。
+  echo "### BASELINE_BASE ref=$ref commit=$base_commit"
+  # 自证绿通道（d52-fix1 评审 P2-1 / `BR2-self-ref-HEAD.log`、`BR3-ref-feat-contains-violation.log`）：
+  # base 就是 HEAD 时两边是同一棵树，base_fp==head_fp ⇒ new_fp=0 ok=yes rc=0 —— 这不是证据而是
+  # 「关验证」，且旧实现还顺手把该 sha 的 .fp 写进被审树（written=1）。判据键是 **commit**，不是
+  # ref 文本（HEAD / 显式 HEAD sha / 指向 HEAD 的 tag 一视同仁）。必须在任何写盘动作之前返回。
+  if [ -n "$head_commit" ] && [ "$base_commit" = "$head_commit" ]; then
+    echo "review-gate: --baseline-ref 解析到 HEAD 自身（$base_commit），基线树==本树 ⇒ 无法判「本票新增」；" >&2
+    echo "  改用真正的祖先（origin/master、merge-base 或显式祖先 sha）：--baseline-ref=<ancestor>" >&2
+    return 2
+  fi
   mkdir -p "$bd_tmp/base" "$bd_tmp/stored" "$bd_tmp/recomp" \
     || { echo "review-gate: 临时目录不可用：$bd_tmp" >&2; return 3; }
   if ! git -C "$ROOT" archive --format=tar "$base_commit" | tar -xf - -C "$bd_tmp/base"; then
     echo "review-gate: 基线树导出失败（$base_commit）" >&2
     return 2
   fi
+  # 配置漂移（票 d59 P2-4 / DIR 156 §二-4）：本模式比的是「同一命令在 base/head 两树的指纹差」，
+  # 若分支里改了 ruff/mypy 配置（§4 明文禁止但无机检），新增违规会被配置忽略成 new_fp=0 ⇒ 假绿。
+  # 只比「存在者」的 sha256：两侧都没有该文件（纯脚本仓）不算漂移，缺/多一侧算（配置在分支里被增删）。
+  for _cfg in pyproject.toml ruff.toml .ruff.toml; do
+    _bsha="-"; _hsha="-"
+    [ -f "$bd_tmp/base/$_cfg" ] && _bsha="$(sha256sum "$bd_tmp/base/$_cfg" | awk '{print $1}')"
+    [ -f "$ROOT/$_cfg" ] && _hsha="$(sha256sum "$ROOT/$_cfg" | awk '{print $1}')"
+    [ "$_bsha" = "$_hsha" ] && continue
+    echo "### BASELINE_CONFIG_DRIFT path=$_cfg base_sha256=$_bsha head_sha256=$_hsha"
+    failflag=1
+  done
   fpdir="$ROOT/docs/test/baselines"; fpname="$LANG_SEL-$base_sha.fp"; fp="$fpdir/$fpname"
   mkdir -p "$fpdir" || { echo "review-gate: 无法创建 $fpdir" >&2; return 2; }
 
@@ -747,19 +780,33 @@ baseline_diff_mode() {
     bd_store write "$fp" "$LANG_SEL" "$base_sha" "${BASELINE_REF:-merge-base(HEAD,origin/master)=$base_sha}" \
       "$base_commit" "$bd_tmp/recomp" ${sections[@]+"${sections[@]}"} >/dev/null \
       || { echo "review-gate: 写基线指纹失败：$fp" >&2; return 3; }
-    # STALE 清理收窄（DIR 154 §三-1）：**只允许动本 lang、本 sha 的件**，且只清中断遗留件
-    # （如写到一半留下的 `python-<sha>.fp.tmp`）；本体 $fp 由 bd_store 覆写，不走 rm。
-    # 其它 sha 的 .fp 是并行 MR 已入库的基线，删掉就是毁别人的证据 —— 禁删。
-    for _stale in "$fpdir/$LANG_SEL-$base_sha"*.fp*; do
-      [ -e "$_stale" ] || continue
-      [ "$_stale" = "$fp" ] && continue
-      rm -f "$_stale" && echo "### BASELINE_FP_STALE path=${_stale#"$ROOT"/} action=removed"
-    done
   fi
+  # STALE 清理（DIR 154 §三-1 收窄 + 票 d59 P2-3）：验证路径**也跑** —— canonical .fp 已在场
+  # （need_write=0）时，本 sha 的中断遗留件（写到一半的 .fp.tmp / 手工备份 .fp.orig|.fp.bak）
+  # 此前永久滞留且无提示（`X1-leftover-with-canonical-present.log`）。仍**只允许动本 lang、本 sha**
+  # 的遗留件，且只限这三个后缀；本体 $fp 不走 rm（写路径由 bd_store 覆写）。
+  # 其它 sha 的 .fp 是并行 MR 已入库的基线，删掉就是毁别人的证据 —— 禁删（下文 KEPT 段）。
+  for _stale in "$fpdir/$LANG_SEL-$base_sha"*.fp.tmp \
+                "$fpdir/$LANG_SEL-$base_sha"*.fp.orig \
+                "$fpdir/$LANG_SEL-$base_sha"*.fp.bak; do
+    [ -e "$_stale" ] || continue
+    [ "$_stale" = "$fp" ] && continue
+    rm -f "$_stale" && echo "### BASELINE_FP_STALE path=${_stale#"$ROOT"/} action=removed"
+  done
   # 其它 sha 的存件一律保留，并如实报告（不能让 STALE 清理被读成「同 lang 全清」）。
+  # 保留前先过结构校验（票 d59 P2-2 / `V1b-forged-and-renamed-selfconsistent.log`）：此前只按
+  # 文件名列出即报 KEPT，任一手写/伪造的 `<lang>-<任意 sha>.fp`（含假段）被静默当合法入库件留存。
+  # 校验**不看 want_sha**（是别的 sha，只查段完整性：头 sha==文件名 sha、段 count、段 fpsha256）；
+  # 合法件只读、逐字节不动（sha256 前后同值）。不通过 ⇒ 非零退出（伪造件不许混在入库目录）。
   for _other in "$fpdir/$LANG_SEL"-*.fp; do
     [ -e "$_other" ] || continue
     [ "$_other" = "$fp" ] && continue
+    _odump="$(bd_store read "$_other" "" "$bd_tmp/foreign" 2>&1)"; _orc=$?
+    if [ "$_orc" != 0 ]; then
+      echo "### BASELINE_FP_FOREIGN_INVALID path=${_other#"$ROOT"/} reason=$(printf '%s' "${_odump#TAMPER }" | head -n 1)"
+      failflag=1
+      continue
+    fi
     echo "### BASELINE_FP_KEPT path=${_other#"$ROOT"/} action=retained"
   done
   if [ -f "$fp" ]; then
@@ -772,6 +819,17 @@ baseline_diff_mode() {
   [ "$unsupported" = 1 ] && return 4
   [ "$judged" -gt 0 ] || return 4
   return 0
+}
+
+# 结果行（票 d59 P2-5 / d52-fix1 评审 P2-5 `V3`/`D2`）：scope 顺序 ruff→mypy，mypy 判红时前一行
+# 已经打了 `### BASELINE_LINT scope=ruff … ok=yes`，下游只 grep 单 scope 会误读成通过。
+# 用一个薄包装保证**每条返回路径**（0/1/2/3/4）末尾都恰打一行 `### BASELINE_DIFF_RESULT rc=<n>`，
+# 多 scope 失败也只有 1 行；原有 `### BASELINE_LINT`/`### BASELINE_FP*` 行格式一律不动。
+baseline_diff_mode() {
+  local _bd_rc
+  bd_body; _bd_rc=$?
+  echo "### BASELINE_DIFF_RESULT rc=$_bd_rc"
+  return "$_bd_rc"
 }
 
 if [ "$BASELINE_DIFF" = 1 ]; then
