@@ -286,6 +286,7 @@ naming_contract:
   dirs:
     prd: docs/pd/prd
     spec: docs/pd/spec
+    dev_root: docs/dev
     ticket: docs/dev/tickets
     ticket_research: docs/dev/analyst
 

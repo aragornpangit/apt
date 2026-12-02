@@ -1038,6 +1038,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(naming["dirs"], {
             "prd": "docs/pd/prd",
             "spec": "docs/pd/spec",
+            "dev_root": "docs/dev",
             "ticket": "docs/dev/tickets",
             "ticket_research": "docs/dev/analyst",
         })
