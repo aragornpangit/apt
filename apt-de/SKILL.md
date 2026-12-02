@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 7.8.0
+version: 7.8.1
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、code review、commit 并收尾单个子代理时。边界：不碰 GitLab、不 merge/push/发布/回滚，不改共享分支。
 ---
 

@@ -1,9 +1,10 @@
-# APT 组织图（v7.5.0 默认拓扑）
+# APT 组织图（v7.8.0；默认 Standard，Full 展开为 7 角色）
 
 > 来源：`apt-dir/team.md`（原则 1–10）、`apt-dir/team/01-org.md`、`apt-dir/team/00-runtime-boundary.md`、
 > `apt-dir/apt_contract.yaml`（`skills:` 的 `pane` / `dispatch` 字段）。
 > 本图不是新规则，只是把上述单一出处可视化；冲突时以上述文件为准。
 > 角色是**可组合能力**，不是固定编制：可单人使用、可裁剪、可不补建其余角色。
+> 默认档 Standard 只启用 `dir / dm / de / reviewer`；`am` / `ae` / `pde` 与调研、issue、handoff 按需升 Full；`lite` 是单 agent 档（`apt-lite`），不参与本图角色编排。
 
 ## 1. 指挥线（谁派谁）
 

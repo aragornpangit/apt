@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数）· 依据：契约 7.5.0、`apt-dir/checks/`（27 个门脚本 + `registry.yaml` 27 条）、七角色 SKILL.md。
+> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数；2026-12-02 校订：三档模型、默认 Standard 四角色、契约 7.8.0）· 依据：契约 7.8.0、`apt-dir/checks/`（27 个门脚本 + `registry.yaml` 27 条）、7 角色 + `apt-lite` SKILL.md。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
@@ -31,6 +31,8 @@
 | 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
 
 设计判据（本仓已执行，设计只负责守住它）：**形态由「是否持有跨任务状态」决定，不由平台能力决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排，故必须常驻；pde/de/ae/reviewer 是单任务执行者，故只能是子代理。
+
+2026-12-02：三档模型（契约 `profiles`）把**默认面**收窄为 `standard`（dir/dm/de/reviewer）；am/pde/ae 与调研、issue、handoff 按需升 Full，`apt-lite` 是单 agent 档、不参与本拓扑。上表的 3 常驻 + 4 子代理是 Full 的全集。
 
 2026-11-26 用户裁定：原测试线（`tm` 常驻 + `te` 子代理）整体移出——两者既不再常驻也不参与主链，验收统一由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；历史件收在 `attic/2026-11-26-tm-te-attic/`，残留字样由 A8b 门把关。
 
