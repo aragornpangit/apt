@@ -199,7 +199,6 @@ class AptRegressionTests(unittest.TestCase):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
         self.assertEqual(contract["profiles"]["lite"]["roles"], ["apt-lite"])
-        self.assertEqual(contract["profiles"]["full"]["dm_pool"], "experiment")
         self.assertEqual(contract["lite_skill"]["name"], "apt-lite")
         self.assertEqual(contract["skill_budgets"]["apt-lite"], 2200)
 

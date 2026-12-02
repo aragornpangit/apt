@@ -332,7 +332,6 @@ profiles:
     issue_tracking: off
     research: off
     handoff: off
-    dm_pool: false
     gates: [review-gate, assert-guard]
   standard:
     roles: [apt-dir, apt-dm, apt-de, apt-reviewer]
@@ -341,7 +340,6 @@ profiles:
     issue_tracking: optional
     research: optional
     handoff: on_demand
-    dm_pool: false
     gates: [runtime, review-gate, assert-guard]
   full:
     roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer]
@@ -349,7 +347,6 @@ profiles:
     issue_tracking: required
     research: on_demand
     handoff: required
-    dm_pool: experiment
     gates: [all, negative, evals]
 
 # Lite 档（2026-12-01）：单 agent 快速档。它不是角色，不进 skills / role_skills，

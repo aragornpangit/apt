@@ -1,13 +1,13 @@
 # apt 三档：Standard 默认 / Lite 精简 / Full 重装
 
 apt 是多角色交付技能包，但**默认是 Standard 薄路径**：DIR 定需求 → DM 拆票 → DE 实现 → reviewer 验一张门。
-PRD、调研、GitLab issue、handoff、公告板、多 DM 池都是按需项，不是开工前置。
+PRD、调研、GitLab issue、handoff、公告板都是按需项，不是开工前置。
 
 | 档位 | 角色 | 步骤 | 适用 |
 |---|---|---|---|
 | **Lite**（精简） | `apt-lite`（单 agent） | 3 | 单人、小改（≤5 文件）、不需要角色编排 |
 | **Standard**（默认） | `apt-dir` / `apt-dm` / `apt-de` / `apt-reviewer` | 5 | 多票、跨模块、需要独立复核 |
-| **Full**（重装） | 7 角色 + 调研 + issue + pool | 9 | 多人、外部交付、受监管 |
+| **Full**（重装） | 7 角色 + 调研 + issue + handoff | 9 | 多人、外部交付、受监管 |
 
 ## 1. 装上
 
