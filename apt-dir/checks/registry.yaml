@@ -85,7 +85,9 @@ checks:
   - A3b
   level: block
   desc: A3b 操作手册任务拆分与技能预算
-  negative: 'sed -i ''s/  apt-dir: 4500/  apt-dir: 100/'' apt-dir/apt_contract.yaml'
+  # 样本不许写死当前预算值（2026-12-02 踩过）：7.6.0 把 apt-dir 4500→4200 后，
+  # 写死 4500 的 sed 变成空转、注入未生效。改成在 skill_budgets 段内按行首键改写。
+  negative: 'sed -i -E "/^skill_budgets:/,/^[a-zA-Z_]/{s/^(  apt-dir:) *[0-9]+/\1 100/}" apt-dir/apt_contract.yaml'
   expect_token: "技能超预算 apt-dir"
 - file: 26-a3c-budget-ratchet.sh
   ids:
@@ -97,9 +99,9 @@ checks:
   # 门由运行器带 APT_RATCHET_BASE_YAML 起（见本条目 env）。
   # 写法要点：片段由运行器 `bash -c` 执行，整段放在 YAML 单引号里（与既有条目一致），
   # 段内只用双引号 —— 单引号套单引号会在 shell 层被重新拼接，踩过一次假红。
-  # 先 grep -c 确认旧值只出现一次（下次上调预算时这里会立刻失配、负控报「样本本身失败」，
-  # 而不是静默放过），再 sed 重写到临时文件后 mv，避开 sed -i 与引号嵌套。
-  negative: 'cp apt-dir/apt_contract.yaml .apt-ratchet-base.yaml && n=$(grep -c "^  apt-dir: 4500$" apt-dir/apt_contract.yaml) && [ "$n" = 1 ] && sed "s/^  apt-dir: 4500$/  apt-dir: 4600/" apt-dir/apt_contract.yaml > .c.tmp && mv .c.tmp apt-dir/apt_contract.yaml'
+  # 基线取当前契约，再按**当前值** +100（2026-12-02 修）：写死 4500/4600 时，
+  # 7.6.0 预算一改样本就整条执行失败；现在与当前预算值解耦。
+  negative: cp apt-dir/apt_contract.yaml .apt-ratchet-base.yaml && python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d['skill_budgets']['apt-dir']+=100;yaml.safe_dump(d,open(p,'w',encoding='utf-8'),allow_unicode=True,sort_keys=False)"
   expect_token: "预算棘轮：skill_budgets 涨 100"
   env: 'APT_RATCHET_BASE_YAML=$PWD/.apt-ratchet-base.yaml'
 - file: 06-a4-scripts.sh
@@ -176,8 +178,9 @@ checks:
   #   - apt-dir 的 grilling（2026-11-28 b46584b 新加入 role_skills，此前无负控）
   # expect_token 用列表要求两条 FAIL 都出现——若「apt-dir 必用 grilling」这条规则被删掉，
   #   apt-dir 那条 FAIL 就不会打印，token 命中不全 ⇒ 负控 FAIL，保护点不会静默失效。
-  # apt-dir 的 sed 只删 clause（第一个全角括号前）内的 ` / `grilling``，不动后面转发链里的提及。
-  negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's# \\/ `grilling`##' apt-dir/SKILL.md"
+  # apt-dir 的 sed 只改必用声明子句里的 `grilling`（7.6.0 起正文改为「必用 `grilling` 问穿需求；
+  # …按需」，旧样本按 ` / `grilling`` 匹配会空转），不动后面转发链里的提及。
+  negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md"
   expect_token: ["角色 apt-ae：必用声明行缺 research,rea", "角色 apt-dir：必用声明行缺 grilling"]
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
