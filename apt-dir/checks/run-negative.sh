@@ -146,10 +146,15 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   # 只写固定模板与片段，各自独立一行；**不要**引用 registry 的 `env` 之外的任何变量做提示。
   {
     echo '#!/usr/bin/env bash'
-    echo ': "${APT_SKILLS_DIR:=}"'
-    echo ': "${APT_CHECK_ROOT:=}"'
-    echo ': "${APT_CONTRACT_YAML:=}"'
-    echo ': "${APT_RATCHET_BASE_YAML:=}"'
+    # H1 修复（2026-12-02）：这里必须**强制清空**而非 `: "${VAR:=}"` 补默认。
+    # `:=` 只在变量未设置/为空时赋值，调用方若已导出过（README 维护仓自查用法：
+    # `APT_SKILLS_DIR="$PWD" bash check-apt.sh "$PWD"`）会原样保留并 export，
+    # 门就去校验真项目而不是注入副本 —— 负控静默假绿（实测 ok=22 fail=5）。
+    # 用 `VAR=""` 无条件赋值，确保片段执行前四个变量一律为空（注册表 env 片段随后可合法重设）。
+    echo 'APT_SKILLS_DIR=""'
+    echo 'APT_CHECK_ROOT=""'
+    echo 'APT_CONTRACT_YAML=""'
+    echo 'APT_RATCHET_BASE_YAML=""'
     echo 'export APT_SKILLS_DIR APT_CHECK_ROOT APT_CONTRACT_YAML APT_RATCHET_BASE_YAML'
     # 片段失败必须立刻停：**非交互 bash 里 `A && B` 失败只跳过 B，不会中止脚本**，下一行照样执行。
     # 实测：片段里 `mv` 失败（或在同一副本上跑第二遍）后，门拿着空 env 照跑 —— 注入没生效、
