@@ -16,6 +16,8 @@
 #           可重复，也可逗号分隔。用于「产品是 java/cpp、代码在 tools/**/*.py」的仓（票 170）：
 #           不给 --paths 时，pytest 会把全仓 .py 交给收集器，把脚本式测试（import 期 sys.exit）
 #           当成用例 ⇒ 门从「永远 INCONCLUSIVE」变「永远 FAIL」。
+#           无 --paths 且 --root 是 git worktree 时，test 段直接 SKIP 并提示 --paths，
+#           避免 pytest 收集跨任务回归；--strict 下该 SKIP 仍算证据缺口（issue #2）。
 #   --baseline-dir 指定规范基线目录；缺省按候选顺序探测（见下方 BASELINE 段）。
 #   --strict 把「该跑却没跑成」的 SKIP 也算失败（默认）；--no-strict 恢复旧的宽松判定。
 #   --baseline-diff 独立模式（票 d52 / DIR 137 §一）：只判「本票新增」的体例违规，不跑四段门。
@@ -294,6 +296,18 @@ command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
 # 不默认收集整个子树（那会把 034-09 这类脚本式测试当 pytest 用例 ⇒ 永久 FAIL）。
 PY_SCOPE=""
 [ "${#SCOPE_PATHS[@]}" -gt 0 ] && PY_SCOPE="${SCOPE_PATHS[*]}"
+
+# 无 --paths 保护（issue #2）：git worktree 里的 --root 不是独立 Python 包，全仓 pytest
+# 会收集到主工作树的跨任务回归（本仓实测嵌套 check-all >5min）。此时默认 SKIP test 段，
+# 提示正确用法；--strict（默认）会把该 SKIP 算证据缺口，不会变成免检通道。
+# 普通项目根（非 worktree）与显式 --paths 的行为不变，不误伤单包 Python 工程。
+WORKTREE_ROOT=0
+if [ -z "$PY_SCOPE" ]; then
+  _git_dir="$(git -C "$ROOT" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
+  case "$_git_dir" in
+    */.git/worktrees/*) WORKTREE_ROOT=1 ;;
+  esac
+fi
 
 # 根目录无扩展名的 python 入口（shebang 探到的那几个）：mypy / ruff 都按后缀选文件，
 # 直接对目录跑会报 "There are no .py[i] files"（假 FAIL），`ruff check .` 则会静默漏掉它们（假绿）。
@@ -923,6 +937,8 @@ case "$LANG_SEL" in
       done
     fi
     if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    elif [ "$WORKTREE_ROOT" = 1 ]; then
+      skip_stage test - "worktree 未给 --paths ⇒ 不收集整个仓；用 --paths <改动子树> 指定收集范围（strict 下算证据缺口）"
     elif [ "$LANG_SUB" = 1 ] && [ -z "$PY_SCOPE" ]; then
       skip_stage test - "Python 面在子目录，未给 --paths ⇒ 不收集整个仓；用 --paths <子树> 指定收集范围"
     elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
