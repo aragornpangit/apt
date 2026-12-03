@@ -330,3 +330,16 @@ checks:
     mkdir -p docs/dev/tickets
     printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/spc001.tck01-demo-2512010000-V1.md
   expect_token: "产物 schema"
+
+- file: 32-a13-seq-lineage.sh
+  ids:
+  - A13
+  level: block
+  desc: A13 五种产物 {seq} 同源（ticket/ana/integration 必须有同号 SPEC 祖先，ana 必须有父 ticket）
+  # 注入：造一份合法的 SPEC 089 和一份 seq=090 的 integration ⇒ 门必须红。
+  # 不造 ticket：本门只在存在产物时才检查，两个文件足够触发断链断言。
+  negative: |
+    mkdir -p docs/pd/spec docs/handoff
+    printf '# spec\n' > docs/pd/spec/spc089-demo-2512010000-V1.md
+    printf '# handoff\n' > docs/handoff/090-integration-2512010000-V1.md
+  expect_token: "integration 的 seq=090 无同号 SPEC 祖先"

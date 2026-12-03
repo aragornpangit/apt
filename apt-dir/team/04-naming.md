@@ -31,6 +31,8 @@
 - 证据：`{seq}.ev{NN}-{slug}-{YYMMDDHHMM}`（目录或文件）。
 - 集成交接：`docs/handoff/{seq}-integration-{YYMMDDHHMM}-V{N}.md`，DIR 派 DM 时指定同一绝对路径；DM 单写、reviewer 只读。
 
+- 继承关系：PRD 与 SPEC 共用 `{seq}`；ticket 的 `{seq}` 取自所属 SPEC；ana 继承父 ticket 的 `{seq}.tck{NN}`；integration 的 `{seq}` 由 DIR 派 DM 时指定同一需求号。本继承关系由 A13 门真扫产物文件名校验（断链即 FAIL）。
+
 ## 保留字
 
 - 仅 `ev` / `ac` / `tck` / `ana`；带字母编号永不作票号。`NN` 从 01 起、同空间自增、作废不回收。

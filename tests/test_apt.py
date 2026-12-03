@@ -1851,6 +1851,43 @@ else:
             self.assertEqual(
                 run("git", "-C", str(root), "status", "--porcelain").stdout.strip(), "")
 
+    def test_a13_seq_lineage_rejects_orphan_artifacts(self):
+        """A13：五种产物共用 {seq} 是硬约束——下游挂错 SPEC 号/票号必须红。"""
+        gate = REPO / "apt-dir/checks/32-a13-seq-lineage.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                "APT_CHECK_ROOT": str(root),
+                "APT_SKILLS_DIR": "",
+                "APT_CONTRACT_YAML": "",
+            }
+            # 先造一套合法链：PRD/SPEC 089、ticket 089.tck01、ana、integration。
+            for rel in ("docs/pd/prd", "docs/pd/spec", "docs/dev/tickets",
+                        "docs/dev/analyst", "docs/handoff"):
+                (root / rel).mkdir(parents=True, exist_ok=True)
+            (root / "docs/pd/prd/prd089-demo-2512010000-V1.md").touch()
+            (root / "docs/pd/spec/spc089-demo-2512010000-V1.md").touch()
+            (root / "docs/dev/tickets/spc089.tck01-x-2512010000-V1.md").touch()
+            (root / "docs/dev/analyst/spc089.tck01.ana01-2512010000-V1.md").touch()
+            (root / "docs/handoff/089-integration-2512010000-V1.md").touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            # 断链 1：integration 挂到不存在的 SPEC 090。
+            bad = root / "docs/handoff/090-integration-2512010000-V1.md"
+            bad.touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("integration 的 seq=090 无同号 SPEC 祖先", result.stderr)
+            bad.unlink()
+
+            # 断链 2：ana 挂到不存在的票 089.tck02。
+            bad = root / "docs/dev/analyst/spc089.tck02.ana01-2512010000-V1.md"
+            bad.touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("ana 的票号 089.tck02 无对应 ticket", result.stderr)
+
     def test_publish_rejects_index_entries_outside_paths(self):
         """索引里有本次未列出的改动时必须拒绝，避免把别人的暂存内容一起提交。"""
         with tempfile.TemporaryDirectory() as tmp:
