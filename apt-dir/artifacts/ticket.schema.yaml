@@ -1,0 +1,32 @@
+# 工单产物 schema（2026-12-03，DESIGN §3 / BACKLOG D1 最小闭环第一步）。
+# 单一来源：字段名与分类只在这里写；门 31-a11-artifact-schema.sh 读本文件校验真实产物。
+# 产物正文是中文 markdown；字段名用团队正文里的写法（team/06-workflow.md「工单」段）。
+#
+# 分类：identity=身份/引用；content=业务内容；evidence=可重放证据（cmd/exit/sha 三元组）。
+# 校验口径：字段以「`字段` 后跟冒号（全角/半角均可）」形式出现，且冒号后有非空内容；
+#           evidence 类额外要求出现 40 位十六进制 sha（完整 commit），不接受 "待填 / TBD"。
+type: ticket
+dir: docs/dev/tickets
+filename_pattern: '^spc[0-9]+\.tck[0-9]{2}-.+-[0-9]{10}-V[0-9]+\.md$'
+
+fields:
+  identity:
+    - 目标
+    - 输入
+  content:
+    - 判据
+    - 文件边界
+    - 依赖
+    - 状态
+    - 验证
+  # 证据字段只在 status: DONE / REVIEW 之后必填，拆票初期允许为空（见 conditional）。
+  evidence:
+    - review_commit
+    - merge_commit
+    - push_remote
+
+conditional:
+  # 状态行匹配 DONE 或 REVIEW 时，evidence 三个字段必须齐备且有完整 sha。
+  - when_field: 状态
+    matches: 'DONE|REVIEW'
+    require: evidence

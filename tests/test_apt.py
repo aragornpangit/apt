@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -43,6 +44,20 @@ def run(*args, cwd=REPO, env=None):
     )
 
 
+# 基线检查缓存（2026-12-03 审计提速）：全量 check-apt 在本仓约 26s， suite 里
+# 三处对「未被改写的 REPO」跑同一个命令（quiet 两处、verbose 一处）纯属重复。
+# 前提：这些用例都不改写受跟踪文件（A6f 用例在临时目录里造坏副本；其余只读），
+# 所以整轮测试里 REPO 内容不变，结果可复用。若将来有用例会改 REPO，必须清缓存
+# （baseline_check.cache_clear()），或改为按内容哈希缓存。
+@lru_cache(maxsize=2)
+def baseline_check(verbose=False):
+    args = ["bash", CHECK]
+    if verbose:
+        args.append("--verbose")
+    args.append(REPO)
+    return run(*args, env={"APT_SKILLS_DIR": str(REPO)})
+
+
 class AptRegressionTests(unittest.TestCase):
     def assert_pass(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -55,7 +70,9 @@ class AptRegressionTests(unittest.TestCase):
         args = ["bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full"]
         if copy:
             args.append("--copy")
-        result = run(*args)
+        # 只验技能落点的用例：末尾检查以 --runtime 跑（9 门），省去每例 ~14s 的全量门。
+        # 需要验产物目录的用例不走这个 helper（见 test_install_require_artifacts...）。
+        result = run(*args, env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("ALL_PASS", result.stdout.splitlines())
         return target / ".codebuddy/skills"
@@ -69,15 +86,13 @@ class AptRegressionTests(unittest.TestCase):
         )
 
     def test_repository_check_is_quiet(self):
-        result = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(REPO)})
+        result = baseline_check()
         self.assert_pass(result)
         self.assertEqual(result.stdout.strip(), "ALL_PASS")
         self.assertEqual(result.stderr, "")
 
     def test_verbose_check_shows_ok_details(self):
-        result = run(
-            "bash", CHECK, "--verbose", REPO, env={"APT_SKILLS_DIR": str(REPO)}
-        )
+        result = baseline_check(verbose=True)
         self.assert_pass(result)
         self.assertIn("OK ", result.stdout)
         self.assertGreater(len(result.stdout.splitlines()), 10)
@@ -150,7 +165,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_link_install_needs_no_fixed_project_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "generic-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             self.assertFalse((target / "docs/pd").exists())
             skills = target / ".codebuddy/skills"
@@ -167,7 +182,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_copy_install_is_self_contained(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             self.assertFalse((target / "apt-dir/CHANGELOG.md").exists())
@@ -181,7 +196,7 @@ class AptRegressionTests(unittest.TestCase):
         """Lite 是单 agent 快速档：只装 apt-lite + review-gate/assert-guard + 基线。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "lite-project"
-            raw = run("bash", INSTALL, target, "--profile", "lite", "--harness", "codebuddy")
+            raw = run("bash", INSTALL, target, "--profile", "lite", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             self.assertTrue((skills / "apt-lite/SKILL.md").is_file())
@@ -200,7 +215,7 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
             skills = target / ".codebuddy/skills"
-            std = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy")
+            std = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
             for r in ("apt-dir", "apt-dm", "apt-de", "apt-reviewer"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
@@ -208,13 +223,13 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertFalse((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "standard")
 
-            full = run("bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy")
+            full = run("bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
                       "apt-reviewer", "reverse-engineer-anything"):
                 self.assertTrue((skills / r).exists(), r)
 
-            back = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy")
+            back = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             for r in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
@@ -261,7 +276,7 @@ class AptRegressionTests(unittest.TestCase):
                 )
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "vendored-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             rel = vendored[0].get("path") or vendored[0]["name"]
@@ -315,7 +330,7 @@ class AptRegressionTests(unittest.TestCase):
             # `--harness` 只认单个 harness 名或 all（逗号串不拆），故分两次装到同一目标。
             roots = {"codebuddy": ".codebuddy/agents", "claudecode": ".claude/agents"}
             for h in roots:
-                raw = run("bash", INSTALL, target, "--harness", h, "--profile", "full")
+                raw = run("bash", INSTALL, target, "--harness", h, "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
                 self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             for role in subs:
                 for h, root in roots.items():
@@ -327,7 +342,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_broken_relative_link_fails_from_source_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "broken-link-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             (target / "docs").mkdir()
@@ -750,7 +765,7 @@ class AptRegressionTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-proj"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full")
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             run("git", "init", "-q", ".", cwd=target)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
@@ -849,8 +864,8 @@ class AptRegressionTests(unittest.TestCase):
             result = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(skills)})
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("必用声明行缺", result.stderr)
-        # 工作树从未被改写；原仓检查必须保持绿灯
-        again = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(REPO)})
+        # 工作树从未被改写；原仓检查必须保持绿灯（与 quiet 用例共享同一次基线运行）
+        again = baseline_check()
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
 
     def test_a6i_does_not_rely_on_fixed_chinese_sentences(self):
@@ -1288,7 +1303,8 @@ class AptRegressionTests(unittest.TestCase):
         """launch 独占安装决策；opencode2/claudecode 落点不再混用 .claude。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks")
+            copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks",
+                         env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(copied.returncode, 0, copied.stdout + copied.stderr)
             for rel in (".agents/skills", ".claude/skills", ".opencode/skills", ".codebuddy/skills"):
                 role = root / "copy" / rel / "apt-dir"

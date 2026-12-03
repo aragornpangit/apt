@@ -299,3 +299,34 @@ checks:
   # 用 sed 而不是 python 改 YAML：registry 里满是注释，round-trip 会把注释全冲掉。
   negative: 'sed -i ''/expect_token:/d'' apt-dir/checks/registry.yaml'
   expect_token: "负控缺 expect_token"
+
+- file: 30-a-behavior-evals.sh
+  ids:
+  - A11
+  level: block
+  desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档）
+  # 注入：副本里造一段 git 历史——先提交含本门的初版，再造一个改 SKILL.md 但提交说明
+  # 不含 evals/results/ 的提交 ⇒ 门必须红（expect_token 命中）。
+  # 不用分号：registry 解析会把单行里的 ; 拆成多步，这里用 YAML 块原样交给 bash -c。
+  negative: |
+    git init -q
+    git config user.email audit@example.invalid
+    git config user.name audit
+    git add -A
+    git commit -qm init
+    echo x >> apt-de/SKILL.md
+    git add -A
+    git commit -qm "feat: change de skill without eval record"
+  expect_token: "A11 行为评测留档"
+
+- file: 31-a11-artifact-schema.sh
+  ids:
+  - A12
+  level: block
+  desc: A12 产物 schema（ticket 类，真读产物文件；缺必填字段/假 sha 即红）
+  # 注入：在副本里造一份缺半数字段的 ticket（文件名合法）⇒ 门必须红。
+  # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
+  negative: |
+    mkdir -p docs/dev/tickets
+    printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/spc001.tck01-demo-2512010000-V1.md
+  expect_token: "产物 schema"

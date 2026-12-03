@@ -42,6 +42,12 @@
 #           sha256 不同 ⇒ `### BASELINE_CONFIG_DRIFT` + 判红（配置漂移会让新增违规被吞成 new_fp=0）；
 #           ⑤成功与失败路径末尾都恰打一行 `### BASELINE_DIFF_RESULT rc=<n>`（多 scope 失败也只 1 行）。
 #           与 --strict 可同时给（本模式没有可 SKIP 的段，--strict 不影响本模式判定）。
+#           使用分工（2026-12-03 审计提速）：日常单票只跑四段门（默认模式，秒级）；
+#           `--baseline-diff` 只在准备合流时由 reviewer 跑一次，确认「本票没有新增体例违规」。
+#           不要每票都跑全模式——它要导出基线树并对两棵树各跑一遍 ruff/mypy。
+#           基线树按完整 base_commit 缓存在 git common dir（输出 `### BASELINE_CACHE ... hit=`）；
+#           缓存只省「导出文件树」，指纹重算/存件校验/配置漂移仍每次执行。诊断时设
+#           `APT_BASELINE_CACHE=0` 强制重导（判定不变）。
 #
 # 输出：每段一行 PASS|FAIL|SKIP|N/A <stage> <command> rc=<n>；末行 GATE PASS|GATE FAIL|GATE INCONCLUSIVE。
 #
@@ -668,10 +674,42 @@ bd_body() {
   fi
   mkdir -p "$bd_tmp/base" "$bd_tmp/stored" "$bd_tmp/recomp" \
     || { echo "review-gate: 临时目录不可用：$bd_tmp" >&2; return 3; }
-  if ! git -C "$ROOT" archive --format=tar "$base_commit" | tar -xf - -C "$bd_tmp/base"; then
-    echo "review-gate: 基线树导出失败（$base_commit）" >&2
-    return 2
+  # 基线树导出（2026-12-03 提速）：按完整 base_commit 内容寻址缓存到 git common dir。
+  # 为什么不缓存到 /tmp：同一台机上多个 worktree / 多次 CI 会各自重导同一棵基线树
+  # （实测并发两个 --baseline-diff 时 tar 进 D 状态 I/O 等待 > 2min）。commit 不可变，
+  # 缓存命中即等价于重导；配置漂移/指纹重算/存件校验仍每次都做，信任链不变。
+  # APT_BASELINE_CACHE=0 可临时关闭（诊断缓存问题时用）。
+  cache_root=""
+  if [ "${APT_BASELINE_CACHE:-1}" != 0 ]; then
+    _common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+    [ -n "$_common" ] && cache_root="$_common/apt-baseline-cache/$base_commit"
   fi
+  cache_hit=0
+  if [ -n "$cache_root" ] && [ -f "$cache_root/.complete" ] && [ -d "$cache_root/tree" ]; then
+    rm -rf "$bd_tmp/base" && mkdir -p "$bd_tmp/base"
+    if cp -a "$cache_root/tree/." "$bd_tmp/base/" 2>/dev/null; then
+      cache_hit=1
+    fi
+  fi
+  if [ "$cache_hit" = 0 ]; then
+    mkdir -p "$bd_tmp/base"   # 缓存未命中分支可能已 rm 过 base，必须先重建再 tar -C
+    if ! git -C "$ROOT" archive --format=tar "$base_commit" | tar -xf - -C "$bd_tmp/base"; then
+      echo "review-gate: 基线树导出失败（$base_commit）" >&2
+      return 2
+    fi
+    # 原子落缓存：写 <stage>/tree + <stage>/.complete，再整体 mv 到 cache_root。
+    # mv 到已存在的目录会变成「移进去」而非「替换」，所以先 rm -rf 旧 cache_root。
+    if [ -n "$cache_root" ] && mkdir -p "$(dirname "$cache_root")"; then
+      _stage="$(mktemp -d "${TMPDIR:-/tmp}/apt-bcache.XXXXXX")" || _stage=""
+      if [ -n "$_stage" ] && mkdir -p "$_stage/tree" \
+         && cp -a "$bd_tmp/base/." "$_stage/tree/" 2>/dev/null; then
+        : > "$_stage/.complete"
+        rm -rf "$cache_root"
+        mv "$_stage" "$cache_root" 2>/dev/null || rm -rf "$_stage"
+      fi
+    fi
+  fi
+  echo "### BASELINE_CACHE base=$base_commit hit=$cache_hit"
   # 配置漂移（票 d59 P2-4 / DIR 156 §二-4）：本模式比的是「同一命令在 base/head 两树的指纹差」，
   # 若分支里改了 ruff/mypy 配置（§4 明文禁止但无机检），新增违规会被配置忽略成 new_fp=0 ⇒ 假绿。
   # 只比「存在者」的 sha256：两侧都没有该文件（纯脚本仓）不算漂移，缺/多一侧算（配置在分支里被增删）。

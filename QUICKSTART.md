@@ -53,9 +53,14 @@ Lite **没有角色、没有工单体系**；超过 5 文件或跨模块就升�
 ## 5. 检查
 
 ```bash
-bash apt-dir/scripts/check-apt.sh --runtime .   # 默认：9 道开工门（秒级）
-bash apt-dir/scripts/check-apt.sh .             # 全量：改契约/矩阵/脚本时
+bash apt-dir/scripts/apt.sh check --runtime .   # 默认：9 道开工门（秒级）
+bash apt-dir/scripts/apt.sh check .             # 全量：改契约/矩阵/脚本时
+bash apt-dir/scripts/apt.sh check --id A6f .    # 单跑一道门（调试用）
+bash apt-dir/scripts/apt.sh help                # 其余子命令：init / install / trace
 ```
+
+`apt.sh` 是薄 CLI，只做路由；所有判据仍在 `check-apt.sh` / `apt-dir/checks/` 里。
+`trace` 尚未实现（BACKLOG D3），调用会明确 rc=2 并给临时替代，不会假装成功。
 
 `review-gate.sh` 退出码：`0` PASS、`1` FAIL、`4` INCONCLUSIVE（**不得当 PASS**）。
 

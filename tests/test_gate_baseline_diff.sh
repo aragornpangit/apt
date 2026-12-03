@@ -535,6 +535,26 @@ out="$(KGATE --baseline-ref=master 2>&1)"
   && printf '%s' "$out" | grep -qE '^### BASELINE_FP_FILE path=docs/test/baselines/python-[0-9a-f]+\.fp sha256=[0-9a-f]{64} written=[01]$'; } \
   && ok "T5d ### BASELINE_LINT / BASELINE_FP / BASELINE_FP_FILE 行格式逐字保留" \
   || bad "T5d 行格式被改 $(printf '%s' "$out" | grep '^###' | tr '\n' ' ')"
+
+# ---- C1（2026-12-03）：基线树缓存按 base_commit 命中，且判定一致 ----
+# 缓存只省「导出文件树」；指纹重算/存件校验仍每次做（P5 已验证），所以两次判定必须逐字相同。
+out1="$(KGATE --baseline-ref=master 2>&1)"; rc1=$?
+out2="$(KGATE --baseline-ref=master 2>&1)"; rc2=$?
+h1="$(printf '%s\n' "$out1" | sed -n 's/^### BASELINE_CACHE .* hit=\([01]\)$/\1/p' | tail -n1)"
+h2="$(printf '%s\n' "$out2" | sed -n 's/^### BASELINE_CACHE .* hit=\([01]\)$/\1/p' | tail -n1)"
+grep -v '^### BASELINE_CACHE ' <<<"$out1" > "$SAVE/o1"
+grep -v '^### BASELINE_CACHE ' <<<"$out2" > "$SAVE/o2"
+{ [ "$rc1" = "$rc2" ] && [ "$h1" = 1 ] && [ "$h2" = 1 ] && cmp -s "$SAVE/o1" "$SAVE/o2"; } \
+  && ok "C1 同 base_commit 连跑两次 hit=1/1 且除缓存行外判定逐字一致" \
+  || bad "C1 rc=$rc1/$rc2 hit=$h1/$h2 diff=$(diff -u "$SAVE/o1" "$SAVE/o2" | head -5)"
+
+# ---- C2：APT_BASELINE_CACHE=0 强制重导，判定仍与缓存命中时一致 ----
+out3="$(APT_BASELINE_CACHE=0 KGATE --baseline-ref=master 2>&1)"; rc3=$?
+h3="$(printf '%s\n' "$out3" | sed -n 's/^### BASELINE_CACHE .* hit=\([01]\)$/\1/p' | tail -n1)"
+grep -v '^### BASELINE_CACHE ' <<<"$out3" > "$SAVE/o3"
+{ [ "$rc3" = "$rc2" ] && [ "$h3" = 0 ] && cmp -s "$SAVE/o2" "$SAVE/o3"; } \
+  && ok "C2 APT_BASELINE_CACHE=0 hit=0 且判定与缓存命中时一致" \
+  || bad "C2 rc=$rc3 hit=$h3 diff=$(diff -u "$SAVE/o2" "$SAVE/o3" | head -5)"
 rm -rf "$K"
 
 rm -rf "$R" "$SAVE"

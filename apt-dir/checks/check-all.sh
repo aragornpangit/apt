@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
 # check-all.sh —— 统一入口（P1）：按文件名顺序跑 checks/[0-9]*.sh。
-# 用法：bash apt-dir/checks/check-all.sh [--verbose] [--runtime] [项目根目录]
+# 用法：bash apt-dir/checks/check-all.sh [--verbose] [--runtime] [--id A6f[,A1...]] [项目根目录]
 # 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖；4=INCONCLUSIVE（有门一段都没真跑过）。
+# --id（2026-12-03 审计提速）：只跑指定 id 的门（从 registry 解析 file），供 DESIGN §4
+# 「apt check --id A6f --negative」的单门调试场景。可与 --runtime 叠加（取交集）。
+# 未知 id 一律 rc=2，防止拼错后「没跑任何门还报 ALL_PASS」。
 # 语义（契约 exit_codes）： definite FAIL(1) 优先于 INCONCLUSIVE(4) —— 有真失败就别用
 # 「无法判定」掩盖；只有无任何 FAIL、但至少一门 INCONCLUSIVE 时整体才是 4，绝不当 PASS。
 set -u
 V="${APT_CHECK_VERBOSE:-0}"
 RUNTIME=0
+ID_SEL=""
 ROOT_ARG="$PWD"
 while [ $# -gt 0 ]; do
   case "$1" in
     --verbose) V=1 ;;
     --runtime) RUNTIME=1 ;;
+    --id) ID_SEL="${2:?missing id}"; shift ;;
+    --id=*) ID_SEL="${1#--id=}" ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) ROOT_ARG="$1" ;;
   esac
@@ -74,6 +80,41 @@ PY
 )" || { echo "runtime profile 解析失败（契约缺 runtime_ids 或 registry 不可解析）" >&3; exit 4; }
   [ -n "$RUNTIME_FILES" ] || { echo "INCONCLUSIVE：runtime profile 未选中任何门" >&3; exit 4; }
 fi
+# --id：从 registry 把 id 解析成 file；未知 id 必须报错（不允许「零门全绿」）。
+ID_FILES=""
+if [ -n "$ID_SEL" ]; then
+  ID_FILES="$(python3 - "$CHECKS_DIR/registry.yaml" "$ID_SEL" <<'PY' 2>&1
+import sys, yaml
+reg = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
+want = [x for x in sys.argv[2].split(',') if x]
+if not want:
+    sys.exit(2)
+known = set()
+files = []
+for e in reg.get('checks') or []:
+    ids = set(e.get('ids') or [])
+    known |= ids
+    if ids & set(want):
+        files.append(e.get('file', ''))
+unknown = [x for x in want if x not in known]
+if unknown:
+    print('unknown check id: ' + ', '.join(unknown), file=sys.stderr)
+    sys.exit(2)
+print('\n'.join(f for f in files if f))
+PY
+)" || { echo "$ID_FILES" >&2; exit 2; }
+  [ -n "$ID_FILES" ] || { echo "INCONCLUSIVE：--id 未选中任何门" >&3; exit 4; }
+  # --id 与 --runtime 叠加时取交集；交集为空也必须判 INCONCLUSIVE，
+  # 否则门循环零执行还会报 ALL_PASS（空门给绿，与 H1 同类事故）。
+  if [ "$RUNTIME" = 1 ]; then
+    _overlap=0
+    while IFS= read -r _f; do
+      [ -n "$_f" ] || continue
+      printf '%s\n' "$RUNTIME_FILES" | grep -qxF "$_f" && _overlap=1
+    done <<< "$ID_FILES"
+    [ "$_overlap" = 1 ] || { echo "INCONCLUSIVE：--id 与 --runtime 无交集，未跑任何门" >&3; exit 4; }
+  fi
+fi
 fail=0
 inconclusive=0
 echo "项目根：    $ROOT"
@@ -82,6 +123,9 @@ echo "docs 目录： $DOCS_DIR"
 echo "结构契约：  $CONTRACT_YAML"
 for f in "$CHECKS_DIR"/[0-9]*.sh; do
   if [ "$RUNTIME" = 1 ] && ! printf '%s\n' "$RUNTIME_FILES" | grep -qxF "$(basename "$f")"; then
+    continue
+  fi
+  if [ -n "$ID_SEL" ] && ! printf '%s\n' "$ID_FILES" | grep -qxF "$(basename "$f")"; then
     continue
   fi
   rc=0

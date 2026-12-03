@@ -77,9 +77,14 @@ apt-dir/checks/
   A1_skills_layout.sh
   A6f_role_skills.sh
   ...
-apt check --id A6f --negative   # 单跑 + 负控自检
-apt check --all                 # CI 入口（保持现有退出码语义）
+bash apt-dir/scripts/apt.sh check --id A6f .   # 单跑一道门（--id 已落地，2026-12-03）
+bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 --all，保持退出码语义）
+# 负控自检：bash apt-dir/checks/run-negative.sh（独立入口，不属于 check 子命令）
 ```
+
+> 2026-12-03 补记：`apt` 薄 CLI（`apt-dir/scripts/apt.sh`）已落地 `check` / `init` / `install`
+> 三个子命令的路由；`trace` 仍是设计项（BACKLOG D3），调用时明确 rc=2 并给临时替代手段，
+> 不伪造「查不到即完成」。上表按实际实现收窄，不再把未落地的 `--negative` 写成可用。
 
 硬规则：
 - 每个 check **必须**声明 `negative`：注入一个违规样本，必须变红；无负控的 check 视为未实现。
@@ -111,7 +116,8 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 
 ## 7. 可观测：一条 trace
 
-`apt trace <ticket>`：ticket → worktree/branch → commits → review verdict → handoff → test report → merge/push。
+`apt trace <ticket>`（**尚未落地**，见 BACKLOG D3；CLI 当前对该子命令返回 rc=2 并给临时替代）：
+ticket → worktree/branch → commits → review verdict → handoff → merge/push。
 数据全部来自 git + artifacts 的事实，不靠人工台账；任一时刻可重建"这个 ticket 现在卡在哪一步"。
 
 ## 8. 演进规则
@@ -130,11 +136,11 @@ apt check --all                 # CI 入口（保持现有退出码语义）
 | # | 内容 | 状态 | 验收判据 / 备注 |
 |---|---|---|---|
 | P1 | 门拆分 + registry + 负控 | ✅ 已落地 | 1228 行单体 → `checks/` 分节 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
-| P2 | 七类产物 schema 化 + 门校验 | 📋 未落地（已登记 BACKLOG） | 磁盘无 `apt-dir/artifacts/*.schema.yaml`，`checks/` 无 schema 校验；见 BACKLOG D1，判据：每类 schema 齐备 + 删必填字段必须红 |
+| P2 | 七类产物 schema 化 + 门校验 | 🚧 进行中 | 2026-12-03：ticket 类已落地（`artifacts/ticket.schema.yaml` + A12 真读产物门 + 能力评测语料）；其余六类待续，见 BACKLOG D1，判据：每类 schema 齐备 + 删必填字段必须红 |
 | P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准（本文历史数字 350 已过期） |
 | P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 4 份活跃子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内（原 5 份含已移出的 te） |
 | P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
-| P6 | §3 产物 schema / 字段校验 | 📋 未落地（已登记 BACKLOG） | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1，不重复开条目 |
+| P6 | §3 产物 schema / 字段校验 | 🚧 进行中 | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1；ticket 类已落地，其余待续 |
 | P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点（§7 为设计描述，BACKLOG/CHANGELOG 亦有提及） |
 
 ## 10. 演进规则

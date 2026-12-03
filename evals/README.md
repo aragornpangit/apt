@@ -23,11 +23,13 @@
 - 2026-12-01（测试线目录彻底移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
   目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向已退役的 `docs/test/report`）；与正向
   `good` 合计 6 例。每例必须命中指定 FAIL 片段。
+- 2026-12-03（BACKLOG D1 第一步落地）：补 `ticket_missing_fields`（副本 `docs/dev/tickets/` 造
+  一份文件名合法但缺判据/边界/依赖/验证的票 → A12 真读产物文件并报出）；合计 7 例。
+  A12 的字段定义来自 `apt-dir/artifacts/ticket.schema.yaml`，门与语料都不写死字段名。
 - **刻意不注入 A1 版本 / A6 两轴探测类缺陷**：A1 优先读 `$REPO` 源树（安装副本的注入看不见）；
   A6 有「指向边界文档」的回退支路（只删 SKILL.md 的探测行不会红）。两者都不适合做副本注入语料。
-- **刻意不注入「产物字段缺失」类语料**：A6i 只校验角色正文是否提及职责词，不读真实产物文件
-  （产物 schema 校验至今未实现，见 `BACKLOG.md` D1）。造那种语料只会得到一个绿的假门，与脚本
-  开头「不测量不存在的门」的原则相悖。等 D1 落地后再补回产物缺陷语料。
+- **仍未覆盖**：其余六类产物（PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH）尚无 schema 门，
+  不造对应语料（不测量不存在的门）。见 `BACKLOG.md` D1 的剩余项。
 
 已知边界：这一层测的是判据覆盖率，不测产物质量（写得好不好）；注入的是「结构缺陷」而非语义缺陷。
 
@@ -55,6 +57,10 @@
   或新增/修改被评测角色的 SKILL.md 时，合入前必须跑一次 `bash scripts/run-behavior-evals.sh --record`
   并把 `evals/results/` 的结果路径写进该次提交的说明**。DM 拆票时把这条列入验收判据，
   reviewer 按票核验留档存在；缺留档按证据缺口处理（与 INCONCLUSIVE 同口径，不当 PASS）。
+- **纪律已进门（2026-12-03）**：A11（`apt-dir/checks/30-a-behavior-evals.sh`）用 git 事实核查
+  本门引入之后的提交：改了 `role_permissions` 或任一 `apt-*/SKILL.md` 的提交，说明里必须含
+  `evals/results/` 路径，否则门红。历史欠账不追（基线＝门引入 commit，由 git 自动定位）；
+  安装副本无 .git 时 SKIP。补跑 `--record` 后把结果路径写进提交说明即可闭合。
 
 ## 第 2 层 B 类：真实任务 + 评分（需模型与人审，不进 CI）
 

@@ -78,6 +78,8 @@ BASE = {
 #   - dm_no_merge_token    A6i 流程职责门——安装副本删掉 DM 正文的 merge_commit 提及必须红
 #   - frontmatter_missing  A2 frontmatter 门——安装副本删掉 apt-de 的 description 必须红
 #   - budget_exceeded      A3b 技能预算门——安装副本 apt-de SKILL.md 灌水超预算必须红
+# 2026-12-03 补回产物字段缺陷语料（BACKLOG D1 第一步）：A12 真读产物文件，
+#   - ticket_missing_fields  在副本 docs/dev/tickets/ 造一份缺判据/边界/依赖/验证的票必须红
 # 刻意不注入 A1 版本/A6 两轴探测类缺陷：A1 优先读 $REPO 源树（副本注入看不见），
 # A6 有「指向边界文档」的回退支路（只删 SKILL.md 探测行不会红）——两者都不适合做副本注入语料。
 CASES = [
@@ -92,6 +94,8 @@ CASES = [
      ["description 缺失或为空"], []),
     ("budget_exceeded",       {"patch_skill": ("apt-de", "灌水超预算")},        "FAIL",
      ["技能超预算 apt-de"], []),
+    ("ticket_missing_fields", {"ticket_missing_fields": True},                  "FAIL",
+     ["产物 schema"], []),
 ]
 
 
@@ -106,6 +110,12 @@ def build(case_dir, patch):
             fh.write(val)
     if patch.get("del_report_dir"):
         shutil.rmtree(os.path.join(case_dir, "docs/analyst"), ignore_errors=True)
+    if patch.get("ticket_missing_fields"):
+        # A12 真读产物文件：造一份文件名合法但缺判据/边界/依赖/验证的票，必须被报出。
+        d = os.path.join(case_dir, "docs/dev/tickets")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "spc001.tck01-demo-2512010000-V1.md"), "w", encoding="utf-8") as fh:
+            fh.write("目标：做一件事\n输入：需求\n状态：OPEN\n")
     # 注入安装副本内的技能正文缺陷（seed 是 --copy 安装，SKILL.md 是真实文件）。
     # 只改被本用例点名的角色，避免误伤其它门造成噪声。
     if patch.get("patch_skill"):

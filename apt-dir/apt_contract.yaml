@@ -611,6 +611,8 @@ harness_authorizations:
     scope: "仅在用户已授权的工作仓内；--approve 是 pi-coding-agent 最宽松档（pi-coding-agent 无 yolo 开关）"
 
 core_scripts:
+  # APT 薄 CLI（2026-12-03）：check/init/install/trace 的路由入口，只透传不复制逻辑。
+  - apt.sh
   - lib-apt.sh
   - harness-matrix.sh
   # A6g 门用它抓 pi-coding-agent 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
