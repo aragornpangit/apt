@@ -38,7 +38,7 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile full  # 7 角色 + 
 bash apt-dir/scripts/install-skills.sh <项目根> --harness claudecode,codebuddy
 ```
 
-默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--profile lite` 只装 `apt-lite`；`--profile standard` 只装 4 个默认角色技能；`--profile full` 装 7 角色 + `reverse-engineer-anything`。换档重跑会清掉上一档的残留技能目录。安装器负责技能落点与结构检查，不创建产品目录；维护日志和变更历史不进入核心安装。
+默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--profile lite` 只装 `apt-lite`；`--profile standard` 只装 4 个默认角色技能；`--profile full` 装 7 角色 + `reverse-engineer-anything`。换档重跑会清掉上一档的残留技能目录。安装器负责技能落点与结构检查，不创建产品目录；维护日志和变更历史不进入核心安装。安装末尾默认只跑 **runtime 面的 9 道开工门**（约 12s）；需要全量门时用 `APT_INSTALL_CHECK_ARGS=--full bash apt-dir/scripts/install-skills.sh <项目根>`（约 26s，等同旧默认）。日常开发与验收只需 runtime 面，全量门/负控/单测属于技能仓 CI（见「检查」节）。
 
 `--copy` 会在 `<项目根>/apt-dir/.apt-install.json` 写一份版本戳（版本 / commit / 安装时间）。技能仓升级后用
 `bash apt-dir/scripts/install-stamp.sh check` 自查项目副本是否漂移（rc=1 即需重跑 `install-skills.sh --copy`）；

@@ -3,9 +3,9 @@
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...] [--profile lite|standard|full] [--require-artifacts|--no-artifact-check]
 # --user：目标固定为 $HOME；pi 子代理白名单落到 $HOME/.pi/agent/agents/（pi-subagents 用户级目录），
 #         不是项目级 .pi/agents/ —— 后者在 $HOME 下是死路径，详见下方 pi agents 段落注释。
-# APT_INSTALL_CHECK_ARGS（内部旋钮，仅供本仓回归测试）：安装末尾的 check-apt 默认跑全部门；
-#         设 --runtime 时只跑 9 道开工门（只验技能落点的用例用它提速）。只接受空值/--runtime，
-#         其他值 rc=2；生产调用不要设，默认行为不变。
+# APT_INSTALL_CHECK_ARGS（内部旋钮）：安装末尾 check-apt 的门禁面。
+#         默认只跑 9 道开工门（runtime 面）；设 --full 强制全量门（CI/维护者排障用）。
+#         只接受空值/--runtime/--full，其他值 rc=2。
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
 #   .agents/skills/    ← codex / opencode2 / pi-coding-agent / hermes（pi-coding-agent 的项目级 .agents/skills 需 --approve 才可见）
@@ -331,16 +331,22 @@ esac
 
 # 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
 # APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
-# APT_INSTALL_CHECK_ARGS（内部旋钮，非公开 CLI）：追加给 check-apt.sh 的参数，默认空。
-# 用途：本仓回归测试里大量「只验技能落点」的安装用例，用 `--runtime` 把末尾检查
-# 从 27 门降到 9 门（全量约 26s → 12s）。默认行为完全不变；生产调用不设此变量。
+# 安装末尾检查的默认面（2026-12-03，issue #1）：只跑契约 check_registry.runtime_ids
+# 的开工门（9 道，约 12s）。全量门（30 道，约 26s）留给技能仓 CI 与维护者显式调用。
+# 例外：--require-artifacts 依赖 A3 产物目录门（不在 runtime 面），自动强制全量。
+# APT_INSTALL_CHECK_ARGS（内部旋钮）：只接受 "" / --runtime / --full：
+#   空 = 用默认 runtime 面；--runtime = 显式同默认；--full = 强制全量（回归/CI/排障）。
 CHECK_ARGS="${APT_INSTALL_CHECK_ARGS:-}"
 case "$CHECK_ARGS" in
-  ""|--runtime) ;;              # 只放行空值与 --runtime，不接受任意参数注入
-  *) echo "install-skills: APT_INSTALL_CHECK_ARGS 只支持 --runtime（收到 $CHECK_ARGS）" >&2; exit 2 ;;
+  ""|--runtime) CHECK_ARGS="--runtime" ;;
+  --full) CHECK_ARGS="" ;;
+  *) echo "install-skills: APT_INSTALL_CHECK_ARGS 只支持 --runtime / --full（收到 $CHECK_ARGS）" >&2; exit 2 ;;
 esac
 FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
 if [ "$CHECK_ARTIFACTS" = 1 ]; then
+  # --require-artifacts 的产物目录校验由 A3 门负责，而 A3 不在 runtime 面：
+  # 这里必须强制全量，否则「空目录也 ALL_PASS」（2026-11-20 修过的空开关回归）。
+  CHECK_ARGS=""
   # 2026-11-20 修：此前 else 分支只传 APT_SKILLS_DIR，check-apt.sh 缺省按 0 处理 ⇒
   # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。
   APT_CHECK_ARTIFACTS=1 APT_PROFILE="$PROFILE" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" $CHECK_ARGS "$TARGET" \

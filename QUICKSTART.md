@@ -62,6 +62,8 @@ bash apt-dir/scripts/apt.sh help                # 其余子命令：init / insta
 `apt.sh` 是薄 CLI，只做路由；所有判据仍在 `check-apt.sh` / `apt-dir/checks/` 里。
 `trace` 尚未实现（BACKLOG D3），调用会明确 rc=2 并给临时替代，不会假装成功。
 
+**日常开发只用 runtime 面**（`apt.sh check --runtime` 或安装末尾默认检查，约 12s）；全量门（约 26s）、负控（约 28s）、83 项单测（约 9.5min）是**技能仓 CI** 的事，不在项目开发循环里。`install-skills.sh` 安装末尾默认跑 runtime 面；需要复现旧全量行为时显式 `APT_INSTALL_CHECK_ARGS=--full`。
+
 `review-gate.sh` 退出码：`0` PASS、`1` FAIL、`4` INCONCLUSIVE（**不得当 PASS**）。
 
 ## 6. 什么时候升档
