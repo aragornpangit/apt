@@ -22,14 +22,14 @@
 4. **拆单**：DM 用 `to-tickets` 把 SPEC 拆成票（`docs/dev/tickets/`）。**默认只拆本地票**；SPEC 或 DIR 要求外部跟踪时才用 `gitlab-issue.sh create` 发 GitLab issue（五段必填：问题描述、用户故事、解决方案、ADR、验收判据）。
 5. **实施**：DM 为每票建开发 worktree，**`--base` 必填**（同轮各票共用本轮集成分支或 DIR 指定起点，契约 `dev_worktree`）。DE **一票一子代理**：`tdd`（三律已内联）→ `commit` → 回执并结束；`implement` / `code-review` 可选加速，不作前置。不自建 worktree、不碰 GitLab。
 6. **评审**：DM 派未参与该票实现的 reviewer，跑 `review-gate.sh`（默认 strict：应执行却 SKIP 是证据缺口），按 ticket 判据逐项验收；INCONCLUSIVE 不得 PASS，不得用 `--no-strict` 凑通过。通过即把该票标 `REVIEW`（有 issue 时同步 `review`）。
-7. **合流**：全部票评审通过后 DM 一次 merge、一次 push（**只推 GitLab 远程**，契约 `push_policy`）；推送后票标 `DONE`（有 issue 时刷终态 `done`），记录 `review_commit` / `merge_commit` / `push_remote`，原子写 integration handoff（`status: READY` + 完整 SHA）。失败不得标 `DONE`。回滚与发布同样只由 DM 按授权执行。
+7. **终审 → 合流**：先由 DM 派一次**未参与该 PRD 任一票实现**的 reviewer 做 PRD 级终审（`2026-12-04` 用户裁定：写成流程一步，不设机检）——输入是全量 diff（`main...<集成分支>`）加 SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖；终审不改代码，发现问题退回责任票。然后全部票通过后 DM 一次 merge、一次 push（**只推 GitLab 远程**，契约 `push_policy`）。**merge 后、push 前必须在集成分支上重跑 `review-gate.sh --root <集成 worktree>`（默认 strict）；SPEC 写了 `smoke:` 的一并执行该命令与期望退出码；任一段 FAIL 就不得 push**（不自动 revert：revert 是四权之一，由 DM 按授权处置）。推送后票标 `DONE`（有 issue 时刷终态 `done`），记录 `review_commit` / `merge_commit` / `push_remote`，原子写 integration handoff（`status: READY` + 完整 SHA）。失败不得标 `DONE`。回滚与发布同样只由 DM 按授权执行。
 8. **收尾按需要**：合流证据落盘即可进入下一轮。只有换手或上下文接近上限时才做 `handoff` + `/compact`（先落盘后压缩）。
 9. **收口**：向派发者交付产物、证据、摘要和未决项。
 
 ## 产物最小字段
 
 - PRD：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、**用户批准版本与时间**。
-- SPEC：用户批准的 PRD 与调研引用、Proposal 取舍、目标、方案、实现决策、可测判据、测试接缝、范围外、依赖。
+- SPEC：用户批准的 PRD 与调研引用、Proposal 取舍、目标、方案、实现决策、可测判据、测试接缝、`smoke`（选填：一条可执行集成命令 + 期望退出码，DM 合流后执行；不写则记 `smoke: none` 并说明理由，由 reviewer 显式接受）、范围外、依赖。
 - 工单：目标、输入、判据、文件边界、依赖、状态、验证、`gitlab_issue`、`review_commit`、`merge_commit`、`push_remote`；硬件另记设备与退出证据。
 - 调研：问题、结论、来源或复现命令、证据分级、限制、对比、Proposal。
 - integration handoff：`seq`、`spec_version`、`status: READY`、完整 `merge_commit`；DM 单写。
