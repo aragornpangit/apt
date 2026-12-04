@@ -56,6 +56,8 @@ check:
   script:
     - bash apt-dir/scripts/check-apt.sh --verbose .
     - bash apt-dir/scripts/check-closure.sh --verbose .
+    # 审计 P0 回归（<1s）：MR 必跑。这两条「零证据也得绿」的通道不能等合流后才发现。
+    - bash tests/test_audit_p0.sh
     # 发布卫生：打了 vX.Y.Z tag 时，tag 必须与契约版本一致（下游靠 tag pin 版本）
     - |
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
