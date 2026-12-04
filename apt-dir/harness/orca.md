@@ -90,8 +90,8 @@ bash apt-dir/scripts/orca-resolve.sh apt-am [worktree名] --expect-session <orca
 | 脚本 | 干什么 | 用法 | 何时跑 |
 |---|---|---|---|
 | `scripts/orca-resolve.sh` | paneTitle(+worktree) 唯一现查；输出当次 handle；可选 orcaSessionId/places 校验 | `<paneName> [worktree] [--expect-session <id>]` | **每次 Orca 发送前**；禁止缓存结果 |
-| `scripts/orca-yolo-check.sh` | 查两侧 artifact 的本地补丁是否还在（CLI 需 `impl/*`；daemon 需 `pi:"--approve"`） | `bash orca-yolo-check.sh [--fix]` | **每次 `orca --version` 变化后**；rc≠0 即补丁被升级覆盖 |
-| `scripts/orca-fix-cli-impl.sh` | 补 `out/cli/impl/*`（幂等） | `--check` 只判定 | hooks 报 `Cannot find module './impl/format'` 时 |
+| `scripts/orca-yolo-check.sh`（本机维护工具，不随安装分发） | 查两侧 artifact 的本地补丁是否还在（CLI 需 `impl/*`；daemon 需 `pi:"--approve"`） | `bash orca-yolo-check.sh [--fix]` | **每次 `orca --version` 变化后**；rc≠0 即补丁被升级覆盖 |
+| `scripts/orca-fix-cli-impl.sh`（本机维护工具，不随安装分发） | 补 `out/cli/impl/*`（幂等） | `--check` 只判定 | hooks 报 `Cannot find module './impl/format'` 时 |
 | `scripts/orca-pane-snapshot.sh` | 落 `handle / pane_key / identity / connected / title` 快照到 `.apt/` | `--print` 只看不落 | **派单前后各一次**（事后回答"当时那个 pane 是谁"） |
 | `scripts/ctx-budget.sh` | 上下文预算预警 | `--json`／`--quiet`（可挂 hook） | 长会话每完成一个交付单元后 |
 | `scripts/hermes-isolated.sh` | 每实例独立 `HERMES_HOME`（技能用副本） | `<名> --dry-run` 先看 | 起 hermes agent 实例时 |

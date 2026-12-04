@@ -680,11 +680,14 @@ optional_scripts:
   - orca-launch.sh
   - orca-reap.sh
   - orca-resolve.sh
+  # 本机维护工具（2026-12-04 定位澄清）：下面两个脚本修/查本机 Orca artifact 与 CLI 实现，
+  # 硬编码 $HOME/.config/orca 路径，随技能安装**不分发**（install-skills.sh 只装 review-gate
+  # 与 assert-guard）。登记在此仅为 A4 身份与回收闭环，不是产品运行前置；使用见 harness/orca.md。
   - orca-fix-cli-impl.sh
-  # Orca 运行时工具件（2026-11-17）：巡检快照 / 升级自检 / 上下文预算 / Hermes 实例隔离。
+  - orca-yolo-check.sh
+  # Orca 运行时工具件（2026-11-17）：巡检快照 / 上下文预算 / Hermes 实例隔离。
   # 均为「可选运行适配器」，不是角色开工前置（见 ops/runtime.md）。
   - orca-pane-snapshot.sh
-  - orca-yolo-check.sh
   - ctx-budget.sh
   - hermes-isolated.sh
 

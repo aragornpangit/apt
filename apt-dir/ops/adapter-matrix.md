@@ -8,7 +8,8 @@
 | helper | `spawn-helper.sh`、`helper-report.sh`、`close-helper.sh`、`helper.md` | 常驻角色需要临时分身时；herdr 与 orca 均支持，完成即回收，不作为派发通道 |
 | 文件占用 | `file-claim.sh`、`file-claim.md` | 同一 worktree 内多写者需要协调 |
 | herdr | `setup-team.sh`、`launch.sh`、`runtime.md`、`lib-apt.sh apt_herdr_*` | `runtime-detect.sh` ⇒ herdr 时启用；`label → pane_id` 每次现查 |
-| Orca | `orca-resolve.sh`、`orca-launch.sh`、`orca-reap.sh`、`orca-fix-cli-impl.sh`、`orca-pane-snapshot.sh`、`orca-yolo-check.sh`、`harness/orca.md` | `runtime-detect.sh` ⇒ orca 时启用；每次发送实时唯一解析，台账只作回收 |
+| Orca | `orca-resolve.sh`、`orca-launch.sh`、`orca-reap.sh`、`orca-pane-snapshot.sh`、`harness/orca.md` | `runtime-detect.sh` ⇒ orca 时启用；每次发送实时唯一解析，台账只作回收 |
+| Orca（本机维护工具，不随安装分发） | `orca-fix-cli-impl.sh`、`orca-yolo-check.sh` | 修/查本机 Orca artifact 与 CLI 实现；硬编码 `$HOME/.config/orca`，仅适配维护时用，不是产品运行前置 |
 | CodeBuddy 复核 | `auto-review-model.sh`、`permission-notes.md` | 使用本地复核端点并需要健康门 |
 | 上下文预算 | `ctx-budget.sh` | 接近 harness 上下文阈值，需要量化剩余预算 |
 | Hermes 隔离 | `hermes-isolated.sh` | 多 Hermes 实例并存，需要隔离用户级状态 |
