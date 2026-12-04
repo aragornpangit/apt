@@ -121,21 +121,34 @@ echo "项目根：    $ROOT"
 echo "技能目录：  $SKILLS_DIR"
 echo "docs 目录： $DOCS_DIR"
 echo "结构契约：  $CONTRACT_YAML"
+# 空门守卫（2026-12-04 审计 P0-2）：glob 无匹配时 bash 会把字面 `[0-9]*.sh` 当文件名，
+# 循环体一次不执行而尾部照报 ALL_PASS —— 删光检查目录即可通过 CI。这里按「实际执行的门数」
+# 判定：0 门一律 INCONCLUSIVE(4)，--runtime/--id 选空另由上方守卫处理，默认路径同守。
+ran=0
 for f in "$CHECKS_DIR"/[0-9]*.sh; do
+  [ -f "$f" ] || continue                    # glob 字面量（无匹配）直接跳过
   if [ "$RUNTIME" = 1 ] && ! printf '%s\n' "$RUNTIME_FILES" | grep -qxF "$(basename "$f")"; then
     continue
   fi
   if [ -n "$ID_SEL" ] && ! printf '%s\n' "$ID_FILES" | grep -qxF "$(basename "$f")"; then
     continue
   fi
+  ran=$((ran + 1))
   rc=0
   bash "$f" || rc=$?
   case "$rc" in
+    0) : ;;                                              # 判据通过
     1|2) fail=1 ;;                                       # 判据失败 / 用法错：确凿失败，优先
     3|4) [ "$inconclusive" = 1 ] || inconclusive=1 ;;     # 缺依赖 / 无法判定：记下但不覆盖 FAIL
+    # 未知退出码（126 权限 / 127 命令缺失 / 139 段错误 / 门自身崩）绝不能静默当成绿：
+    # 一律按确凿失败处理，错误信息已在门自身 stderr（非 verbose 时由各门写 fd3）。
+    *) echo "门异常退出 rc=$rc：$(basename "$f")" >&3; fail=1 ;;
   esac
 done
 echo
+if [ "$ran" -eq 0 ]; then
+  echo "INCONCLUSIVE：0 门执行（检查目录空或筛选后无门）" >&3; exit 4
+fi
 if [ "$fail" != 0 ]; then
   echo "HAS_FAIL" >&3; exit 1
 elif [ "$inconclusive" = 1 ]; then

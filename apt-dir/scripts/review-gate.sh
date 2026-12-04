@@ -10,7 +10,12 @@
 #                       [--paths <p1[,p2...]>]... [--json] [--cmd <stage>=<command>]...
 #                       [--timeout <sec>] [--baseline-dir <dir>] [--strict]
 #                       [--baseline-diff [--baseline-ref=<ref>]]
+#                       [--require-evidence]
 #   --cmd 可覆盖某段命令（如 --cmd lint="npx eslint src"），主要用于项目自定义命令与自测。
+#   --require-evidence 评审侧强制模式：被 --cmd 覆盖的段不算内置证据，判 INCONCLUSIVE(4)。
+#           用法：reviewer 复核实现者产出的门结果时带上它 —— 防止四段全用 `--cmd true`
+#           桩命令得到 GATE PASS 却无任何真实检查（2026-12-04 审计 P0-1）。
+#           普通 --cmd 仍合法（项目自定义命令），但输出/JSON 会标 OVERRIDE 来源。
 #   --lang 缺省 auto：按清单文件推断主语言；多语言仓库用 --lang 逐个跑。
 #   --paths（别名 --lang-path）把「语言探测」与「python 段的收集范围」限定到 --root 下的子树；
 #           可重复，也可逗号分隔。用于「产品是 java/cpp、代码在 tools/**/*.py」的仓（票 170）：
@@ -63,7 +68,7 @@
 set -u
 
 ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; STRICT_CLI=""; BASELINE_DIR_OVERRIDE=""
-BASELINE_DIFF=0; BASELINE_REF=""
+BASELINE_DIFF=0; BASELINE_REF=""; REQUIRE_EVIDENCE=0
 declare -A OVERRIDE=()
 declare -a SCOPE_PATHS=()
 while [ $# -gt 0 ]; do
@@ -84,6 +89,7 @@ while [ $# -gt 0 ]; do
     --baseline-diff) BASELINE_DIFF=1 ;;
     --baseline-ref) BASELINE_REF="${2:?missing ref}"; shift ;;
     --baseline-ref=*) BASELINE_REF="${1#--baseline-ref=}" ;;
+    --require-evidence) REQUIRE_EVIDENCE=1 ;;
     --timeout) TIMEOUT="${2:?missing seconds}"; shift ;;
     --cmd) k="${2:?missing stage=command}"; shift
            OVERRIDE["${k%%=*}"]="${k#*=}" ;;
@@ -399,10 +405,35 @@ run_stage() { # stage cmd...
   return 1
 }
 
+# --cmd 覆盖段的统一入口（2026-12-04 审计 P0-1）：
+#   · 普通模式：照常跑项目自定义命令并计入 RAN，但给 note 标 OVERRIDE，消费方能看出该段
+#     没跑内置工具；
+#   · --require-evidence：评审侧强制模式，覆盖段按 SKIP 计（RAN 不增）⇒ 整体 INCONCLUSIVE，
+#     杜绝「四段 --cmd true 全绿、评审拿不到任何真实证据」。
+# 失败行在两种模式下都必须保留 —— FAIL 永远优先于 INCONCLUSIVE，不能被强制模式掩盖。
+override_run_stage() {
+  local stage="$1"; shift
+  local cmd="$*"
+  if [ "$REQUIRE_EVIDENCE" = 1 ]; then
+    skip_stage "$stage" "$cmd" "--cmd 覆盖（--require-evidence 下不算内置证据）"
+    return 0
+  fi
+  local rc=0
+  run_stage "$stage" "$cmd" || rc=$?
+  # 在已 emit 的行上追加来源标记（第 7 字段）：重 emit 会让计数翻倍，故只改 ROWS 最后一行。
+  # 第 6 字段是严重度，不能覆盖 —— 否则 OVERRIDE 会吃掉 CRITICAL/INFO。
+  if [ "${#ROWS[@]}" -gt 0 ]; then
+    local last="${ROWS[${#ROWS[@]}-1]}"
+    ROWS[${#ROWS[@]}-1]="$last"$'\x1f'"OVERRIDE"
+  fi
+  [ "$JSON" = 1 ] || echo "  ↳ OVERRIDE（该段用 --cmd 项目命令，非内置工具）" >&2
+  return "$rc"
+}
+
 override_stage() {
   local stage="$1" hint="$2"
   if [ -n "${OVERRIDE[$stage]+set}" ]; then
-    run_stage "$stage" "${OVERRIDE[$stage]}"
+    override_run_stage "$stage" "${OVERRIDE[$stage]}"
   else
     skip_stage "$stage" - "$hint"
   fi
@@ -889,7 +920,7 @@ fi
 
 case "$LANG_SEL" in
   python)
-    if [ -n "${OVERRIDE[typecheck]+set}" ]; then run_stage typecheck "${OVERRIDE[typecheck]}" || true
+    if [ -n "${OVERRIDE[typecheck]+set}" ]; then override_run_stage typecheck "${OVERRIDE[typecheck]}" || true
     elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has mypy; then
       if run_py_entries mypy "" >/dev/null 2>&1; then
         RAN=$((RAN + 1)); emit typecheck PASS "mypy -c（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
@@ -900,7 +931,7 @@ case "$LANG_SEL" in
     elif has mypy; then run_stage typecheck mypy ${PY_SCOPE:-.} || true
     elif has pyright; then run_stage typecheck pyright ${PY_SCOPE} || true
     else skip_stage typecheck - "mypy/pyright 未安装"; fi
-    if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
+    if [ -n "${OVERRIDE[lint]+set}" ]; then override_run_stage lint "${OVERRIDE[lint]}" || true
     elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has ruff; then
       if run_py_entries ruff "${PY_ENTRIES[0]##*/}" >/dev/null 2>&1; then
         RAN=$((RAN + 1)); emit lint PASS "ruff check --stdin-filename（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
@@ -922,7 +953,7 @@ case "$LANG_SEL" in
         if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import pytest' >/dev/null 2>&1; then PY_TEST="$c"; break; fi
       done
     fi
-    if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
     elif [ "$LANG_SUB" = 1 ] && [ -z "$PY_SCOPE" ]; then
       skip_stage test - "Python 面在子目录，未给 --paths ⇒ 不收集整个仓；用 --paths <子树> 指定收集范围"
     elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
@@ -932,36 +963,36 @@ case "$LANG_SEL" in
     else skip_stage test - "pytest 未安装"; fi
     ;;
   typescript)
-    if [ -n "${OVERRIDE[typecheck]+set}" ]; then run_stage typecheck "${OVERRIDE[typecheck]}" || true
+    if [ -n "${OVERRIDE[typecheck]+set}" ]; then override_run_stage typecheck "${OVERRIDE[typecheck]}" || true
     elif [ -f "$ROOT/tsconfig.json" ] && [ -x "$ROOT/node_modules/.bin/tsc" ]; then run_stage typecheck ./node_modules/.bin/tsc --noEmit || true
     elif [ -f "$ROOT/tsconfig.json" ] && has tsc; then run_stage typecheck tsc --noEmit || true
     else skip_stage typecheck - "无 tsconfig.json 或 tsc 未安装"; fi
-    if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
+    if [ -n "${OVERRIDE[lint]+set}" ]; then override_run_stage lint "${OVERRIDE[lint]}" || true
     elif [ -x "$ROOT/node_modules/.bin/eslint" ]; then run_stage lint ./node_modules/.bin/eslint . || true
     elif has eslint; then run_stage lint eslint . || true
     else skip_stage lint - "eslint 未安装"; fi
-    if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
     elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_stage test npm test --silent || true
     else skip_stage test - "package.json 无 test 脚本"; fi
     ;;
   javascript)
     na_stage typecheck "JS 无独立类型检查（需 TS 或 JSDoc + checkJs）"
-    if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
+    if [ -n "${OVERRIDE[lint]+set}" ]; then override_run_stage lint "${OVERRIDE[lint]}" || true
     elif [ -x "$ROOT/node_modules/.bin/eslint" ]; then run_stage lint ./node_modules/.bin/eslint . || true
     elif has eslint; then run_stage lint eslint . || true
     else skip_stage lint - "eslint 未安装"; fi
-    if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
     elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_stage test npm test --silent || true
     else skip_stage test - "package.json 无 test 脚本"; fi
     ;;
   java)
-    if [ -n "${OVERRIDE[typecheck]+set}" ]; then run_stage typecheck "${OVERRIDE[typecheck]}" || true
+    if [ -n "${OVERRIDE[typecheck]+set}" ]; then override_run_stage typecheck "${OVERRIDE[typecheck]}" || true
     elif [ -f "$ROOT/pom.xml" ] && has mvn; then run_stage typecheck mvn -q -DskipTests compile || true
     elif [ -f "$ROOT/build.gradle" ] && has gradle; then run_stage typecheck gradle compileJava -q || true
     elif [ -f "$ROOT/build.gradle.kts" ] && has gradle; then run_stage typecheck gradle compileJava -q || true
     else skip_stage typecheck - "无 pom.xml/build.gradle 或构建工具未安装"; fi
     override_stage lint "checkstyle 配置因项目而异，按项目命令用 --cmd lint=... 指定"
-    if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
     elif [ -f "$ROOT/pom.xml" ] && has mvn; then run_stage test mvn -q test || true
     elif has gradle; then run_stage test gradle test -q || true
     else skip_stage test - "构建工具未安装"; fi
@@ -969,13 +1000,13 @@ case "$LANG_SEL" in
   cpp)
     override_stage typecheck "C++ 编译入口因项目而异，按项目命令用 --cmd typecheck=... 指定"
     cpp_files="$(git -C "$ROOT" ls-files '*.cc' '*.cpp' '*.cxx' '*.h' '*.hpp' 2>/dev/null | head -200 || true)"
-    if [ -n "${OVERRIDE[lint]+set}" ]; then run_stage lint "${OVERRIDE[lint]}" || true
+    if [ -n "${OVERRIDE[lint]+set}" ]; then override_run_stage lint "${OVERRIDE[lint]}" || true
     elif [ -f "$ROOT/.clang-format" ] && has clang-format && [ -n "$cpp_files" ]; then
       run_stage lint clang-format --dry-run --Werror $cpp_files || true
     else
       skip_stage lint - "无 .clang-format、无源文件或 clang-format 未安装"
     fi
-    if [ -n "${OVERRIDE[test]+set}" ]; then run_stage test "${OVERRIDE[test]}" || true
+    if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
     elif [ -d "$ROOT/build" ] && has ctest; then run_stage test ctest --test-dir build --output-on-failure || true
     else skip_stage test - "无 build 目录或 ctest 未安装"; fi
     ;;
@@ -1008,12 +1039,16 @@ nas = int(sys.argv[4]); strict_skips = int(sys.argv[5]); verdict = sys.argv[6]
 sev = {"CRITICAL": int(sys.argv[7]), "HIGH": int(sys.argv[8]), "INFO": int(sys.argv[9])}
 rows = []
 for r in sys.argv[10:]:
-    stage, st, cmd, rc, note = (r.split("\x1f") + ["", "", "", "", ""])[:5]
+    parts = (r.split("\x1f") + ["", "", "", "", "", "", ""])[:7]
+    stage, st, cmd, rc, note, lvl, source = parts
     try:
         rc_num = int(rc or 0)
     except ValueError:
         rc_num = -1
-    rows.append({"stage": stage, "status": st, "command": cmd, "rc": rc_num, "note": note})
+    row = {"stage": stage, "status": st, "command": cmd, "rc": rc_num, "note": note}
+    if source:
+        row["source"] = source
+    rows.append(row)
 print(json.dumps({"gate": verdict, "fails": fails, "ran": ran, "skipped": skips,
                   "na": nas, "strict_skips": strict_skips, "severity": sev,
                   "stages": rows}, ensure_ascii=False, indent=2))
