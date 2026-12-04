@@ -11,7 +11,6 @@
 #   误报由授权标记解除，漏报由 reviewer 的评审兜（本脚本只做机械初筛，不替代评审）。
 # 配置来源：契约 `assertion_guard`（paths / patterns / trailer）；缺省值见下。
 set -u
-MODE=check
 BASE=""; HEAD="HEAD"; PATHS=""; TRAILER=""; QUIET=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -90,7 +89,6 @@ for line in diff.splitlines():
         if any(p in line for p in pats):
             added += 1; per_file[cur][1] += 1
 
-deleted_files = [l[6:] for l in diff.splitlines() if l.startswith("--- a/") and ("\n+++ /dev/null" in diff or True)]
 gone = re.findall(r"^--- a/(.+)\n\+\+\+ /dev/null", diff, re.M)
 
 def authorized():

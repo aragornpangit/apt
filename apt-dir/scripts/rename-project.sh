@@ -12,7 +12,8 @@
 #   # 契约里还没写 naming 段时（例如从旧版本升上来）显式给两边名字：
 #   bash apt-dir/scripts/rename-project.sh --apply --from <旧前缀> --to <新前缀> --project-from <旧项目名> --project-to <新项目名>
 #
-# 退出码：0 成功；1 改名后门 NAME 判失败（只对 --apply 的收尾检查）；2 用法错；3 依赖缺失。
+# 退出码：0 成功（含 dry-run）；2 用法错；3 依赖缺失。
+#   改名后不自动跑门 NAME：本脚本只改路径/标识符，收尾打印复核命令由调用方执行。
 set -eu
 
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"

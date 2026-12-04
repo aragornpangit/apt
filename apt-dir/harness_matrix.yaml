@@ -156,8 +156,6 @@ ades:
     # herdr 侧脚本在 Orca 上下文不调用属运行时作用域事实，不代表 herdr runtime 停用；
     # 同机切到 herdr 运行时（runtime-detect.sh ⇒ herdr）即走 ops/runtime.md 的 herdr 通道。
     herdr_scripts: "Orca 上下文不调用 herdr 侧脚本；切到 herdr 运行时由 ops/runtime.md 承载"
-    # 并发取 harnesses 上限与 Orca 当前容量的交集，不另设 ADE 独立上限
-    max_subagents_conc: null
 
 # install-skills.sh --harness all 时铺设的落点（去重后的项目级目录）。
 # 覆盖六个 harness：.agents/skills（codex/opencode2/pi-coding-agent/hermes）+ .claude/skills（claudecode）

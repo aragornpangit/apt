@@ -18,6 +18,7 @@
 #   bash ctx-budget.sh --raw        # 另外打印整文件字节（对照用）
 #   bash ctx-budget.sh --json       # 机器可读
 #   bash ctx-budget.sh --quiet      # 只在 WARN/ACT 时输出（可挂 hook）
+#   bash ctx-budget.sh --warn N --act N   # 自定义阈值（字节，须为正整数，warn < act）
 #
 # rc：0=OK（<200K 估算）｜3=WARN（200K–300K，建议准备交接）｜4=ACT（≥300K，应立即交接）
 #     5=找不到会话文件（不猜、不静默返回 OK）
@@ -32,16 +33,21 @@ RAW=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --warn|--act)
+      # 阈值必须是正整数且 warn < act（2026-12-04 清理）：此前非数字会让后面的
+      # `-ge` 比较失败而被静默判 OK —— 等于关掉了上下文告警。
+      _v="${2:-}"; case "$_v" in ''|*[!0-9]*) echo "ctx-budget: $1 需要正整数，得到 '$_v'" >&2; exit 2 ;; esac
+      [ "$1" = --warn ] && WARN_K="$_v" || ACT_K="$_v"
+      shift 2 ;;
     --file) FILE="${2:-}"; shift 2 ;;
     --json) JSON=1; shift ;;
     --quiet) QUIET=1; shift ;;
     --raw) RAW=1; shift ;;
-    --warn) WARN_K="${2:-}"; shift 2 ;;
-    --act)  ACT_K="${2:-}";  shift 2 ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
 done
+[ "$WARN_K" -lt "$ACT_K" ] || { echo "ctx-budget: --warn ($WARN_K) 必须小于 --act ($ACT_K)" >&2; exit 2; }
 
 # ---- 定位会话文件：显式 > CODEBUDDY_SESSION_ID > 该项目下最新 jsonl
 if [ -z "$FILE" ]; then

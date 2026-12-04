@@ -466,8 +466,11 @@ apt_tool_mode() {
 APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am}"
 
 apt_inbox_role_ok() {
-  case "${1:-}" in
-    apt-dir|apt-dm|apt-am) return 0 ;;
+  # 判据必须读同一份白名单变量（2026-12-04 清理）：此前 APT_INBOX_ROLES 可被覆盖，
+  # 而本函数硬编码三角色 —— 设变量后报错文案承认合法、判据仍拒绝，等于变量失效。
+  local want=" $APT_INBOX_ROLES "
+  case "$want" in
+    *" ${1:-} "*) return 0 ;;
     *) return 1 ;;
   esac
 }
