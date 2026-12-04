@@ -58,6 +58,20 @@ else
 fi
 rm -rf "$R"
 
+# ---------- N4：.doing 超租约（角色崩溃遗留）必须报警 ----------
+R="$(mkfix)"
+printf '# 203 工单 · 在办\n- 状态：**待派单**\n' > "$R/docs/dev/tickets/203-open.md"
+mkdir -p "$R/inbox/apt-dm/.doing"
+stuck="$R/inbox/apt-dm/.doing/203-201120-0910.md"
+printf '崩溃前的在办消息\n' > "$stuck"
+touch -d '20 minutes ago' "$stuck"
+out="$(bash "$TICK" --root "$R" --stale-min 10 --window 30 2>&1)"; rc=$?
+case "$out" in
+  *STUCK-DOING*) [ "$rc" = "3" ] && ok "N4 认领超 10min 未收口 ⇒ STUCK-DOING 报警 rc=3" || bad "N4 rc=$rc（应为 3）";;
+  *) bad "N4 未报 STUCK-DOING：$out";;
+esac
+rm -rf "$R"
+
 # ---------- P1：正常推进，连续 10 轮静默 ----------
 R="$(mkfix)"
 printf '# 202 工单 · 在办\n- 状态：**待派单**\n' > "$R/docs/dev/tickets/202-open.md"
