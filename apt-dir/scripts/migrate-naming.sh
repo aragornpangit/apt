@@ -5,18 +5,20 @@
 #   bash migrate-naming.sh [--root <项目根>] [--apply] [--no-refs]
 #   bash migrate-naming.sh --help
 #
-# 迁移的旧 → 新（时间戳统一 YYMMDD-HHMM -> YYMMDDHHMM）：
+# 迁移的旧 → 新（时间戳统一 YYMMDD-HHMM / YYMMDDHHMM -> YYMMDDTHHMM）：
 #   {seq}-prd-{slug}-…-V{N}.md              -> prd{seq}-{slug}-…-V{N}.md       docs/pd/prd/
-#   {seq}-spec-{slug}-…-V{N}.md             -> spc{seq}-{slug}-…-V{N}.md      docs/pd/spec/
-#   {seq}.{NN}-ticket-{slug}-…-V{N}.md      -> spc{seq}.tck{NN}-{slug}-…      docs/dev/tickets/
-#   {seq}-ticket-{slug}-…-V{N}.md           -> spc{seq}.tck{NN}-{slug}-…      （无父 SPEC，NN 自动分配）
-#   {seq}.{NN}-ana{NN}-… / -analysis-… / -research-…  -> spc{seq}.tck{NN}.ana{NN}-…  docs/dev/analyst/
-#   已是新前缀但时间戳仍是 6+4 位的，只做时间戳归一。
+#   {seq}-spec-{slug}-…-V{N}.md             -> {seq}.spc-{slug}-…-V{N}.md      docs/pd/spec/
+#   {seq}.{NN}-ticket-{slug}-…-V{N}.md      -> {seq}.tck{NN}-{slug}-…         docs/dev/tickets/
+#   {seq}-ticket-{slug}-…-V{N}.md           -> {seq}.tck{NN}-{slug}-…         （无父 SPEC，NN 自动分配）
+#   spc{seq}.tck{NN}-{slug}-…-V{N}.md       -> {seq}.tck{NN}-{slug}-…         （旧 SPEC 前缀）
+#   {seq}.{NN}-ana{NN}-… / -analysis-… / -research-…  -> {seq}.ana{NN}-…   docs/analyst/
+#   spc{seq}.tck{NN}.ana{NN}-…              -> {seq}.ana{NN}-…                （旧工单级调研上收到需求级）
+#   已是新前缀但时间戳仍是旧写法的，只做时间戳归一。
 #
 # 行为：
 #   - 默认 dry-run，只打印计划；--apply 才移动文件并改写 docs/ 内的引用。
 #   - 先算完整计划；**任一目标冲突则整体不写**（rc=1），避免半迁移。
-#   - 目标目录不存在时创建（docs/dev/analyst）。
+#   - 目标目录不存在时创建（docs/analyst）。
 #   - 在 git 工作区内优先 `git mv` 保留历史；未跟踪文件退回 `mv`。
 #   - 幂等：已是规范名的文件跳过；重复运行 planned=0。
 #
@@ -59,11 +61,14 @@ DOCS = os.path.join(root, "docs")
 DIR_PRD = os.path.join(DOCS, "pd", "prd")
 DIR_SPEC = os.path.join(DOCS, "pd", "spec")
 DIR_TICKET = os.path.join(DOCS, "dev", "tickets")
-DIR_ANALYST = os.path.join(DOCS, "dev", "analyst")
+DIR_ANALYST = os.path.join(DOCS, "analyst")
+DIR_ANALYST_LEGACY = os.path.join(DOCS, "dev", "analyst")
 DIR_DEV = os.path.join(DOCS, "dev")
 
-TS = r"(?P<ts>\d{6})-(?P<hm>\d{4})"
-CANON = r"(?P<ts>\d{12})"
+# 旧时间戳三种写法都认：YYMMDD-HHMM（旧分隔）、YYMMDDHHMM（12 位）、已规范的 YYMMDDTHHMM。
+# 第二个空组 `hm` 只为让 groupdict() 键集保持稳定（老代码按 g["hm"] 取值）。
+TS = r"(?P<ts>\d{6}-\d{4}|\d{12}|\d{8}T\d{4})(?P<hm>)"
+CANON = r"\d{8}T\d{4}"
 
 
 def md_files(d):
@@ -72,8 +77,14 @@ def md_files(d):
     return sorted(f for f in os.listdir(d) if f.endswith(".md"))
 
 
-def norm(ts, hm):
-    return ts + hm
+def norm(ts, hm=None):
+    """归一为 YYMMDDTHHMM（日期与时刻用 T 分隔）。"""
+    if "-" in ts:
+        a, b = ts.split("-", 1)
+        return a + "T" + b
+    if "T" in ts:
+        return ts
+    return ts[:6] + "T" + ts[6:]
 
 
 plan = []          # dict(kind, src, dst, src_name, dst_name)
@@ -91,27 +102,28 @@ def add(kind, src, dst_name, dst_dir):
 
 
 # ---- 产品文档：PRD / SPEC -------------------------------------------------
-for kind, d, old_prefix, new_prefix in (
-    ("prd", DIR_PRD, "prd", "prd"),
-    ("spec", DIR_SPEC, "spec", "spc"),
+def prd_name(g):
+    return "prd%s-%s-%s-V%s.md" % (g["seq"], g["slug"], norm(g["ts"], g["hm"]), g["v"])
+
+
+def spec_name(g):
+    return "%s.spc-%s-%s-V%s.md" % (g["seq"], g["slug"], norm(g["ts"], g["hm"]), g["v"])
+
+
+for kind, d, old_prefix, pre_re, mk, canon_re in (
+    ("prd", DIR_PRD, "prd", r"^prd(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
+     prd_name, r"^prd\d+-.+-%s-V\d+\.md$"),
+    ("spec", DIR_SPEC, "spec", r"^(?P<seq>\d+)\.spc-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
+     spec_name, r"^\d+\.spc-.+-%s-V\d+\.md$"),
 ):
     for name in md_files(d):
-        m = re.match(
-            r"^(?P<seq>\d+)-%s-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % (old_prefix, TS), name)
+        m = (re.match(r"^(?P<seq>\d+)-%s-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % (old_prefix, TS), name)
+             or re.match(pre_re % TS, name))
         if m:
-            g = m.groupdict()
-            add(kind, os.path.join(d, name),
-                "%s%s-%s-%s-V%s.md" % (new_prefix, g["seq"], g["slug"], norm(g["ts"], g["hm"]), g["v"]), d)
+            add(kind, os.path.join(d, name), mk(m.groupdict()), d)
             continue
-        m = re.match(
-            r"^%s(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % (new_prefix, TS), name)
-        if m:
-            g = m.groupdict()
-            add(kind, os.path.join(d, name),
-                "%s%s-%s-%s-V%s.md" % (new_prefix, g["seq"], g["slug"], norm(g["ts"], g["hm"]), g["v"]), d)
-            continue
-        # 已规范（12 位时间戳）或未知命名：不计划，若不认识则提示。
-        if not re.match(r"^%s\d+-.+-%s-V\d+\.md$" % (new_prefix, CANON), name):
+        # 已规范或未知命名：不计划，若不认识则提示。
+        if not re.match(canon_re % CANON, name):
             print("SKIP  %-6s %s（未识别的命名）" % (kind, name))
 
 # ---- 工单：先解析有 NN 的，再给无父 SPEC 的票分配 NN ----------------------
@@ -119,8 +131,8 @@ ticket_entries = []   # (seq, nn|None, src, slug, ts, v, kind_tag)
 used_nn = {}          # seq -> set(int)
 
 for name in md_files(DIR_TICKET):
-    if re.match(r"^spc(\d+)\.tck(\d+)-.+-%s-V\d+\.md$" % CANON, name):
-        m = re.match(r"^spc(?P<seq>\d+)\.tck(?P<nn>\d+)-", name)
+    if re.match(r"^(\d+)\.tck(\d+)-.+-%s-V\d+\.md$" % CANON, name):
+        m = re.match(r"^(?P<seq>\d+)\.tck(?P<nn>\d+)-", name)
         used_nn.setdefault(m.group("seq"), set()).add(int(m.group("nn")))
         continue
     m = re.match(
@@ -152,7 +164,7 @@ standalone = [e for e in ticket_entries if e[1] is None]
 for e in sorted((e for e in ticket_entries if e[1] is not None),
                 key=lambda x: (x[0], int(x[1]))):
     seq, nn, src, slug, ts, hm, v = e
-    add("ticket", src, "spc%s.tck%02d-%s-%s-V%s.md" % (seq, int(nn), slug, norm(ts, hm), v), DIR_TICKET)
+    add("ticket", src, "%s.tck%02d-%s-%s-V%s.md" % (seq, int(nn), slug, norm(ts, hm), v), DIR_TICKET)
 
 for e in sorted(standalone, key=lambda x: (x[0], x[4], x[5], int(x[6]), x[2])):
     seq, _, src, slug, ts, hm, v = e
@@ -161,55 +173,51 @@ for e in sorted(standalone, key=lambda x: (x[0], x[4], x[5], int(x[6]), x[2])):
     while nn in used:
         nn += 1
     used.add(nn)
-    add("ticket", src, "spc%s.tck%02d-%s-%s-V%s.md" % (seq, nn, slug, norm(ts, hm), v), DIR_TICKET)
+    add("ticket", src, "%s.tck%02d-%s-%s-V%s.md" % (seq, nn, slug, norm(ts, hm), v), DIR_TICKET)
 
-# ---- 工单期调研：docs/dev/analyst + docs/dev 顶层 --------------------------
-ana_used = {}   # (seq, nn) -> set(int)
+# ---- 调研报告：需求级，统一落 docs/analyst/{seq}.ana{NN}（2026-12-04 用户裁定）----
+# 旧工单级命名（docs/dev/analyst 与 docs/dev 顶层的 spc{seq}.tck{NN}.ana{NN}）一并上收。
+ana_used = {}   # seq -> set(int)
 research_entries = []
 
-for d in (DIR_ANALYST, DIR_DEV):
+for d in (DIR_ANALYST, DIR_ANALYST_LEGACY, DIR_DEV):
     for name in md_files(d):
-        if re.match(r"^spc(\d+)\.tck(\d+)\.ana(\d+)-%s-V\d+\.md$" % CANON, name):
-            m = re.match(r"^spc(?P<seq>\d+)\.tck(?P<nn>\d+)\.ana(?P<ana>\d+)-", name)
-            ana_used.setdefault((m.group("seq"), m.group("nn")), set()).add(int(m.group("ana")))
+        if re.match(r"^(\d+)\.ana(\d+)-.+-%s-V\d+\.md$" % CANON, name):
+            m = re.match(r"^(?P<seq>\d+)\.ana(?P<ana>\d+)-", name)
+            ana_used.setdefault(m.group("seq"), set()).add(int(m.group("ana")))
             continue
-        m = re.match(
+        m = (re.match(
             r"^(?P<seq>\d+)\.(?P<nn>\d+)-ana(?P<ana>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % TS, name)
+            or re.match(
+            r"^spc(?P<seq>\d+)\.tck(?P<nn>\d+)\.ana(?P<ana>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % TS, name))
         if m:
             g = m.groupdict()
-            ana_used.setdefault((g["seq"], g["nn"]), set()).add(int(g["ana"]))
-            research_entries.append((g["seq"], g["nn"], g["ana"], os.path.join(d, name),
-                                     g["ts"], g["hm"], g["v"]))
+            research_entries.append((g["seq"], g["ana"], os.path.join(d, name),
+                                     g["slug"], g["ts"], g["hm"], g["v"]))
             continue
         m = re.match(
             r"^(?P<seq>\d+)\.(?P<nn>\d+)-(?:analysis|research)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$" % TS, name)
         if m:
             g = m.groupdict()
-            research_entries.append((g["seq"], g["nn"], None, os.path.join(d, name),
-                                     g["ts"], g["hm"], g["v"]))
-            continue
-        m = re.match(
-            r"^spc(?P<seq>\d+)\.tck(?P<nn>\d+)\.ana(?P<ana>\d+)-%s-V(?P<v>\d+)\.md$" % TS, name)
-        if m:
-            g = m.groupdict()
-            ana_used.setdefault((g["seq"], g["nn"]), set()).add(int(g["ana"]))
-            research_entries.append((g["seq"], g["nn"], g["ana"], os.path.join(d, name),
-                                     g["ts"], g["hm"], g["v"]))
+            research_entries.append((g["seq"], None, os.path.join(d, name),
+                                     g["slug"], g["ts"], g["hm"], g["v"]))
             continue
         if d == DIR_ANALYST:
             print("SKIP  research %s（未识别的命名）" % name)
 
-for seq, nn, ana, src, ts, hm, v in sorted(
-        research_entries, key=lambda x: (x[0], x[1], x[2] is None, x[4], x[5], x[6], x[3])):
+for seq, ana, src, slug, ts, hm, v in sorted(
+        research_entries, key=lambda x: (x[0], x[1] is None, x[4], x[5], x[3])):
     if ana is None:
-        used = ana_used.setdefault((seq, nn), set())
+        used = ana_used.setdefault(seq, set())
         a = 1
         while a in used:
             a += 1
         used.add(a)
         ana = str(a)
+    else:
+        ana_used.setdefault(seq, set()).add(int(ana))
     add("research", src,
-        "spc%s.tck%02d.ana%02d-%s-V%s.md" % (seq, int(nn), int(ana), norm(ts, hm), v),
+        "%s.ana%02d-%s-%s-V%s.md" % (seq, int(ana), slug, norm(ts, hm), v),
         DIR_ANALYST)
 
 # ---- 冲突检测：同目标多源 或 目标已存在 -----------------------------------

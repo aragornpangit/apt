@@ -70,10 +70,10 @@ def parse(p):
     return par, touches
 
 def ids(name):
-    """返回 (票号, SPEC 序号)。新格式 spc{seq}.tck{NN}-…；旧格式 {seq}.{NN}-ticket-… 仅作兼容。"""
-    m=re.match(r'^spc(\d+)\.tck(\d+)', name)
+    """返回 (票号, SPEC 序号)。新格式 {seq}.tck{NN}-…；spc{seq}.tck{NN} 与 {seq}.{NN}-ticket 仅作兼容。"""
+    m=re.match(r'^(?:spc)?(\d+)\.tck(\d+)', name)
     if m:
-        return f"spc{m.group(1)}.tck{m.group(2)}", m.group(1)
+        return f"{m.group(1)}.tck{m.group(2)}", m.group(1)
     m=re.match(r'^(\d+)(?:\.(\d+))?', name)
     if m:
         return m.group(0), m.group(1)

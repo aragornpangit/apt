@@ -172,7 +172,6 @@ artifact_dirs:
   - docs/pd/prd
   - docs/pd/spec
   - docs/dev/tickets
-  - docs/dev/analyst
   - docs/analyst
   - docs/handoff
   # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）

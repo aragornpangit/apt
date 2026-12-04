@@ -515,7 +515,7 @@ class AptRegressionTests(unittest.TestCase):
             result = run("bash", INIT, root, "--no-check")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             for rel in ("docs/analyst", "docs/pd/prd", "docs/pd/spec",
-                        "docs/dev/tickets", "docs/dev/analyst", "docs/handoff"):
+                        "docs/dev/tickets", "docs/handoff"):
                 self.assertTrue((root / rel).is_dir(), rel)
             self.assertFalse((root / "research").exists())
             ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -1063,33 +1063,38 @@ class AptRegressionTests(unittest.TestCase):
         )
 
     def test_document_naming_contract_and_dirs(self):
-        """文档命名单一来源（2026-12-02）：契约 naming_contract、命名文档、产物目录三处一致。"""
+        """文档命名单一来源（2026-12-04）：契约 naming_contract、命名文档、产物目录三处一致。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         naming = contract["naming_contract"]
-        self.assertEqual(naming["timestamp"], "YYMMDDHHMM")
-        self.assertEqual(naming["prd"], "prd{seq}-{slug}-{YYMMDDHHMM}-V{N}.md")
-        self.assertEqual(naming["spec"], "spc{seq}-{slug}-{YYMMDDHHMM}-V{N}.md")
+        self.assertEqual(naming["timestamp"], "{YYMMDD}T{HHMM}")
+        self.assertEqual(naming["prd"], "prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+        self.assertEqual(naming["spec"], "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+        self.assertEqual(naming["acceptance"], "{seq}.ac{NN}")
         self.assertEqual(naming["ticket"],
-                         "spc{seq}.tck{NN}-{slug}-{YYMMDDHHMM}-V{N}.md")
-        self.assertEqual(naming["ticket_research"],
-                         "spc{seq}.tck{NN}.ana{NN}-{YYMMDDHHMM}-V{N}.md")
-        self.assertEqual(set(naming["reserved"]), {"ev", "ac", "tck", "ana"})
+                         "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+        self.assertEqual(naming["research"],
+                         "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+        self.assertEqual(set(naming["reserved"]), {"ev", "ac", "tck", "ana", "spc"})
         self.assertEqual(naming["dirs"], {
             "prd": "docs/pd/prd",
             "spec": "docs/pd/spec",
             "dev_root": "docs/dev",
             "ticket": "docs/dev/tickets",
-            "ticket_research": "docs/dev/analyst",
+            "research": "docs/analyst",
         })
         doc = (REPO / "apt-dir/team/04-naming.md").read_text()
-        for token in ("prd{seq}", "spc{seq}", "spc{seq}.tck{NN}", ".ana{NN}", "YYMMDDHHMM"):
+        for token in ("prd{seq}", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
+                      "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
             self.assertIn(token, doc, "命名文档缺 %s" % token)
+        self.assertNotIn("docs/dev/analyst", doc)
         flow = contract["workflow_contract"]
-        self.assertEqual(flow["ticket_research_dir"], "docs/dev/analyst")
-        self.assertEqual(flow["artifact_owners"]["docs/dev/analyst"], "apt-dm")
+        self.assertEqual(flow["research_dir"], "docs/analyst")
+        self.assertEqual(flow["artifact_owners"]["docs/analyst"], "apt-am")
+        self.assertNotIn("docs/dev/analyst", flow["artifact_owners"])
         matrix = yaml.safe_load((REPO / "apt-dir/harness_matrix.yaml").read_text())
-        self.assertIn("docs/dev/analyst", matrix["artifact_dirs"])
-        self.assertIn("docs/dev/analyst", (REPO / "apt-dm/SKILL.md").read_text())
+        self.assertIn("docs/analyst", matrix["artifact_dirs"])
+        self.assertNotIn("docs/dev/analyst", matrix["artifact_dirs"])
+        self.assertIn("{seq}.ana{NN}", (REPO / "apt-am/SKILL.md").read_text())
 
     def test_test_line_is_fully_removed(self):
         """测试线（TM/TE）已于 2026-11-26 整体移出 APT：契约、磁盘、安装器三处都不得复活。"""

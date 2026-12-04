@@ -10,9 +10,8 @@
 ```text
 docs/pd/prd/       产品需求（DIR 写入）
 docs/pd/spec/      技术规格（PDE 写入）
-docs/dev/tickets/  开发工单（DM 写入；DM 线总目录 `docs/dev/`）
-docs/dev/analyst/  工单期调研分析（DM 下发、DM 收口；`docs/dev/` 子目录）
-docs/analyst/      调研报告、Proposal 与证据索引（AM 写入）
+docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
+docs/analyst/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
 docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
