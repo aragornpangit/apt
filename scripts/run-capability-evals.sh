@@ -26,14 +26,7 @@ INSTALL="$REPO/apt-dir/scripts/install-skills.sh"
 CHECK="$REPO/apt-dir/scripts/check-apt.sh"
 
 # 解释器解析：与 apt-dir 侧同一套规则（APT_PYTHON 优先，否则挑带 PyYAML 的 python3）
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-PY="${PY:-${APT_PYTHON:-python3}}"
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+PY="$(bash "$REPO/apt-dir/scripts/apt-python.sh" --need yaml --fallback python3)"
 command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
   echo "capability-evals: 需要 python3 + PyYAML（pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2
   exit 3

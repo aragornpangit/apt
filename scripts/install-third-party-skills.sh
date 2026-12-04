@@ -50,14 +50,7 @@ done
 # 解释器解析：与 apt-dir 侧同一套规则（APT_PYTHON 优先，否则挑一个真能 import yaml 的 python3）。
 # 为什么需要：PATH 上第一个 python3 未必带 PyYAML（miniconda / Hermes venv / 系统 python3 并存），
 # 写死 python3 会在别的机器上直接 traceback「No module named yaml」。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-PY="${PY:-${APT_PYTHON:-python3}}"
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+PY="$(bash "$REPO/apt-dir/scripts/apt-python.sh" --need yaml --fallback python3)"
 command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
   echo "install-third-party-skills: 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 

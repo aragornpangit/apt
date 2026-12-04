@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$ROOT" ]; then
-  ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || pwd)"
+  ROOT="$(bash "$(dirname "${BASH_SOURCE[0]}")/apt-root.sh" --fallback pwd)"
 fi
 LEDGER="$ROOT/.apt/orca-terminals.tsv"
 # --orphans 走实时 terminal list，不经台账：没有台账也必须能清点/确认（否则

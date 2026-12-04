@@ -390,20 +390,34 @@ apt_start_has_first_prompt() {
 
 # harness 白名单与启动命令（默认 codebuddy；备选 pi-coding-agent / opencode2 / codex / claudecode / hermes）。
 # 2026-11-03 第六十二次：补齐 claudecode（Claude Code），并把「技能如何被调起」抽成 apt_skill_cmd ——
+# 别名表单一来源（2026-12-04 重构阶段 A）：harness-detect.sh（进程事实判定，认 cbc）
+# 与 apt_harness_name（技能调用命令生成）此前各写一份，cbc 认证导致同值异判。
+# 本函数只做「别名 → canonical」，**不管缺省值、不管 rc** —— 各调用方保留自己的契约。
+# canonical 集合：codebuddy|claudecode|codex|pi-coding-agent|opencode2|hermes
+apt_canonical_harness() {
+  case "${1:-}" in
+    codebuddy|claudecode|codex|pi-coding-agent|opencode2|hermes) printf '%s' "$1" ;;
+    # cbc 就是 codebuddy CLI（codebuddycli）的进程名，harness-detect 从 argv 拿到它；
+    # 归一到 canonical codebuddy —— 不改落点/命令语义。
+    cbc)       printf '%s' 'codebuddy' ;;
+    pi)        printf '%s' 'pi-coding-agent' ;;
+    claude|claude-code) printf '%s' 'claudecode' ;;
+    opencode)  printf '%s' 'opencode2' ;;
+    hermes-agent) printf '%s' 'hermes' ;;
+    *) return 1 ;;
+  esac
+}
+
 # 六个 harness 的技能发现目录与斜杠写法并不一致，写死一种会在别的 harness 上静默失效。
 # 解析优先级：显式参数 ⇒ $APT_HARNESS ⇒ codebuddy。非法值 rc=2（错误写 stderr，便于调用方 fail-fast）。
 apt_harness_name() {
-  local h="${1:-}"
+  local h="${1:-}" canon=""
   case "$h" in ""|-) h="${APT_HARNESS:-codebuddy}" ;; esac
-  case "$h" in
-    codebuddy|claudecode|codex|pi-coding-agent|opencode2|hermes) printf '%s' "$h" ;;
-    # 旧名/别名归一到 canonical（claudecode 现为 canonical，不再是 claude 的别名）
-    pi)             printf '%s' 'pi-coding-agent' ;;
-    claude|claude-code) printf '%s' 'claudecode' ;;
-    opencode)       printf '%s' 'opencode2' ;;
-    hermes-agent)   printf '%s' 'hermes' ;;
-    *) echo "bad harness: $h (want codebuddy|pi-coding-agent|claudecode|codex|hermes|opencode2)" >&2; return 2 ;;
-  esac
+  canon="$(apt_canonical_harness "$h")" || {
+    echo "bad harness: $h (want codebuddy|pi-coding-agent|claudecode|codex|hermes|opencode2)" >&2
+    return 2
+  }
+  printf '%s' "$canon"
 }
 
 # 技能调用命令：按 harness 生成「往 pane 里输入的那一行」。

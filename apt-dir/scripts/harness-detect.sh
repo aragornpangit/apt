@@ -44,19 +44,11 @@ if [ -f "$SELF_DIR/lib-apt.sh" ]; then . "$SELF_DIR/lib-apt.sh"; else
 fi
 
 norm() {
-  # canonical harness ID 只在 stdout 输出右侧值；左侧是进程 argv / 兼容别名 / 旧名。
-  # 注意 claudecode 现在是 canonical，claude/claude-code 都归一到它；pi 会话继承的
+  # 别名归一走 lib-apt.sh 的单一来源（2026-12-04 重构 B3）。本函数只负责把无法归一的
+  # 名字变成空串（= unknown rc=1）—— 不改变本脚本「无参 unknown、argv 优先」的判定契约。
+  # 注意 claudecode 是 canonical，claude/claude-code 归一到它；pi 会话继承的
   # CLAUDE_CODE_* 兼容变量不参与这里（env 标记在下方，且 argv 优先）。
-  case "${1:-}" in
-    pi)                              printf 'pi-coding-agent' ;;
-    pi-coding-agent)                 printf 'pi-coding-agent' ;;
-    claude|claude-code|claudecode)   printf 'claudecode' ;;
-    codebuddy|cbc)                   printf 'codebuddy' ;;
-    codex)                           printf 'codex' ;;
-    hermes|hermes-agent)             printf 'hermes' ;;
-    opencode|opencode2)              printf 'opencode2' ;;
-    *)                               printf '' ;;
-  esac
+  apt_canonical_harness "${1:-}" || printf ''
 }
 
 # herdr 前台进程 argv（空格连接）；拿不到给空。$APT_PANE_ARGV 可整体覆盖（机检逃生舱）。
