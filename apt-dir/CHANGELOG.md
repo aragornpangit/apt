@@ -7,6 +7,9 @@
 - **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。
 - **调研维度上收到需求级**：调研挂 `prd{seq}`，由 AM 单写 `docs/analyst/{seq}.ana{NN}-…`；删掉工单级调研（`docs/dev/analyst/` 与 `spc{seq}.tck{NN}.ana{NN}` 只作历史命名）。DM 仍可派 AE 做一次性取证，成果以 `{seq}.ev{NN}` 进票，成篇报告只归 AM。
 - 同步：契约 `naming_contract`/`workflow_contract`/`artifact_owners`、`team/04-naming.md`、`01-org`/`03-comms`/`05-dirs`/`06-workflow`/`07b-dispatch`、`ops/comms`/`optional-skills`、`README`、`docs/handoff/apt-org-chart.md`、`apt-am`/`apt-dm` SKILL、`harness_matrix.artifact_dirs`、A6i 机检、`migrate-naming.sh`（含 12 位→T 归一与调研上收）、`ticket-parallel-check.sh` 解析、`gitlab-issue.sh` 示例。
+- **pi 子代理白名单文档与生成物对齐**：`harness/pi-coding-agent.md` 原写 `apt-de` → `apt-de, tdd, implement, code-review`，而模板（`gen-role-agents.sh` 从契约渲染）实际是 `apt-de, tdd, codebase-design` —— 文档让人以为 `implement`/`code-review` 已注入，实测子代理技能面只三项（`implement` 文件可 `read`，但不在技能面）。文档改为三项来源（角色 + `role_skills` + `pi_coding_agent_extra_skills`）并声明模板是生成物；2026-11-22 的旧读数标注失效；回退通道的「白名单四项」改为「白名单各项」。
+- **回归锁**：新增 `test_pi_agent_whitelist_doc_example_matches_template`，文档示例必须逐字等于模板 `skills:` 行。
+- **`apt-de` 吸收 `implement` 的有效内容**：收尾步骤要求「单测随改随跑，收尾跑全量」，`implement` 仍只作可选加速（契约不变：`apt-de: [tdd]`）。
 
 ## 7.9.1 · 2026-12-02
 
