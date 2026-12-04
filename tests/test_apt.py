@@ -1622,7 +1622,9 @@ else:
             old_box = root / f"inbox/{naming['role_prefix_previous']}dm"
             old_box.mkdir(parents=True)
             sent = run("bash", SEND, "apt-dm", "apt-dir", "old", body, "--worktree", wt, env=env, cwd=root)
-            self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
+            # 本用例故意给了不存在的 herdr socket ⇒ 门铃必然未送达。2026-12-04 审计后
+            # send-msg 对 herdr 寻址失败统一 rc=5（与 Orca 一致），消息本身已落盘。
+            self.assertIn(sent.returncode, (0, 5), sent.stdout + sent.stderr)
             self.assertEqual(len(list(old_box.glob("*.md"))), 1, "信应落进旧前缀收件箱")
             self.assertFalse((root / f"inbox/{naming['role_prefix']}dm").exists(),
                              "不得新建当前前缀的空收件箱")
@@ -1636,7 +1638,8 @@ else:
             fresh = root / "fresh"; fresh.mkdir()
             run("git", "init", "-q", ".", cwd=fresh)
             sent = run("bash", SEND, "apt-dm", "apt-dir", "new", body, "--worktree", f"path:{fresh}", env=env, cwd=fresh)
-            self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
+            # 同上一例：无 herdr pane ⇒ 门铃未送达 rc=5，但消息已落盘。
+            self.assertIn(sent.returncode, (0, 5), sent.stdout + sent.stderr)
             self.assertEqual(len(list((fresh / f"inbox/{naming['role_prefix']}dm").glob("*.md"))), 1)
 
     def test_tm_te_worktrees_share_sha_and_are_destroyed(self):

@@ -8,6 +8,8 @@
 # 只报两种态（其余一律不说话）：
 #   ① ALL-WAITING-BUT-OPEN：所有常驻角色 inbox 空、.doing/ 空，但仍存在开放票
 #   ② MISSED-MSG         ：某角色有 .md 在 inbox 超过 --stale-min 分钟未认领
+#   ③ STUCK-DOING        ：某角色有 .md 在 .doing/ 超过 --stale-min 分钟未收口
+#                          （2026-12-04：.doing 无租约，角色崩溃会假报「在忙」而永不告警）
 #
 # 能力边界：只做「判定 + 记录 + 点名」。不派活、不起 pane、不改票面、不自动 recover；
 #   人在瞎忙但没产出，它看不出来（那要靠票面与判据）。crontab 没挂时它根本不会跑。
@@ -61,15 +63,19 @@ log_line() {
 note() { [ "$VERBOSE" = "1" ] && printf 'ok  %s\n' "$*"; return 0; }
 
 # ---- 1. 读入观测：每角色是否有未读 / 在办 ----------------------------------
-waiting_roles=""; busy_roles=""; missed=""
+waiting_roles=""; busy_roles=""; missed=""; stuck_doing=""
 for r in $ROLES; do
   inbox="$(apt_inbox_dir "$ROOT" "$r")"
-  unread_old=""; unread_any=""; doing=""
+  unread_old=""; unread_any=""; doing=""; doing_old=""
   if [ -d "$inbox" ]; then
     unread_any="$(find "$inbox" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null || true)"
     unread_old="$(find "$inbox" -maxdepth 1 -name '*.md' -mmin "+$STALE" -print -quit 2>/dev/null || true)"
     if [ -d "$inbox/.doing" ]; then
       doing="$(find "$inbox/.doing" -maxdepth 1 -name '*.md' -print -quit 2>/dev/null || true)"
+      # 2026-12-04 审计 P1-5：.doing 无租约 —— 角色崩溃后消息永久卡在「在办」，
+      # 监控反而判「在忙」不告警。用 mtime 复用 --stale-min 作租约窗口：
+      # 认领超过 STALE 分钟仍未 msg-done 的消息 = 疑似卡死，单独点名。
+      doing_old="$(find "$inbox/.doing" -maxdepth 1 -name '*.md' -mmin "+$STALE" -print -quit 2>/dev/null || true)"
     fi
   fi
   if [ -n "$unread_any" ] || [ -n "$doing" ]; then
@@ -80,6 +86,9 @@ for r in $ROLES; do
   fi
   if [ -n "$unread_old" ]; then
     missed="$missed $r:$(basename "$unread_old")"
+  fi
+  if [ -n "$doing_old" ]; then
+    stuck_doing="$stuck_doing $r:$(basename "$doing_old")"
   fi
 done
 
@@ -142,6 +151,14 @@ if [ -n "$missed" ]; then
     emit MISSED-MSG "超过 ${STALE}min 未认领：$(printf '%s' "$missed" | sed 's/^ //' | cut -c1-160)"
   else
     note "MISSED-MSG 在 ${WINDOW}min 窗口内已报过，跳过"
+  fi
+fi
+
+if [ -n "$stuck_doing" ]; then
+  if dedupe_ok STUCK-DOING; then
+    emit STUCK-DOING "认领超过 ${STALE}min 未收口（疑似角色崩溃/遗弃）：$(printf '%s' "$stuck_doing" | sed 's/^ //' | cut -c1-160)"
+  else
+    note "STUCK-DOING 在 ${WINDOW}min 窗口内已报过，跳过"
   fi
 fi
 

@@ -183,8 +183,10 @@ MSG="你有新消息 ${NAME}，在 inbox/${TO}/"
 
 # herdr：worktree 维度必须与指定工作树一致。pane 的 cwd 落在其它 worktree 里即视为撞名，宁可不响。
 if [ -z "$pane" ]; then
+  # 2026-12-04 审计 P1-4：rc 语义必须与 Orca 分支一致（门铃未送达 = rc=5）。
+  # 此前 herdr 解析失败 rc=0 仅 WARN，调用方按退出码判断会误判「已通知」。
   echo "WARN: pane label '$TO' not found in worktree $WT_PATH; message written, doorbell skipped" >&2
-  echo "$NAME"; exit 0
+  echo "$NAME"; exit 5
 fi
 if [ "$WT_PATH" != "$ROOT" ]; then
   _cwd="$(apt_herdr pane list --workspace "${HERDR_WORKSPACE_ID:-}" 2>/dev/null \

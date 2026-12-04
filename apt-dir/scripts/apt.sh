@@ -47,6 +47,18 @@ case "$CMD" in
     exit 2
     ;;
   help|-h|--help)
+    if [ "$#" -gt 0 ]; then
+      # help <cmd>：只打该子命令的用法行，不淹在总览里（2026-12-04 审计 P2-9）。
+      case "$1" in
+        check)   grep -m1 '^#   bash apt-dir/scripts/apt.sh check' "$0" | sed 's/^#   //' ;;
+        init)    grep -m1 '^#   bash apt-dir/scripts/apt.sh init' "$0" | sed 's/^#   //' ;;
+        install) grep -m1 '^#   bash apt-dir/scripts/apt.sh install' "$0" | sed 's/^#   //' ;;
+        trace)   grep -m1 '^#   bash apt-dir/scripts/apt.sh trace' "$0" | sed 's/^#   //' ;;
+        help)    grep -m1 '^#   bash apt-dir/scripts/apt.sh help' "$0" | sed 's/^#   //' ;;
+        *) echo "apt help: 未知子命令 '$1'" >&2; usage >&2; exit 2 ;;
+      esac
+      exit 0
+    fi
     usage
     exit 0
     ;;

@@ -113,18 +113,24 @@ fi
 ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || pwd)"
 [ -n "$ROOT" ] || ROOT="$PWD"
 mkdir -p "$ROOT/.apt"
-printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$handle" "$ROLE" "$HARNESS" "$WT" "$(date +%s)" "$pane_key" >> "$ROOT/.apt/orca-terminals.tsv"
+# 台账/注册表并发写加锁（2026-12-04 审计 P1-10）：多次 launch 并行时裸 >> 会丢行。
+_ledger="$ROOT/.apt/orca-terminals.tsv"
+exec {_lock}> "$_ledger.lock"; flock "$_lock"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$handle" "$ROLE" "$HARNESS" "$WT" "$(date +%s)" "$pane_key" >> "$_ledger"
+flock -u "$_lock"; exec {_lock}>&-
 
 # 寻址注册表：pane_key 能拆就拆列；拆不出 tabId/leafId 时整行不写（半截登记会被 resolver 判 REGISTRY-MISS）
 _tab="${pane_key%%:*}"; _leaf="${pane_key#*:}"
 if [ "$pane_key" != "-" ] && [ -n "$_tab" ] && [ -n "$_leaf" ]; then
   # 同一角色只留最近一行：旧行（pane 已关）留在文件里会让复合键回查命中 0 个
   _reg="$ROOT/.apt/panes.tsv"
+  exec {_reglock}> "$_reg.lock"; flock "$_reglock"
   if [ -f "$_reg" ]; then
     _tmp="$(mktemp)"; awk -F'\t' -v r="$ROLE" '$1!=r' "$_reg" > "$_tmp" || true; mv "$_tmp" "$_reg"
   fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$ROLE" "$WT_PATH" "$handle" "$HARNESS" "apt:${ROLE}:${HARNESS}" "$_tab" "$_leaf" "$(date +%s)" >> "$_reg"
+  flock -u "$_reglock"; exec {_reglock}>&-
 fi
 
 echo "$handle"
