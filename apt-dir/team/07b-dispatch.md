@@ -28,6 +28,13 @@
 
 独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 
+**两级评审（2026-12-04 用户裁定）**：
+
+- **票级**：一票一派，输入是被审票的 commit + diff + 票面判据（上面那段）。
+- **PRD 级终审**：全部票 `REVIEW` 后、merge 前，再派一次**未参与本 PRD 任一票**的 `apt-reviewer`，输入换成 `main...<集成分支>` 全量 diff + SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**这是流程一步、不设机检**（全量 diff 无法可靠机判）。
+- **合流后必须重跑**：DM merge 后在集成分支上重跑 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行其命令与期望退出码；任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
+- `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录，也不派任何测试线角色。
+
 DM 派 DE 时票面须带 `gitlab_issue:`（已由 `gitlab-issue.sh create` 建好）；**一票一个 DE**，做完即回执结束，不跨票。DM 派单模板（节选）：
 
 ```text

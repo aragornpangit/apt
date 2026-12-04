@@ -647,3 +647,7 @@
   - ③ `skill({id})` → `TOOL` part `name="skill"`、`input={"id":"code-review"}`、`status="completed"`，回复 `code-review`。
 - **新增限制（已写入 `harness/opencode.md`）**：`@` 仅在消息为**纯 `@<skill-id>`** 时注入技能；带附加文本或一条消息多个 `@` 引用时 `skills=[]`。`herdr agent prompt` 对 opencode 可能返回 `agent_prompt_stalled`（不限于首启），需复核 pane 输出并补 `send-keys enter`。
 - **顺带修复**：恢复 `apt-reviewer` 后 5 个 harness 的用户级落点缺该技能，已补齐（4 个唯一目录，codex/opencode 共用 `.agents/skills`；7 角色 × 4 目录 = 28/28）；纯 `@apt-reviewer` 实测 `skills=[('apt-reviewer',730)]`。
+- **合流门 + PRD 级终审（2026-12-04 用户裁定）**：`team/06-workflow.md` 第 7 步由「全部票过审后一次 merge、push」改为四段次序 —— **PRD 级终审 → merge → 在集成分支重跑 `review-gate.sh`（默认 strict，SPEC 写了 `smoke:` 的一并跑）→ push**，任一段 FAIL 不得 push（不自动 revert：revert 属四权之一）。终审由未参与该 PRD 任一票的 reviewer 承担，输入是全量 diff（`main...<集成分支>`）+ SPEC，只查架构一致、跨票重复实现、判据覆盖；**写成流程一步、不设机检**（全量 diff 无法可靠机判）。两级评审与派发形态见 `team/07b-dispatch.md`。
+- **`tests/e2e/` 不设产出义务（同日用户裁定）**：跨票集成由「合流后重跑门 + SPEC 的 `smoke:`」兼顾，不再单独立 e2e 用例目录，也不派测试线角色。`team/01-org.md` 的旧表述（「e2e 是通用自动化代码目录，测试代码由 DM 提交」）删掉——DM 不实施，那条路实际无人走。
+- **SPEC 产物最小字段加 `smoke`（选填）**：一条可执行集成命令 + 期望退出码，DM 合流后执行；不写则记 `smoke: none` 并说明理由，由 reviewer 显式接受。
+- 同步：`team/06-workflow.md`、`team/01-org.md`、`team/07b-dispatch.md`、`apt-dm/SKILL.md`（合流次序指向 07b；为守 4.5 KB 预算压缩了 2b 与工单措辞）。

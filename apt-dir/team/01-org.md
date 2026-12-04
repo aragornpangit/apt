@@ -20,7 +20,7 @@
 - 代码验收只在开发线内完成；DIR 核对需求、文档与调研证据，不抽检代码。
 - 观测通道沿汇报线向下持有：DM 持有 DE / reviewer / 其派出的 AE 句柄，AM 持有 AE。DIR 不收下级实时屏幕，只收 commit、diff、测试输出和证据路径。
 - PDE、DE、AE、reviewer 作为子代理，只向派发者回报；DM 与 AM 一样是常驻 pane 角色。
-- 2026-11-26 用户裁定（DIR 373）：原测试线（`cross-tickets` / `cross-spec` 计划、每角色独立集成 worktree、证据汇总）整体移出 APT。逐票结论归 reviewer，merge/push/回滚/发布归 DM；`tests/e2e/` 仍是通用自动化代码目录，测试代码由 DM 提交、reviewer 评审。历史件收在仓根 `attic/2026-11-26-tm-te-attic/`。
+- 2026-11-26 用户裁定（DIR 373）：原测试线（`cross-tickets` / `cross-spec` 计划、每角色独立集成 worktree、证据汇总）整体移出 APT。逐票结论归 reviewer，merge/push/回滚/发布归 DM。`tests/e2e/` 目录**不设产出义务**（2026-12-04 用户裁定：不写）：跨票集成由「合流后重跑门 + SPEC 里的 `smoke:` 命令」兼顾，不再单独立 e2e 用例目录。历史件收在仓根 `attic/2026-11-26-tm-te-attic/`。
 - 用户可直接调用任意角色；独立使用时服从任务指定关系，不补建其余角色。
 
 被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。
