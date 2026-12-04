@@ -2,6 +2,12 @@
 
 > 当前版本 `7.9.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
+## 未发布 · 2026-12-04
+
+- **pi 子代理白名单文档与生成物对齐**：`harness/pi-coding-agent.md` 原写 `apt-de` → `apt-de, tdd, implement, code-review`，而模板（`gen-role-agents.sh` 从契约渲染）实际是 `apt-de, tdd, codebase-design` —— 文档让人以为 `implement`/`code-review` 已注入，实测子代理技能面只三项（`implement` 文件可 `read`，但不在技能面）。文档改为三项来源（角色 + `role_skills` + `pi_coding_agent_extra_skills`）并声明模板是生成物；2026-11-22 的旧读数标注失效；回退通道的「白名单四项」改为「白名单各项」。
+- **回归锁**：新增 `test_pi_agent_whitelist_doc_example_matches_template`，文档示例必须逐字等于模板 `skills:` 行。
+- **`apt-de` 吸收 `implement` 的有效内容**：收尾步骤要求「单测随改随跑，收尾跑全量」，`implement` 仍只作可选加速（契约不变：`apt-de: [tdd]`）。
+
 ## 7.9.1 · 2026-12-02
 
 本版修 7.9.0 瘦身引入的 CI 回归（master 流水线 check/negative/thirdparty 绿，但 evals/shell-tests/test 红）。三处根因：

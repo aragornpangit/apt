@@ -162,6 +162,20 @@ class AptRegressionTests(unittest.TestCase):
             for name in names:
                 self.assertIn(name, text, f"{role}/SKILL.md 缺必用技能 {name}")
 
+    def test_pi_agent_whitelist_doc_example_matches_template(self):
+        # 2026-12-04：pi-coding-agent.md 里的白名单示例曾写成
+        # `apt-de → apt-de, tdd, implement, code-review`，而模板（生成物）实际是
+        # `apt-de, tdd, codebase-design` —— 文档与生成器各说一套，读文档的人会以为
+        # implement/code-review 已被注入，实测子代理技能面里并没有。锁法：文档示例
+        # 必须逐字等于模板 frontmatter 的 skills: 行（模板本身由 A6g 对契约锁定）。
+        doc = (REPO / "apt-dir/harness/pi-coding-agent.md").read_text()
+        example = re.search(r"`apt-de` → `([^`]+)`", doc)
+        self.assertIsNotNone(example, "pi-coding-agent.md 缺 apt-de 白名单示例")
+        tpl = (REPO / "apt-dir/harness/pi-coding-agent-agents/apt-de.md").read_text()
+        line = next(l for l in tpl.splitlines() if l.strip().startswith("skills:"))
+        actual = [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip()]
+        self.assertEqual([x.strip() for x in example.group(1).split(",")], actual)
+
     def test_link_install_needs_no_fixed_project_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "generic-project"

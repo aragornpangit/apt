@@ -10,13 +10,13 @@
 
 ## 子代理
 
-pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定：项目 `.pi/agents/<role>.md`（[`pi-coding-agent-agents/`](pi-coding-agent-agents/)）的 frontmatter 里 `inheritSkills: false` + `skills:` 就是那份白名单，必须同时列角色技能本身与契约 `role_skills` 全部条目（如 `apt-de` → `apt-de, tdd, implement, code-review`），漏列即等于该技能不存在。**两条派发通道，按本机是否装了子代理扩展二选一**（机器事实见矩阵 `harnesses.pi-coding-agent.required_extensions` / `subagent_channel`）：
+pi 没有通用 Skill 工具，子代理的技能面一律由**白名单**决定：项目 `.pi/agents/<role>.md`（[`pi-coding-agent-agents/`](pi-coding-agent-agents/)）的 frontmatter 里 `inheritSkills: false` + `skills:` 就是那份白名单，漏列即等于该技能不存在。白名单三项来源，缺一即残：角色技能本身 + 契约 `role_skills` 全部条目 + 契约 `pi_coding_agent_extra_skills`（角色正文引用但非必用的**条件依赖**）。**模板是生成物，不手抄**：`name` / `description` / `tools` / `skills` 由 `bash apt-dir/scripts/gen-role-agents.sh --write` 从契约渲染，A6g 逐字比对生成物抓漂移，手改模板直接 FAIL。现状（2026-12-04）`apt-de` → `apt-de, tdd, codebase-design`：`implement` / `code-review` **不在**白名单，因为 DE 的必用只有 `tdd`，二者是可选加速（见 [`../ops/optional-skills.md`](../ops/optional-skills.md)），需要时按技能绝对路径直读 `SKILL.md`。**两条派发通道，按本机是否装了子代理扩展二选一**（机器事实见矩阵 `harnesses.pi-coding-agent.required_extensions` / `subagent_channel`）：
 
 - **原生通道（装了 `npm:pi-subagents`，推荐）**：该扩展给 pi 加上 `subagent` 工具，并**原生消费**项目 `.pi/agents/**/*.md`（frontmatter：`name` / `description` / `tools` / `inheritSkills` / `skills`，`agentScope` 默认 `both`，项目定义优先于内置 agent）。DM 直接 `subagent({ agent: "apt-de", task: … })` 即可，白名单由扩展在子会话启动时注入。
-  实测（2026-11-22，pi 1.5.2 + pi-subagents 0.89.2）：`apt-de` 子代理回报 `<available_skills>` = `apt-de, tdd, implement, code-review` 四项，tdd/implement/code-review 三个技能各自读到了 SKILL.md 并回报了其 frontmatter 原文。
+  实测（2026-12-04，pi 1.8.0 + pi-subagents 0.90.0，只读探查）：`apt-de` 子代理回报 `<available_skills>` = `apt-de, tdd, codebase-design` 三项，**白名单即全部**；同一子代理用 `read` 能打开 `~/.agents/skills/implement/SKILL.md` 并回报其 frontmatter，但该技能不在技能面——「文件可读」≠「技能被授予」，别拿可读性当成注入成功。2026-11-22 的旧读数（四项、含 `implement`/`code-review`）与当时的模板一致，随契约 `pi_coding_agent_extra_skills` 收敛后不再成立。
   注意：新会话首次可能只暴露 `subagents_enable` 加载器，需要请求/项目指令里**明确授权委派**（apt 的角色技能本身就授权「按任务择角色派发」），下一次模型请求才会出现完整的 `subagent` 工具；这是扩展的省 token 行为，不是缺能力。
 - **回退通道（未装 pi-subagents）**：pi 自身**没有** `delegate` 工具（`pi --help` 无该工具，主会话工具集为 read/bash/edit/write/codemode + MCP），只能**另起一个 pi 进程**：模板正文作 system prompt（`--append-system-prompt`），显式注入 `--no-skills --skill <白名单各项路径>`，工具面按需收窄（只读用 `--tools read,bash,find,ls`），任务用 `-p` 下发。
-  实测：这样起的子代理 `<available_skills>` = 白名单四项；对照实验只注入 `tdd` 时该目录里只有 `tdd`，说明白名单是真限制而非「全都可见」。
+  实测：这样起的子代理 `<available_skills>` 恰为白名单各项；对照实验只注入 `tdd` 时该目录里只有 `tdd`，说明白名单是真限制而非「全都可见」。
 - 两种通道下**都不要**假设技能会自动继承：`inheritSkills: false` 是设计，不是缺陷。
 - **命令级 deny 表达不了**：`--exclude-tools` / 子代理 frontmatter 的 `excludeTools` 只按**工具名**过滤（如整体拿掉 `bash`），无法表达「同一个 bash 里禁 `git push`」。所以「`apt-de` 不得 push/merge」这类规则在 pi 侧**没有权限层**（契约 `role_permissions` 记为 `none`＋gap），只有 DM 独占授权与评审约束；cbc 侧可用 `--disallowedTools 'Bash(git push:*)'` 做到引擎级拒绝（见 [`codebuddy.md`](codebuddy.md) 生成块）。
 - **MCP 通道（如 REA）不在 `skills:` 里**：MCP server 不是技能，`skills:` 白名单写它的名字解析不到任何东西。它写在模板的 `tools:` 上：`mcp:<server>` 选整个 server，或 `mcp:<server>/<tool>` 逐个收窄（子进程连接 Pi 全局 `mcp.json`（项目 `.pi/mcp.json` 仅当父级信任该项目）里注册的 server，**只拿到被选中的工具**，以 direct tool 形式出现）。前台子进程不加载环境扩展，但全局 `mcp.json` 注册的 server 可用；扩展注册的 server 只在后台子进程（`async: true`）里可用。**选中的工具名必须真实存在**，否则 pi-subagents 拒绝启动该子代理（不是降级）。
