@@ -59,7 +59,7 @@ esac
 # 换 harness ＝ 换进程：上下文只能靠自述延续，且 agentIdentity 会滞后。正确做法是
 # 新起 pane 派新角色，而不是在同一角色名下换 CLI。这里只在「同角色已有 live 终端且
 # harness 不同」时警告；不阻断（--force 可显式越过，用于确实要换档的场合）。
-_GUARD_ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || true)"
+_GUARD_ROOT="$(bash "$(dirname "${BASH_SOURCE[0]}")/apt-root.sh" --fallback pwd)"
 [ -n "$_GUARD_ROOT" ] || _GUARD_ROOT="$PWD"
 _LED="$_GUARD_ROOT/.apt/orca-terminals.tsv"
 if [ "$FORCE" != 1 ] && [ -r "$_LED" ]; then
@@ -110,7 +110,7 @@ fi
 [ -n "$pane_key" ] || pane_key="-"
 
 # 台账落在项目根，便于跨会话回收；不是 git 产物，建议加入项目 .gitignore
-ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || pwd)"
+ROOT="$(bash "$(dirname "${BASH_SOURCE[0]}")/apt-root.sh" --fallback pwd)"
 [ -n "$ROOT" ] || ROOT="$PWD"
 mkdir -p "$ROOT/.apt"
 # 台账/注册表并发写加锁（2026-12-04 审计 P1-10）：多次 launch 并行时裸 >> 会丢行。

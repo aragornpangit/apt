@@ -48,7 +48,7 @@ if [ "$PRINT" = 1 ]; then
 fi
 
 if [ -z "$ROOT" ]; then
-  ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##')"
+  ROOT="$(bash "$(dirname "${BASH_SOURCE[0]}")/apt-root.sh" --fallback pwd)"
 fi
 [ -n "$ROOT" ] || ROOT="$PWD"
 mkdir -p "$ROOT/.apt" || { echo "orca-pane-snapshot: 无法创建 $ROOT/.apt" >&2; exit 5; }

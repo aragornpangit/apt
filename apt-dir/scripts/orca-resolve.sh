@@ -31,7 +31,7 @@ command -v "$ORCA" >/dev/null 2>&1 || { echo "orca-resolve: 找不到 $ORCA" >&2
 
 # 项目根：显式 > 当前目录所在仓库的主工作树根 > 当前目录
 if [ -z "$ROOT" ]; then
-  ROOT="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##' || pwd)"
+  ROOT="$(bash "$(dirname "${BASH_SOURCE[0]}")/apt-root.sh" --fallback pwd)"
 fi
 [ -n "$ROOT" ] || ROOT="$PWD"
 REGISTRY="$ROOT/.apt/panes.tsv"
