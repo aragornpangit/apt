@@ -94,8 +94,11 @@ case "$CMD" in
     ensure_exclude
     git -C "$ROOT" worktree add -b "$BRANCH" "$WT" "$BASE" >/dev/null || die "git worktree add 失败"
     mkdir -p "$LEDGER_DIR"
+    # 台账并发写：两个 DE 同时派单时，裸 >> 会互相覆盖/丢行（2026-12-04 审计 P1-10）。
+    exec {_lock}> "$LEDGER.lock"; flock "$_lock"
     [ -f "$LEDGER" ] || printf 'ticket\tbranch\tpath\tbase\tcreated\n' >"$LEDGER"
     printf '%s\t%s\t%s\t%s\t%s\n' "$TICKET" "$BRANCH" "$WT" "$BASE" "$(date +%Y-%m-%dT%H:%M:%S)" >>"$LEDGER"
+    flock -u "$_lock"; exec {_lock}>&-
     echo "WORKTREE=$WT"
     echo "BRANCH=$BRANCH"
     # apt 脚本目录的绝对路径（2026-11-17 修）：worktree 是独立 checkout，里面没有 apt-dir/，
@@ -127,7 +130,9 @@ case "$CMD" in
       git -C "$ROOT" worktree remove "$WT"
     fi
     if [ -f "$LEDGER" ]; then
+      exec {_lock}> "$LEDGER.lock"; flock "$_lock"
       tmp="$(mktemp)"; awk -F'\t' -v t="$TICKET" 'NR==1 || $1!=t' "$LEDGER" >"$tmp"; mv "$tmp" "$LEDGER"
+      flock -u "$_lock"; exec {_lock}>&-
     fi
     if [ "$DELETE_BRANCH" = 1 ]; then
       git -C "$ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || echo "WARN 分支未删除（可能已被检出）：$BRANCH" >&2
