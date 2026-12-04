@@ -273,22 +273,25 @@ naming:
 # 文档命名单一来源（2026-12-02 用户裁定）。team/04-naming.md 是解释性正文，
 # 机器可读事实在这里；A6i 断言命名文档覆盖这些模式，tests 断言本段与正文一致。
 # 占位符：{seq}=需求/SPEC 序号，{NN}=同空间自增身份，{slug}=短标识，
-#        {YYMMDDHHMM}=12 位时间戳（无分隔），{N}=同一身份版本。
+# 占位符：{seq}=需求序号（PRD/SPEC/工单/判据/调研/证据共用），{NN}=同空间自增身份，
+#        {slug}=短标识，{YYMMDD}T{HHMM}=时间戳（10 位，日期与时刻用 T 分隔），{N}=同一身份版本。
+# 调研挂需求（2026-12-04 用户裁定）：AM 针对 prd{seq} 调研，报告落 docs/analyst/。
 naming_contract:
-  timestamp: YYMMDDHHMM
-  prd: "prd{seq}-{slug}-{YYMMDDHHMM}-V{N}.md"
-  spec: "spc{seq}-{slug}-{YYMMDDHHMM}-V{N}.md"
-  ticket: "spc{seq}.tck{NN}-{slug}-{YYMMDDHHMM}-V{N}.md"
-  ticket_research: "spc{seq}.tck{NN}.ana{NN}-{YYMMDDHHMM}-V{N}.md"
-  evidence: "{seq}.ev{NN}-{slug}-{YYMMDDHHMM}"
-  integration_handoff: "{seq}-integration-{YYMMDDHHMM}-V{N}.md"
-  reserved: [ev, ac, tck, ana]
+  timestamp: "{YYMMDD}T{HHMM}"
+  prd: "prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
+  spec: "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
+  acceptance: "{seq}.ac{NN}"
+  ticket: "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
+  research: "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
+  evidence: "{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}"
+  integration_handoff: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
+  reserved: [ev, ac, tck, ana, spc]
   dirs:
     prd: docs/pd/prd
     spec: docs/pd/spec
     dev_root: docs/dev
     ticket: docs/dev/tickets
-    ticket_research: docs/dev/analyst
+    research: docs/analyst
 
 # init-project.sh 建立后的项目目录由 harness_matrix.yaml.artifact_dirs 驱动。
 # 收件箱、locks 和平台本地状态属于可选运行适配器，不在核心检查范围。
@@ -432,7 +435,7 @@ third_party_skills:
   # 这三个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
   artifact_adaptation:
     skills: [to-spec, to-tickets, grill-with-docs, handoff]
-    rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/prd、docs/pd/spec、docs/dev/tickets、docs/dev/analyst、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须改写 docs/handoff/。"
+    rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/prd、docs/pd/spec、docs/dev/tickets、docs/analyst、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须改写 docs/handoff/。"
 
   # 优先级 3「条件加载层」：不进 role_skills、不进 A6f 硬机检。
   # superpowers 仅 claudecode 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）；
@@ -473,7 +476,6 @@ reviewer_baselines: [python, java, javascript, typescript, cpp]
 # 默认产品与调研链机检；固定关键产物位置、流转顺序和硬件测试收尾要求。
 workflow_contract:
   research_dir: docs/analyst
-  ticket_research_dir: docs/dev/analyst
   research_report_heading: Proposal
   research_parallel_agents: apt-ae
 
@@ -555,7 +557,6 @@ workflow_contract:
     docs/pd/prd: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    docs/dev/analyst: apt-dm
 
   # 职责关键词集合：机检判「角色是否覆盖某项职责」用关键词集合，不锁定整句。
   # 同义表述都算覆盖；一个都不命中才是真的漏了职责。

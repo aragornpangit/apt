@@ -106,20 +106,21 @@ artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
     path in artifact_dirs
     for path in (research_dir, "docs/pd/prd", "docs/pd/spec",
-                 "docs/dev/tickets", "docs/dev/analyst")
+                 "docs/dev/tickets")
 )))
-# 文档命名单一来源（2026-12-02）：契约 naming_contract 与 team/04-naming.md 必须同时覆盖，
-# 且工单期调研目录与 artifact_owners 的 DM 归属一致。
+# 文档命名单一来源（2026-12-04）：契约 naming_contract 与 team/04-naming.md 必须同时覆盖，
+# 且调研是需求级（{seq}.ana{NN} 落 docs/analyst/，AM 单写），不再有工单级调研目录。
 naming = contract.get("naming_contract") or {}
 _naming_path = os.path.join(os.path.dirname(contract_path), "team", "04-naming.md")
 naming_doc = open(_naming_path, encoding="utf-8").read() if os.path.isfile(_naming_path) else ""
-for key in ("prd{seq}-", "spc{seq}-", "spc{seq}.tck{NN}-", ".ana{NN}-", "YYMMDDHHMM"):
+for key in ("prd{seq}-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
+            "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
     checks.append(("命名文档 %s" % key, key in naming_doc))
-checks.append(("命名契约 工单期调研", (
-    naming.get("ticket_research") == "spc{seq}.tck{NN}.ana{NN}-{YYMMDDHHMM}-V{N}.md"
-    and (naming.get("dirs") or {}).get("ticket_research") == "docs/dev/analyst"
-    and flow.get("ticket_research_dir") == "docs/dev/analyst"
-    and "docs/dev/analyst" in dm
+checks.append(("命名契约 需求级调研", (
+    naming.get("research") == "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
+    and (naming.get("dirs") or {}).get("research") == "docs/analyst"
+    and flow.get("research_dir") == "docs/analyst"
+    and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
 # 测试线（及其 docs/test 产物目录）已于 2026-11-26 整体移出 APT，不再做结构断言。
 if flow.get("hardware_exit_required_after_test"):

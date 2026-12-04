@@ -11,7 +11,7 @@
 #   无需传「发送方」—— helper 身份由 HERDR_PANE_ID 的 label（{角色}-helper）推导；
 #   非 helper pane 调用会被拒绝（只有 helper 走这条单向通道）。
 #
-# 落点：inbox/<主体>/{seq}-{角色}-helper2{主体}-{slug}-{YYMMDDHHMM}.md
+# 落点：inbox/<主体>/{seq}-{角色}-helper2{主体}-{slug}-{YYMMDD}T{HHMM}.md
 #   方向码固定 {角色}-helper2{角色}（发送方主体 == 收件方，因为是「分身 → 本体」）。
 # 本脚本**不发门铃**：helper 不走门铃互通、也不接受回程输入；主体靠收工扫收件箱发现回报。
 set -eu

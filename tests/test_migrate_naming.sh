@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # test_migrate_naming.sh —— migrate-naming.sh 自证：dry-run / apply / 引用改写 / 幂等 / 冲突。
+# 目标命名（2026-12-04 用户裁定）：prd{seq}-…、{seq}.spc-…、{seq}.tck{NN}-…、{seq}.ana{NN}-…，
+# 时间戳统一 YYMMDDTHHMM。
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 S="$HERE/../apt-dir/scripts/migrate-naming.sh"
@@ -24,24 +26,25 @@ seed() {
 EOF
   printf '# 票 089.02\n' > "$r/docs/dev/tickets/089.02-ticket-api-260118-1100-V1.md"
   printf '# 独立票 090\n' > "$r/docs/dev/tickets/090-ticket-standalone-260119-1200-V1.md"
-  printf '# 调研\n' > "$r/docs/dev/analyst/089.02-ana01-bench-260118-1100-V1.md"
+  printf '# 调研（旧工单级）\n' > "$r/docs/dev/analyst/089.02-ana01-bench-260118-1100-V1.md"
   printf '# 未知件\n' > "$r/docs/dev/tickets/notes.md"
-  printf '# 已规范\n' > "$r/docs/pd/prd/prd091-legacy-202612021200-V1.md"
+  printf '# 旧 12 位时间戳\n' > "$r/docs/pd/prd/prd091-legacy-202612021200-V1.md"
 }
 
 # ---------- 1. dry-run：只出计划，不动盘 ----------
 R="$(mkroot)"; seed "$R"
 out="$(bash "$S" --root "$R" 2>&1)"; rc=$?
 if [ "$rc" = 0 ] \
-   && printf '%s' "$out" | grep -q 'prd089-checkout-2601181100-V1.md' \
-   && printf '%s' "$out" | grep -q 'spc089-checkout-2601181100-V1.md' \
-   && printf '%s' "$out" | grep -q 'spc089.tck02-api-2601181100-V1.md' \
-   && printf '%s' "$out" | grep -q 'spc090.tck01-standalone-2601191200-V1.md' \
-   && printf '%s' "$out" | grep -q 'spc089.tck02.ana01-2601181100-V1.md' \
+   && printf '%s' "$out" | grep -q 'prd089-checkout-260118T1100-V1.md' \
+   && printf '%s' "$out" | grep -q '089.spc-checkout-260118T1100-V1.md' \
+   && printf '%s' "$out" | grep -q '089.tck02-api-260118T1100-V1.md' \
+   && printf '%s' "$out" | grep -q '090.tck01-standalone-260119T1200-V1.md' \
+   && printf '%s' "$out" | grep -q 'docs/analyst/089.ana01-bench-260118T1100-V1.md' \
+   && printf '%s' "$out" | grep -q 'prd091-legacy-202612T021200-V1.md' \
    && [ -f "$R/docs/pd/prd/089-prd-checkout-260118-1100-V1.md" ]; then
-  ok "dry-run 输出完整计划且不动盘"
+  ok "dry-run 输出完整计划（含旧 12 位时间戳插 T）且不动盘"
 else
-  bad "dry-run rc=$rc out=$(printf '%s' "$out" | tr '\n' ' ' | head -c 400)"
+  bad "dry-run rc=$rc out=$(printf '%s' "$out" | tr '\n' ' ' | head -c 500)"
 fi
 rm -rf "$R"
 
@@ -49,26 +52,27 @@ rm -rf "$R"
 R="$(mkroot)"; seed "$R"
 out="$(bash "$S" --root "$R" --apply 2>&1)"; rc=$?
 ok_apply=1
-[ -f "$R/docs/pd/prd/prd089-checkout-2601181100-V1.md" ] || ok_apply=0
-[ -f "$R/docs/pd/spec/spc089-checkout-2601181100-V1.md" ] || ok_apply=0
-[ -f "$R/docs/dev/tickets/spc089.tck02-api-2601181100-V1.md" ] || ok_apply=0
-[ -f "$R/docs/dev/tickets/spc090.tck01-standalone-2601191200-V1.md" ] || ok_apply=0
-[ -f "$R/docs/dev/analyst/spc089.tck02.ana01-2601181100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/pd/prd/prd089-checkout-260118T1100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/pd/spec/089.spc-checkout-260118T1100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/dev/tickets/089.tck02-api-260118T1100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/dev/tickets/090.tck01-standalone-260119T1200-V1.md" ] || ok_apply=0
+[ -f "$R/docs/analyst/089.ana01-bench-260118T1100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/pd/prd/prd091-legacy-202612T021200-V1.md" ] || ok_apply=0
 [ ! -e "$R/docs/pd/prd/089-prd-checkout-260118-1100-V1.md" ] || ok_apply=0
 [ ! -e "$R/docs/dev/tickets/089.02-ticket-api-260118-1100-V1.md" ] || ok_apply=0
+[ ! -e "$R/docs/dev/analyst/089.02-ana01-bench-260118-1100-V1.md" ] || ok_apply=0
 [ -f "$R/docs/dev/tickets/notes.md" ] || ok_apply=0
-[ -f "$R/docs/pd/prd/prd091-legacy-202612021200-V1.md" ] || ok_apply=0
 if [ "$rc" = 0 ] && [ "$ok_apply" = 1 ]; then
-  ok "--apply 重命名 / 移目录 / 保留未知与已规范件"
+  ok "--apply 重命名 / 调研上收 docs/analyst / 保留未知件"
 else
   bad "--apply rc=$rc 状态不符 out=$(printf '%s' "$out" | tail -3 | tr '\n' ' ')"
 fi
-if grep -q 'docs/dev/tickets/spc089.tck02-api-2601181100-V1.md' \
-     "$R/docs/pd/spec/spc089-checkout-2601181100-V1.md" \
-   && ! grep -q '089.02-ticket' "$R/docs/pd/spec/spc089-checkout-2601181100-V1.md"; then
+if grep -q 'docs/dev/tickets/089.tck02-api-260118T1100-V1.md' \
+     "$R/docs/pd/spec/089.spc-checkout-260118T1100-V1.md" \
+   && ! grep -q '089.02-ticket' "$R/docs/pd/spec/089.spc-checkout-260118T1100-V1.md"; then
   ok "引用改写（全路径）"
 else
-  bad "引用未改写：$(cat "$R/docs/pd/spec/spc089-checkout-2601181100-V1.md" | tr '\n' ' ')"
+  bad "引用未改写：$(cat "$R/docs/pd/spec/089.spc-checkout-260118T1100-V1.md" | tr '\n' ' ')"
 fi
 
 # ---------- 3. 幂等 ----------
@@ -82,7 +86,7 @@ rm -rf "$R"
 
 # ---------- 4. 目标冲突：整体不写 ----------
 R="$(mkroot)"; seed "$R"
-printf '# 已存在\n' > "$R/docs/pd/prd/prd089-checkout-2601181100-V1.md"
+printf '# 已存在\n' > "$R/docs/pd/prd/prd089-checkout-260118T1100-V1.md"
 out="$(bash "$S" --root "$R" --apply 2>&1)"; rc=$?
 if [ "$rc" = 1 ] \
    && [ -f "$R/docs/pd/prd/089-prd-checkout-260118-1100-V1.md" ] \

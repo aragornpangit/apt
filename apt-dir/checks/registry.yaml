@@ -328,7 +328,7 @@ checks:
   # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
   negative: |
     mkdir -p docs/dev/tickets
-    printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/spc001.tck01-demo-2512010000-V1.md
+    printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/001.tck01-demo-251201T0000-V1.md
   # 2026-12-04 审计 P0-3：单 token「产物 schema」出现在该门每一条 FAIL 行里，
   # 删掉任意一条字段断言后其余行仍能满足 ⇒ 负控看不出单点退化。改钉两条不同字段行。
   # 必须用单行 flow list：29 门负控样本按 `sed '/expect_token:/d'` 删行注入，

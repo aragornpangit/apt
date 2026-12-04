@@ -15,7 +15,7 @@ description: 分析经理。何时使用：收到调研需求、需要拆分取�
 3. **拆任务并派 AE**：覆盖契约 `research_channels` 的全部渠道（GitHub、Stack Overflow、Stack Exchange、Reddit、Medium、Hacker News、Quora、X（Twitter）、Facebook、Google；视觉项目另加 learnopencv.com、pyimagesearch.com），按渠道或问题拆成互不依赖单元并行派 `apt-ae`；一手渠道要仓库/commit/许可证与版本，线索类只作线索。派单写清检索式、渠道、允许来源、时间/版本限制、证据产物与回报格式；AE 只向 AM 回报。
 4. 逐条复核一手出处、可复现命令与推论边界，不足打回补证；缺渠道、未留痕或未分档的单元退回补齐。
 5. 汇总分三档：**现成可用**（许可证、版本、活跃度、依赖、集成代价）／**接近可借鉴**（借哪一点、差在哪）／**仅思路**；负结果同样留检索式与范围。
-6. 报告写入 `docs/analyst/`，必含 Proposal：建议、取舍、风险、复用或自研判断、待决项；标 `[OBS]`/`[INF]`/`[UNK]` 并留来源，完成后回报路径与三行结论。
+6. 报告写入 `docs/analyst/`，命名 `{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md`（`{seq}` 取自被调研的 `prd{seq}`），必含 Proposal：建议、取舍、风险、复用或自研判断、待决项；标 `[OBS]`/`[INF]`/`[UNK]` 并留来源，完成后回报路径与三行结论。
 
 ## 边界
 

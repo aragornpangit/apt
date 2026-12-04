@@ -2,6 +2,12 @@
 
 > 当前版本 `7.9.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
+## 未发布 · 2026-12-04
+
+- **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。
+- **调研维度上收到需求级**：调研挂 `prd{seq}`，由 AM 单写 `docs/analyst/{seq}.ana{NN}-…`；删掉工单级调研（`docs/dev/analyst/` 与 `spc{seq}.tck{NN}.ana{NN}` 只作历史命名）。DM 仍可派 AE 做一次性取证，成果以 `{seq}.ev{NN}` 进票，成篇报告只归 AM。
+- 同步：契约 `naming_contract`/`workflow_contract`/`artifact_owners`、`team/04-naming.md`、`01-org`/`03-comms`/`05-dirs`/`06-workflow`/`07b-dispatch`、`ops/comms`/`optional-skills`、`README`、`docs/handoff/apt-org-chart.md`、`apt-am`/`apt-dm` SKILL、`harness_matrix.artifact_dirs`、A6i 机检、`migrate-naming.sh`（含 12 位→T 归一与调研上收）、`ticket-parallel-check.sh` 解析、`gitlab-issue.sh` 示例。
+
 ## 7.9.1 · 2026-12-02
 
 本版修 7.9.0 瘦身引入的 CI 回归（master 流水线 check/negative/thirdparty 绿，但 evals/shell-tests/test 红）。三处根因：
