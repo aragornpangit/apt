@@ -614,6 +614,10 @@ core_scripts:
   # APT 薄 CLI（2026-12-03）：check/init/install/trace 的路由入口，只透传不复制逻辑。
   - apt.sh
   - lib-apt.sh
+  # Python 解释器探测与主工作树根解析的单一来源（2026-12-04 重构）：
+  # 收敛 19 处探测与 6 处根解析的漂移，不含失败文案/rc 语义（调用方各自保留）。
+  - apt-python.sh
+  - apt-root.sh
   - harness-matrix.sh
   # A6g 门用它抓 pi-coding-agent 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
   - gen-role-agents.sh
