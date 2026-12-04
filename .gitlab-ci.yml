@@ -8,8 +8,8 @@
 #   check        —— 结构与行为自检（契约 / 矩阵 / 脚本分层 / 链接 / 流程口径）
 #   negative     —— 每道门注入一条违规必须变红（无负控的门视为未实现）
 #   test         —— 回归测试（真实 worktree 增删、静态门退出码、安装与检查闭环）
-#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（`git ls-files '*.sh'`，当前 99 个）
-#   shell-tests  —— tests/test_*.sh 自证套件（当前 16 个套件）
+#   shell-syntax —— 全部 shell 脚本 bash -n 语法门（`git ls-files '*.sh'`）
+#   shell-tests  —— tests/test_*.sh 自证套件（每个套件独立跑、失败即整体失败）
 #   thirdparty   —— 第三方适配器落点自检（只读、不联网）
 #   evals        —— 能力评测第 1 层（带标签语料的漏报/误报率）
 # 注：以上计数为撰写时快照，以 `git ls-files '*.sh' | wc -l`、`ls tests/test_*.sh | wc -l`、

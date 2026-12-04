@@ -359,7 +359,9 @@ perm_render() {
   for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
     command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1 && { py="$c"; break; }
   done
-  [ -n "$py" ] || { echo "install-skills: 权限渲染需要 python3 + PyYAML，已跳过" >&2; return 0; }
+  # 2026-12-04 清理：权限规则是安全边界，缺 PyYAML 静默跳过 ⇒ 安装报成功却没写 deny，
+  # 属于 fail-open；改为非零退出，让调用方看到安装不完整（装到一半比假成功好排查）。
+  [ -n "$py" ] || { echo "install-skills: 权限渲染需要 python3 + PyYAML，安装中止（不写权限规则）" >&2; return 3; }
   "$py" - "$CONTRACT" "$TARGET" "$HARNESS" <<'PYPERM'
 import json, os, sys, yaml
 
