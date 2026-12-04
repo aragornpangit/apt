@@ -56,14 +56,9 @@ fi
 PARSE_ERR="$(mktemp "${TMPDIR:-/tmp}/apt-hookparse.XXXXXX")"
 trap 'rm -f "$PARSE_ERR"' EXIT
 # 解释器解析：与 harness-matrix / checks 同一套规则（APT_PYTHON 优先，否则挑一个带 PyYAML 的 python3）。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-PY="${PY:-${APT_PYTHON:-python3}}"
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+# 探测统一走 apt-python.sh；APT_PYTHON 强制与「找不到时回退 python3 让后续校验报错」
+# 的语义由 --fallback python3 保留（2026-12-04 重构 B2）。
+PY="$(bash "$SELF_DIR/apt-python.sh" --need yaml --fallback python3)"
 TSV="$(CFG="$CFG" STAGE="$STAGE" "$PY" - <<'PY' 2>"$PARSE_ERR"
 import os,sys,yaml
 cfg=os.environ['CFG']; stage=os.environ['STAGE']

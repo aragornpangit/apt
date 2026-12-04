@@ -15,14 +15,9 @@ DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 REPO="$(cd -P "$DIR/../.." && pwd -P)"
 YAML="$REPO/apt-dir/apt_contract.yaml"
 [ -f "$YAML" ] || { echo "bump-version: 缺 $YAML" >&2; exit 2; }
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-PY="${PY:-${APT_PYTHON:-python3}}"
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+# 探测统一走 apt-python.sh；APT_PYTHON 强制与「找不到时回退 python3 让后续校验报错」
+# 的语义由 --fallback python3 保留（2026-12-04 重构 B2）。
+PY="$(bash "$DIR/apt-python.sh" --need yaml --fallback python3)"
 command -v "$PY" >/dev/null 2>&1 && "$PY" -c 'import yaml' >/dev/null 2>&1 || {
   echo "bump-version: 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 

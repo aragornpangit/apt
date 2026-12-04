@@ -21,14 +21,9 @@ MATRIX="${APT_HARNESS_MATRIX:-$DIR/../harness_matrix.yaml}"
 # 解释器解析：APT_PYTHON 优先；否则在常见 python3 里挑一个真能 import yaml 的。
 # 为什么必须自动挑：多解释器机器（miniconda / hermes venv / 系统 python3）里 PATH 上第一个
 # python3 未必带 PyYAML，逐脚本手写 python3 会成片假红。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-PY="${PY:-${APT_PYTHON:-python3}}"
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+# 探测统一走 apt-python.sh；APT_PYTHON 强制与「找不到时回退 python3 让后续校验报错」
+# 的语义由 --fallback python3 保留（2026-12-04 重构 B2）。
+PY="$(bash "$DIR/apt-python.sh" --need yaml --fallback python3)"
 
 if ! command -v "$PY" >/dev/null 2>&1; then
   echo "harness-matrix: 需要 python3（读取 harness_matrix.yaml）；可用 APT_PYTHON 指定解释器" >&2; exit 3
