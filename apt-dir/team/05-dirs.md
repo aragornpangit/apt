@@ -16,6 +16,7 @@ docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
 docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
                    ＋ 集成交接/验收结论件（`{seq}-integration-*.md`：DM 单写，字段由契约校验）
+                   ＋ 验收处置表（`{seq}-disposition-*.tsv`：DM 汇总、DIR 裁决；只有 FAIL/MUST-NOW 阻断签收）
                    ※ 跨角色**通信**不走这里：走 `inbox/` + 门铃（ops/comms.md）或平台原生回报通道。
 inbox/<role>/      启用收件箱适配器后的运行时消息
 locks/             启用文件占用适配器后的锁目录

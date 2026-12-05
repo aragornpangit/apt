@@ -2,6 +2,15 @@
 
 > 当前版本 `7.9.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
+## 未发布 · 2026-12-05
+
+- **验收处置表（BCR/PRD-016 教训）**：新增契约 `acceptance_disposition` 与 `artifacts/acceptance-disposition.schema.yaml`。全部判据在 PRD 级终审前落到 `docs/handoff/{seq}-disposition-*.tsv`，状态固定为 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`；只有 `FAIL` / `MUST-NOW` 阻断签收，`OUT-OF-SCOPE` / `DEFERRED` 不得改写为 PASS，`DEFERRED` 必须带 `owner + due + risk`。
+- **资源锁**：新增契约 `resource_locks` 与 `team/07-discipline.md` 纪律——锁只保护资源 I/O，采完立即释放，分析在锁外；属主是派发者（通常 DM），DIR/AM 不直接跑采集；一个窗口批量采，不按判据分批。
+- **判定面先于判据**：每条可测判据在实施前必须点名日志键/命令/夹具/注入臂；缺判定面先开「注入面/判定面」票。故障注入面一次建、多判据复用，release 不编译，每条有 host 负向臂。
+- **可复现性口径**：新增契约 `reproducibility`。逐字节相同不得默认；SPEC 未声明时按 `equivalent`（源码树+工具链+依赖指纹+成员清单+行为读数），native 库 CRC 差异不单独判 FAIL。
+- **证据批**：只改证据/文档、同一基线、同一采集窗口的多件可一次评审、一次合流；代码票仍一票一评审。
+- **A13 门**：新增 `checks/32-a13-disposition.sh`，读真实处置表校验状态白名单、每档必填项、criterion 唯一；负控同时钉「状态非法」与「DEFERRED 缺 owner」。
+
 ## 未发布 · 2026-12-04
 
 - **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。

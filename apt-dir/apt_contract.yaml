@@ -574,6 +574,49 @@ workflow_contract:
     # 调研命中分档（2026-11-18）：三档都要在 AM 报告里出现，避免只报“找到了”不报可用性。
     reuse_tiers: [现成可用, 接近可借鉴, 仅思路]
 
+# 验收处置（2026-12-05，BCR/PRD-016 教训）：把「事实缺口」与「决策缺口」分开。
+# 全部判据在 PRD 级终审前落到一张处置表；只有 FAIL / MUST-NOW 阻断签收。
+# OUT-OF-SCOPE / DEFERRED 不得改写为 PASS；DEFERRED 必须带 owner+due+risk 并进入发布风险清单。
+# 机器校验见 checks/32-a13-disposition.sh；格式说明见 artifacts/acceptance-disposition.schema.yaml。
+acceptance_disposition:
+  artifact_dir: docs/handoff
+  filename_hint: "{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv"
+  columns: [criterion, status, evidence, owner, due, risk, note]
+  statuses: [PASS, FAIL, OUT-OF-SCOPE, ACCEPTED-RISK, DEFERRED, MUST-NOW]
+  blocking: [FAIL, MUST-NOW]
+  non_blocking: [PASS, OUT-OF-SCOPE, ACCEPTED-RISK, DEFERRED]
+  requirements:
+    PASS: [evidence]
+    FAIL: [owner, due]
+    MUST-NOW: [owner, due]
+    DEFERRED: [owner, due, risk]
+    OUT-OF-SCOPE: [risk]
+    ACCEPTED-RISK: [risk]
+  rules:
+    - "OUT-OF-SCOPE / DEFERRED 不得改写为 PASS"
+    - "DEFERRED 必须带 owner、due、risk，并进入发布风险清单"
+    - "签收只看 blocking 集合；非阻断项不阻塞，但不得删除"
+
+# 资源锁（2026-12-05，BCR/PRD-016 教训）：锁保护资源 I/O，不保护分析。
+# 设备/端口/构建目标被独占时只串行「占用它的那一步」；采完立即放锁，日志分析在锁外做。
+resource_locks:
+  scope: execution-only          # 设备/端口/构建目标等资源独占
+  acquire: before-first-io
+  release: after-last-io         # 采集结束立即释放；分析在锁外
+  owner: dispatcher              # 谁派发谁持有/释放
+  single_writer: true
+  batch: true                    # 一次资源窗口批量采，不按判据分批
+  max_idle_minutes: 10           # 持锁无 I/O 超时，须释放或书面说明
+
+# 可复现性口径（2026-12-05）：逐字节相同不得默认；native 工具链非确定性不是产品缺陷。
+# SPEC 未声明时按 equivalent 判；reviewer 不得以 native 库 CRC 差异单独判 FAIL。
+reproducibility:
+  default: equivalent
+  modes:
+    byte-identical: "产物逐字节相同；仅当 SPEC 显式要求"
+    equivalent: "源码树+工具链+依赖指纹+产物成员清单+行为读数一致"
+  declared_by: spec
+
 # 安全边界文档：不可信内容不作指令、网络结论不作验收证据、自动档授权前提。
 security_doc: team/11-security.md
 
