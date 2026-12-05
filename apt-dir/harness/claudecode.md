@@ -4,6 +4,7 @@
 
 - 项目技能目录为 `.claude/skills/`，用户级为 `~/.claude/skills/`；OpenCode 不使用该目录。
 - 技能调用为 `/<技能名>`；无法调起时读取技能文件路径。
+- **`disable-model-invocation: true` 在 claudecode 是硬门**（2.1.335 实测）：模型（主会话与子代理都一样）调 `Skill` 直接返回 `<tool_use_error>Skill <name> cannot be used with Skill tool due to disable-model-invocation. …reserved for explicit user invocation.</tool_use_error>`（errorCode 4）；只有**用户本人手敲** `/<name>` 才放行。子代理没有「用户本轮敲过」这回事，所以带锁技能**永远不可能由子代理经 Skill 工具加载**——pi / codebuddy 的锁只是不广告，这里是真的拒绝。兜底只有直读 `SKILL.md`（`Read` 不受此限）。故第三方 explicit-only 技能必须用 `~/.agents/skills-unlocked/<name>` 解锁副本，不能靠「显式点名」绕过。
 - 子代理使用平台原生机制，派发字段见 [`../team/07b-dispatch.md`](../team/07b-dispatch.md)。
 
 ## 派发（命名子代理，2026-11-25 实测 2.1.332）
