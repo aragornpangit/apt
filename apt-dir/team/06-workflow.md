@@ -26,6 +26,18 @@
 8. **收尾按需要**：合流证据落盘即可进入下一轮。只有换手或上下文接近上限时才做 `handoff` + `/compact`（先落盘后压缩）。
 9. **收口**：向派发者交付产物、证据、摘要和未决项。
 
+## 验收处置表（PRD 级终审前）
+
+全部票 `REVIEW` 后、PRD 级终审前，DM 汇总一张 **验收处置表** `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决（用户可代签），reviewer 核对证据：
+
+- 每条判据（含子项）一行，状态只允许 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`；
+- **只有 `FAIL` / `MUST-NOW` 阻断签收**；`DEFERRED` 必须带 `owner + due + risk`，并进入发布风险清单；
+- `OUT-OF-SCOPE` 必须有用户裁定与理由，**不得改写为 PASS**；`ACCEPTED-RISK` 必须写风险句；
+- `PASS` 必须有可复核 evidence（路径/命令/退出码/SHA），无证据不判 PASS；
+- 表是签收的唯一清单：不得为签收删除非阻断行，也不得用「有 PASS 面」冒充整条 PASS。
+
+机器校验：`bash apt-dir/checks/32-a13-disposition.sh`（状态白名单、每档必填项、criterion 唯一）。
+
 ## 产物最小字段
 
 - PRD：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、**用户批准版本与时间**。
@@ -33,6 +45,7 @@
 - 工单：目标、输入、判据、文件边界、依赖、状态、验证、`gitlab_issue`、`review_commit`、`merge_commit`、`push_remote`；硬件另记设备与退出证据。
 - 调研：问题、结论、来源或复现命令、证据分级、限制、对比、Proposal。
 - integration handoff：`seq`、`spec_version`、`status: READY`、完整 `merge_commit`；DM 单写。
+- 验收处置表：`criterion`、`status`、`evidence`、`owner`、`due`、`risk`、`note`；DM 汇总、DIR 裁决；只有 `FAIL`/`MUST-NOW` 阻断签收。
 
 字段可按项目模板调整；格式完整不能替代内容可验证。
 

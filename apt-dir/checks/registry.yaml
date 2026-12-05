@@ -334,3 +334,17 @@ checks:
   # 必须用单行 flow list：29 门负控样本按 `sed '/expect_token:/d'` 删行注入，
   # 多行 block list 会留下孤儿 `- ...` 使 YAML 解析失败、token 不命中而假 blind。
   expect_token: ["缺必填字段「判据」", "缺必填字段「验证」"]
+
+- file: 32-a13-disposition.sh
+  ids:
+  - A13
+  level: block
+  desc: A13 验收处置表（状态白名单/每档必填项；DEFERRED 必须 owner+due+risk）
+  # 注入：造一份处置表，一行非法状态、一行 DEFERRED 缺 owner/due/risk ⇒ 门必须同时报出两条。
+  # 两条 token 分开钉，避免删掉一条断言后由另一条顺带变红而看不出单点退化。
+  negative: |
+    mkdir -p docs/handoff
+    printf 'criterion\tstatus\tevidence\towner\tdue\trisk\tnote\n' > docs/handoff/001-disposition-251205T1710-V1.tsv
+    printf '001.ac01\tNOT-A-STATUS\tx\tdm\t2026-12-06\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
+    printf '001.ac02\tDEFERRED\tx\t-\t-\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
+  expect_token: ["状态非法", "DEFERRED 缺 owner"]

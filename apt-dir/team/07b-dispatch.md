@@ -57,6 +57,28 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 - 寻址与身份规则见 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节；平台命令：herdr 走 `label → pane_id`（[`../ops/runtime.md`](../ops/runtime.md)），Orca 按 paneTitle（可带 worktree）解析 handle（[`../harness/orca.md`](../harness/orca.md)）。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
 - 具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。
 
+## 验收处置 / 资源窗口 / 注入面派发
+
+这三类派发有固定分工，避免「DIR 亲自采集、DM 等锁、一判据一票」的串行化。
+
+### 验收处置表
+
+- **汇总**：DM 读 SPEC/PRD 判据、票面证据、reviewer 报告，落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`。
+- **裁决**：DIR（用户可代签）；reviewer 只核对 evidence 是否支撑状态，不改状态。
+- 输入：判据清单、evidence 目录、未决项；产物：TSV + 阻断项列表。
+- 约束：`OUT-OF-SCOPE` / `DEFERRED` 不得写 `PASS`；`DEFERRED` 必须 `owner + due + risk`；`FAIL` / `MUST-NOW` 才阻断签收。
+
+### 资源窗口
+
+- **属主**：DM；DIR / AM 不直接跑采集，需要新数据由属主执行。
+- 一个窗口一个脚本，一次采完所有互不冲突的臂；**采完即放锁，分析在锁外**。
+- 派发写清：资源、窗口时长、臂与样本数、热态/频率记录、失败处置、收尾（退出/熄屏/恢复设置）。
+
+### 注入面
+
+- **一票做完，不按判据拆**；debug-only，release 不编译；每条注入必须有 host 负向臂。
+- 产物：注入开关、host 门、设备跑一次的证据；一次覆盖所有依赖它的判据。
+
 ## 并行派单前的 `[P]` 检查（静态声明）
 
 票面写 `parallel: true` 就是声明"这张票可与同批其它票并行"。声明必须自洽，否则并发只是

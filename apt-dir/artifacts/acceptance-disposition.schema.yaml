@@ -1,0 +1,19 @@
+# 验收处置表 schema（2026-12-05，BCR/PRD-016 教训）。
+# 单一来源：状态集合与必填项在契约 `acceptance_disposition`；本文件只描述表形状与文件名。
+# 产物：`docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`。
+# 用法：SPEC/PRD 的全部判据（含子项）逐条一行；只有 FAIL / MUST-NOW 阻断签收。
+#
+# 列（制表符分隔，首行必须是下列表头）：
+#   criterion=判据 id；status=状态；evidence=证据路径/命令/读数；
+#   owner=责任角色；due=到期日；risk=风险或处置说明；note=备注。
+# 占位符 `-` / `TBD` / `待填` 不算有效值。
+type: acceptance-disposition
+dir: docs/handoff
+filename_pattern: '^.+disposition.+\.tsv$'
+format: tsv
+columns: [criterion, status, evidence, owner, due, risk, note]
+required: [criterion, status, evidence, owner, due, risk]
+notes:
+  - "status 取值与每档必填项以契约 acceptance_disposition 为准；本文件不重复维护。"
+  - "PASS 必须有 evidence；DEFERRED 必须 owner+due+risk；OUT-OF-SCOPE / ACCEPTED-RISK 必须有 risk。"
+  - "不得把 OUT-OF-SCOPE / DEFERRED 写成 PASS；不得为签收删除非阻断行。"
