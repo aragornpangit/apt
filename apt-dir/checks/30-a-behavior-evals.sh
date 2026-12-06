@@ -49,13 +49,12 @@ while IFS= read -r sha; do
     *evals/results/*) ;;
     *) continue ;;
   esac
+  # 容错（2026-12-06 实测踩到）：标记常写在缩进的项目符号里，且 sha 后面紧跟中文解释
+  # （`A11-COVERED: f5c9059（另一会话的提交…`）。所以 ① 允许行首空白
+  # ② 只从该行里挑出 7–40 位十六进制串，其余文字一律不参与匹配。
   printf '%s\n' "$msg" \
-    | sed -n 's/^A11-COVERED:[[:space:]]*//p' \
-    | tr ', ' '\n\n' \
-    | sed '/^$/d' \
-    | while IFS= read -r tgt; do
-        printf '%s\n' "$tgt"
-      done
+    | sed -n 's/^[[:space:]]*A11-COVERED:[[:space:]]*//p' \
+    | grep -oE '[0-9a-f]{7,40}' || true
 done < <(git log --format=%H "$INTRO"..HEAD) > /tmp/.a11-covered.$$ 2>/dev/null || true
 covered="$(cat /tmp/.a11-covered.$$ 2>/dev/null || true)"
 rm -f /tmp/.a11-covered.$$
