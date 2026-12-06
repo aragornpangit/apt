@@ -10,7 +10,7 @@
 | `apt-dm` / `apt-am` | `apt-dir` |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-dir` 安排 `apt-pde` 定稿 SPEC；测试线已于 2026-11-26 整体移出 APT（原计划/用例/报告与 e2e 用例目录一并撤出）。开发线默认由 SPEC 产物启动，`apt-dm` 用 `to-tickets` 拆单后**直接派 `apt-de`**（子代理走平台原生返回通道，不进收件箱）。`apt-dir → apt-dm` 是允许方向，需要时总监可向经理派单。**DM → AE 不走收件箱**（子代理走 harness 原生返回通道）：2026-11-26 用户裁定允许 DM 直接派 `apt-ae` 做调研分析，由 DM 汇总整合并管理其生命周期。
+`apt-dir` 安排 `apt-pde` 定稿 SPEC；TM 不恢复。`apt-dm` 先派 `apt-testplanner` 做验证就绪规划，再按纵向交付链派 `apt-de`；Full 或 Standard 的 `device` add-on（已有 READY plan 时也可只加 `te`）另可派 `apt-te` 执行。以上子代理都走 harness 原生返回通道，不进收件箱。`apt-dir → apt-dm` 是允许方向。**DM → AE/testplanner/TE 不走收件箱**：DM 汇总整合并管理其生命周期。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 

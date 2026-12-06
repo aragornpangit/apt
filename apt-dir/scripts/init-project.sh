@@ -16,16 +16,16 @@ mkdir -p "$ROOT"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
-mkdir -p "$ROOT"/docs/{pd/{prd,spec},dev/{tickets,analyst},analyst,human/{human-arch,human-plan},handoff} \
+mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,changes,evidence},analyst,human/{human-arch,human-plan},handoff} \
          "$ROOT"/locks
 # 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
 INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
   "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
 [ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
-# 2026-11-26 用户裁定（DIR 373）：测试线移出 APT，收件箱只建 dir/dm/am 三个。
+# 收件箱只给常驻角色 dir/dm/am；testplanner/TE 都是子代理，不建收件箱。
 mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am}
 
-# 装到项目自己的技能目录；--skip-skills 只建目录，供 launch 独占安装决策。
+# 装到项目自己的技能目录；--skip-skills 只建目录，供随后显式选择其它 profile。
 if [ "$INSTALL" = 1 ]; then
   bash "$SCRIPT_DIR/install-skills.sh" "$ROOT" --no-artifact-check >/dev/null
 fi
@@ -52,5 +52,5 @@ echo "initialized: $ROOT"
 if [ "$CHECK" = 1 ]; then
   APT_SKILLS_DIR="$ROOT/.agents/skills" bash "$SCRIPT_DIR/check-apt.sh" "$ROOT"
 else
-  echo "skip check（--no-check 或 --skip-skills；技能未变化时不做空门检查）"
+  echo "skip check（--no-check 或 --skip-skills；若随后安装或换档技能，请另跑 check-apt）"
 fi

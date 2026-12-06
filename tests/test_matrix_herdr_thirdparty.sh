@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_matrix_herdr_thirdparty.sh —— herdr 运行时下「harness × 9 角色」组合能否加载各自所需的第三方技能。
+# test_matrix_herdr_thirdparty.sh —— herdr 运行时下「harness × 角色」组合能否加载各自所需的第三方技能。
 #
 # 为什么需要：矩阵是单一来源、门 A6e/A6f/A6g 只查**仓内文本**是否登记，没人验过
 #   「装到这台机器之后，某个 harness 下的某个角色 agent 到底能不能看到它要用的第三方技能」。
@@ -21,6 +21,7 @@ set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 S="$HERE/../apt-dir/scripts"
 REPO="$(cd -P "$S/../.." && pwd -P)"
+BILI_BIN="${BILI_BIN:-$REPO/tests/fixtures/bili}"; export BILI_BIN
 CONTRACT="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
 TSV=""; HARNESSES="pi-coding-agent codebuddy"
 while [ $# -gt 0 ]; do
@@ -56,8 +57,8 @@ if [ ! -d "$TP_SRC" ]; then
   exit 0
 fi
 
-# apt-lite 是 lite 档的单 agent 技能，不是 7 角色之一，也不装进 full 档；本套件只校验角色。
-ROLES="$(cd "$REPO" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | grep -v '^apt-lite$' | tr '\n' ' ')"
+# full 档覆盖当前完整角色集，含 TE。
+ROLES="$(cd "$REPO" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
 [ -n "$ROLES" ] || { echo "读不到角色目录（$REPO/apt-*/）" >&2; exit 3; }
 
 # 契约侧事实：角色 → 必用技能；explicit_only；vendored

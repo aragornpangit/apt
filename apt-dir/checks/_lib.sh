@@ -31,7 +31,7 @@ MATRIX="$SCRIPT_DIR/harness-matrix.sh"   # A5/A5b 共用（原脚本 220 行定�
 # 注意：扫描脚本用 $REPO 下的契约（不是可能被 APT_CONTRACT_YAML 指到别处的 $CONTRACT_YAML），
 # 且要在 _lib.sh 自己的 PATH shim 之后跑 —— 副本里的 bare `python3` 未必带 PyYAML。
 # 解释器解析：APT_PYTHON 优先；否则挑一个真能 import yaml 的 python3，并用 PATH shim 钉住，
-# 让本目录下所有 `python3` 调用（21 个 check 文件、被调脚本）都落到同一个解释器。
+# 让本目录下所有 `python3` 调用（全部 check 文件、被调脚本）都落到同一个解释器。
 PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
   for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
@@ -81,13 +81,25 @@ if [ -z "$APT_PROFILE" ] && [ -f "$ROOT/apt-dir/.apt-profile" ]; then
 fi
 export APT_PROFILE
 
-# 本档实际安装的角色清单；无档位标记时 = 契约 skills 全量。
+# 本档实际安装的角色（2026-12-06）：组合安装不能只靠 profile 推导，优先用
+# 安装器写下的显式清单；维护仓没有清单时仍回退到 profile/全量。
+APT_ROLES="${APT_ROLES:-}"
+if [ -z "$APT_ROLES" ] && [ -f "$ROOT/apt-dir/.apt-roles" ]; then
+  APT_ROLES="$(tr ',' ' ' < "$ROOT/apt-dir/.apt-roles" | tr '\n' ' ' | tr -s '[:space:]' ' ' | sed 's/^ *//;s/ *$//')"
+fi
+export APT_ROLES
+
+# 本档实际安装的角色清单；显式清单 > 档位 > 契约 skills 全量。
 apt_installed_roles() {
-  python3 - "$CONTRACT_YAML" "$APT_PROFILE" <<'PYROLE'
+  python3 - "$CONTRACT_YAML" "$APT_PROFILE" "$APT_ROLES" <<'PYROLE'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 p = (sys.argv[2] or "").strip()
-if not p:
+explicit = (sys.argv[3] or "").replace(",", " ").split()
+if explicit:
+    for r in dict.fromkeys(explicit):
+        print(r)
+elif not p:
     print("\n".join((c.get("skills") or {}).keys()))
 else:
     for r in ((c.get("profiles") or {}).get(p) or {}).get("roles") or []:

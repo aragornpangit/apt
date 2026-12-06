@@ -1,81 +1,88 @@
-# APT 组织图（v7.8.0；默认 Standard，Full 展开为 7 角色）
+# APT 组织图（按当前契约）
 
-> 来源：`apt-dir/team.md`（原则 1–10）、`apt-dir/team/01-org.md`、`apt-dir/team/00-runtime-boundary.md`、
-> `apt-dir/apt_contract.yaml`（`skills:` 的 `pane` / `dispatch` 字段）。
-> 本图不是新规则，只是把上述单一出处可视化；冲突时以上述文件为准。
-> 角色是**可组合能力**，不是固定编制：可单人使用、可裁剪、可不补建其余角色。
-> 默认档 Standard 只启用 `dir / dm / de / reviewer`；`am` / `ae` / `pde` 与调研、issue、handoff 按需升 Full；`lite` 是单 agent 档（`apt-lite`），不参与本图角色编排。
+> 来源：`apt-dir/team.md`、`apt-dir/team/01-org.md`、`apt-dir/team/00-runtime-boundary.md`、
+> `apt-dir/apt_contract.yaml` 的 `skills`、`profiles`、`artifact_owners` 与 `workflow_contract`。
+> 本图只是可视化索引，不是新规则；冲突时以上述单一出处为准。
 
-## 1. 指挥线（谁派谁）
+## 1. 角色形态
 
 ```text
-用户  ← PRD 唯一批准人 / 最终签收
+用户
 │
-└─ apt-dir            [常驻 pane]  裁决权：需求、PRD、批 SPEC、跨域冲突
-   │
-   ├─ apt-am          [常驻 pane]  按需派（不确定性存在时才起调研）
-   │  └─ apt-ae{1..N} [subagent]   ×N 并行，一单元一 AE → 只交证据件
-   │
-   ├─ apt-pde         [subagent]   仅凭「用户已批准的那一版 PRD」→ to-spec
-   │
-   └─ apt-dm          [常驻 pane]  提交权：拆票 / worktree / merge·push / 回收
-      │
-      ├─ apt-de{1..N}       [subagent]  一票一个 DE，做完即退，不跨票
-      ├─ apt-reviewer{1..N} [subagent]  未参与该票实现者
-      └─ apt-ae{1..N}       [subagent]  实施期调研（2026-11-26 用户裁定）
+├─ apt-dir                 [常驻 pane]  需求、AC、PRD、SPEC 裁决
+│  ├─ apt-am              [常驻 pane]  按需调研；唯一写调研报告
+│  │  └─ apt-ae{1..N}     [subagent]   一单元一 AE，只交证据
+│  ├─ apt-pde             [subagent]   仅凭用户已批准 PRD 起草 SPEC
+│  └─ apt-dm              [常驻 pane]  拆票、worktree、验收编排、merge/push/回滚/发布
+│     ├─ apt-testplanner{1..N}    [subagent]   验证就绪设计，不执行设备
+│     ├─ apt-de{1..N}     [subagent]   一票一 DE，不跨票
+│     ├─ apt-reviewer{1..N} [subagent] 未参与实现者逐票判 PASS/FAIL/INCONCLUSIVE
+│     ├─ apt-ae{1..N}     [subagent]   实施期一次性取证
+│     └─ apt-te{1..N}     [subagent]   Full/device（或已有 READY plan 的 te）；按计划执行并判 testplan 三态
 ```
 
-## 2. 流转线与唯一写者
+档位以契约 `profiles` 为准：Standard 默认安装 `dir / dm / de / reviewer`，其余角色按需；
+Full 展开需求、调研、验证设计与 TE 执行，并含 evidence。
+
+## 2. 主链
 
 ```text
-[调研]  apt-am ──派──> apt-ae×N ──证据──> apt-am ──唯一报告(含 Proposal)──> docs/analyst/
-                                                    │
-[产品]                                              ▼
-        apt-dir ──拟 PRD──> docs/pd/prd/ ──用户显式批准──> apt-pde ──SPEC──> docs/pd/spec/
-                                                    │
-                                             apt-dir 批准
-                                                    ▼
-[开发]  apt-dm ──to-tickets──> docs/dev/tickets/ ──worktree.sh add──> .worktrees/<ticket>
-           │                                                              │
-           ├──派──> apt-de ──commit──> apt/<ticket> 分支 <────────────────┘
-           ├──派──> apt-reviewer ──逐项 PASS/FAIL──> 回 DM
-           └──merge/push──> 主分支 + issue→DONE + docs/handoff/{seq}-integration-*.md
+需求 seq
+  → DIR 拟 acceptance_criteria
+  → 用户逐条确认 AC
+  →（按需 AM 调研）
+  → DIR 拟引用确认件的 PRD → A16 → 用户批准 PRD
+  → PDE 起草 SPEC → DIR 批准 SPEC
+  → DM 派 testplanner 产出 readiness matrix → DIR 批准 → A14
+  → DM 按纵向交付链拆票
+  → DE 实现 → reviewer 逐票验收 → PRD 级终审
+  →（device 轨）DM 派 TE 按 READY 计划执行
+  → DM merge/push
 ```
 
-产物写者互斥：`docs/pd/prd`→DIR · `docs/pd/spec`→PDE · `docs/dev/tickets`→DM ·
-`docs/analyst`（`{seq}.ana{NN}` 调研报告）→AM 单写。
+首张 DE 开工后 AC 冻结；后续 AC、PRD 或 SPEC 语义变化必须经 APPROVED change-order 并由 A15 放行。
+TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan 给 `PASS/FAIL/UNCERTAIN`，ticket/AC 判词仍归 reviewer 与 DIR。
 
-## 3. 权限分立
+## 3. 唯一权威写者
 
-| 权限 | 持有者 | 不可移交对象 |
-|---|---|---|
-| merge / push / 回滚 / 发布 | **apt-dm** | DIR、DE、reviewer、AM、helper |
-| 代码评审 | **apt-reviewer**（非实现者） | 实现该票的 DE |
-| 需求 / SPEC 裁决 | **apt-dir** | DM、PDE |
-| PRD 批准 | **用户** | DIR（只能拟制） |
+| 产物 | 写者 |
+|---|---|
+| `docs/pd/acceptance/` 验收标准 | DIR 起草，用户确认 |
+| `docs/pd/prd/` PRD | DIR |
+| `docs/pd/spec/` SPEC | PDE |
+| `docs/dev/verification/` 验证就绪矩阵 | testplanner |
+| `docs/dev/changes/` 变更单 | testplanner 起草，DIR 批准 |
+| `docs/dev/tickets/` 工单 | DM |
+| `docs/analyst/` 调研报告与 Proposal | AM |
+| `docs/dev/evidence/` 指定子目录 | TE；设备窗口与锁归 DM |
+| integration record | DM |
+| 验收处置表（条件件） | DM 单写；DIR 裁决，reviewer 核证据 |
 
-## 4. 禁止线
+`docs/handoff/` 与 `docs/dev/evidence/` 是共享物理目录，不等于共享文件权威；同类文件的唯一写者仍按上表与
+[`../apt-dir/team/05-dirs.md`](../../apt-dir/team/05-dirs.md) 判定。角色续接件由该角色自己写。
 
-- **横向直连**：任何两个角色之间不得互派、越级、跨部门直连；跨域冲突只能回共同协调者。
-- **越级派发**：`apt-dir` ✗→ `apt-de` / `apt-reviewer`（2026-11-28 收紧，开发线派发权只属 DM）。
-  由 `apt-dir/checks/16-a6i-workflow.sh` 做文本门审计；越权直派的产物不得作为交付证据。
-- **观测越级**：DIR 不得索取/读取 `apt-de` / `apt-ae` / `apt-reviewer` 的 pane 句柄与屏幕，
-  只收 commit SHA、diff、测试输出、证据路径。
-- **建 pane 越权**：`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` 一律 subagent，
-  禁 `orca terminal create` / `orca agent launch` / `herdr pane create`。
-- **已撤销**：TM / TE 测试线（2026-11-26 整体移出，历史件在 `attic/2026-11-26-tm-te-attic/`），
-  任何「派测试线角色」的说法都属旧结构。
+## 4. 权限与禁止线
 
-## 5. 两轴（运行平台 ≠ harness）
+| 权限 | 持有者 |
+|---|---|
+| AC、PRD、SPEC 裁决 | DIR；PRD 与 AC 的最终确认/批准归用户 |
+| merge、push、回滚、发布 | DM，且需项目授权 |
+| 代码评审 | reviewer，且不得评审自己参与的票 |
+| 设备窗口与资源锁 | DM |
 
-- harness（承载 agent 的 CLI）：由 `apt-dir/scripts/harness-detect.sh` 判定，
-  清单以 `apt-dir/harness_matrix.yaml` 的 `harnesses:` 为准。
-- 运行平台（承载 harness 的环境）：由 `apt-dir/scripts/runtime-detect.sh` 判定，
-  清单以 `runtimes:` / `ades:` 为准。
-- 判定不出即标 `[UNK]` 回报派发者，不猜默认值、不降级。
+- DIR 不得直派 `apt-de` / `apt-reviewer` / `apt-testplanner` / `apt-te`；开发线与验证执行派发权只属 DM。
+- 六个被派发角色一律走 harness 原生 subagent 或命名 agent；不可用标 `[UNK]`，不得降级为 pane。
+- 子代理只向派发者回报；观测通道、句柄与回收责任都沿派生关系归属。
+- 不恢复 TM 测试经理层级。TE 属于 Full 内置或 Standard 的 `device` add-on；已有 READY plan 时也可只加 `te`。由 DM 直接派发，没有下级 agent。
 
-## 6. 维护
+运行时探测、平台寻址与回收方式只读
+[`apt-dir/team/00-runtime-boundary.md`](../../apt-dir/team/00-runtime-boundary.md)，本图不复述。
 
-- 拓扑改动落在 `apt-dir/team/01-org.md` / `team.md` 原则 8 与契约 `skills:`，
-  本图随其同步；改完跑 `bash apt-dir/scripts/check-apt.sh <项目根>`（维护仓用 `APT_SKILLS_DIR="$PWD"`）。
-- 本文件不属于角色产物目录，不参与 `workflow_contract.artifact_owners` 的唯一写者判定。
+## 5. 维护
+
+拓扑改动落在 `apt-dir/team/01-org.md`、`apt-dir/team.md`、契约 `skills` / `profiles` /
+`artifact_owners` / `workflow_contract`，本图随其同步。改完运行：
+
+```bash
+APT_SKILLS_DIR="$PWD" bash apt-dir/scripts/check-apt.sh "$PWD"
+```

@@ -4,20 +4,21 @@
 
 | 角色技能 | 派发者必须点名 / 角色必用 | 用途 |
 |---|---|---|
-| `apt-dir` | `grilling`（`grill-me`、`grill-with-docs`、`handoff` 按需） | 需求问穿、方案与文档交叉拷问、会话交接 |
+| `apt-dir` | `grilling`（需要澄清时必用；`grill-me`、`grill-with-docs`、`handoff` 按需） | 需求问穿、方案与文档交叉拷问、同角色跨 session 续接 |
 | `apt-pde` | `to-spec` | SPEC 落笔 |
-| `apt-dm` | `to-tickets`（`handoff` 按需） | 评估输入并拆成多张 ticket；换手时交接 |
+| `apt-dm` | `to-tickets`（`handoff` 按需） | 评估输入并拆成多张 ticket；上下文将满时由同角色在后续 session 续接 |
 | `apt-de` | `tdd`（`implement`/`code-review` 可选） | TDD 实施、按 SPEC 落地、提交前自审 |
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apt-am` | 无必用（`handoff` 按需） | 拆调研任务、复核与汇总整合；换手时交接 |
-| `apt-dm`（派 AE 时） | `handoff` | 实施期派 `apt-ae` 做调研分析时同样只透传 `research`；AE 成果由 DM 汇总整合并管理其生命周期 |
+| `apt-testplanner` | 无第三方必用 | 产出 readiness matrix、实验协议与纵向交付链 |
+| `apt-te` | 无第三方必用（Full/`device`；已有 READY plan 时也可用 `te`） | 按 READY 计划执行，给 testplan `PASS/FAIL/UNCERTAIN` 判词 |
+| `apt-am` | 无必用（`handoff` 按需） | 拆调研任务、复核与汇总整合；同角色跨 session 续接 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。
 
 ## 仓内 vendored 技能（随仓分发，2026-11-19）
 
-与上面「用户级安装」清单并行的一层：正文与 `references/` 直接入库，随 `install-skills.sh` 铺到目标项目的技能发现目录（**仅 full 档**；standard 不装，因为 REA 只服务 `apt-ae`）。
+与上面「用户级安装」清单并行的一层：正文与 `references/` 直接入库，随 `install-skills.sh` 铺到目标项目的技能发现目录（**full 档**；standard 不装，因为 REA 只服务 `apt-ae`）。
 
 | 技能 | 仓内路径 | 上游 | 许可证 | 使用角色 |
 |---|---|---|---|---|
@@ -71,24 +72,24 @@ adb --version
 
 `to-spec` / `to-tickets` / `grill-with-docs` 上游默认把产物发布到外部 issue tracker、写 `.scratch/`、套用 ADR/triage 约定；`handoff` 上游默认写 OS 临时目录。四者与 apt 的目录/命名约定冲突。约束（契约 `third_party_skills.artifact_adaptation`）：
 
-> 产物按 [`../team/04-naming.md`](../team/04-naming.md) 与 [`../team/05-dirs.md`](../team/05-dirs.md) 落盘（`docs/pd/spec/`、`docs/dev/tickets/`、`docs/handoff/`），不发布到外部 issue tracker、不写 `.scratch/`、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。
+> 产物按 [`../team/04-naming.md`](../team/04-naming.md) 与 [`../team/05-dirs.md`](../team/05-dirs.md) 落盘，不发布到外部 issue tracker、不写 `.scratch/`、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。
 
 采用「点名表 + 角色 SKILL.md 约束行」而非「apt wrapper 副本」：第三方技能正文只有一处（上游/解锁副本），不引入双源、不随安装分发进目标项目、跨机器一致。代价是技能正文里仍有冲突指令，靠 prompt 中的 apt 约束压过 —— 这也是 B 增强版把约束写进角色自带要求的原因。
 
 ## 条件加载层（优先级 3 · 不进硬保证）
 
-以下技能**不写进** `role_skills`、不受 A6f 硬机检约束；只在可用时按 [`../team/07b-dispatch.md`](../team/07b-dispatch.md) 点名，否则标 `[SKILL_UNAVAILABLE]` 并回退到 apt 自带约定（`07-discipline.md` / `05-dirs.md`）。契约登记在 `third_party_skills.conditional_skills`。
+以下技能**不写进** `role_skills`、不受 A6f 硬机检约束；只在可用时按 [`../team/07b-dispatch.md`](../team/07b-dispatch.md) 点名，否则标 `[SKILL_UNAVAILABLE]` 并回退到 apt 自带约定（`07-discipline.md` / `05-dirs.md`）。superpowers 登记在 `third_party_skills.conditional_skills`；handoff 是另一类按需续接技能，只登记在 `names` + `explicit_only`。
 
 - **superpowers（三层结合）**：本机仅 claude 官方 plugin `superpowers@claude-plugins-official` v7.0.0 提供，技能在版本化 plugin cache 路径，**未铺到 6 个 harness 的技能发现目录**；ECC / pstack 整套不引入。结合方式按三层，契约登记在 `third_party_skills.conditional_skills`：
   - **层 1 纪律同构（首要）**：`verification-before-completion`（Evidence before claims）、`systematic-debugging`（先找根因）、`using-git-worktrees`（先探测已有隔离）、`dispatching-parallel-agents`（独立上下文、精确构造、不继承会话）已作为判据并入 [`../team/07-discipline.md`](../team/07-discipline.md)，apt 自带、可机检、跨 6 harness 一致，不依赖 plugin。
   - **层 2 条件加载（按角色）**：仅 claudecode 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
   - **层 3 禁入与排除**：`using-superpowers`（自动路由，与「按需加载」冲突）、`executing-plans` / `subagent-driven-development`（自带子代理拓扑，绕过两级开发线）、`finishing-a-development-branch`（含 merge/push，给 de 会越权）一律不点名；superpowers 不进 `role_skills` / A6f 硬机检（只有 1/6 harness 可用，写进硬保证即成假保证）。
-- **handoff 已提升（2026-11-23）**：原先因 explicit-only 且 `skills-unlocked` 无解锁副本而列在条件层；现解锁副本 `~/.agents/skills-unlocked/handoff` 已铺齐全 harness，登记在上表（`apt-dir` / `apt-dm` / `apt-am`）与契约 `role_skills`，受 A6f 硬校验，不再走条件层。产物仍按 `05-dirs.md` 的 `docs/handoff/` 落盘，不写上游默认的 OS 临时目录。
+- **handoff**：解锁副本 `~/.agents/skills-unlocked/handoff` 须铺齐全 harness；它是同一角色跨 session 续接的按需第三方技能，登记在契约 `names` + `explicit_only`，不进 `role_skills` / A6f。产物按 `05-dirs.md` 落 `docs/handoff/`，不写上游默认的 OS 临时目录。
 - **herdr / orca**：是 harness 运行平台（pane-runtime / ADE），其 CLI 控制说明与内置 guides 不是可点名的 SKILL.md，走 [`../team/02-runtime.md`](../team/02-runtime.md) 适配器路径，不进点名表。
 
 ## 落点与前缀
 
-- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode2 另含 `dir_project_extra`）推导。`grilling` 既是 `grill-me` / `grill-with-docs` 的转发目标、也是 `apt-dir` 直接必用的压力访谈技能，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；三者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 已随适配器铺设（2026-11-22 补：此前全落点缺失、只在上游源克隆里，`tdd` 的那条引用是死引用；现 5 个 harness 用户级落点齐备，实测 codebuddy 侧 Skill 通道可直接加载）。
+- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode2 另含 `dir_project_extra`）推导。`grilling` 既是 `grill-me` / `grill-with-docs` 的转发目标、也是 `apt-dir` 在需要澄清时直接使用的压力访谈技能，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；三者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 也必须铺到矩阵声明的全部用户级落点，由安装脚本 `--check` 复验。
 - 12 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
 - 6 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`、`handoff`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：

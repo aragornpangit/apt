@@ -3,8 +3,9 @@
 #
 # 为什么需要（2026-11-25 实测）：claude 的 `.claude/agents/*.md` 的 `tools:` 是**引擎级白名单**
 # ——没列的工具子代理根本调不出来（reviewer 不给 Write ⇒ 回执 tools-used 里就只有 Read, Skill）。
-# 也就是说「只读评审」「只产证据」这两条硬规则在 claudecode 上真正落地的地方是这些文件的
-# tools 行，不是散文。所以这里做**精确集合**比对：缺项 = 能力缺口（如漏 Skill ⇒ 技能加载不了），
+# 也就是说「只读评审」在 claudecode 上真正落地的地方是这些文件的 tools 行，不是散文。
+# TE 的「只写分配的证据目录」则仍受 write 路径无关限制，不能由 tools 白名单保证。
+# 所以这里做**精确集合**比对：缺项 = 能力缺口（如漏 Skill ⇒ 技能加载不了），
 # 多项 = 权限越界（如给 reviewer 补个 Write 就静默破规则）。生成物一律来自 gen-role-agents.sh。
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo

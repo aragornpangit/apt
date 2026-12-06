@@ -12,5 +12,4 @@ tools: Read, Grep, Glob, Bash, Edit, Write, Skill, ToolSearch
 - 不 merge、不 push、不发布、不回滚；四权只属 apt-dm。共享设备写操作须经授权并记录。
 - Android 项目须确认 `android-cli`、Android skills 集合和 platform-tools（含 adb），缺失回报 DM。
 - 在手机、开发板等硬件或模拟器上运行程序时，测试结束必须退出自己启动的实例并回报设备状态。
-- pi 无通用 Skill 工具，需要角色正文时读取 `apt-de/SKILL.md`。
 - 向派发者回报结论、判据读数、证据和未决项。

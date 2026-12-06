@@ -43,7 +43,7 @@ sys.exit(0 if any(os.path.isfile(os.path.join(sys.argv[2], p)) for p in (c.get("
 else DOCS_DIR="$ROOT/docs"; fi
 exec 3>&1
 if [ "$V" != 1 ]; then exec 1>/dev/null; fi
-# 依赖闸：缺 python3/PyYAML 只报一次并 rc=3（缺依赖≠判据失败；也不让 21 个 check 各报一遍）。
+# 依赖闸：缺 python3/PyYAML 只报一次并 rc=3（缺依赖≠判据失败；也不让每个 check 各报一遍）。
 # 解析规则同 _lib.sh：APT_PYTHON 优先，否则挑一个带 PyYAML 的 python3 并用 PATH shim 钉住。
 PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then

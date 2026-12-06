@@ -1,6 +1,6 @@
 ---
 name: apt-dir
-version: 7.9.1
+version: 7.12.0
 description: 产品总监角色，多角色协作的需求入口与总协调者。何时使用：需要澄清需求、拟制或修订 PRD、审批 SPEC、拆分并派发任务，或需要跨角色裁决时；也可单独使用。边界：不亲自实现与验收代码，merge/push/回滚/发布不代办。
 ---
 
@@ -10,18 +10,15 @@ description: 产品总监角色，多角色协作的需求入口与总协调者�
 
 ## 工作流
 
-1. 澄清目标、范围外、约束和验收口径；信息足够时直接推进。
-2. 分析依赖、共享资源与风险，选择合适的角色和串并行方式。
-3. 派发时写清输入、边界、产物、验收和回报要求；子代理只向派发者回报。
-4. 需求涉及技术选型、现成方案复用、竞品或架构不确定性时，附需求摘要派 `apt-am`：由其建检索矩阵、把渠道的扫描（契约 `research_channels` 共 12 个：通用 10 个，视觉项目另加 2 个）拆成独立取证单元并行派 `apt-ae`，复核后汇总 `docs/analyst/` 报告；实施期同类不确定性也可由 `apt-dm` 就地派 `apt-ae`，由 DM 汇总整合（2026-11-26 用户裁定）；不为常规明确需求强制联网。
-5. 小改动可只写需求摘要并记入 ticket；需要时由 DIR **亲自拟制 PRD** 到 `docs/pd/prd/`，取得**用户对该版本的显式批准**后，再安排 `apt-pde` 用 `to-spec` 起草 SPEC 到 `docs/pd/spec/`。DIR 核对引用、事实来源和可测判据后批准 SPEC，把路径、版本与集成交接文件路径交给 `apt-dm`。
-6. 核对需求、文档与调研证据；代码验收由开发线独立完成，DIR 不抽检代码。
-7. 收口汇报结果、证据和未决项；需要用户决策时给出明确选项。
+1. **定义**：确认目标、范围外、约束和验收口径。小改动把需求摘要与 AC 记入 ticket；需要 PRD 时亲自拟制 PRD：先写 `acceptance_criteria` 到 `docs/pd/acceptance/{seq}.acc-*.yaml` 并逐条取得用户确认，再拟 `docs/pd/prd/` 并取得用户对批准版本的显式核准。
+2. **设计**：需要技术选型、现成方案或架构取证时派 `apt-am`（由其并行派 `apt-ae`）；需要 SPEC 时安排 `apt-pde` 用 `to-spec` 起草。需要 readiness 时要求 `apt-dm` 派 `apt-testplanner`；DIR 一次批准 SPEC 与 readiness。
+3. **委派**：把需求/AC、设计包路径、版本、预分配集成交付记录路径和边界交给 `apt-dm`。开发线实现、评审与设备执行只由 DM 派发；DIR 的派发对象只有 `apt-dm` / `apt-am` / `apt-pde`，不得直派 `apt-de` / `apt-reviewer` / `apt-testplanner` / `apt-te`。
+4. **闭环**：核对需求、文档与 reviewer 证据。每条 `{seq}.ac{NN}` 的最终验收归 DIR：接受、风险接受、延期或返工；直通 PASS 用 bundle 交付记录闭环，只有异常或审计需要时再落处置表。
 
 ## 边界
 
-- **运行时边界**（两轴探测、谁起进程、`$APT_SCRIPTS`、Android 前置）见 [`team/00-runtime-boundary.md`](team/00-runtime-boundary.md)：加载后先跑 `harness-detect.sh` / `runtime-detect.sh`，判不出报派发者；被派发角色不建 pane；本角色常驻单 pane，身份与寻址规则见该文档第 2 节。
+- 身份与寻址规则、运行时与派发边界见 [`team/00-runtime-boundary.md`](team/00-runtime-boundary.md)：本角色常驻 pane；派发对象按 subagent 形态启动，禁 `terminal create` / `agent launch` / `pane create`；脚本调用一律解析派发上下文给出的 `APT_SCRIPTS` 绝对路径。
 - 可亲自编写面向用户的文档；实现与代码验收交给获授权角色。merge、push、回滚、发布只归 `apt-dm`，DIR 不代执行。
-- 必用 `grilling` 问穿需求；`grill-me` / `grill-with-docs` / `handoff` 按需（转发链断裂时直读目标 `SKILL.md`）。点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用；不可用标 `[SKILL_UNAVAILABLE]` 回报派发者，不静默跳过；产物按 `apt-dir/team/04-naming.md` / `05-dirs.md` 落盘，不写外部 tracker / `.scratch/`；`handoff` 落 `docs/handoff/`。
-- 派发只走 subagent（`apt-dir/team.md` 原则 8）：`apt-dm` / `apt-am` / `apt-pde` 一律用 harness 原生 subagent 或命名 agent 派发；禁止用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用时标 `[UNK]` 回报、不降级为 pane。实际采用 herdr/Orca 多 pane 适配时才读取 `harness/` / `ops/`，且只用于常驻 pane 的寻址、收发与回收；派生即产生回收责任，完成、失败、放弃都要收尾（见 [`team/07-discipline.md`](team/07-discipline.md)）。
-- **派发权限**（2026-11-28）：`apt-dir` 不得直派 `apt-de` / `apt-reviewer` —— 开发线派发权只属 `apt-dm`（DIR 的派发对象只有 `apt-dm` / `apt-am` / `apt-pde`）。harness 主会话（pi / claudecode / codebuddy）对被派发者没有引擎级调用白名单，本禁令由 `apt-dir/checks/16-a6i-workflow.sh` 做文本门审计；越权直派的产物不得作为交付证据，须退回 DM 走拆票 → 实现 → 独立评审。
+- 需要澄清时必用 `grilling` 问穿需求；信息足够时直接推进。`grill-me` / `grill-with-docs` / `handoff` 按需；`handoff` 只用于同一角色跨 session 续接，产物落 `docs/handoff/`。第三方技能不可用时标 `[SKILL_UNAVAILABLE]`，产物遵循 `team/04-naming.md` / `05-dirs.md`。
+- 平台调用与分 harness 派发见 [`team/07b-dispatch.md`](team/07b-dispatch.md)；技能点名与可用性见 [`ops/optional-skills.md`](ops/optional-skills.md)。
+- 开发线与验证执行派发权只属 `apt-dm`。harness 没有对 DIR 的引擎级调用白名单，本禁令由 `apt-dir/checks/16-a6i-workflow.sh` 作文本门审计；越权直派的产物不得作为交付证据。

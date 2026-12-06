@@ -176,12 +176,12 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
     # （实测：`ART=[1]` 在驱动里还在，进了 `bash 门` 就没了，门退回默认分支 ⇒ 假绿）。
     # `set -a` 也不行：`set -a` 之后再 `set +a` 一顿赋值/补默认，实测 A 反而丢了。
     # 所以片段跑完显式补 export：`compgen -v` 取「片段之后」的变量名，导出其中 `APT_*` 与四个门变量。
-    # 约定：负控片段喂门的变量一律写 `APT_` 前缀，别往门里灌无关变量。
+    # BILI_BIN 是唯一非 APT_ 的特殊依赖：A17 必须在离网副本里指向确定性 fixture。
     echo ': "${APT_SKILLS_DIR:=}"'
     echo ': "${APT_CHECK_ROOT:=}"'
     echo ': "${APT_CONTRACT_YAML:=}"'
     echo ': "${APT_RATCHET_BASE_YAML:=}"'
-    echo 'for _v in $(compgen -v | grep -E "^APT_"); do export "$_v"; done'
+    echo 'for _v in $(compgen -v | grep -E "^(APT_|BILI_BIN$)"); do export "$_v"; done'
     echo 'unset _v'
     printf 'APT_CHECK_VERBOSE=%s exec /usr/bin/bash "apt-dir/checks/%s"\n' "$v" "$file"
   } > "$RUNNER"

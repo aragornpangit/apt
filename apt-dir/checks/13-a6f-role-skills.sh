@@ -20,9 +20,13 @@ rs = (c.get("third_party_skills") or {}).get("role_skills")
 if rs is None:
     print("FAIL\t-\t契约缺 third_party_skills.role_skills")
 else:
-    # 按档裁剪（2026-12-02）：standard 只装 4 角色，未安装的角色不参与必用技能断言。
-    if profile:
-        allowed = set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+    # 按实际安装清单裁剪（2026-12-06）：显式组合 > profile 默认 roles。
+    explicit = os.environ.get("APT_ROLES", "").split()
+    allowed = set(explicit) if explicit else (
+        set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+        if profile else None
+    )
+    if allowed is not None:
         rs = {r: n for r, n in rs.items() if r in allowed}
     for role, names in rs.items():
         f = os.path.join(skills_dir, role, "SKILL.md")

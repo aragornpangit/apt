@@ -147,14 +147,15 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir   apt-dl1            2
   dir_case apt-am       apt-dm             2
   dir_case apt-dm       apt-am             2
-  # 测试线 2026-11-26 用户裁定（DIR 373）整体移出 APT：TM/TE 既无收件箱也无 pane，
-  # 方向规则里一律按**未知角色**拒绝 —— 作为收方或发方都应 rc=2，不得复活。
-  # 「移除」的守卫在 24-hardrules.sh 的 A8b 残留扫描（仓内任何旧角色字样即 FAIL，本门与
-  # registry 白名单除外）；这里只保留两条行为断言，确认旧收件箱地址真的发不出去。
+  # 原测试线已移出；TE 作为 Full/device（或已有 READY plan 的 te）执行子代理存在，仍无收件箱、无 pane。
+  # 方向规则对 TM/TE 收件箱地址一律按**未知角色**拒绝，作为收方或发方都应 rc=2。
+  # 「移除」的守卫在 24-hardrules.sh 的 A8b 残留扫描；这里保留行为断言，确认旧收件箱地址真的发不出去。
   # A8b 残留门扫全仓，直写旧角色名会自中；拼出地址既避开它，也证明「只认字符不认构造」。
   gone_tm="apt-""t""m"
   dir_case "$gone_tm"   apt-dir            2
   dir_case apt-dir      "$gone_tm"         2
+  dir_case apt-te       apt-dir            2
+  dir_case apt-dir      apt-te             2
   dir_case apt-dm       apt-dm             2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"

@@ -238,7 +238,9 @@ for role in sorted(shapes):
     if head is None:
         print("SKIP\tcodebuddy/%s\t契约缺 role_tools/hermes_index" % role); continue
     m = re.match(r"\A---\n.*?\n---\n", src, re.S)
-    tail = src[m.end():].lstrip("\n") if m else src
+    # pi 专属的运行说明不能泄漏到 codebuddy 定义里；它与 claudecode 的过滤规则相同。
+    tail = "\n".join(l for l in src[m.end():].splitlines()
+                     if not re.match(r"^-\s*pi 无通用 Skill 工具", l)).lstrip("\n") if m else src
     new = "\n".join(head) + "\n" + claude_front_prompt(role) + "\n" + tail
     path = os.path.join(outdir_cbc, role + ".md")
     if mode == "--write":

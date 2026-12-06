@@ -1,0 +1,20 @@
+# AC/SPEC 变更单 schema（2026-12-05）。
+# 首张 DE 开工后 SPEC 语义变化必须有一份 APPROVED 变更单。
+type: change-order
+dir: docs/dev/changes
+filename_pattern: '^[0-9]+\.chg[0-9]{2}-.+-[0-9]{6}T[0-9]{4}-V[0-9]+\.yaml$'
+format: yaml
+required:
+  - seq
+  - status
+  - reason
+  - base_acceptance_criteria_sha256
+  - new_acceptance_criteria_sha256
+  - base_prd_sha256
+  - new_prd_sha256
+  - base_spec_sha256
+  - new_spec_sha256
+  - affected_tickets
+  - rerun_scope
+  - baseline_changes
+  - approved_by

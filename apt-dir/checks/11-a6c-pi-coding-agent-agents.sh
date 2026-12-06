@@ -119,12 +119,19 @@ done <<< "$A6C_PARITY"
 # 2026-12-01 修：原先逐字锁死三条英文/中文片段（GATE INCONCLUSIVE / 只归 AE / 四权只属），
 # 与契约「不使用固定措辞作为内容正确性的断言」立场冲突，换措辞即假 FAIL。现改为从契约
 # 读取短语集合，命中任一同义判据即算覆盖；短语本身可随措辞演进在契约里扩充。
-A6C_ASSERT_OUT="$(python3 - "$REPO" "$CONTRACT_YAML" <<'PYASSERT'
+A6C_ASSERT_OUT="$(python3 - "$REPO" "$CONTRACT_YAML" "$APT_PROFILE" <<'PYASSERT'
 import os, sys, yaml
-repo, contract_path = sys.argv[1:3]
+repo, contract_path, profile = sys.argv[1:4]
 c = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
 inv = c.get("pi_coding_agent_invariants") or {}
+explicit = os.environ.get("APT_ROLES", "").split()
+installed = set(explicit) if explicit else (
+    set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+    if profile else None
+)
 for role, phrases in sorted(inv.items()):
+    if installed is not None and role not in installed:
+        continue
     p = os.path.join(repo, "apt-dir", "harness", "pi-coding-agent-agents", role + ".md")
     try: text = open(p, encoding="utf-8").read()
     except OSError: text = ""
@@ -143,16 +150,19 @@ while IFS=$'\t' read -r st role what; do
   esac
 done <<< "$A6C_ASSERT_OUT"
 [ -n "$A6C_ASSERT_OUT" ] || { bad "A6c 副本判据断言未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
-# 2026-11-26 用户裁定（DIR 373）：测试执行角色已移出 APT（模板与 SKILL 均在 attic），不再断言其副本。
-
 # 契约声明的不变量：正典与副本两边都必须有（任一边删句即红）
 # 注意：安装到项目后（copy/link），正典在 $SKILLS_DIR 下，不在 $REPO（$REPO 只保证有 apt-dir/）。
 # 只认 REPO 会让「装出来的项目」全红——本轮实测被 5 个回归用例抓出。
-A6C_INV="$(python3 - "$SKILLS_DIR" "$REPO" "$CONTRACT_YAML" <<'PYINV'
+A6C_INV="$(python3 - "$SKILLS_DIR" "$REPO" "$CONTRACT_YAML" "$APT_PROFILE" <<'PYINV'
 import os, sys, yaml
-skills_dir, repo, contract_path = sys.argv[1:4]
+skills_dir, repo, contract_path, profile = sys.argv[1:5]
 c = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
 inv = c.get("pi_coding_agent_invariants") or {}
+explicit = os.environ.get("APT_ROLES", "").split()
+installed = set(explicit) if explicit else (
+    set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+    if profile else None
+)
 if not inv:
     print("FAIL\t-\t契约缺 pi_coding_agent_invariants（副本一致性判据没有单一来源）")
 
@@ -165,6 +175,8 @@ def pick(*cands):
 
 
 for role, phrases in inv.items():
+    if installed is not None and role not in installed:
+        continue
     copy = pick(os.path.join(repo, "apt-dir", "harness", "pi-coding-agent-agents", role + ".md"),
                 os.path.join(skills_dir, "apt-dir", "harness", "pi-coding-agent-agents", role + ".md"))
     canon = pick(os.path.join(skills_dir, role, "SKILL.md"),

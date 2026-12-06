@@ -1,0 +1,19 @@
+# PRD 前置：复制到 docs/pd/acceptance/{seq}.acc-<slug>-{YYMMDD}T{HHMM}-V1.yaml
+# DIR 起草后逐条交用户确认；status=CONFIRMED 前不得生成 PRD。
+seq: "016"
+status: DRAFT                    # DRAFT | CONFIRMED | SUPERSEDED
+version: V1
+confirmed_by: "-"                # CONFIRMED 时必须为 user
+confirmed_at: "-"
+source: "用户需求摘要 / 访谈记录"
+
+items:
+  - id: "016.ac01"
+    scenario: "S01"
+    user_outcome: "用户可观察的结果"
+    steps: ["前置条件", "用户动作", "观察点"]
+    pass_condition: "满足即 PASS"
+    fail_condition: "任一条件不满足即 FAIL"
+    evidence_expectation: "截图 / 日志 / 文件 / 设备读数"
+    scope: IN_SCOPE              # IN_SCOPE | OUT_OF_SCOPE
+    out_of_scope_reason: "-"

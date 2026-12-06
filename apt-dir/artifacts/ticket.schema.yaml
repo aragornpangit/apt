@@ -7,7 +7,7 @@
 #           evidence 类额外要求出现 40 位十六进制 sha（完整 commit），不接受 "待填 / TBD"。
 type: ticket
 dir: docs/dev/tickets
-filename_pattern: '^spc[0-9]+\.tck[0-9]{2}-.+-[0-9]{10}-V[0-9]+\.md$'
+filename_pattern: '^(?:spc)?[0-9]+\.tck[0-9]{2}-.+-[0-9]{6}T[0-9]{4}-V[0-9]+\.md$'
 
 fields:
   identity:
@@ -15,18 +15,26 @@ fields:
     - 输入
   content:
     - 判据
+    - 判定面
     - 文件边界
     - 依赖
     - 状态
     - 验证
-  # 证据字段只在 status: DONE / REVIEW 之后必填，拆票初期允许为空（见 conditional）。
+  # 证据字段按状态分期必填：REVIEW 只要求评审前的候选/评审/证据提交；
+  # merge/push 只能在终审通过后由 DM 填写，故只在 DONE 要求。
   evidence:
+    - candidate_commit
     - review_commit
     - merge_commit
     - push_remote
+    - evidence_commit
 
 conditional:
-  # 状态行匹配 DONE 或 REVIEW 时，evidence 三个字段必须齐备且有完整 sha。
+  # REVIEW 发生在 merge 之前：此时不得要求尚不存在的 merge/push 字段。
   - when_field: 状态
-    matches: 'DONE|REVIEW'
-    require: evidence
+    matches: '^REVIEW$'
+    require: [candidate_commit, review_commit, evidence_commit]
+  # DONE 是终态：评审、合流、推送、证据必须全部落定。
+  - when_field: 状态
+    matches: '^DONE$'
+    require: [candidate_commit, review_commit, merge_commit, push_remote, evidence_commit]

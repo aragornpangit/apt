@@ -28,8 +28,7 @@
   A12 的字段定义来自 `apt-dir/artifacts/ticket.schema.yaml`，门与语料都不写死字段名。
 - **刻意不注入 A1 版本 / A6 两轴探测类缺陷**：A1 优先读 `$REPO` 源树（安装副本的注入看不见）；
   A6 有「指向边界文档」的回退支路（只删 SKILL.md 的探测行不会红）。两者都不适合做副本注入语料。
-- **仍未覆盖**：其余六类产物（PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH）尚无 schema 门，
-  不造对应语料（不测量不存在的门）。见 `BACKLOG.md` D1 的剩余项。
+- **仍未覆盖**：PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 尚无 schema 门，不造对应语料（不测量不存在的门）。acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有产物门，但其能力评测语料仍需补齐。见 `BACKLOG.md` D1 的剩余项。
 
 已知边界：这一层测的是判据覆盖率，不测产物质量（写得好不好）；注入的是「结构缺陷」而非语义缺陷。
 

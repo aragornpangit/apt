@@ -26,8 +26,12 @@ try:
 except Exception as exc:  # 解析失败必须当场变红，不能静默当通过
     print(f'FAIL\t契约不可解析：{exc}')
     raise SystemExit
-# 按档裁剪（2026-12-02）：未安装的角色不参与 version_sources 可解析 / 覆盖断言。
-installed = set(((contract.get('profiles') or {}).get(profile) or {}).get('roles') or []) if profile else None
+# 按实际安装清单裁剪（2026-12-06）：显式组合 > profile 默认 roles。
+explicit = os.environ.get('APT_ROLES', '').split()
+installed = set(explicit) if explicit else (
+    set(((contract.get('profiles') or {}).get(profile) or {}).get('roles') or [])
+    if profile else None
+)
 
 naming = contract.get('naming') or {}
 if not naming:
@@ -73,7 +77,8 @@ def find_role(directory):
 
 # ② 角色目录 + frontmatter name 同名
 bad_dirs = 0
-for role in roles:
+roles_to_check = [r for r in roles if installed is None or prefix + r in installed]
+for role in roles_to_check:
     directory = prefix + role
     found = find_role(directory)
     if not found:
@@ -90,7 +95,7 @@ for role in roles:
         print(f'FAIL\t{directory}/SKILL.md frontmatter name={declared!r} ≠ 目录名')
         bad_dirs += 1
 if bad_dirs == 0:
-    print(f'OK\t{len(roles)} 个角色目录与 SKILL.md frontmatter name 一致')
+    print(f'OK\t{len(roles_to_check)} 个角色目录与 SKILL.md frontmatter name 一致')
 
 # ③ version_sources 可解析（同 A1：先按仓内路径，再按落点同名目录的 SKILL.md）
 missing = []

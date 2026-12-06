@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 1 · 2026-11-21（2026-11-26 校订：测试线移出、七角色、门数；2026-12-02 校订：三档模型、默认 Standard 四角色）· 依据：`apt-dir/apt_contract.yaml`（版本与角色清单）、`apt-dir/checks/`（门脚本 + `registry.yaml`）、`apt-lite` SKILL.md。数字不在此处固定，按下方口径实测。
+> 版本 5 · 2026-12-06（两档 + 3/5 阶段执行路径；软件/设备分轨；`tckBundle` 交付颗粒）· 依据：契约、门 registry、角色技能。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
@@ -15,49 +15,53 @@
 ```
 ┌ 契约层  apt_contract.yaml          谁能做什么、产物落哪、阈值多少   （唯一事实源）
 ├ 门层    checks/<id>.sh + registry   把契约变成可执行判定 + 负控
-├ 角色层  7 × SKILL.md + 条件加载文档  只装当前阶段需要的上下文
+├ 角色层  角色 × SKILL.md + 条件加载文档  只装当前阶段需要的上下文
 └ 适配层  harness_matrix.yaml + ops/   平台差异只在这两层出现
 ```
 
 约束：上层不得推翻下层；下层不得复制上层的规则文本（只能引用 id）。
 
-## 2. 角色形态：常驻 3 + 子代理 4（与契约一致，不改拓扑）
+## 2. 角色形态：常驻 3 + 按需子代理
 
 实际运行环境是 **orca / herdr 的 pane + harness 原生 subagent**，形态划分已写进契约并受门校验：
 
 | 形态 | 角色 | 契约字段 | 运行事实 |
 |---|---|---|---|
 | 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；3 个 pane 常驻 |
-| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
+| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `testplanner` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
 
-设计判据（本仓已执行，设计只负责守住它）：**形态由「是否持有跨任务状态」决定，不由平台能力决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排，故必须常驻；pde/de/ae/reviewer 是单任务执行者，故只能是子代理。
+设计判据：**形态由「是否持有跨任务状态」决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排，故常驻；其余验证/实现/评审执行者是单任务子代理。
 
-2026-12-02：三档模型（契约 `profiles`）把**默认面**收窄为 `standard`（dir/dm/de/reviewer）；am/pde/ae 与调研、issue、handoff 按需升 Full，`apt-lite` 是单 agent 档、不参与本拓扑。上表的 3 常驻 + 4 子代理是 Full 的全集。
+两档模型把默认面收窄为 `standard`（dir/dm/de/reviewer）。`profile_addons` 允许 Standard 按需叠加
+`pde/am/ae/testplanner/te/research/device`，而不是为了单个角色装整套 Full；Full 是完整角色集，内建 testplanner、
+受限 TE 与 evidence。issue 与 handoff 始终按需，不是 Full 的隐含前置。
 
-2026-11-26 用户裁定：原测试线（`tm` 常驻 + `te` 子代理）整体移出——两者既不再常驻也不参与主链，验收统一由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；历史件收在 `attic/2026-11-26-tm-te-attic/`，残留字样由 A8b 门把关。
+执行路径按阶段计数：Standard 是 `定义 → 实施 → 评审交付` 3 阶段；Full 展开为 `定义 → 设计 → 实施 → 评审集成 → 闭环交付` 5 阶段。PRD、调研、SPEC、readiness、TE 都是阶段内的条件动作，不是默认节点；安装档位选择不属于流程。
+
+当前不恢复 TM；testplanner 补验证设计；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 DM 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/UNCERTAIN` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
+
+AC 闭环责任不随角色拆分：用户确认语义，DIR 对每条 `{seq}.ac{NN}` 的最终 PASS/风险接受/延期/返工裁决负责；
+DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE，DM 汇总处置并合流。reviewer PASS 不等于 DIR 已接受范围或风险。
+
+工作颗粒固定为 **PRD、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`**。`tckBundle` 只承载集成、全量测试、合流与 push，同 PRD/SPEC 下 1–5 票，ID 为 `{prd-seq}.tckBundle{NN}`。一个未参与实现的 reviewer session 审核一个 bundle，逐票给 PASS/FAIL/INCONCLUSIVE；非 PASS 时停止 session，DM 核环境后重派，不改判。ticket 在整捆成功前保持 `REVIEW`，一次 push 后统一 `DONE`。evidence、review verdict、change-order 是控制产物，不是工作颗粒。
 
 因此本设计的重点不是改拓扑，而是**按形态分配上下文预算**（见 §5）：常驻 pane 的上下文会被长期占用，必须最紧；子代理每次派发重载，可以松一档，但必须有上限。
 
-## 2.1 审计发现（2026-11-21，基于上面的真实拓扑复核）
-
-| # | 发现 | 影响 | 处置 |
-|---|---|---|---|
-| F1 | 本文件 v1 把形态写反（de/reviewer 设为常驻、am 设为按需） | 与契约 `skills.dispatch` 直接冲突，按它执行会导致被派发角色无法按子代理派发 | **已修正**（本节） |
-| F2 | 3 个常驻角色正文都写了「禁 terminal create / pane create」；4 个子代理角色正文**一次都没写**自己是子代理、不得自我派生 pane | 子代理（尤其 de/reviewer）可能自行派生 pane，破坏「一个常驻角色一个 pane」 | ✅ 已落地（2026-11-22 复核：4 份子代理 SKILL.md 均含「形态：子代理…不建 pane」自述；原 5 份含已移出的 te） |
-| F3 | 闭包统计把「仅路径引用」当成必读 | am 实测 1005 行里有 674 行是 REA 的**回退路径**，不是必读；误判会把预算定歪 | 指标改两档：`must-read`（必读文档）与 `on-demand`（只出现路径） |
-| F4 | am（常驻）是最大单点上下文：必读 331 行 + 674 行 REA 回退路径 | 常驻 pane 长期占着最肥的引用 | ✅ 已解：REA 归 AE 且标 on-demand（am 不再引用），am must-read 1005→331→143 |
-
 ## 3. 产物契约（schema 化）
 
-七类产物，每类一个 schema 文件 `apt-dir/artifacts/<type>.schema.yaml`：
+产物类型以 `apt-dir/artifacts/*.schema.yaml` 与契约的 `naming_contract` / `workflow_contract` 为准。当前核心产物：
 
 | 产物 | 权威写者 | 必备证据块 |
 |---|---|---|
+| ACCEPTANCE_CRITERIA | dir（用户确认） | 用户确认时间 + 逐条 AC |
 | PRD | dir（用户批准版本） | 批准时间 + 版本号 |
 | SPEC | pde → dir 批准 | 可测判据 id 列表 |
-| TICKET | dm | 文件边界 + 判据 + `review_commit` |
+| TICKET | dm | 文件边界 + 判据 + `candidate_commit` / `review_commit` |
 | REVIEW | reviewer（非实现者） | 门读数 + `git show --stat` |
-| HANDOFF(integration) | dm 单写 / reviewer 只读 | 完整 `merge_commit` + `status: READY` |
+| DELIVERY(integration) | dm 单写 / reviewer 只读 | `tckBundle` 票列表 + 各票 `merge_commit` + 共享 `push_remote` + `status: READY` |
+| VERIFICATION_READINESS | testplanner → dir 批准 | AC 到判定面映射 + 协议 + 冻结策略 |
+| CHANGE_ORDER | testplanner → dir 批准 | 冻结前 sha + 当前 sha + 重跑范围 |
+| ACCEPTANCE_DISPOSITION | dm 单写 / dir 裁决 | 逐 AC 状态 + evidence |
 | TEST-REPORT | reviewer（按 ticket 判据实跑） | 实跑 SHA + 命令 + 退出码 + 计数 |
 | RESEARCH | am（ae 供证据） | 来源/复现命令 + `[OBS]/[INF]/[UNK]` 分级 |
 
@@ -67,22 +71,21 @@
 
 ## 4. 门架构：单体 → registry
 
-改造前现状（2026-11-21）：`check-apt.sh` 1228 行、20 个标签（A1…A6m）、无 registry、无负控样本，任何新增都只能继续往里塞。
-
-目标形态：
+当前形态：
 
 ```
 apt-dir/checks/
   registry.yaml          # id → 描述 / 级别(block|warn) / 适用对象 / 负控样本
-  A1_skills_layout.sh
-  A6f_role_skills.sh
-  ...
-bash apt-dir/scripts/apt.sh check --id A6f .   # 单跑一道门（--id 已落地，2026-12-03）
+  <NN>-<id>-<slug>.sh    # 一道门一个文件
+  _lib.sh                # 共用解析
+  check-all.sh
+  run-negative.sh
+bash apt-dir/scripts/apt.sh check --id A6f .   # 单跑一道门
 bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 --all，保持退出码语义）
 # 负控自检：bash apt-dir/checks/run-negative.sh（独立入口，不属于 check 子命令）
 ```
 
-> 2026-12-03 补记：`apt` 薄 CLI（`apt-dir/scripts/apt.sh`）已落地 `check` / `init` / `install`
+> `apt` 薄 CLI（`apt-dir/scripts/apt.sh`）已落地 `check` / `init` / `install`
 > 三个子命令的路由；`trace` 仍是设计项（BACKLOG D3），调用时明确 rc=2 并给临时替代手段，
 > 不伪造「查不到即完成」。上表按实际实现收窄，不再把未落地的 `--negative` 写成可用。
 
@@ -94,30 +97,35 @@ bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 
 
 ## 5. 上下文经济：按形态的双预算 + 棘轮
 
-现状只有 `skill_budgets`（按字节，现 3000–5000 B），且一路只涨：`apt-am` 4150→4500→4800→5000、`apt-dm` 4500→4700、`apt-ae` 3000→3400（历史涨幅详见 CHANGELOG）；预算没有下降通道，等于没有预算。而且它只管 SKILL.md，不管**引用闭包**——真正的加载成本在闭包里。
+预算分两层：`skill_budgets`（SKILL.md 字节）与 `closure_budgets`（must-read 行数）。后者按形态设上限：
 
-改成**双档预算**（`closure_budgets`，单位=must-read 行数）：
+| 形态 | 角色 | must-read 上限 |
+|---|---|---|
+| 常驻 pane | dir / dm / am | `closure_budgets.pane_max` |
+| 子代理 | pde / de / ae / reviewer / testplanner / te | `closure_budgets.subagent_max` |
 
-| 形态 | 角色 | must-read 上限 | 现状（修正后） |
-|---|---|---|---|
-| 常驻 pane | dir / dm / am | **≤ 320 行**（`closure_budgets.pane_max`） | 以 `check-closure.sh --verbose` 实测为准 |
-| 子代理 | ae / de / pde / reviewer | ≤ 600 行（`subagent_max`） | 同上 |
+具体数值只读契约，实测读数用 `check-closure.sh --verbose`，不在设计文档复制。
 
 配套规则：
 1. `skill_budgets`（SKILL.md 字节）**冻结当前值**，只允许「删同等额度才可上调」（棘轮）。
 2. 闭包按 **must-read / on-demand** 两档统计：只以路径形式出现（"需要时读 Y"）的文档不计入 must-read，但必须能被门识别为 on-demand。
-3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。当前无超标项（pane 上限 320，以 `check-closure.sh --verbose` 为准）。
+3. 常驻 pane 超标只能靠**条件加载**解决，不能调大预算：分支文档移出主链路，SKILL.md 留一行路由。
 
 ## 6. 证据经济
 
 - 每个产物必须有 1 个**可重放块**：命令、退出码、SHA 三元组。
 - 门负责重放一次并记录；不可重放 = 未完成，不得标 DONE。
 - 报告口径统一为"结论 + 证据路径/SHA + 残余"，禁止只写"已完成"。
+- 测试采用阶梯：DE 跑受影响测试 + 一条关键回归；ticket reviewer 跑静态门 + 票面/影响测试；
+  每个 `tckBundle` 跑一次完整套件。只有 exact `tree SHA + command + tool versions + config hash` 的成功结果可复用；
+  失败、override、INCONCLUSIVE 和工具/config 漂移都不得命中缓存。
+- `review-gate.sh --test-cache-dir` 把上述缓存键落成可执行机制，仅缓存成功的测试段，缓存目录必须在评审根之外。
+- 评审按风险分层：ticket 独立评审始终必需；同一 PRD/SPEC 的 1–5 票可由同一未参与实现的 reviewer session 一次审完，但每票独立 PASS/FAIL/INCONCLUSIVE；跨 ticket 架构、共享契约或高风险 PRD 再加一次 PRD 级终审。
 
 ## 7. 可观测：一条 trace
 
 `apt trace <ticket>`（**尚未落地**，见 BACKLOG D3；CLI 当前对该子命令返回 rc=2 并给临时替代）：
-ticket → worktree/branch → commits → review verdict → handoff → merge/push。
+ticket → worktree/branch → commits → review verdict → integration record → merge/push。
 数据全部来自 git + artifacts 的事实，不靠人工台账；任一时刻可重建"这个 ticket 现在卡在哪一步"。
 
 ## 8. 演进规则
@@ -125,26 +133,19 @@ ticket → worktree/branch → commits → review verdict → handoff → merge/
 - 契约 `version` 单调递增；破坏性变更必须带迁移脚本（`apt-dir/scripts/migrate-NN.sh`）。
 - 预算上调 = 在 PR 里同时给出"删掉/下沉了什么"，否则 CI 拒绝（棘轮）。
 - CHANGELOG 只记"为什么变"，不重述 diff（diff 本身在 git 里）。
+- 不引入外部 tracker / 数据库：事实源仍是 git + artifacts。
+- 不为"看起来工程化"增加文档数量；不把流程细节塞回 SKILL.md。
 
 ## 9. 落地状态看板
 
-下表是各项设计的**唯一状态源**。状态只允许 `✅ 已落地` / `🚧 进行中` / `📋 未落地（已登记 BACKLOG）` 三种；
+下表是**交付快照**，不是状态事实源；状态事实以契约、门 registry、BACKLOG 与 CHANGELOG 为准。状态只允许 `✅ 已落地` / `🚧 进行中` / `📋 未落地（已登记 BACKLOG）` 三种；
 未落地项必须在 `apt-dir/harness/BACKLOG.md` 有对应条目（含判据），不允许"写了设计却无人跟踪"。
-
-> **枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 | # | 内容 | 状态 | 验收判据 / 备注 |
 |---|---|---|---|
-| P1 | 门拆分 + registry + 负控 | ✅ 已落地 | 1228 行单体 → `checks/` 分节 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
-| P2 | 七类产物 schema 化 + 门校验 | 🚧 进行中 | 2026-12-03：ticket 类已落地（`artifacts/ticket.schema.yaml` + A12 真读产物门 + 能力评测语料）；其余六类待续，见 BACKLOG D1，判据：每类 schema 齐备 + 删必填字段必须红 |
-| P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准（本文历史数字 350 已过期） |
-| P4 | 子代理形态自述 + 常驻闭包瘦身 | ✅ 已落地 | 4 份活跃子代理 SKILL.md 各含「我是子代理、不得派生 pane」自述；dir/dm 闭包回落至预算内（原 5 份含已移出的 te） |
+| P1 | 门拆分 + registry + 负控 | ✅ 已落地 | `checks/` 一门一文件 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
+| P2 | 产物 schema 化 + 门校验 | 🚧 进行中 | 已落地 ticket、acceptance_criteria、verification_readiness、change_order、acceptance_disposition 及对应门；PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与证据重放待续，见 BACKLOG D1 |
+| P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准 |
+| P4 | 运行时边界单一出处 + 常驻闭包瘦身 | ✅ 已落地 | 六个被派发角色只保留一行运行时指针，细节集中在 `team/00-runtime-boundary.md`；dir/dm/am 闭包在预算内 |
 | P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
-| P6 | §3 产物 schema / 字段校验 | 🚧 进行中 | 与 P2 同一件事（§3 是设计描述），跟踪项合并到 D1；ticket 类已落地，其余待续 |
 | P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点（§7 为设计描述，BACKLOG/CHANGELOG 亦有提及） |
-
-## 10. 演进规则
-
-- 不引入外部 tracker / 数据库：事实源仍是 git + artifacts。
-- 不为了"看起来工程化"增加文档数量；本章程之外的文档一律进 `attic/` 或按需 references。
-- 不让 SKILL.md 承担流程细节；细节只在 schema、门和条件加载文档里。

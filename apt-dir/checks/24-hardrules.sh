@@ -201,33 +201,34 @@ done <<< "$A8_OUT"
 [ -n "$A8_OUT" ] || { bad "A8 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
 [ "$a8_fail" = 0 ] || fail=1
 
-# ---- A8b) 已移除角色的残留扫描（2026-11-26 用户裁定，DIR 373） ----
-# 为什么放在这里：TM/TE 是「整体移出」而不是「改名」——任何一处 apt-tm / apt-te 字样
+# ---- A8b) 已移除 TM 的残留扫描（2026-11-26 用户裁定，DIR 373） ----
+# 为什么放在这里：TM 是「整体移出」而不是「改名」——任何一处 apt-tm 字样
 # 都意味着还有人按旧结构工作（派单给不存在的收件箱、引用不存在的模板）。
+# 2026-12-05 只有限恢复 apt-te（Full/device 或已有 READY plan 的 te 执行子代理），故 TE 不再属于移除残留。
 # 这类残留不产生报错，只会静默失效，所以必须有确定性执行者。
 A8B_FAIL=0
 apt_scan_removed_roles() {
   python3 - "$REPO" <<'PYA8B'
 import os, re, sys
 repo = sys.argv[1]
-needles = ("apt" + "-t" + "m", "apt" + "-t" + "e", "apt" + "_t" + "m", "apt" + "_t" + "e")
-# 纯角色缩写（TM / TE）同样算残留：文档里写「派 TM」时链接、目录、模板都查不出问题，
+needles = ("apt" + "-t" + "m", "apt" + "_t" + "m")
+# 纯角色缩写（TM）同样算残留：文档里写「派 TM」时链接、目录、模板都查不出问题，
 # 但读的人会去找一个不存在的角色。只在**成词**时判（前后非字母数字/下划线），
 # 避免命中 tmux / system / itemize 之类的普通词。
-ABBREV = ("t" + "m", "t" + "e")
+ABBREV = ("t" + "m",)
 # 收容目录、变更记录、门自身与它的登记处（本文件与 registry 必须点名才能扫）。
 # needles 用字面量拼接：门文本自身也在扫描范围内，直写字样会自己命中自己。
 ALLOW_FILES = {"24-hardrules.sh", "registry.yaml", "CHANGELOG.md", "README.md"}
 # 行为断言文件里的旧名是**判据本体**（断言「旧地址发不出去」必须直写旧名），不是残留。
 # 但整文件放行会留下死角：同类文件里真写一句「派给旧角色」也扫不到。故按**行**放行：
 # 只有该行同时带拒绝语义的 token 才免判；其余行照扫。
-BEHAVIOR_FILES = {"10-a6b-perharness.sh"}
+BEHAVIOR_FILES = {"10-a6b-perharness.sh", "test_apt.py"}
 # 旧名的**专用形态**免判：`apt-tm` / `gone_tm` 这类把两个词拼起来的标识符——它们是
 # 「如何识别旧名」的实现，不是「要求派给旧角色」。只豁免紧贴的形态，不豁免纯缩写。
-IDENT = re.compile(r"[A-Za-z0-9_]*apt.?t[me][A-Za-z0-9_]*")
+IDENT = re.compile(r"[A-Za-z0-9_]*apt.?tm[A-Za-z0-9_]*")
 # 删除裁定本身必须点名被删之物（「TM/TE 移出」「xxx 于 2026-11-26 移出」）：
 # 同一行里有删除语义的 token 即算记录，不算残留。
-REMOVAL_HINTS = ("移出", "退役", "attic/")
+REMOVAL_HINTS = ("移出", "退役", "不恢复", "attic/")
 REJECT_HINTS = ("dir_case", "assertEqual", "assertNotEqual", "assertNotIn",
                 "assertFalse", "returncode", "rc=2", "rc = 2", "拒绝", "拒发")
 # 扫描根：只扫随仓分发的文本（脚本/门/文档/测试/角色技能），不扫项目业务代码与临时目录。

@@ -1,7 +1,7 @@
 # 运行时边界（单一出处）
 
 本文件是「角色在什么运行时里、能不能起进程、脚本从哪来」的**唯一载体**。各角色 `SKILL.md`
-只许一行指针，**不许复述**——复述过六份，已漂移成「六种 / 三种 / 不提数量」三种说法。
+只许一行指针，**不许复述**；分散复述会随平台演进漂移。
 
 ## 1. 两轴探测（加载角色技能后第一件事）
 
@@ -20,7 +20,7 @@
   `paneTitle`；Orca 会话身份另看 `orcaSessionId`），**不以 tab 为判据**；判为 herdr / orca 时把 pane
   级名字改为本角色名。每次发送前对当前平台**实时现查当次地址**（herdr `pane_id`、Orca terminal
   `handle`），仅本次有效、不缓存，命中不唯一即停。
-- **被派发角色**（pde / de / ae / reviewer）：`run_id` 形如 `apt-de{n}` 的**子代理**。
+- **被派发角色**（pde / de / ae / reviewer / testplanner / te）：`run_id` 形如 `apt-de{n}` 的**子代理**。
   **不建 pane**（禁 `orca terminal create` / `orca agent launch` / `herdr pane create`），
   **不自我派生同名 agent**，只向派发者回报，结束即回收。
 - **派发只走 subagent**（`team.md` 原则 8）：一律用 harness 原生 subagent 或命名 agent；不可用标

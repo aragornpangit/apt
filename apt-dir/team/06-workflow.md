@@ -1,58 +1,56 @@
 # 通用工作流
 
-主链：**用户 ↔ DIR（需求）→ AM 调研 → DIR 固化需求 → DM 拆单与交付**。
+主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**。按任务插入 AM、PDE、testplanner、TE；不为常规工作串完整团队。
 
-## 默认路径（Standard，5 步）
+## 默认路径（3 阶段）
 
-默认只启用 `DIR / DM / DE`（`reviewer` 按需独立评审）。小改动不走 PRD/调研/issue/board：
+Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，不占流程节点。
 
-1. **澄清**：DIR 确认目标、范围外与验收口径；小改动可只写需求摘要。
-2. **SPEC**：需要时 PDE 起草、DIR 批准；单票小改可直接开票。
-3. **拆票 + worktree**：DM `to-tickets` 到 `docs/dev/tickets/`，每票 `worktree.sh add --base`。
-4. **实施**：DE `tdd` → `commit`（一票一子代理）。
-5. **验收**：DM 派 reviewer 跑 `review-gate` + 票面判据；通过后 merge/push。
+1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；PRD 级工作先落 `docs/pd/acceptance/` 并交用户确认。
+2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。首张 DE 开工后 AC 冻结。
+3. **评审与交付**：DM 把同一 PRD/SPEC 的 1–5 票组成 `{prd-seq}.tckBundle{NN}`，派一个未参与实现的 reviewer session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，每个 bundle 只跑一次完整集成门、一次 merge/push，并写一份集成交付记录；ticket 从 `REVIEW` 统一转 `DONE`。
 
-以下 9 步是**完整模式**（AM 调研 / PRD / issue / handoff / board 全开），按需展开，不是默认前置。
+非 PASS 时，reviewer 停止并保留既有判词；DM 先核 `candidate_commit`、环境/设备/依赖和证据，修复条件后派新的 reviewer session。DM 不得改判。改 bundle 票集即进入新的交付状态。
 
-## 完整模式
+## 完整模式（5 阶段）
 
-1. **澄清与编码**：不管需求来自用户提交还是问题发现，DIR 先给 `prd{seq}`（唯一标识），再与用户确认目标、范围外、约束、产物和验收口径。
-2. **调研**：需要取证时 DIR 派 AM；AM 针对该 `prd{seq}`，按契约 `research_channels` 的 12 个渠道拆给 AE 并行取证、复核分档，写含 Proposal 的调研报告 `{seq}.ana{NN}-…-V{N}.md` 到 `docs/analyst/`（本线唯一报告写者），只报 DIR。
-3. **需求固化**：DIR 拟制 PRD（`prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md`，判据 `{seq}.ac{NN}`），**用户显式批准该版本**后，PDE 用 `to-spec` 起草 SPEC（`{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md`）；DIR 批准 SPEC 后连同集成分支起点交 DM。
-4. **拆单**：DM 用 `to-tickets` 把 SPEC 拆成票（`docs/dev/tickets/`）。**默认只拆本地票**；SPEC 或 DIR 要求外部跟踪时才用 `gitlab-issue.sh create` 发 GitLab issue（五段必填：问题描述、用户故事、解决方案、ADR、验收判据）。
-5. **实施**：DM 为每票建开发 worktree，**`--base` 必填**（同轮各票共用本轮集成分支或 DIR 指定起点，契约 `dev_worktree`）。DE **一票一子代理**：`tdd`（三律已内联）→ `commit` → 回执并结束；`implement` / `code-review` 可选加速，不作前置。不自建 worktree、不碰 GitLab。
-6. **评审**：DM 派未参与该票实现的 reviewer，跑 `review-gate.sh`（默认 strict：应执行却 SKIP 是证据缺口），按 ticket 判据逐项验收；INCONCLUSIVE 不得 PASS，不得用 `--no-strict` 凑通过。通过即把该票标 `REVIEW`（有 issue 时同步 `review`）。
-7. **终审 → 合流**：先由 DM 派一次**未参与该 PRD 任一票实现**的 reviewer 做 PRD 级终审（`2026-12-04` 用户裁定：写成流程一步，不设机检）——输入是全量 diff（`main...<集成分支>`）加 SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖；终审不改代码，发现问题退回责任票。然后全部票通过后 DM 一次 merge、一次 push（**只推 GitLab 远程**，契约 `push_policy`）。**merge 后、push 前必须在集成分支上重跑 `review-gate.sh --root <集成 worktree>`（默认 strict）；SPEC 写了 `smoke:` 的一并执行该命令与期望退出码；任一段 FAIL 就不得 push**（不自动 revert：revert 是四权之一，由 DM 按授权处置）。推送后票标 `DONE`（有 issue 时刷终态 `done`），记录 `review_commit` / `merge_commit` / `push_remote`，原子写 integration handoff（`status: READY` + 完整 SHA）。失败不得标 `DONE`。回滚与发布同样只由 DM 按授权执行。
-8. **收尾按需要**：合流证据落盘即可进入下一轮。只有换手或上下文接近上限时才做 `handoff` + `/compact`（先落盘后压缩）。
-9. **收口**：向派发者交付产物、证据、摘要和未决项。
+复杂度确实需要时，在三个阶段内展开为五个阶段；条件产物仍按需生成，不另立默认节点。
 
-## 验收处置表（PRD 级终审前）
+1. **定义**：分配需求 `{seq}`，确认目标、范围外、约束和验收口径；需要取证时 DIR 派 AM/AE。`acceptance_criteria` 经用户 `CONFIRMED` 后才进入 PRD。
+2. **设计**：DIR 拟 PRD 并取得用户对该版本的显式批准；PDE 用 `to-spec` 起草 SPEC，testplanner 从已确认 AC 起草 readiness。DIR 一次批准 SPEC 与 readiness，A14/A16 按产物触发。
+3. **实施**：DM 按纵向交付链拆票并派 DE。软件轨直接实施；device 轨在 READY testplan、资源锁和证据目录明确后派 TE。TE 只执行计划并给 testplan `PASS/FAIL/UNCERTAIN`，不判 ticket/AC。
+4. **评审与集成**：一个 `tckBundle` 对应一个 reviewer session，逐票判词；遇到非 PASS 按上述方式停审、核环境、重派。低风险 PRD 不追加终审；跨票架构、共享契约或高风险 PRD 才追加一次未参与本 PRD 的终审。
+5. **闭环交付**：exact 合流树通过后一次 push，bundle 内票统一 `DONE`；DIR 按 reviewer 证据逐条闭环 `{seq}.ac{NN}`。直通 PASS 以集成交付记录为准；只有非 PASS、风险接受、范围变化、延期或需要审计轨迹时才落验收处置表。
 
-全部票 `REVIEW` 后、PRD 级终审前，DM 汇总一张 **验收处置表** `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决（用户可代签），reviewer 核对证据：
+## 交付颗粒
 
-- 每条判据（含子项）一行，状态只允许 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`；
-- **只有 `FAIL` / `MUST-NOW` 阻断签收**；`DEFERRED` 必须带 `owner + due + risk`，并进入发布风险清单；
-- `OUT-OF-SCOPE` 必须有用户裁定与理由，**不得改写为 PASS**；`ACCEPTED-RISK` 必须写风险句；
-- `PASS` 必须有可复核 evidence（路径/命令/退出码/SHA），无证据不判 PASS；
-- 表是签收的唯一清单：不得为签收删除非阻断行，也不得用「有 PASS 面」冒充整条 PASS。
+工作颗粒固定为 **PRD、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`**。前四者分别承载产品目标、验收原子、技术契约和实现判词；`tckBundle` 只承载集成、测试、合流与 push，同 PRD/SPEC 下 1–5 票。
 
-机器校验：`bash apt-dir/checks/32-a13-disposition.sh`（状态白名单、每档必填项、criterion 唯一）。
+角色主责颗粒：DIR 管 `prd{seq}` 与 `{seq}.ac{NN}`；DM 管 `{seq}.tck{NN}` 与 `{prd-seq}.tckBundle{NN}`；DE 管单张 `{seq}.tck{NN}`；reviewer session 以 `tckBundle` 为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
+
+evidence、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 bundle 组成冻结，变更即产生新的交付状态。
+
+## 验收处置（条件化）
+
+直通 PASS 直接用 bundle 交付记录闭环，不要求额外的处置表。出现非 PASS、`ACCEPTED-RISK`、范围变化、`DEFERRED`/`MUST-NOW` 或用户要求审计轨迹时，DM 才落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决，reviewer 只核对证据。
+
+- 状态只允许 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`。
+- 只有 `FAIL` / `MUST-NOW` 阻断签收；`DEFERRED` 必须带 `owner + due + risk`。
+- `OUT-OF-SCOPE` 必须有用户裁定与理由，不得改写为 PASS；`ACCEPTED-RISK` 必须写风险句。
+- `PASS` 必须有可复核 evidence；不得删除非阻断行，也不得用局部 PASS 冒充整条 AC。
+
+需要时运行 `bash apt-dir/checks/32-a13-disposition.sh`。
 
 ## 产物最小字段
 
-- PRD：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、**用户批准版本与时间**。
-- SPEC：用户批准的 PRD 与调研引用、Proposal 取舍、目标、方案、实现决策、可测判据、测试接缝、`smoke`（选填：一条可执行集成命令 + 期望退出码，DM 合流后执行；不写则记 `smoke: none` 并说明理由，由 reviewer 显式接受）、范围外、依赖。
-- 工单：目标、输入、判据、文件边界、依赖、状态、验证、`gitlab_issue`、`review_commit`、`merge_commit`、`push_remote`；硬件另记设备与退出证据。
-- 调研：问题、结论、来源或复现命令、证据分级、限制、对比、Proposal。
-- integration handoff：`seq`、`spec_version`、`status: READY`、完整 `merge_commit`；DM 单写。
-- 验收处置表：`criterion`、`status`、`evidence`、`owner`、`due`、`risk`、`note`；DM 汇总、DIR 裁决；只有 `FAIL`/`MUST-NOW` 阻断签收。
+- PRD：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、用户批准版本与时间。
+- SPEC：已批准 PRD/调研引用、Proposal 取舍、方案、可测判据、测试接缝、`smoke`、范围外、依赖。
+- ticket：目标、输入、判据、判定面、文件边界、依赖、状态、验证、`gitlab_issue`；`REVIEW` 记 `candidate_commit` / `review_commit` / `evidence_commit`，`DONE` 补 `merge_commit` / `push_remote`；硬件另记设备与退出证据。
+- 验证计划：`seq`、`track`、`status`、PRD/SPEC 与 sha256、逐 AC 判定面、纵向交付链、AC 冻结、WIP；device 轨再加设备矩阵与实验协议。
+- 集成交付记录：`seq`、`spec_version`、`status: READY`、bundle 内 ticket 与各票 `merge_commit`、共享 `push_remote`。
 
 字段可按项目模板调整；格式完整不能替代内容可验证。
 
-## 循环（第 10 步）
+## 循环
 
-工作流是**闭环**：收口不是终点。
-
-- 有未覆盖项/缺口：经 DIR 交 DM 开票修复（回到拆单 → 实施 → 评审）。
-- 有新需求：回到第 1 步澄清（DIR）。
-- 发布后再进入下一轮；每轮沿用同一 integration handoff 与 issue 状态口径（契约 `flow_loop`）。
+有未覆盖项时经 DIR 交 DM 开新 ticket；有新需求时回到定义阶段。发布后进入下一轮，循环复用同一交付与验收口径。
