@@ -81,6 +81,30 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("ALL_PASS", result.stdout.splitlines())
         return target / ".codebuddy/skills"
 
+    def test_install_defaults_to_runtime_check(self):
+        """issue #1：安装末尾默认只跑 runtime 面；--full 恢复全量；非法旋钮 rc=2。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "project"
+            base = ["bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full"]
+            # 默认（不设旋钮）：verbose 输出应只含 runtime 面的门，不含全量专属门。
+            run("bash", INIT, target, "--no-check")
+            default = run(*base, env={"APT_CHECK_VERBOSE": "1"})
+            self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
+            self.assertIn("ALL_PASS", default.stdout)
+            self.assertNotIn("A12 产物 schema", default.stdout)
+            # 显式 --full：全量门恢复（A13 在无产物时 SKIP，但门名应出现）。
+            target2 = Path(tmp) / "project-full"
+            run("bash", INIT, target2, "--no-check")
+            full = run("bash", INSTALL, target2, "--harness", "codebuddy", "--profile", "full",
+                       env={"APT_INSTALL_CHECK_ARGS": "--full", "APT_CHECK_VERBOSE": "1"})
+            self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
+            self.assertIn("A3c", full.stdout)  # 全量专属门（runtime 面不含）
+            # 非法值必须 rc=2，不能静默降级。
+            bad = run("bash", INSTALL, Path(tmp) / "bad", "--harness", "codebuddy",
+                      env={"APT_INSTALL_CHECK_ARGS": "--bogus"})
+            self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
+            self.assertIn("只支持", bad.stderr)
+
     def installed_check(self, target, skills):
         return run(
             "bash",

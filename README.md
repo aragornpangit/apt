@@ -50,6 +50,8 @@ bash apt-dir/scripts/install-skills.sh --user --harness all       # 可选：用
 
 默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--user` 把技能链到各 harness 的用户发现根（`.agents/skills`、`.claude/skills`、`.codebuddy/skills`、`.opencode/skills`、`.hermes/skills`），不写用户级权限配置。`--profile standard` 只装 4 个默认角色技能，`--with` 再叠加正交能力；`device` 同时装 testplanner 与 TE，`te` 只用于已有 READY plan 的项目。`--profile full` 装完整角色集（含 testplanner、TE 与 evidence）及 `reverse-engineer-anything`。安装器写 `.apt-profile`、`.apt-roles`、`.apt-addons` 作为实际安装面，换档或换组合重跑会清掉未选角色目录。
 
+安装末尾默认只跑 **runtime 面的开工门**（契约 `check_registry.runtime_ids`，约 12s）；需要全量门时用 `APT_INSTALL_CHECK_ARGS=--full bash apt-dir/scripts/install-skills.sh <项目根>`（约 26s，等同旧默认）。`--require-artifacts` 依赖不在 runtime 面的 A3 产物目录门，会自动强制全量。日常开发与验收只需 runtime 面，全量门/负控/单测属于技能仓 CI（见「检查」节）。
+
 验收闭环：用户确认 AC 语义，DIR 对每条 `{seq}.ac{NN}` 的最终状态负责；reviewer 的 PASS 只是独立证据结论，不是范围或风险接受。
 
 `--copy` 会在 `<项目根>/apt-dir/.apt-install.json` 写一份版本戳（版本 / commit / 安装时间）。技能仓升级后用
