@@ -1233,6 +1233,34 @@ class AptRegressionTests(unittest.TestCase):
                 r = run("bash", str(Path(scripts) / probe), cwd=wt)
                 self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
 
+    def test_review_gate_worktree_without_paths_skips_test_stage(self):
+        """issue #2：worktree 无 --paths 时 SKIP test 段（strict 下算证据缺口），不误伤普通项目。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run("git", "init", "-q", ".", cwd=root)
+            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
+                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
+            added = run("bash", WORKTREE, "add", "089.01", "--root", root, "--base", "HEAD")
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            wt = root / ".worktrees/089.01"
+            (wt / "a.py").write_text("x=1\n", encoding="utf-8")
+            bindir = root / "bin"
+            bindir.mkdir()
+            for name, body in (("mypy", "exit 0"), ("pytest", "exit 0"),
+                               ("ruff", "exit 0")):
+                p = bindir / name
+                p.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                p.chmod(0o755)
+            env = {"PATH": f"{bindir}:{os.environ.get('PATH', '')}"}
+            # 无 --paths：test 段 SKIP，严格档（默认）据此判 FAIL，且提示 --paths。
+            no_paths = run("bash", GATE, "--root", wt, env=env)
+            self.assertIn("SKIP test", no_paths.stdout)
+            self.assertIn("--paths", no_paths.stdout)
+            self.assertIn("GATE FAIL", no_paths.stdout)
+            # --cmd 显式覆盖仍优先（不被保护吞掉）。
+            override = run("bash", GATE, "--root", wt, "--cmd", "test=true", env=env)
+            self.assertIn("PASS test", override.stdout)
+
     def test_role_skills_do_not_use_unresolvable_relative_script_path(self):
         """worktree 内的角色不得再用裸相对路径调脚本 —— 那必然失效。
 
