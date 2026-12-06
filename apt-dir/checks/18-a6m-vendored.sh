@@ -15,11 +15,15 @@ try:
 except Exception:
     print("FAIL\t-	缺 PyYAML"); sys.exit(0)
 skills_dir, contract, installer, profile = sys.argv[1:]
-if profile and profile != "full":
-    # standard / lite 档不装 vendored（REA 只服务 apt-ae），A6m 的「目录必须在技能根下」
-    # 对裁剪档不成立；源码仓与 full 档仍全量校验。
-    print("SKIP\t-\tvendored 仅 full 档安装（当前 profile=%s）" % profile); sys.exit(0)
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
+explicit = os.environ.get("APT_ROLES", "").split()
+installed_roles = set(explicit) if explicit else (
+    set(((c.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+    if profile else set((c.get("skills") or {}).keys())
+)
+if "apt-ae" not in installed_roles:
+    # REA 只服务 apt-ae；未装 AE 的裁剪档没有 vendored 目录，不能按全量口径误红。
+    print("SKIP\t-\tvendored 仅随 apt-ae 安装（当前 profile=%s）" % (profile or "all")); sys.exit(0)
 tp = c.get("third_party_skills") or {}
 vend = tp.get("vendored") or []
 if not vend:

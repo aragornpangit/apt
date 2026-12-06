@@ -20,29 +20,50 @@
 
 调研派发附需求摘要、允许来源、时间/版本窗口与脱敏要求；AM 按契约 12 个渠道拆给 AE，AE 留痕回报，AM 复核分三档并写唯一含 Proposal 报告。
 
-产品线保持：DIR 拟制 PRD → **用户显式批准该 PRD 版本** → PDE 起草 SPEC → DIR 批准 SPEC → DM。PDE 不得把 DIR 拟制当成用户批准。
+产品线保持：DIR 先拟 acceptance_criteria → **用户逐条确认 AC** → DIR 拟制引用确认件的 PRD → A16 → **用户批准 PRD** → PDE 起草 SPEC → DIR 批准 SPEC → DM。
 
-## 测试线（已于 2026-11-26 整体移出）
+验证线保持：DM 派 `apt-testplanner` 以用户确认 AC 为主键产出 readiness matrix → DIR 批准 → A14 → DM 按纵向交付链拆票。readiness 可在 PRD 批准前从已确认 AC 起草，但只能在已批准 PRD/SPEC 上定稿。
+首张 DE 开工后 AC 冻结；SPEC 语义变化必须走 APPROVED change-order 并由 A15 放行。
 
-原测试线两个角色（测试设计与证据收口 / 单域执行）连同 `docs/test/**`、`tests/e2e/**` 产物目录一并撤出 APT，历史件收在仓根 `attic/2026-11-26-tm-te-attic/`。主链上的验收由 DM 另派未参与实现的 `apt-reviewer` 按 ticket 判据完成；**不再有可点名的测试线角色**，任何「派测试线角色」的说法都属旧结构。
+## 测试计划与 TE 执行
+
+原 TM 在 2026-11-26 移出且不恢复。验证设计由 `apt-testplanner` 承担。`apt-te` 是 Full 内置或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）的执行子代理，不存在测试经理层级，也没有下级 agent。TE 对 testplan 给 PASS/FAIL/UNCERTAIN；未参与实现的 `apt-reviewer` 仍按 ticket 判据独立给票级判词。
 
 独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 
-**两级评审（2026-12-04 用户裁定）**：
+**TE 测试执行（2026-12-05 用户裁定）**：
 
-- **票级**：一票一派，输入是被审票的 commit + diff + 票面判据（上面那段）。
-- **PRD 级终审**：全部票 `REVIEW` 后、merge 前，再派一次**未参与本 PRD 任一票**的 `apt-reviewer`，输入换成 `main...<集成分支>` 全量 diff + SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**这是流程一步、不设机检**（全量 diff 无法可靠机判）。
-- **合流后必须重跑**：DM merge 后在集成分支上重跑 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行其命令与期望退出码；任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
+- Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）；由 DM 直接派发，不存在测试经理层级。
+- 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、DM 分配的设备窗口与证据目录。
+- TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/UNCERTAIN。
+- 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
+
+**评审与集成**：
+
+- **票级（必做）**：同一 PRD/SPEC 的 1–5 张 ticket 组成一个 `tckBundle`，DM 派一个未参与该捆任一实现的 reviewer session，逐票给 PASS/FAIL/INCONCLUSIVE。评审开始后组成冻结；reviewer 跑静态门 + 关键/低成本影响面测试。遇非 PASS，记录判词和阻断原因后停止 session；DM 核 candidate commit、环境、依赖和证据，保留原判词后派新 session。DM 不得改判；改票集即新的交付状态。
+- **PRD 级终审（条件化）**：跨票架构、共享契约或高风险 PRD 在全部票 `REVIEW` 后、merge 前，再派**未参与本 PRD 任一票**的 `apt-reviewer`，输入 `main...<集成分支>` 全量 diff + SPEC，查架构一致、跨票重复实现和 `{seq}.ac{NN}` 覆盖。低风险 PRD 不重复这一层，以一个 `tckBundle` 的集成门收口。
+- **测试阶梯**：DE 跑受影响测试 + 一条关键回归；reviewer 跑静态门 + ticket/影响面测试；每个 `tckBundle` 只跑一次全量门。成功结果仅在 tree SHA、命令、工具版本、配置哈希全部一致时复用；任一变化、失败、override 或 INCONCLUSIVE 即重跑。
+- **合流树验证**：DM 将一个 `tckBundle` 合并到集成分支，运行 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行；合流树与成功结果满足完整 exact cache key 时复用，否则重跑。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
 - `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录，也不派任何测试线角色。
 
-DM 派 DE 时票面须带 `gitlab_issue:`（已由 `gitlab-issue.sh create` 建好）；**一票一个 DE**，做完即回执结束，不跨票。DM 派单模板（节选）：
+DM 派 DE 时默认只带本地 ticket；仅启用外部跟踪时，票面才带已由 `gitlab-issue.sh create` 建好的 `gitlab_issue:`。默认一票一个 DE；仅当同一 PRD/SPEC、无依赖、文件边界不相交且为微票时，允许 2–3 票交给同一 DE，仍一票一 commit、一票一份证据。reviewer 可在同一 `tckBundle` 内一次审 1–5 票，但每票独立判词。DM 派单模板（节选）：
 
 ```text
-单元：实现 ticket <票号>（一票一子代理，做完即回执退出）
-输入：SPEC、ticket 路径、gitlab_issue:<n>、判据
+单元：实现 ticket <票号>（默认一票一子代理；同 SPEC 微批另列，但一票一 commit）
+输入：SPEC、ticket 路径、判据；启用外部跟踪时附 gitlab_issue:<n>
 边界：只改 ticket `touches` 范围内的文件；不碰 GitLab、不 merge/push
-验证：tdd → implement → code-review（必须项清零）→ commit；附命令 + 退出码
-回报：功能分支、commit SHA、改动文件、判据读数、未决项
+验证：tdd → 受影响测试 + 一条关键回归 → code-review（必须项清零）→ commit；附命令 + 退出码
+回报：tckBundle 编号、功能分支、commit SHA、改动文件、判据读数、未决项
+```
+
+reviewer 派单模板（节选）：
+
+```text
+单元：一个 reviewer session，容器 {prd-seq}.tckBundle{NN}，审核 ticket <票号...>（同一 PRD/SPEC，1–5 票；逐票独立 PASS/FAIL/INCONCLUSIVE）
+输入：SPEC、各票 commit/diff/判据、候选树与测试证据
+边界：只审不实现、不 merge/push、不改判据；未参与本捆任一票实现
+验证：逐票 strict review-gate + 关键/低成本影响面；全量套件每个 tckBundle 至多一次
+回报：每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项、是否建议停止 session；失败原因按实现/环境/证据分类。DM 只决定停 session、补条件或派新 session，不代改判词。
 ```
 
 Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 检查 `android-cli`、Android skills 集合与 platform-tools；缺失提醒并协调安装，不静默省略。
@@ -51,7 +72,7 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 
 - 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。
 - **收活判据只看子代理的原始回执，不看主会话的转述**：claude / codebuddy 用 `Agent` 工具，判据是 `Agent` 那条 `tool_result`（cbc 回执带 `[Agent ID: …]`），不是最终 `result` 文本 —— 主会话倾向自己再 `Read` 一遍再把内容混在「子代理说」里，只看转述会把主会话的活记成子代理的活。取法：`claude -p --output-format json` 读 `subagent_stats.{spawned,completed,failed,by_type}`（`by_type: {"apt-reviewer": n}` 即按角色名派到了）；`claude -p --output-format stream-json --verbose` 取 `tool_use name=Agent` 的输入与对应 `tool_result`；`codebuddy -p --output-format stream-json` 取 `type=tool_use, name=Agent` 的输入与对应 `tool_result`。pi 用 `subagent` 返回的 `run <id>`。
-- **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。**AE 有两个合法派发者（2026-11-26 用户裁定）**：调研线 `apt-am`（走 PRD 级、出 `{seq}.ana{NN}` 报告），实施期一次性取证 `apt-dm`（只出证据件 `{seq}.ev{NN}`，不写报告）。**谁派谁收口** —— 派生者汇总整合 AE 成果并管理其生命周期（起、停、回收）；AE 只向派生者回报。产物不混算：调研报告只归 `docs/analyst/`（AM 单写），票在 `docs/dev/tickets/`。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
+- **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` / `apt-testplanner` / `apt-te` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。**AE 有两个合法派发者（2026-11-26 用户裁定）**：调研线 `apt-am`（走 PRD 级、出 `{seq}.ana{NN}` 报告），实施期一次性取证 `apt-dm`（只出证据件 `{seq}.ev{NN}`，不写报告）。**谁派谁收口** —— 派生者汇总整合成果并管理其生命周期（起、停、回收）；下级只向派生者回报。testplanner/TE 都只由 DM 派发；TE 没有下级 agent。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
 - pi-coding-agent 使用 `pi-coding-agent-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。**用户级技能发现 ≠ 子代理白名单**：`~/.agents/skills/` 只让主会话看见技能，子代理白名单须装在 `<root>/.pi/agents/`（项目）或 `~/.pi/agent/agents/`（`install-skills.sh --user`）；pi-subagents 不扫 `~/.pi/agents/`，装错即主会话有技能、子代理报 `Unknown agent`。
 - reviewer 加载按 harness：codebuddy invoke；claudecode 命名子代理（`.claude/agents/apt-reviewer.md`，`subagent_type: apt-reviewer`）或未落定义时给绝对路径直读；codex 给绝对路径直读；opencode2 单独纯 `@apt-reviewer`；pi-coding-agent 用命名 agent。
 - 寻址与身份规则见 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节；平台命令：herdr 走 `label → pane_id`（[`../ops/runtime.md`](../ops/runtime.md)），Orca 按 paneTitle（可带 worktree）解析 handle（[`../harness/orca.md`](../harness/orca.md)）。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准。
@@ -63,8 +84,9 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 
 ### 验收处置表
 
-- **汇总**：DM 读 SPEC/PRD 判据、票面证据、reviewer 报告，落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`。
-- **裁决**：DIR（用户可代签）；reviewer 只核对 evidence 是否支撑状态，不改状态。
+- **触发**：全部票 PASS 时不生成；仅任一票非 PASS、接受风险/范围变化、延期/MUST-NOW 或要求审计轨迹时落表。
+- **汇总与落盘**：DM 读 SPEC/PRD 判据、票面证据、reviewer 报告，是处置表唯一写者。
+- **裁决与闭环**：DIR 对每条 `{seq}.ac{NN}` 的最终验收状态负责（用户可代签）；DM 记录裁决；reviewer 只核对 evidence 是否支撑状态，不改状态。reviewer PASS 不等于 DIR 接受范围或风险。
 - 输入：判据清单、evidence 目录、未决项；产物：TSV + 阻断项列表。
 - 约束：`OUT-OF-SCOPE` / `DEFERRED` 不得写 `PASS`；`DEFERRED` 必须 `owner + due + risk`；`FAIL` / `MUST-NOW` 才阻断签收。
 
@@ -78,6 +100,21 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 
 - **一票做完，不按判据拆**；debug-only，release 不编译；每条注入必须有 host 负向臂。
 - 产物：注入开关、host 门、设备跑一次的证据；一次覆盖所有依赖它的判据。
+
+### 验证就绪与 TE 执行
+
+```text
+验证设计：apt-testplanner，产出 docs/dev/verification/{seq}.vrg-*.yaml
+输入：用户 CONFIRMED 的 acceptance_criteria、已批准 PRD/SPEC、目标设备、现有证据
+必须：逐 AC 判定面、命令/证据、纵向交付链、AC 冻结、WIP 策略
+device 轨另加：设备矩阵、实验协议、ABBA、温控与频率记录
+门槛：A14 READY；首张 DE 开工前 DIR 批准
+
+TE 执行：apt-te，仅 DM 派发；Full 内置，Standard 用 device add-on（已有 READY plan 时也可用 te）
+输入：READY plan、AC/用例 ID、设备窗口、资源锁、WORKTREE/EXPECTED_SHA、证据目录
+边界：只执行、只写证据；不改代码/测试/计划，对 testplan 判 PASS/FAIL/UNCERTAIN，不判 ticket/AC
+回报：testplan 三态判词、命令、退出码、原始证据、收尾状态、未执行项
+```
 
 ## 并行派单前的 `[P]` 检查（静态声明）
 

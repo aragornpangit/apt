@@ -473,10 +473,10 @@ apt_tool_mode() {
 }
 
 # ---- 收件箱角色白名单：唯一实现 -------------------------------------------
-# 只有常驻角色有 inbox；de/pde/ae/reviewer 是子代理，由派发者用原生 subagent 起，不经收件箱。
+# 只有常驻角色有 inbox；pde/de/ae/reviewer/testplanner/te 是子代理，由派发者用原生 subagent 起，不经收件箱。
 # 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
 # close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
-# 2026-11-26 用户裁定（DIR 373）：测试线两个角色移出 APT，其收件箱一并撤销。
+# 2026-11-26 用户裁定（DIR 373）：原测试线收件箱撤销；TE 作为 Full 内置或 Standard add-on 执行子代理存在，仍无收件箱。
 APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am}"
 
 apt_inbox_role_ok() {

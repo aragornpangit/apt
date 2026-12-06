@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
-# 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...] [--profile lite|standard|full] [--require-artifacts|--no-artifact-check]
-# --user：目标固定为 $HOME；pi 子代理白名单落到 $HOME/.pi/agent/agents/（pi-subagents 用户级目录），
+# 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
+#       [--profile standard|full] [--with pde,am,ae,testplanner,te,research,device]
+#       [--require-artifacts|--no-artifact-check]
+# --with：在基础档位上追加正交能力。重复/空白项会归一化。
+# --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
+#         不写用户级权限配置。pi 子代理白名单落到 $HOME/.pi/agent/agents/（pi-subagents 用户级目录），
 #         不是项目级 .pi/agents/ —— 后者在 $HOME 下是死路径，详见下方 pi agents 段落注释。
+# 安装前先确保 billion-context（bili）可用，并校验矩阵所有 harness 经 `bili <launcher>` 启动。
+#         APT_BILLION_CONTEXT_INSTALL=check 可禁止自动 npm 安装；BILI_BIN 仅供测试/应急定位
+#         已安装的 bili，不改变 start_cmd 仍要求 PATH 上有 bili。
 # APT_INSTALL_CHECK_ARGS（内部旋钮，仅供本仓回归测试）：安装末尾的 check-apt 默认跑全部门；
-#         设 --runtime 时只跑 9 道开工门（只验技能落点的用例用它提速）。只接受空值/--runtime，
+#         设 --runtime 时只跑契约 runtime_ids 声明的开工门（只验技能落点的用例用它提速）。只接受空值/--runtime，
 #         其他值 rc=2；生产调用不要设，默认行为不变。
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
@@ -12,7 +19,8 @@
 #   .claude/skills/    ← claudecode
 #   .opencode/skills/  ← opencode2 额外项目落点
 #   .codebuddy/skills/ ← codebuddy
-# 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；也可只装指定 harness 的落点。
+# 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；--user 时改按各 harness 的
+# dir_user/dir_user_extra 落点（hermes 为 .hermes/skills，opencode2 另有 .opencode/skills）。
 # 不必另装 codex / pi-coding-agent 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
 #
 # 契约与脚本只落在 <target>/apt-dir/，不再生成 docs/ 第二副本。
@@ -23,6 +31,7 @@ TARGET=""
 MODE=link
 HARNESS="all"
 PROFILE="standard"
+ADDONS=""
 CHECK_ARTIFACTS="${APT_CHECK_ARTIFACTS:-auto}"
 USER_MODE=0
 while [ $# -gt 0 ]; do
@@ -32,24 +41,26 @@ while [ $# -gt 0 ]; do
     --user) USER_MODE=1 ;;
     --harness) HARNESS="${2:?missing harness list}"; shift ;;
     --profile) PROFILE="${2:?missing profile}"; shift ;;
+    --with|--addon) ADDONS="${2:?missing addon list}"; shift ;;
     --require-artifacts) CHECK_ARTIFACTS=1 ;;
     --no-artifact-check) CHECK_ARTIFACTS=0 ;;
-    -*) echo "unknown arg: $1（只认 --copy、--user、--harness、--profile 与 --require-artifacts）" >&2; exit 2 ;;
+    -*) echo "unknown arg: $1（只认 --copy、--user、--harness、--profile、--with、--require-artifacts 与 --no-artifact-check）" >&2; exit 2 ;;
     *) TARGET="$1" ;;
   esac
   shift
 done
 case "$PROFILE" in
-  lite|standard|full) ;;
-  *) echo "bad profile: $PROFILE（want lite|standard|full）" >&2; exit 2 ;;
+  standard|full) ;;
+  *) echo "bad profile: $PROFILE（want standard|full）" >&2; exit 2 ;;
 esac
+ADDONS="$(printf '%s' "$ADDONS" | tr ',' ' ' | tr -s '[:space:]' ' ' | sed 's/^ *//;s/ *$//')"
 if [ "$USER_MODE" = 1 ]; then
   if [ -n "$TARGET" ] && [ "$TARGET" != "$HOME" ]; then
     echo "拒绝：--user 的目标固定是 $HOME（收到 $TARGET）" >&2; exit 2
   fi
   TARGET="$HOME"
 else
-  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
+  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--profile standard|full] [--with ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
 fi
 
 REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
@@ -63,14 +74,34 @@ case "$TARGET" in
   "$REPO"|"$REPO"/*) echo "拒绝：target 落在技能仓内（$TARGET）—— 技能仓是维护地，不是安装目标" >&2; exit 2 ;;
 esac
 
+USER_LAYOUT=0
+if [ "$USER_MODE" = 1 ] || [ "$TARGET" = "$HOME" ]; then
+  USER_LAYOUT=1
+fi
+
+# billion-context 是启动链的一部分：客户端 endpoint 流量必须由 bili 启动的本地代理承载。
+# 两个档位安装后都能启动；测试用 BILI_BIN 指向确定性 fixture。
+BC="$REPO/apt-dir/scripts/billion-context.sh"
+[ -x "$BC" ] || { echo "install-skills: 缺 billion-context.sh（无法校验启动代理）" >&2; exit 3; }
+bash "$BC" install || { echo "install-skills: billion-context/bili 启动链检查失败" >&2; exit 3; }
+
 # harness → 技能落点目录：**单一来源＝harness_matrix.yaml**（经 harness-matrix.sh 读取），
-# 不再在脚本里写死 case 分支。`all` 取矩阵的 install_all_dirs。
+# 不再在脚本里写死 case 分支。`all` 项目级取 install_all_dirs，用户级从各
+# harness 的 dir_user/dir_user_extra 去重生成。
 MATRIX="$REPO/apt-dir/scripts/harness-matrix.sh"
 [ -x "$MATRIX" ] || { echo "install-skills: 缺 harness-matrix.sh（无法解析落点）" >&2; exit 3; }
 if [ "$HARNESS" = "all" ]; then
-  out="$(bash "$MATRIX" install-dirs)" || exit 2
+  if [ "$USER_LAYOUT" = 1 ]; then
+    out="$(bash "$MATRIX" install-dirs-user)" || exit 2
+  else
+    out="$(bash "$MATRIX" install-dirs)" || exit 2
+  fi
 else
-  out="$(bash "$MATRIX" install-dirs-for "$HARNESS")" || exit 2
+  if [ "$USER_LAYOUT" = 1 ]; then
+    out="$(bash "$MATRIX" install-dirs-user-for "$HARNESS")" || exit 2
+  else
+    out="$(bash "$MATRIX" install-dirs-for "$HARNESS")" || exit 2
+  fi
 fi
 DIRS=""
 for d in $out; do
@@ -78,50 +109,58 @@ for d in $out; do
 done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
-# ---- Lite 档（2026-12-01）：单 agent 快速档 ------------------------------------
-# 只装 apt-lite 一个技能 + review-gate/assert-guard + 规范基线；不装角色、checks、team/ops。
-# 不跑 check-apt：Lite 没有契约门禁这套流程，验证只靠 review-gate + assert-guard。
-if [ "$PROFILE" = "lite" ]; then
-  lite_rel=""
-  for rel in $DIRS; do
-    mkdir -p "$TARGET/$rel"
-    rm -rf "$TARGET/$rel/apt-lite"
-    if [ "$MODE" = "copy" ]; then
-      cp -r "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
-    else
-      ln -sfn "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
-    fi
-    [ -n "$lite_rel" ] || lite_rel="$rel"
-    echo "lite skill -> $TARGET/$rel/apt-lite ($MODE)"
-  done
-  mkdir -p "$TARGET/apt-dir/scripts" "$TARGET/apt-reviewer"
-  printf 'lite\n' > "$TARGET/apt-dir/.apt-profile"
-  cp "$REPO/apt-dir/apt_contract.yaml" "$TARGET/apt-dir/"
-  cp "$REPO/apt-dir/scripts/review-gate.sh" "$REPO/apt-dir/scripts/assert-guard.sh" "$TARGET/apt-dir/scripts/"
-  chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
-  rm -rf "$TARGET/apt-reviewer/references"
-  cp -r "$REPO/apt-reviewer/references" "$TARGET/apt-reviewer/"
-  cat <<EOF
-apt-lite ready: $TARGET
-  skill      : $TARGET/$lite_rel/apt-lite
-  gate       : $TARGET/apt-dir/scripts/review-gate.sh
-  assert     : $TARGET/apt-dir/scripts/assert-guard.sh
-  baseline   : $TARGET/apt-reviewer/references
-下一步：读 apt-lite/SKILL.md，按「澄清 → 实现 → 验证提交」三步走。
-EOF
-  exit 0
-fi
-
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks artifacts"
-# 装哪些角色技能由契约 profiles.<档>.roles 决定（2026-12-02）：
-#   lite 已在上面单独处理；standard = dir/dm/de/reviewer；full = 7 角色。
-# 角色清单是单一来源，脚本不再写死（此前 standard 与 full 同路径，装了全部 8 个）。
-SKILLS="$(awk -v p="$PROFILE" '
-  $0 == "  " p ":" { inprof=1; next }
-  inprof && /^  [a-zA-Z_]+:/ { inprof=0 }
-  inprof && /^    roles:/ { gsub(/[][,]/, ""); for (i=2;i<=NF;i++) print $i; exit }
-' "$REPO/apt-dir/apt_contract.yaml")"
-[ -n "$SKILLS" ] || { echo "install-skills: 契约 profiles.$PROFILE.roles 为空或缺失" >&2; exit 3; }
+# 装哪些角色技能由契约 profiles.<档>.roles 决定：
+#   standard = dir/dm/de/reviewer；full = 完整角色集，含 testplanner/TE/evidence。
+# 角色清单是单一来源，脚本不写死。
+# 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
+# 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
+ROLE_PY="${APT_PYTHON:-python3}"
+command -v "$ROLE_PY" >/dev/null 2>&1 || { echo "install-skills: 找不到 $ROLE_PY（解析 --with 需要 Python + PyYAML）" >&2; exit 3; }
+ROLE_PLAN="$("$ROLE_PY" - "$REPO/apt-dir/apt_contract.yaml" "$PROFILE" "$ADDONS" <<'PYROLE'
+import sys
+import yaml
+
+path, profile, raw = sys.argv[1:]
+try:
+    contract = yaml.safe_load(open(path, encoding="utf-8")) or {}
+except Exception as exc:
+    print("ERROR\t" + str(exc))
+    raise SystemExit
+base = ((contract.get("profiles") or {}).get(profile) or {}).get("roles") or []
+addons = ((contract.get("profile_addons") or {}))
+selected = [x for x in raw.replace(",", " ").split() if x]
+unknown = [x for x in selected if x not in addons]
+if unknown:
+    print("ERROR\tunknown addon: " + ",".join(unknown))
+    raise SystemExit
+roles = []
+for role in base:
+    if role not in roles:
+        roles.append(role)
+for addon in selected:
+    for role in addons.get(addon) or []:
+        if role not in roles:
+            roles.append(role)
+for addon in dict.fromkeys(selected):
+    print("ADDON\t" + addon)
+for role in roles:
+    print("ROLE\t" + role)
+PYROLE
+)" || exit 3
+case "$ROLE_PLAN" in
+  ERROR$'\t'unknown\ addon:*) echo "install-skills: $ROLE_PLAN" >&2; exit 2 ;;
+  ERROR$'\t'*) echo "install-skills: 解析契约失败：$ROLE_PLAN" >&2; exit 3 ;;
+esac
+SKILLS=""
+SELECTED_ADDONS=""
+while IFS=$'\t' read -r kind value; do
+  case "$kind" in
+    ROLE) SKILLS="${SKILLS}${SKILLS:+$'\n'}$value" ;;
+    ADDON) SELECTED_ADDONS="${SELECTED_ADDONS}${SELECTED_ADDONS:+,}$value" ;;
+  esac
+done <<< "$ROLE_PLAN"
+[ -n "$SKILLS" ] || { echo "install-skills: 契约 profiles.$PROFILE.roles + addons 为空或缺失" >&2; exit 3; }
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
 # 只在启用 apt-ae 的档（full）安装：REA 是 AE 的取证回退，standard 档不装。
 # 用 awk 直接读契约，不引入新的 python3 依赖。
@@ -225,6 +264,8 @@ chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
 # 档位标记：放在 apt-dir/ 重建之后（copy 模式 rm -rf 会抹掉早写的标记）。
 # 供 check-apt 识别「这是按档裁剪的安装」；维护仓没有该文件 = 全量口径。
 printf '%s\n' "$PROFILE" > "$TARGET/apt-dir/.apt-profile"
+printf '%s\n' "$SELECTED_ADDONS" > "$TARGET/apt-dir/.apt-addons"
+printf '%s\n' "$SKILLS" > "$TARGET/apt-dir/.apt-roles"
 
 # 清理旧版 APT 文档镜像；项目自己的其他 docs 内容不动。
 # 唯一入口为 <target>/apt-dir/team.md 与 OPS.md，避免双源和重复上下文。
@@ -333,7 +374,7 @@ esac
 # APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
 # APT_INSTALL_CHECK_ARGS（内部旋钮，非公开 CLI）：追加给 check-apt.sh 的参数，默认空。
 # 用途：本仓回归测试里大量「只验技能落点」的安装用例，用 `--runtime` 把末尾检查
-# 从 27 门降到 9 门（全量约 26s → 12s）。默认行为完全不变；生产调用不设此变量。
+# 收窄到契约 `runtime_ids` 声明的开工门。默认行为完全不变；生产调用不设此变量。
 CHECK_ARGS="${APT_INSTALL_CHECK_ARGS:-}"
 case "$CHECK_ARGS" in
   ""|--runtime) ;;              # 只放行空值与 --runtime，不接受任意参数注入
@@ -343,11 +384,11 @@ FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
 if [ "$CHECK_ARTIFACTS" = 1 ]; then
   # 2026-11-20 修：此前 else 分支只传 APT_SKILLS_DIR，check-apt.sh 缺省按 0 处理 ⇒
   # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。
-  APT_CHECK_ARTIFACTS=1 APT_PROFILE="$PROFILE" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" $CHECK_ARGS "$TARGET" \
+  APT_CHECK_ARTIFACTS=1 APT_PROFILE="$PROFILE" APT_ROLES="$SKILLS" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" $CHECK_ARGS "$TARGET" \
     || { echo "install-skills: 产物目录校验失败（--require-artifacts）；先跑 init-project.sh 建目录" >&2; exit 1; }
 else
   # auto / --no-artifact-check：只校验技能落点，产物目录由 init-project.sh 负责。
-  APT_CHECK_ARTIFACTS=0 APT_PROFILE="$PROFILE" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" $CHECK_ARGS "$TARGET"
+  APT_CHECK_ARTIFACTS=0 APT_PROFILE="$PROFILE" APT_ROLES="$SKILLS" APT_SKILLS_DIR="$TARGET/$FIRST_DIR" bash "$REPO/apt-dir/scripts/check-apt.sh" $CHECK_ARGS "$TARGET"
 fi
 # 角色权限面（2026-11-22）：**只写项目级**（契约 enforcement_scope: project）。
 # 承载：<target>/.codebuddy/settings.json 与 <target>/.claude/settings.json 的 permissions.deny
@@ -419,8 +460,10 @@ if rdir:
     print("role settings -> %s (%d 角色)" % (rdir, len(denied)))
 PYPERM
 }
-case " $HARNESS " in
-  *" all "*|*" codebuddy "*|*" claudecode "*) perm_render ;;
-esac
+if [ "$USER_LAYOUT" = 0 ]; then
+  case " $HARNESS " in
+    *" all "*|*" codebuddy "*|*" claudecode "*) perm_render ;;
+  esac
+fi
 
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"

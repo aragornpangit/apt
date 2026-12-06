@@ -1,9 +1,44 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.9.1`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `7.12.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
-## 未发布 · 2026-12-05
+## 7.12.0 · 2026-12-06
 
+- **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派 `reviewTask` 给未参与实现的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后保留原判词并重新组合 `reviewTask`；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。
+- **tckBundle 交付颗粒**：每个 `{prd-seq}.tckBundle{NN}` 一次完整集成套件、一次 exact 合流树确认、一次 merge/push 和一份 handoff；ticket 在整捆成功前保持 `REVIEW`，push 后统一 `DONE`。每票仍保留独立 `candidate_commit` / `review_commit` / `merge_commit`，同捆共享推送目标。
+- **成功测试缓存**：`review-gate.sh` 新增显式 `--test-cache-dir`；只缓存成功测试段，键为 exact `tree SHA + command + tool versions + config hash`，失败、override、INCONCLUSIVE、工具/config 漂移和脏树不得命中。
+- **风险分级终审**：低风险 PRD 以票级评审 + 一个 `tckBundle` 集成门收口；跨票架构、共享契约或高风险 PRD 才追加一次 PRD 级终审。
+- **颗粒边界**：固定为 PRD、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`；acceptance_criteria YAML 是 AC 容器，evidence/review verdict/change-order 是控制产物，不是工作颗粒。`tckBundle` 不新增或改写 AC。
+
+## 7.11.0 · 2026-12-06
+
+- **billion-context 启动链**：安装前检查 Node.js 与 `bili`，缺失时自动安装；矩阵六条 `start_cmd`
+  统一为 `bili <launcher> -- <client>`，新增 A17 校验依赖、launcher 映射和 endpoint 代理入口。
+- **用户级技能落点**：`install-skills.sh --user` 按 `harness_matrix.yaml` 的 `dir_user` 铺设
+  pi/codex/codebuddy/claudecode/opencode2 可见的技能根，不写用户级权限配置。
+- **ticket 状态时序修正**：`REVIEW` 只要求 `candidate_commit` / `review_commit` / `evidence_commit`；
+  `DONE` 才要求追加 `merge_commit` / `push_remote`，消除评审前必须伪造合流字段的矛盾。
+- **可组合能力**：保留 lite/standard/full/lab 四档，新增 `profile_addons` 与 `--with`
+  （pde/am/ae/vde/te/research/device）；安装写 `.apt-roles` / `.apt-addons`，机检按实际角色集裁剪。
+  Full/Lab 的 issue 与 handoff 改为按需，不再作为隐含前置。
+- **验证分轨**：readiness 新增 `track: software|device`。软件轨保留逐 AC 判定面、交付链、冻结与 WIP，
+  免设备矩阵/ABBA 协议；设备/性能/注入/实验轨保留原完整要求。AC 稳定后可并行起草 PRD 与 readiness，
+  最后以一份 SPEC/readiness 审批包过 A16/A14。
+- **测试与评审经济**：DE 跑受影响测试 + 一条关键回归，reviewer 跑静态门 + 票面/影响测试，
+  每批一次完整集成套件；成功结果仅可按 exact tree/command/tool/config hash 复用。ticket 独立评审始终必需，
+  跨票架构/共享契约/高风险再加 PRD 级终审。同 SPEC 的 2–3 个微票可微批，每票独立 commit。
+- **AC 闭环归属**：用户确认语义，DIR 对每条 `{seq}.ac{NN}` 的最终状态负责；VDE 只映射判定面，
+  reviewer PASS 仅为证据结论，不代表 DIR 已接受范围或风险。
+
+## 7.10.0 · 2026-12-05
+
+- **验收标准先于 PRD**：新增 `acceptance_criteria` 契约、schema/template、`docs/pd/acceptance/{seq}.acc-*.yaml` 与 A16 门。DIR 先拟逐条 AC（场景、用户结果、步骤、通过/失败条件、证据预期、范围），用户确认 `CONFIRMED` 后才允许生成 PRD；PRD 必须显式引用确认件，AC 集合双向一致。
+- **Verification Readiness Gate（BCR/PRD-016 复盘）**：新增 `apt-vde`（verifyDesignEngineer）子代理、readiness schema/template 与 A14 门。PRD/SPEC 批准后、首张 DE 派工前，必须逐 AC 点名判定面，列目标设备矩阵、注入/观测面、实验协议、纵向交付链、AC 冻结与 WIP；任一 AC 为 `MISSING` 即阻断。
+- **AC 冻结与变更控制**：新增 change-order schema/template 与 A15 门。首张 DE 开工后 AC/SPEC 语义冻结；SPEC sha 变化必须有 APPROVED 变更单，写清受影响票、重跑范围与基线变化。计划外新票默认下一批，不能无限塞进当前轮。
+- **纵向交付链**：readiness 第一阶段必须是 walking skeleton，先打通端到端链路，再扩失败注入和性能面，不再按 AF/payload/相册/解码各自横向拆票。
+- **Lab 档受限 TE**：不恢复 TM；新增 `lab` 档与只执行型 `apt-te`。TE 只接受 VDE 的 READY 计划、DM 分配的设备窗口和证据目录，只写证据，不改代码/测试、不判 PASS；同一设备同一时刻只允许一个 TE。
+- **设备实验协议**：一次采集固定同窗口、同 APK、同场景、ABBA、温控、频率、排除规则、解析脚本版本与原始证据 commit 要求。
+- **ticket schema**：新增 `判定面` 与 `evidence_commit`；REVIEW/DONE 票必须把原始证据入库。
 - **验收处置表（BCR/PRD-016 教训）**：新增契约 `acceptance_disposition` 与 `artifacts/acceptance-disposition.schema.yaml`。全部判据在 PRD 级终审前落到 `docs/handoff/{seq}-disposition-*.tsv`，状态固定为 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`；只有 `FAIL` / `MUST-NOW` 阻断签收，`OUT-OF-SCOPE` / `DEFERRED` 不得改写为 PASS，`DEFERRED` 必须带 `owner + due + risk`。
 - **资源锁**：新增契约 `resource_locks` 与 `team/07-discipline.md` 纪律——锁只保护资源 I/O，采完立即释放，分析在锁外；属主是派发者（通常 DM），DIR/AM 不直接跑采集；一个窗口批量采，不按判据分批。
 - **判定面先于判据**：每条可测判据在实施前必须点名日志键/命令/夹具/注入臂；缺判定面先开「注入面/判定面」票。故障注入面一次建、多判据复用，release 不编译，每条有 host 负向臂。

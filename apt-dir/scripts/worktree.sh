@@ -86,7 +86,7 @@ case "$CMD" in
       die "分支已存在：$BRANCH（评审需要保留分支，请换 ticket 或先 --delete-branch 清理）"
     fi
     if [ -z "$BASE" ]; then
-      die "缺少 --base：请传本次实施的基线 ref / SHA（开发线＝派单时的集成分支或上一票的 merge_commit；集成线＝handoff 的 merge_commit）。确要从当前 HEAD 起步才写 --base HEAD"
+      die "缺少 --base：请传本次实施的基线 ref / SHA（开发线＝派单时的集成分支或上一票的 merge_commit；集成线＝集成交付记录的 merge_commit）。确要从当前 HEAD 起步才写 --base HEAD"
     fi
     git -C "$ROOT" rev-parse --verify "$BASE^{commit}" >/dev/null 2>&1 || die "base 不存在：$BASE"
     BASE="$(git -C "$ROOT" rev-parse --verify "$BASE^{commit}")"

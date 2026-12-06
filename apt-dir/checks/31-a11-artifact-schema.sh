@@ -64,11 +64,11 @@ for p in paths:
         m = re.search(r'^\s*(?:[-*#]+\s*)*' + re.escape(when or '') + r'\s*[：:]\s*(\S.*)$', text, re.M)
         if not m or not re.search(matches, m.group(1)):
             continue
-        for key in fields.get(cond.get('require') or '') or []:
+        for key in cond.get('require') or []:
             if not has_value(key):
                 print(f'FAIL 产物 schema：{name} 状态为 {m.group(1).strip()} 但缺证据字段「{key}」', file=sys.stderr)
                 fail = 1
-            elif key in ('review_commit', 'merge_commit') and not sha_re.search(
+            elif key.endswith('_commit') and not sha_re.search(
                 re.search(r'^\s*(?:[-*#]+\s*)*' + re.escape(key) + r'\s*[：:]\s*(\S.*)$', text, re.M).group(1)
             ):
                 print(f'FAIL 产物 schema：{name} 证据字段「{key}」不是完整 40 位 sha', file=sys.stderr)

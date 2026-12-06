@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Deterministic billion-context binary for offline tests and negative controls.
+if [ "${1:-}" = "--version" ]; then
+  echo "0.1.218-test"
+  exit 0
+fi
+echo "fixture bili: unsupported invocation: $*" >&2
+exit 64

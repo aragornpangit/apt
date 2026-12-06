@@ -14,6 +14,7 @@
 set -u
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
 REPO="$(cd -P "$HERE/.." && pwd -P)"
+BILI_BIN="${BILI_BIN:-$REPO/tests/fixtures/bili}"; export BILI_BIN
 S="$REPO/apt-dir/scripts/install-stamp.sh"
 [ -f "$S" ] || { echo "缺 $S"; exit 1; }
 

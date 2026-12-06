@@ -28,6 +28,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 HERE="$(cd -P "$(dirname "$0")" && pwd -P)"; REPO="$(cd -P "$HERE/.." && pwd -P)"
+BILI_BIN="${BILI_BIN:-$REPO/tests/fixtures/bili}"; export BILI_BIN
 init_proj() { bash "$REPO/apt-dir/scripts/init-project.sh" "$1" --no-check >/dev/null 2>&1; }
 install_h() { bash "$REPO/apt-dir/scripts/install-skills.sh" "$1" --harness "$HARNESS" --copy >/dev/null 2>&1; }
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/apt-beh.XXXXXX")"

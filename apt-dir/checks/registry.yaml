@@ -178,8 +178,8 @@ checks:
   #   - apt-dir 的 grilling（2026-11-28 b46584b 新加入 role_skills，此前无负控）
   # expect_token 用列表要求两条 FAIL 都出现——若「apt-dir 必用 grilling」这条规则被删掉，
   #   apt-dir 那条 FAIL 就不会打印，token 命中不全 ⇒ 负控 FAIL，保护点不会静默失效。
-  # apt-dir 的 sed 只改必用声明子句里的 `grilling`（7.6.0 起正文改为「必用 `grilling` 问穿需求；
-  # …按需」，旧样本按 ` / `grilling`` 匹配会空转），不动后面转发链里的提及。
+  # apt-dir 的 sed 只改必用声明子句里的 `grilling`（当前正文为「需要澄清时必用 `grilling`
+  # 问穿需求；信息足够时直接推进」，旧样本按 ` / `grilling`` 匹配会空转），不动后面转发链里的提及。
   negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md"
   expect_token: ["角色 apt-ae：必用声明行缺 research,rea", "角色 apt-dir：必用声明行缺 grilling"]
 - file: 14-a6g-pi-coding-agent-whitelist.sh
@@ -331,7 +331,7 @@ checks:
     printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/001.tck01-demo-251201T0000-V1.md
   # 2026-12-04 审计 P0-3：单 token「产物 schema」出现在该门每一条 FAIL 行里，
   # 删掉任意一条字段断言后其余行仍能满足 ⇒ 负控看不出单点退化。改钉两条不同字段行。
-  # 必须用单行 flow list：29 门负控样本按 `sed '/expect_token:/d'` 删行注入，
+  # 必须用单行 flow list：逐门负控样本按 `sed '/expect_token:/d'` 删行注入，
   # 多行 block list 会留下孤儿 `- ...` 使 YAML 解析失败、token 不命中而假 blind。
   expect_token: ["缺必填字段「判据」", "缺必填字段「验证」"]
 
@@ -348,3 +348,82 @@ checks:
     printf '001.ac01\tNOT-A-STATUS\tx\tdm\t2026-12-06\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
     printf '001.ac02\tDEFERRED\tx\t-\t-\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
   expect_token: ["状态非法", "DEFERRED 缺 owner"]
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14 验证就绪矩阵（逐 AC 判定面；software 轻量/device 设备协议；纵向链/WIP）
+  # 注入：造一份缺 AC 判定面且 protocol 不完整的 readiness plan。
+  negative: |
+    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/dev/verification
+    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
+    seq: "016"
+    status: CONFIRMED
+    version: V1
+    confirmed_by: user
+    confirmed_at: "2026-12-05T17:00:00+08:00"
+    source: user
+    items:
+      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
+      - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
+    ACC
+    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# PRD\n\n016.ac01\n016.ac02\n' > docs/pd/prd/prd016-demo.md
+    printf '# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
+    cat > docs/dev/verification/016.vrg-demo-251205T1700-V1.yaml <<'EOF'
+    seq: "016"
+    status: READY
+    track: device
+    acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
+    acceptance_criteria_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    prd: docs/pd/prd/prd016-demo.md
+    prd_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
+    spec_sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    created_by: apt-testplanner
+    approved_by: apt-dir
+    device_matrix: []
+    surfaces: []
+    delivery_chain: []
+    ac_freeze: {}
+    wip_policy: {}
+    experiment_protocol: {}
+    EOF
+  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺"]
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 AC 冻结/变更单/WIP（首张 DE 开工后无 plan 或未登记新票即红）
+  # 注入：已有实施态 ticket，但没有 readiness plan。
+  negative: |
+    mkdir -p docs/dev/tickets
+    printf '状态：IN-PROGRESS\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
+  expect_token: "没有 readiness plan"
+- file: 35-a16-acceptance-criteria.sh
+  ids:
+  - A16
+  level: block
+  desc: A16 PRD 前置 acceptance_criteria 用户确认与 AC 双向一致
+  # 注入：先生成 PRD，但没有同 seq 的 CONFIRMED acceptance_criteria。
+  negative: |
+    mkdir -p docs/pd/prd
+    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo.yaml\n\n016.ac01\n' > docs/pd/prd/prd016-demo.md
+  expect_token: "没有 CONFIRMED acceptance_criteria"
+- file: 36-a17-billion-context.sh
+  ids:
+  - A17
+  level: block
+  desc: A17 billion-context bili 依赖、launcher 映射与 endpoint 代理启动链
+  # 注入：把 codex 改回直连客户端；bili 本身仍可用，门必须因 start_cmd 绕过代理而失败。
+  negative: |
+    python3 - <<'PY'
+    import yaml
+
+    path = "apt-dir/harness_matrix.yaml"
+    data = yaml.safe_load(open(path, encoding="utf-8"))
+    data["harnesses"]["codex"]["start_cmd"] = "codex --dangerously-bypass-approvals-and-sandbox"
+    yaml.safe_dump(data, open(path, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
+    PY
+  expect_token: "harness codex 未以 bili 启动"
+  env: |
+    BILI_BIN=$PWD/tests/fixtures/bili

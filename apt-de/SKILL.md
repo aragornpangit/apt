@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 7.9.1
+version: 7.12.0
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、code review、commit 并收尾单个子代理时。边界：不碰 GitLab、不 merge/push/发布/回滚，不改共享分支。
 ---
 
@@ -10,16 +10,13 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 
 ## 工作流
 
-1. 先确认工作区：`git rev-parse --show-toplevel` 必须等于派发给你的 worktree 绝对路径、当前分支等于派发分支；不一致立即停止并回报，不在调用者工作区改任何文件。再阅读需求、ticket、边界和验收判据；缺口先回问。**默认只读本技能与 ticket**，其余文档按需查。
-2. 按 TDD 落地（`tdd` 可用则按它；否则按本行三律）：①先写一条会失败的测试并实际跑红；②写最小充分实现让它变绿，不夹带无关改动；③绿了再自审 diff 与覆盖，遵守项目现有架构、风格和测试方式。
-3. **一票做完即收尾**：先自审 diff 修掉必须项；再跑相关测试（单测随改随跑，收尾跑全量）并记录命令、结果、未覆盖风险；在 `apt/<ticket>` 上 commit 并复核范围；最后回报功能分支与 commit、改动文件、判据读数、测试证据和未决项，**即结束本子代理**。
-4. 拿到多张票也只做派发的那一张，做完即回执退出，不进下一票、不等评审、不复用会话。
-5. GitLab issue 状态由 `apt-dm` 刷新（`gitlab-issue.sh`），DE 不碰 `glab`、不改 issue、不关 issue；评审由 `apt-dm` 另派 `apt-reviewer` 按 ticket 独立做。
+1. **确认边界**：`git rev-parse --show-toplevel` 必须是派发 worktree，当前分支必须是派发分支；否则停止回报。读 ticket、边界和判据，缺口先回问。
+2. **实现**：按 `tdd` 先红、再最小实现、绿后自审；一票一 commit，不夹带范围外改动。默认只做一张票，做完即退出。
+3. **验证与回报**：跑受影响测试 + 一条关键回归；只有派单要求或共享契约变化才跑全量。回报分支、commit、文件、读数、证据和未决项；候选 commit 由 DM 归入 `tckBundle`。评审与合流由 `apt-dm` 组织，DE 不自行 merge/push。
 
 ## 边界
 
-- 形态：子代理（`run_id apt-de{n}`）；**不建 pane**（禁 `orca terminal create` / `herdr pane create` / `agent launch`）、不自我派生同名 agent，只向派发者回报，结束即回收。
-- **运行时边界**见 `apt-dir/team/00-runtime-boundary.md`：开工前跑两轴探测（`$APT_SCRIPTS` 绝对路径，worktree 内无 `apt-dir/`）；本角色不建 pane。
+- 形态：子代理（`run_id apt-de{n}`）；运行时边界见 `apt-dir/team/00-runtime-boundary.md`，只向派发者回报，结束即回收。
 - 不修改分配范围外的文件，不擅自改变需求或判据。
 - 共享工作区存在其他写者时先停下协调；不覆盖他人改动。
 - 不 merge、不 push、不发布、不回滚（四权只属 apt-dm）；共享设备写操作须经授权并记录。
@@ -27,3 +24,4 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 - 若在手机、开发板等硬件或模拟器上部署或运行程序，测试结束（含失败、超时、放弃）必须退出本单元启动的实例，并回报退出命令、结果和设备状态；只关闭自己启动的应用或进程。
 - 平台子代理方式按探测结果选择；除两轴环境探测外不运行初始化脚本。
 - 必用 `tdd`（点名表 `apt-dir/ops/optional-skills.md`，按 `apt-dir/team/07b-dispatch.md` 调用）；`implement` / `code-review` 可选，不作前置。不可用标 `[SKILL_UNAVAILABLE]` 并直读其 `SKILL.md`；产物按 `apt-dir/team/05-dirs.md` 落盘。
+- 脚本调用一律解析派发上下文给出的 `APT_SCRIPTS` 绝对路径。

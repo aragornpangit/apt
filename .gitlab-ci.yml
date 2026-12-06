@@ -27,6 +27,10 @@
 stages:
   - verify
 
+variables:
+  # 静态门和安装测试用仓库内伪 bili 验证启动契约；真实端点代理由运行时 bili 提供。
+  BILI_BIN: "$CI_PROJECT_DIR/tests/fixtures/bili"
+
 default:
   interruptible: true
   before_script:

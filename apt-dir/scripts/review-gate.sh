@@ -11,6 +11,7 @@
 #                       [--timeout <sec>] [--baseline-dir <dir>] [--strict]
 #                       [--baseline-diff [--baseline-ref=<ref>]]
 #                       [--require-evidence]
+#                       [--test-cache-dir <dir>]
 #   --cmd 可覆盖某段命令（如 --cmd lint="npx eslint src"），主要用于项目自定义命令与自测。
 #   --require-evidence 评审侧强制模式：被 --cmd 覆盖的段不算内置证据，判 INCONCLUSIVE(4)。
 #           用法：reviewer 复核实现者产出的门结果时带上它 —— 防止四段全用 `--cmd true`
@@ -22,6 +23,9 @@
 #           不给 --paths 时，pytest 会把全仓 .py 交给收集器，把脚本式测试（import 期 sys.exit）
 #           当成用例 ⇒ 门从「永远 INCONCLUSIVE」变「永远 FAIL」。
 #   --baseline-dir 指定规范基线目录；缺省按候选顺序探测（见下方 BASELINE 段）。
+#   --test-cache-dir 显式启用测试结果缓存；仅当工作树干净且 key 的 tree SHA、命令、
+#           工具版本、测试/构建配置哈希完全一致时复用成功结果。失败、SKIP/INCONCLUSIVE、
+#           --cmd 覆盖、工具漂移、配置漂移与 dirty tree 永不写入或命中缓存。
 #   --strict 把「该跑却没跑成」的 SKIP 也算失败（默认）；--no-strict 恢复旧的宽松判定。
 #   --baseline-diff 独立模式（票 d52 / DIR 137 §一）：只判「本票新增」的体例违规，不跑四段门。
 #           从 --baseline-ref（缺省 git merge-base HEAD origin/master）导出基线树，跑同一
@@ -69,6 +73,7 @@ set -u
 
 ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; STRICT_CLI=""; BASELINE_DIR_OVERRIDE=""
 BASELINE_DIFF=0; BASELINE_REF=""; REQUIRE_EVIDENCE=0
+TEST_CACHE_DIR=""
 declare -A OVERRIDE=()
 declare -a SCOPE_PATHS=()
 while [ $# -gt 0 ]; do
@@ -89,6 +94,7 @@ while [ $# -gt 0 ]; do
     --baseline-diff) BASELINE_DIFF=1 ;;
     --baseline-ref) BASELINE_REF="${2:?missing ref}"; shift ;;
     --baseline-ref=*) BASELINE_REF="${1#--baseline-ref=}" ;;
+    --test-cache-dir) TEST_CACHE_DIR="${2:?missing dir}"; shift ;;
     --require-evidence) REQUIRE_EVIDENCE=1 ;;
     --timeout) TIMEOUT="${2:?missing seconds}"; shift ;;
     --cmd) k="${2:?missing stage=command}"; shift
@@ -99,6 +105,24 @@ while [ $# -gt 0 ]; do
   shift
 done
 ROOT="$(cd -P "$ROOT" 2>/dev/null && pwd -P)" || { echo "review-gate: 目录不存在" >&2; exit 2; }
+if [ -n "$TEST_CACHE_DIR" ]; then
+  case "$TEST_CACHE_DIR" in
+    /*) ;;
+    *) TEST_CACHE_DIR="$PWD/$TEST_CACHE_DIR" ;;
+  esac
+  mkdir -p "$TEST_CACHE_DIR" 2>/dev/null \
+    || { echo "review-gate: --test-cache-dir 无法创建：$TEST_CACHE_DIR" >&2; exit 3; }
+  TEST_CACHE_DIR="$(cd -P "$TEST_CACHE_DIR" && pwd -P)" \
+    || { echo "review-gate: --test-cache-dir 不存在：$TEST_CACHE_DIR" >&2; exit 3; }
+  case "$TEST_CACHE_DIR" in
+    "$ROOT"|"$ROOT"/*)
+      echo "review-gate: --test-cache-dir 必须在 --root 之外：$TEST_CACHE_DIR" >&2
+      exit 2
+      ;;
+  esac
+  command -v sha256sum >/dev/null 2>&1 \
+    || { echo "review-gate: --test-cache-dir 需要 sha256sum" >&2; exit 3; }
+fi
 # 项目级门配置：<root>/.apt/gate.yml（优先级：命令行 > 项目配置 > 内置默认）
 #   strict: true|false           —— 等同于 --strict / --no-strict
 #   allow_skip: [typecheck, lint] —— 这些段的 SKIP **不算**证据缺口（该段工具本机未装时才需要）
@@ -369,6 +393,12 @@ emit() { # stage status cmd rc note
   else printf '%s %-11s %s rc=%s  [%s]\n' "$st" "$stage" "$cmd" "$rc" "$lvl"; fi
 }
 
+mark_last_source() { # source
+  [ "${#ROWS[@]}" -gt 0 ] || return 0
+  local last="${ROWS[${#ROWS[@]}-1]}"
+  ROWS[${#ROWS[@]}-1]="$last"$'\x1f'"$1"
+}
+
 # 探测与执行必须看到同一个 PATH：两者都跑在 `bash -c` 里，且 PATH 都被显式钉成
 # 同一个值（GATE_PATH）——若探测用外层 PATH 而执行用别的 PATH，会出现
 # 「探测说有、执行找不到」的真 FAIL。
@@ -405,6 +435,162 @@ run_stage() { # stage cmd...
   return 1
 }
 
+# ---------- exact successful test cache（2026-12-06 /btw 验收 v2） ----------
+# 缓存只替代「完全相同候选树上的成功测试执行」这一件事，不替代评审判词。
+# 命中条件刻意收窄：
+#   · 工作树干净，tree SHA 由 git 计算；
+#   · 测试命令逐字一致；
+#   · 相关工具文件与 --version 指纹一致；
+#   · 测试/构建配置与锁文件摘要一致。
+# 任何一项算不出来、漂移或不是成功测试，都退回真实执行；失败结果永远不落缓存。
+test_cache_tool_names() { # primary-tool
+  {
+    printf '%s\n' "$1"
+    case "$LANG_SEL" in
+      python) printf '%s\n' python3 python pytest mypy ruff ;;
+      java) printf '%s\n' java javac mvn gradle ;;
+      javascript) printf '%s\n' node npm npx ;;
+      typescript) printf '%s\n' node npm npx tsc eslint ;;
+      cpp) printf '%s\n' ctest cmake make ninja gcc g++ clang++ clang-format ;;
+    esac
+  } | sed '/^$/d' | sort -u
+}
+
+test_cache_tool_fingerprint() { # primary-tool
+  local tool path real hash ver
+  while IFS= read -r tool; do
+    path="$(PATH="$GATE_PATH" command -v -- "$tool" 2>/dev/null || true)"
+    if [ -z "$path" ]; then
+      printf '%s\tMISSING\n' "$tool"
+      continue
+    fi
+    real="$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")"
+    hash="$(sha256sum "$real" 2>/dev/null | awk '{print $1}')"
+    ver="$(PATH="$GATE_PATH" "$tool" --version 2>&1 | head -n 1 || true)"
+    printf '%s\t%s\t%s\t%s\n' "$tool" "$real" "$hash" "$ver"
+  done < <(test_cache_tool_names "$1") | sha256sum | awk '{print $1}'
+}
+
+test_cache_config_digest() {
+  local path rel hash
+  while IFS= read -r -d '' path; do
+    rel="${path#"$ROOT"/}"
+    hash="$(sha256sum "$path" | awk '{print $1}')"
+    printf '%s\t%s\n' "$rel" "$hash"
+  done < <(
+    find "$ROOT" -maxdepth 4 \
+      \( -name .git -o -name node_modules -o -name .venv -o -name venv \
+         -o -name build -o -name target -o -name dist -o -name __pycache__ \) -prune -o \
+      -type f \( \
+        -name 'pyproject.toml' -o -name 'setup.cfg' -o -name 'setup.py' \
+        -o -name 'pytest.ini' -o -name 'tox.ini' -o -name 'requirements*.txt' \
+        -o -name 'poetry.lock' -o -name 'uv.lock' -o -name 'Pipfile*' \
+        -o -name 'package.json' -o -name 'package-lock.json' -o -name 'yarn.lock' \
+        -o -name 'pnpm-lock.yaml' -o -name 'tsconfig*.json' \
+        -o -name 'eslint.config.*' -o -name '.eslintrc*' \
+        -o -name 'pom.xml' -o -name 'build.gradle' -o -name 'build.gradle.kts' \
+        -o -name 'settings.gradle' -o -name 'settings.gradle.kts' \
+        -o -name 'gradle.properties' -o -name 'mvnw' -o -name 'gradlew' \
+        -o -name 'maven-wrapper.properties' -o -name 'gradle-wrapper.properties' \
+        -o -name 'gradle-wrapper.jar' \
+        -o -name 'CMakeLists.txt' -o -name 'Makefile' -o -name 'makefile' \
+        -o -name '.clang-format' -o -name '.clang-tidy' \
+        -o -name 'gate.yml' -o -name '.python-version' -o -name '.nvmrc' \
+        -o -name '.java-version' \
+      \) -print0 2>/dev/null | sort -z -u
+  ) | sha256sum | awk '{print $1}'
+}
+
+test_cache_key() { # command primary-tool; 输出 "OK <key>" 或 "BYPASS <reason>"
+  local cmd="$1" tool="$2" tree status tool_fp config_hash
+  tree="$(git -C "$ROOT" rev-parse HEAD^{tree} 2>/dev/null)" || {
+    echo "BYPASS not_git"; return 1;
+  }
+  status="$(git -C "$ROOT" status --porcelain --untracked-files=normal 2>/dev/null)" || {
+    echo "BYPASS git_error"; return 1;
+  }
+  if [ -n "$status" ]; then echo "BYPASS dirty_tree"; return 1; fi
+  tool_fp="$(test_cache_tool_fingerprint "$tool")"
+  config_hash="$(test_cache_config_digest)"
+  key="$(printf '%s\0' "$tree" "$cmd" "$tool_fp" "$config_hash" | sha256sum | awk '{print $1}')"
+  echo "OK $key"
+}
+
+test_cache_meta() { # tree command primary-tool
+  local tree="$1" cmd="$2" tool="$3" tool_fp config_hash
+  tool_fp="$(test_cache_tool_fingerprint "$tool")"
+  config_hash="$(test_cache_config_digest)"
+  printf 'tree_sha=%s\ncommand=%s\ntool_versions=%s\nconfig_hash=%s\n' \
+    "$tree" "$cmd" "$tool_fp" "$config_hash"
+}
+
+test_cache_store() { # key command primary-tool log
+  local key="$1" cmd="$2" tool="$3" log="$4" dest
+  dest="$TEST_CACHE_DIR/$key"
+  mkdir -p "$dest" || return 1
+  test_cache_meta "$(git -C "$ROOT" rev-parse HEAD^{tree} 2>/dev/null)" "$cmd" "$tool" > "$dest/meta.tmp" || return 1
+  cp "$log" "$dest/test.log.tmp" || return 1
+  mv "$dest/meta.tmp" "$dest/meta" || return 1
+  mv "$dest/test.log.tmp" "$dest/test.log" || return 1
+  : > "$dest/.complete"
+}
+
+run_test_stage() { # primary-tool command
+  local tool="$1" cmd="$2" key dest log rc=0 cache_result bypass_reason tree
+  if [ -z "$TEST_CACHE_DIR" ]; then
+    run_stage test "$cmd"
+    return $?
+  fi
+  cache_result="$(test_cache_key "$cmd" "$tool")" || true
+  case "$cache_result" in
+    "OK "*) key="${cache_result#OK }" ;;
+    "BYPASS "*)
+      bypass_reason="${cache_result#BYPASS }"
+      echo "### TEST_CACHE result=bypass reason=${bypass_reason:-unknown}"
+      run_stage test "$cmd"
+      return $?
+      ;;
+    *) echo "### TEST_CACHE result=bypass reason=key_error"; run_stage test "$cmd"; return $? ;;
+  esac
+  dest="$TEST_CACHE_DIR/$key"
+  tree="$(git -C "$ROOT" rev-parse HEAD^{tree})"
+  if [ -f "$dest/.complete" ] && [ -f "$dest/test.log" ] \
+     && cmp -s "$dest/meta" <(test_cache_meta "$tree" "$cmd" "$tool"); then
+    RAN=$((RAN + 1))
+    emit test PASS "$cmd" 0 "exact cache hit: $dest/test.log"
+    mark_last_source CACHE
+    echo "### TEST_CACHE result=hit key=$key"
+    return 0
+  fi
+
+  echo "### TEST_CACHE result=miss key=$key"
+  log="$(mktemp)"
+  ( cd "$ROOT" && PATH="$GATE_PATH" ${TIMEOUT_CMD[@]+"${TIMEOUT_CMD[@]}"} bash -c "$cmd" ) >"$log" 2>&1
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    RAN=$((RAN + 1))
+    emit test PASS "$cmd" "$rc"
+    test_cache_store "$key" "$cmd" "$tool" "$log" \
+      && echo "### TEST_CACHE stored key=$key" \
+      || echo "### TEST_CACHE store=failed key=$key"
+    rm -f "$log"
+    return 0
+  fi
+  if [ -n "${ALLOW_SKIP_RC:-}" ] && [ "$rc" = "$ALLOW_SKIP_RC" ]; then
+    emit test SKIP "$cmd" "$rc" "rc=$rc 表示无可检查对象"
+    echo "### TEST_CACHE not_stored reason=no_tests"
+    rm -f "$log"
+    return 0
+  fi
+  RAN=$((RAN + 1))
+  emit test FAIL "$cmd" "$rc"
+  echo "### TEST_CACHE not_stored reason=failure"
+  echo "--- test 输出（末 30 行）---" >&2
+  tail -n 30 "$log" >&2
+  rm -f "$log"
+  return 1
+}
+
 # --cmd 覆盖段的统一入口（2026-12-04 审计 P0-1）：
 #   · 普通模式：照常跑项目自定义命令并计入 RAN，但给 note 标 OVERRIDE，消费方能看出该段
 #     没跑内置工具；
@@ -422,10 +608,7 @@ override_run_stage() {
   run_stage "$stage" "$cmd" || rc=$?
   # 在已 emit 的行上追加来源标记（第 7 字段）：重 emit 会让计数翻倍，故只改 ROWS 最后一行。
   # 第 6 字段是严重度，不能覆盖 —— 否则 OVERRIDE 会吃掉 CRITICAL/INFO。
-  if [ "${#ROWS[@]}" -gt 0 ]; then
-    local last="${ROWS[${#ROWS[@]}-1]}"
-    ROWS[${#ROWS[@]}-1]="$last"$'\x1f'"OVERRIDE"
-  fi
+  mark_last_source OVERRIDE
   [ "$JSON" = 1 ] || echo "  ↳ OVERRIDE（该段用 --cmd 项目命令，非内置工具）" >&2
   return "$rc"
 }
@@ -957,9 +1140,9 @@ case "$LANG_SEL" in
     elif [ "$LANG_SUB" = 1 ] && [ -z "$PY_SCOPE" ]; then
       skip_stage test - "Python 面在子目录，未给 --paths ⇒ 不收集整个仓；用 --paths <子树> 指定收集范围"
     elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
-      ALLOW_SKIP_RC=5; run_stage test "$PY_TEST" -m pytest -q ${PY_SCOPE} || true; ALLOW_SKIP_RC=""
+      ALLOW_SKIP_RC=5; run_test_stage "$PY_TEST" "$PY_TEST -m pytest -q ${PY_SCOPE}" || true; ALLOW_SKIP_RC=""
     elif has pytest; then
-      ALLOW_SKIP_RC=5; run_stage test pytest -q ${PY_SCOPE} || true; ALLOW_SKIP_RC=""
+      ALLOW_SKIP_RC=5; run_test_stage pytest "pytest -q ${PY_SCOPE}" || true; ALLOW_SKIP_RC=""
     else skip_stage test - "pytest 未安装"; fi
     ;;
   typescript)
@@ -972,7 +1155,7 @@ case "$LANG_SEL" in
     elif has eslint; then run_stage lint eslint . || true
     else skip_stage lint - "eslint 未安装"; fi
     if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
-    elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_stage test npm test --silent || true
+    elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_test_stage npm "npm test --silent" || true
     else skip_stage test - "package.json 无 test 脚本"; fi
     ;;
   javascript)
@@ -982,7 +1165,7 @@ case "$LANG_SEL" in
     elif has eslint; then run_stage lint eslint . || true
     else skip_stage lint - "eslint 未安装"; fi
     if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
-    elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_stage test npm test --silent || true
+    elif has node && [ -f "$ROOT/package.json" ] && grep -q '"test"[[:space:]]*:' "$ROOT/package.json"; then run_test_stage npm "npm test --silent" || true
     else skip_stage test - "package.json 无 test 脚本"; fi
     ;;
   java)
@@ -993,8 +1176,8 @@ case "$LANG_SEL" in
     else skip_stage typecheck - "无 pom.xml/build.gradle 或构建工具未安装"; fi
     override_stage lint "checkstyle 配置因项目而异，按项目命令用 --cmd lint=... 指定"
     if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
-    elif [ -f "$ROOT/pom.xml" ] && has mvn; then run_stage test mvn -q test || true
-    elif has gradle; then run_stage test gradle test -q || true
+    elif [ -f "$ROOT/pom.xml" ] && has mvn; then run_test_stage mvn "mvn -q test" || true
+    elif has gradle; then run_test_stage gradle "gradle test -q" || true
     else skip_stage test - "构建工具未安装"; fi
     ;;
   cpp)
@@ -1007,7 +1190,7 @@ case "$LANG_SEL" in
       skip_stage lint - "无 .clang-format、无源文件或 clang-format 未安装"
     fi
     if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
-    elif [ -d "$ROOT/build" ] && has ctest; then run_stage test ctest --test-dir build --output-on-failure || true
+    elif [ -d "$ROOT/build" ] && has ctest; then run_test_stage ctest "ctest --test-dir build --output-on-failure" || true
     else skip_stage test - "无 build 目录或 ctest 未安装"; fi
     ;;
   unknown)

@@ -1,0 +1,70 @@
+# 复制到 docs/dev/verification/{seq}.vrg-<slug>-{YYMMDD}T{HHMM}-V1.yaml
+# BLOCKED 安全骨架，不可直接当 READY 产物；testplanner 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
+# READY 可在首张 DE 开工前保持 ARMED；开工后必须 FROZEN，TE 只能执行 READY + FROZEN 计划。
+# 默认 software 轨；只有设备/性能/注入/实验才改为 device 并补设备矩阵与 experiment_protocol。
+seq: "016"
+status: BLOCKED                  # READY | BLOCKED
+track: software                  # software | device
+acceptance_criteria: docs/pd/acceptance/016.acc-example.yaml
+acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+prd: docs/pd/prd/prd016-example.md
+prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+spec: docs/pd/spec/016.spc-example.md
+spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+created_by: apt-testplanner
+approved_by: apt-dir
+
+surfaces:
+  - prd_ac: "016.ac01"
+    scenario: "S01"
+    spec_acs: ["016.ac01"]
+    user_result: "用户可见结果"
+    surface: software
+    command: "replace-me"
+    evidence: docs/dev/evidence/016.ev02-ac01/
+    owner: apt-de
+    state: MISSING               # READY | MISSING | OUT-OF-SCOPE
+    out_of_scope_evidence: "-"   # OUT-OF-SCOPE 时必填：用户裁定与理由的证据路径
+    observability: []
+    injection: null
+    baseline: null
+
+delivery_chain:
+  - type: walking-skeleton       # 必须是第一阶段
+    tickets: ["016.tck01"]
+    exit_criteria: "拍照到五件组与 JSON 端到端可复核"
+  - type: failure-injection
+    tickets: []
+    exit_criteria: "失败臂有注入与观测键"
+  - type: performance
+    tickets: []
+    exit_criteria: "同窗口性能与召回结论可复核"
+
+ac_freeze:
+  state: ARMED                   # ARMED | FROZEN
+  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  first_de_ticket: "016.tck01"
+
+wip_policy:
+  new_scope: next_batch
+  verification_debt_only: true
+
+# device 轨才取消下面两段的注释，并把 track 改为 device。
+# device_matrix:
+#   - id: device-a
+#     model: replace-me
+#     os: replace-me
+#     role: primary
+#     capability_evidence: docs/dev/evidence/016.ev01-capability/
+# experiment_protocol:
+#   same_window: true
+#   same_apk: true
+#   same_scene: true
+#   order: ABBA
+#   thermal: required
+#   frequency: required
+#   parser_version: replace-me
+#   exclusion_rules: [replace-me]
+#   raw_evidence_commit_required: true

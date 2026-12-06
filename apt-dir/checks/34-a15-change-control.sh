@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# A15 AC 冻结 / 变更控制 / WIP。
+#
+# 判据：
+#   - 任一 ticket 进入实施态时，同 seq 必须有 READY readiness plan 且 ac_freeze=FROZEN；
+#   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
+#     change-order 的 base 必须等于冻结值、new 必须等于当前值；
+#   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
+#   - 未登记的新票默认下一批，不能在当前轮夹带。
+set -u
+. "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
+
+shopt -s nullglob
+plan_files=("$ROOT"/docs/dev/verification/*.vrg-*.yaml)
+change_files=("$ROOT"/docs/dev/changes/*.chg*.yaml)
+ticket_files=("$ROOT"/docs/dev/tickets/*.md)
+shopt -u nullglob
+if [ "${#plan_files[@]}" = 0 ] && [ "${#change_files[@]}" = 0 ] && [ "${#ticket_files[@]}" = 0 ]; then
+  ok "A15 AC 冻结/变更控制：无 ticket/readiness/change-order，SKIP"
+  exit 0
+fi
+
+python3 - "$CONTRACT_YAML" "${plan_files[@]}" -- "${change_files[@]}" -- "${ticket_files[@]}" <<'PY'
+import hashlib
+import os
+import re
+import sys
+import yaml
+
+contract_path = sys.argv[1]
+rest = sys.argv[2:]
+sep1 = rest.index("--")
+plan_paths = rest[:sep1]
+rest = rest[sep1 + 1:]
+sep2 = rest.index("--")
+change_paths = rest[:sep2]
+ticket_paths = rest[sep2 + 1:]
+root = os.environ.get("APT_CHECK_ROOT", ".")
+contract = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
+cc = contract.get("change_control") or {}
+readiness = contract.get("verification_readiness") or {}
+started_states = [str(x).upper() for x in (cc.get("started_ticket_states") or [])]
+freeze_states = set(str(x) for x in (cc.get("freeze_states") or []))
+approved_status = str(cc.get("approved_status") or "APPROVED")
+required_change = cc.get("required_fields") or []
+HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
+fail = 0
+
+def bad(msg):
+    global fail
+    print(f"FAIL A15 {msg}", file=sys.stderr)
+    fail = 1
+
+def text(v):
+    return "" if v is None else str(v).strip()
+
+def valid_list(v):
+    return isinstance(v, list) and any(text(x) for x in v)
+
+def sha_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def seq_from_ticket(name):
+    m = re.match(r"^([0-9]+)\.tck[0-9]{2}", name)
+    if m:
+        return m.group(1)
+    m = re.match(r"^spc([0-9]+)\.tck[0-9]{2}", name)
+    return m.group(1) if m else None
+
+def ticket_id(name):
+    m = re.match(r"^([0-9]+\.tck[0-9]{2})", name)
+    if m:
+        return m.group(1)
+    m = re.match(r"^spc([0-9]+)\.(tck[0-9]{2})", name)
+    return f"{m.group(1)}.{m.group(2)}" if m else os.path.splitext(name)[0]
+
+def load_yaml(path, label):
+    try:
+        doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
+    except Exception as exc:
+        bad(f"{label} {os.path.basename(path)} YAML 无法解析：{exc}")
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+plans = {}
+for p in plan_paths:
+    doc = load_yaml(p, "plan")
+    seq = text(doc.get("seq"))
+    if seq:
+        file_seq = re.match(r"^([0-9]+)\.vrg-", os.path.basename(p))
+        if not file_seq or file_seq.group(1).lstrip("0") != seq.lstrip("0"):
+            bad(f"{os.path.basename(p)} 文件名 seq 与内容 seq={seq!r} 不一致")
+        if seq in plans:
+            bad(f"同一 seq 有多份 readiness plan：{seq}")
+        plans[seq] = (p, doc)
+
+changes = []
+for p in change_paths:
+    doc = load_yaml(p, "change-order")
+    if not doc:
+        continue
+    miss = [k for k in required_change if k not in doc]
+    if miss:
+        bad(f"{os.path.basename(p)} 缺字段：{','.join(miss)}")
+    if text(doc.get("status")) != approved_status:
+        continue
+    for k in ("base_acceptance_criteria_sha256", "new_acceptance_criteria_sha256",
+              "base_prd_sha256", "new_prd_sha256", "base_spec_sha256", "new_spec_sha256"):
+        if not HEX64.match(text(doc.get(k))):
+            bad(f"{os.path.basename(p)} {k} 不是 64 位十六进制")
+    affected = doc.get("affected_tickets") or []
+    if not isinstance(affected, list) or not affected:
+        bad(f"{os.path.basename(p)} affected_tickets 不能为空")
+    if not valid_list(doc.get("rerun_scope")):
+        bad(f"{os.path.basename(p)} rerun_scope 不能为空")
+    if not text(doc.get("baseline_changes")):
+        bad(f"{os.path.basename(p)} baseline_changes 不能为空")
+    if text(doc.get("approved_by")) != "apt-dir":
+        bad(f"{os.path.basename(p)} approved_by 必须是 apt-dir")
+    changes.append((p, doc))
+
+started = []
+for p in ticket_paths:
+    name = os.path.basename(p)
+    seq = seq_from_ticket(name)
+    if not seq:
+        continue
+    body = open(p, encoding="utf-8", errors="replace").read()
+    m = re.search(r"^\s*(?:[-*#]+\s*)*状态\s*[：:]\s*(.+)$", body, re.M)
+    status = text(m.group(1)) if m else ""
+    is_started = any(s and s in status.upper() for s in started_states)
+    if re.search(r"^\s*(?:candidate_commit|review_commit|merge_commit|evidence_commit)\s*[：:]\s*[0-9a-fA-F]{40}", body, re.M):
+        is_started = True
+    if is_started:
+        started.append((seq, ticket_id(name), p, status))
+
+if not started:
+    if fail == 0:
+        print(f"OK A15 AC 冻结/变更控制：无已开工 ticket（plans={len(plans)} changes={len(changes)}）")
+    sys.exit(fail)
+
+started_by_seq = {}
+for row in started:
+    started_by_seq.setdefault(row[0], []).append(row)
+
+for seq, rows in sorted(started_by_seq.items()):
+    if seq not in plans:
+        bad(f"seq={seq} 已有实施态 ticket，但没有 readiness plan")
+        continue
+    plan_path, plan = plans[seq]
+    if text(plan.get("status")) != "READY":
+        bad(f"{os.path.basename(plan_path)} 不是 READY，但 seq={seq} 已开工")
+    acc_rel = text(plan.get("acceptance_criteria"))
+    acc_path = acc_rel if os.path.isabs(acc_rel) else os.path.join(root, acc_rel)
+    if not os.path.isfile(acc_path):
+        bad(f"{os.path.basename(plan_path)} 指向的 acceptance_criteria 不存在：{acc_rel}")
+        continue
+    current_acc_sha = sha_file(acc_path)
+    frozen_acc_sha = text((plan.get("ac_freeze") or {}).get("acceptance_criteria_sha256")).lower()
+    prd_rel = text(plan.get("prd"))
+    prd_path = prd_rel if os.path.isabs(prd_rel) else os.path.join(root, prd_rel)
+    if not os.path.isfile(prd_path):
+        bad(f"{os.path.basename(plan_path)} 指向的 PRD 不存在：{prd_rel}")
+        continue
+    current_prd_sha = sha_file(prd_path)
+    frozen_prd_sha = text((plan.get("ac_freeze") or {}).get("prd_sha256")).lower()
+    spec_rel = text(plan.get("spec"))
+    spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(root, spec_rel)
+    if not os.path.isfile(spec_path):
+        bad(f"{os.path.basename(plan_path)} 指向的 SPEC 不存在：{spec_rel}")
+        continue
+    current_sha = sha_file(spec_path)
+    frozen_sha = text((plan.get("ac_freeze") or {}).get("spec_sha256")).lower()
+    spec_changed = frozen_sha != current_sha
+    prd_changed = frozen_prd_sha != current_prd_sha
+    acc_changed = frozen_acc_sha != current_acc_sha
+    if spec_changed or prd_changed or acc_changed:
+        matching = []
+        for _p, doc in changes:
+            if text(doc.get("seq")) != seq:
+                continue
+            if text(doc.get("new_acceptance_criteria_sha256")).lower() != current_acc_sha:
+                continue
+            if text(doc.get("new_prd_sha256")).lower() != current_prd_sha:
+                continue
+            if text(doc.get("new_spec_sha256")).lower() != current_sha:
+                continue
+            if text(doc.get("base_acceptance_criteria_sha256")).lower() != frozen_acc_sha:
+                continue
+            if text(doc.get("base_prd_sha256")).lower() != frozen_prd_sha:
+                continue
+            if text(doc.get("base_spec_sha256")).lower() != frozen_sha:
+                continue
+            matching.append(doc)
+        if not matching:
+            bad(f"seq={seq} PRD/SPEC 在冻结后变化，但没有 APPROVED change-order 指向当前 sha")
+
+    freeze = plan.get("ac_freeze") or {}
+    state = text(freeze.get("state"))
+    if state not in freeze_states:
+        bad(f"{os.path.basename(plan_path)} ac_freeze.state 非法：{state!r}")
+    elif state != "FROZEN":
+        bad(f"seq={seq} 已开工但 ac_freeze 仍是 {state}")
+    first_ticket = text(freeze.get("first_de_ticket"))
+    planned = set()
+    for stage in plan.get("delivery_chain") or []:
+        if isinstance(stage, dict):
+            planned.update(text(x) for x in (stage.get("tickets") or []) if text(x))
+    if first_ticket and first_ticket not in planned:
+        bad(f"{os.path.basename(plan_path)} first_de_ticket 不在 delivery_chain：{first_ticket}")
+
+    allowed = set(planned)
+    for _p, doc in changes:
+        if text(doc.get("seq")) == seq and text(doc.get("status")) == approved_status:
+            allowed.update(text(x) for x in (doc.get("affected_tickets") or []) if text(x))
+    for _seq, tid, p, status in rows:
+        if tid not in allowed:
+            bad(f"{os.path.basename(p)} 不在 {seq} 的计划交付链或 APPROVED 变更单内"
+                f"（status={status!r}；本轮新范围必须进入下一批）")
+
+if fail == 0:
+    print(f"OK A15 AC 冻结/变更控制：started={len(started)} plans={len(plans)} changes={len(changes)}")
+sys.exit(fail)
+PY
+rc=$?
+if [ "$rc" = 0 ]; then
+  ok "A15 AC 冻结/变更控制：校验通过"
+else
+  bad "A15 AC 冻结/变更控制：有冻结/WIP/变更单违规（见上）"
+fi
+exit "$rc"
