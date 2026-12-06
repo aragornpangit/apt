@@ -685,6 +685,10 @@ workflow_contract:
     user_approval: [用户, 客户, 需求方]
     # 调研命中分档（2026-11-18）：三档都要在 AM 报告里出现，避免只报“找到了”不报可用性。
     reuse_tiers: [现成可用, 接近可借鉴, 仅思路]
+    # DIR 批准 readiness（2026-12-06）：契约 verification_readiness.approver=apt-dir 与
+    # A14 门（approved_by 必须是 apt-dir）都要求 DIR 承担该职责，但此前 DIR 的 SKILL.md
+    # 全文没有 readiness 字样 —— 文档补了、机检没补，改回去也没人发现。此处给同义集合。
+    readiness_approval: [readiness, 验证就绪, 就绪计划]
 
 # 验收处置（2026-12-06 瘦身）：直通 PASS 用 tckBundle 交付记录闭环，不强制另写处置表。
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。

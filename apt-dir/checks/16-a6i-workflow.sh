@@ -77,6 +77,16 @@ checks += [
      and flow.get("acceptance_criteria_approver") == "user"
      and "docs/pd/acceptance" in director),
     ("SPEC 审批", flow.get("spec_approver") == "apt-dir" and covered(director, "approve") and "apt-dm" in director),
+    # DIR 批准 readiness（2026-12-06）：契约 verification_readiness.approver 与 A14 门的
+    # `approved_by 必须是 apt-dir` 都把批准权给了 DIR，而 DIR 的 SKILL.md 一度全文没有
+    # readiness 字样 —— 文档补了、机检没补，改回去也没人发现。两条断言：
+    # ① 契约两处对批准者的说法一致（workflow_contract 的摘要字段不得与正典段漂移）；
+    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），DM 侧另由下面的「DM 派 testplanner」守。
+    ("readiness 批准者一致",
+     (contract.get("verification_readiness") or {}).get("approver") == "apt-dir"
+     and flow.get("verification_readiness_approver")
+     == (contract.get("verification_readiness") or {}).get("approver")),
+    ("DIR 批准 readiness", covered(director, "readiness_approval") and covered(director, "approve")),
     ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
     ("Worktree 归 DM", flow.get("worktree_creator") == "apt-dm" and "worktree.sh" in dm),
     ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()

@@ -4,11 +4,14 @@
 
 ## 7.12.0 · 2026-12-06
 
-- **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派 `reviewTask` 给未参与实现的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后保留原判词并重新组合 `reviewTask`；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。
+- **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派**一个**未参与实现的 reviewer session（`tck_bundle.reviewer.session: one_per_bundle`）；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后**派新 reviewer 重派一次**（原判词保留，不改判）；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。评审调度不再引入独立的 `reviewTask` 控制层——`tckBundle` 本身既是容器也是调度单元。
 - **tckBundle 交付颗粒**：每个 `{prd-seq}.tckBundle{NN}` 一次完整集成套件、一次 exact 合流树确认、一次 merge/push 和一份 handoff；ticket 在整捆成功前保持 `REVIEW`，push 后统一 `DONE`。每票仍保留独立 `candidate_commit` / `review_commit` / `merge_commit`，同捆共享推送目标。
 - **成功测试缓存**：`review-gate.sh` 新增显式 `--test-cache-dir`；只缓存成功测试段，键为 exact `tree SHA + command + tool versions + config hash`，失败、override、INCONCLUSIVE、工具/config 漂移和脏树不得命中。
 - **风险分级终审**：低风险 PRD 以票级评审 + 一个 `tckBundle` 集成门收口；跨票架构、共享契约或高风险 PRD 才追加一次 PRD 级终审。
 - **颗粒边界**：固定为 PRD、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`；acceptance_criteria YAML 是 AC 容器，evidence/review verdict/change-order 是控制产物，不是工作颗粒。`tckBundle` 不新增或改写 AC。
+- **DIR 承担 readiness 批准（机检补口）**：`verification_readiness.approver` 与 A14 门一直要求 DIR 批准 readiness，但 DIR 的 SKILL.md 一度全文无 readiness 字样、A6i 也无对应断言（文档漏了没人发现）。现契约新增 `flow_keywords.readiness_approval`（readiness/验证就绪/就绪计划 同义集合），A6i 增「readiness 批准者一致」「DIR 批准 readiness」两条结构断言，并按关键词集合判覆盖而非锁整句。
+- **消灭契约装饰字段（A2b 扩写）**：`workflow_contract` 的 `*_gate` 门名、`profiles.<档>.{artifacts,gates,issue_tracking,research,handoff}`、`resource_locks`、`reproducibility` 此前「只有声明、没有消费者」，改名或写错都静默通过。A2b 现校验：门名必须存在于磁盘且已登记 registry；档位 gates 每个 token 可解析到真实入口（`runtime`→`check_registry.runtime_ids`、`all`/`negative`→checks、`evals`→仓级脚本、其余→`apt-dir/scripts/<g>.sh`；仓级入口在 copy 安装副本里按布局跳过，不判红）；`standard.artifacts ⊆ full.artifacts`；三个正交开关取值受控；`resource_locks.max_idle_minutes` / `owner=dispatcher` 与 `reproducibility.default` / `modes` 必须与 `team/07-discipline.md` 一致（文档漂移即红）。
+- **change-order schema 成为唯一真相源**：A15 改读 `artifacts/change-order.schema.yaml`，并把 schema 的 `required` / `filename_pattern` / `dir` 与契约 `change_control.required_fields` / `artifact_dir` 逐项交叉校验 —— 两处不一致直接判红（此前 schema 无人读取，改一边不会报错）。
 
 ## 7.11.0 · 2026-12-06
 

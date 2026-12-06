@@ -46,9 +46,25 @@ checks:
   ids:
   - A2b
   level: block
-  desc: A2b 契约 skills 条目字段格式
-  negative: 'sed -i ''0,/kind: pane/s//kind: bogus/'' apt-dir/apt_contract.yaml'
-  expect_token: "契约角色 apt-dir：kind 非法"
+  desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / 纪律参数）
+  negative: |
+    # ① skills 条目格式（原有样本）
+    sed -i '0,/kind: pane/s//kind: bogus/' apt-dir/apt_contract.yaml
+    # ② 跨文件引用（2026-12-06）：伪装「门名指向不存在的门 + 档位 gates 写错」
+    # 起因：*_gate 与 profiles.<档>.{artifacts,gates} 从未被任何脚本读取，改名门文件会静默通过。
+    sed -i 's|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|' apt-dir/apt_contract.yaml
+    sed -i 's|gates: \[runtime, review-gate, assert-guard\]|gates: [runtime, no-such-gate, assert-guard]|' apt-dir/apt_contract.yaml
+    # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
+    sed -i '0,/research: optional/s//research: sometimes/' apt-dir/apt_contract.yaml
+    # ④ 纪律参数交叉校验（resource_locks / reproducibility 此前只在纪律文档里以散文存在）
+    #    只改文档不改契约 ⇒ 必须报「文档与契约漂移」。
+    sed -i 's/超过 10 分钟/超过十分钟/' apt-dir/team/07-discipline.md
+  expect_token:
+    - "契约角色 apt-dir：kind 非法"
+    - "契约引用 verification_readiness_gate 指向不存在的门"
+    - "契约引用 profiles.standard.gates 的 'no-such-gate' 无法解析"
+    - "profiles.standard.research='sometimes' 不在允许值"
+    - "resource_locks.max_idle_minutes=10 未在 07-discipline.md 出现"
 - file: 04-a3-dirs.sh
   ids:
   - A3
@@ -203,7 +219,7 @@ checks:
   level: block
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
-  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告"]
+  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告", "流程 DIR 批准 readiness"]
   # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
   # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
   env: |
@@ -211,6 +227,10 @@ checks:
     sed -i 's/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g' apt-dir/team/00-runtime-boundary.md
     # 派发权限负控（2026-11-28）：删掉「不得直派」禁令行 ⇒ A6i 新增的三条断言必须变红。
     sed -i '/不得直派/d' apt-dir/SKILL.md apt-dir/team.md
+    # readiness 负控（2026-12-06）：抹掉 DIR 正文里 readiness 的关键词（改写成 readi-ness，
+    # 关键词集合里的三个同义词一个都不命中）⇒「流程 DIR 批准 readiness」必须变红。
+    # 起因：DIR 曾全文无 readiness 字样而机检无断言，文档补了也没人守。
+    sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
 - file: 18-a6m-vendored.sh
   ids:
   - A2
@@ -393,12 +413,17 @@ checks:
   ids:
   - A15
   level: block
-  desc: A15 AC 冻结/变更单/WIP（首张 DE 开工后无 plan 或未登记新票即红）
-  # 注入：已有实施态 ticket，但没有 readiness plan。
+  desc: A15 AC 冻结/变更单/WIP（首张 DE 开工后无 plan 或未登记新票即红；schema 与契约字段分叉即红）
+  # 注入 ①：已有实施态 ticket，但没有 readiness plan。
+  # 注入 ②（2026-12-06）：schema 少声明一个必填字段 ⇒ 与契约 required_fields 分叉必须变红。
+  #   起因：A15 原先只读契约字段清单，artifacts/change-order.schema.yaml 零消费者。
   negative: |
     mkdir -p docs/dev/tickets
     printf '状态：IN-PROGRESS\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
-  expect_token: "没有 readiness plan"
+    sed -i '/^  - rerun_scope$/d' apt-dir/artifacts/change-order.schema.yaml
+  expect_token:
+    - "没有 readiness plan"
+    - "与契约 change_control.required_fields 不一致"
 - file: 35-a16-acceptance-criteria.sh
   ids:
   - A16

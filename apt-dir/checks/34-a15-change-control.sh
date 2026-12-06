@@ -7,8 +7,15 @@
 #     change-order 的 base 必须等于冻结值、new 必须等于当前值；
 #   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
 #   - 未登记的新票默认下一批，不能在当前轮夹带。
+#   - 变更单结构以 artifacts/change-order.schema.yaml 为准（required + filename_pattern），
+#     契约 change_control.required_fields 必须与之逐项一致（两处真相源即判红）。
 set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
+
+# 变更单结构以 schema 为唯一来源（2026-12-06）：此前 A15 只读契约 `change_control.required_fields`，
+# artifacts/change-order.schema.yaml 零消费者 —— 两份 13 项字段清单各自维护，改一处不报错。
+SCHEMA="$REPO/apt-dir/artifacts/change-order.schema.yaml"
+[ -f "$SCHEMA" ] || { bad "A15 缺 change-order schema：$SCHEMA"; exit 3; }
 
 shopt -s nullglob
 plan_files=("$ROOT"/docs/dev/verification/*.vrg-*.yaml)
@@ -20,7 +27,7 @@ if [ "${#plan_files[@]}" = 0 ] && [ "${#change_files[@]}" = 0 ] && [ "${#ticket_
   exit 0
 fi
 
-python3 - "$CONTRACT_YAML" "${plan_files[@]}" -- "${change_files[@]}" -- "${ticket_files[@]}" <<'PY'
+python3 - "$CONTRACT_YAML" "$SCHEMA" "${plan_files[@]}" -- "${change_files[@]}" -- "${ticket_files[@]}" <<'PY'
 import hashlib
 import os
 import re
@@ -28,7 +35,8 @@ import sys
 import yaml
 
 contract_path = sys.argv[1]
-rest = sys.argv[2:]
+schema_path = sys.argv[2]
+rest = sys.argv[3:]
 sep1 = rest.index("--")
 plan_paths = rest[:sep1]
 rest = rest[sep1 + 1:]
@@ -37,12 +45,17 @@ change_paths = rest[:sep2]
 ticket_paths = rest[sep2 + 1:]
 root = os.environ.get("APT_CHECK_ROOT", ".")
 contract = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
+schema = yaml.safe_load(open(schema_path, encoding="utf-8")) or {}
 cc = contract.get("change_control") or {}
 readiness = contract.get("verification_readiness") or {}
 started_states = [str(x).upper() for x in (cc.get("started_ticket_states") or [])]
 freeze_states = set(str(x) for x in (cc.get("freeze_states") or []))
 approved_status = str(cc.get("approved_status") or "APPROVED")
-required_change = cc.get("required_fields") or []
+# 结构判据取自 schema；契约的同名清单只作一致性对照（不一致即判红，防两处真相源再次分叉）。
+required_change = [str(x) for x in (schema.get("required") or [])]
+contract_fields = [str(x) for x in (cc.get("required_fields") or [])]
+change_pattern = str(schema.get("filename_pattern") or "")
+change_dir = str(schema.get("dir") or "")
 HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 fail = 0
 
@@ -98,11 +111,33 @@ for p in plan_paths:
             bad(f"同一 seq 有多份 readiness plan：{seq}")
         plans[seq] = (p, doc)
 
+# schema ↔ 契约一致性：两份清单必须逐项同序同值，否则改一处就静默分叉（旧病：schema 无人读）。
+if required_change != contract_fields:
+    only_schema = [x for x in required_change if x not in contract_fields]
+    only_contract = [x for x in contract_fields if x not in required_change]
+    detail = []
+    if only_schema:
+        detail.append("仅 schema：" + ",".join(only_schema))
+    if only_contract:
+        detail.append("仅契约：" + ",".join(only_contract))
+    if not detail:
+        detail.append("顺序不同")
+    bad(f"change-order schema.required 与契约 change_control.required_fields 不一致（{'；'.join(detail)}）")
+if not required_change:
+    bad("change-order schema 未声明 required 字段")
+# schema 的 dir 也必须与契约落点一致：两处声明不同目录时，A15 按契约找文件、A12 按 schema 找，互相看不见。
+contract_dir = str(cc.get("artifact_dir") or "")
+if change_dir and contract_dir and change_dir.strip("/") != contract_dir.strip("/"):
+    bad(f"change-order schema.dir={change_dir!r} 与契约 change_control.artifact_dir={contract_dir!r} 不一致")
+
 changes = []
+change_re = re.compile(change_pattern) if change_pattern else None
 for p in change_paths:
     doc = load_yaml(p, "change-order")
     if not doc:
         continue
+    if change_re and not change_re.match(os.path.basename(p)):
+        bad(f"{os.path.basename(p)} 文件名不符合 schema.filename_pattern")
     miss = [k for k in required_change if k not in doc]
     if miss:
         bad(f"{os.path.basename(p)} 缺字段：{','.join(miss)}")
