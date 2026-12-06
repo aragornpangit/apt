@@ -2410,6 +2410,47 @@ else:
             self.assertEqual(
                 run("git", "-C", str(root), "status", "--porcelain").stdout.strip(), "")
 
+    def test_a19_seq_lineage_rejects_orphan_artifacts(self):
+        """A19：五种产物共用 {seq} 是硬约束——下游挂错 SPEC 号必须红。
+
+        2026-12-07 合流修：本用例原按命名契约 v1 造样本（`spc089-*`、`docs/dev/analyst`、
+        `spc089.tck01.ana01-*`），v2 起改为 `{seq}.spc-*`、`docs/analyst`、`{seq}.ana{NN}-*`；
+        ana 也不再携带父票号，故删掉「ana 票号必须有对应 ticket」那条断链样本。
+        """
+        gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {
+                "APT_CHECK_ROOT": str(root),
+                "APT_SKILLS_DIR": "",
+                "APT_CONTRACT_YAML": "",
+            }
+            for rel in ("docs/pd/prd", "docs/pd/spec", "docs/dev/tickets",
+                        "docs/analyst", "docs/handoff"):
+                (root / rel).mkdir(parents=True, exist_ok=True)
+            (root / "docs/pd/prd/prd089-demo-251201T0000-V1.md").touch()
+            (root / "docs/pd/spec/089.spc-demo-251201T0000-V1.md").touch()
+            (root / "docs/dev/tickets/089.tck01-x-251201T0000-V1.md").touch()
+            (root / "docs/analyst/089.ana01-demo-251201T0000-V1.md").touch()
+            (root / "docs/handoff/089-integration-251201T0000-V1.md").touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            # 断链 1：integration 挂到不存在的 SPEC 090。
+            bad = root / "docs/handoff/090-integration-251201T0000-V1.md"
+            bad.touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("integration 的 seq=090 无同号 SPEC 祖先", result.stderr)
+            bad.unlink()
+
+            # 断链 2：ticket 挂到不存在的 SPEC 091（v2 下 ana 已无票号前缀，改用 ticket 验）。
+            bad = root / "docs/dev/tickets/091.tck01-x-251201T0000-V1.md"
+            bad.touch()
+            result = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("ticket 的 seq=091 无同号 SPEC 祖先", result.stderr)
+
     def test_publish_rejects_index_entries_outside_paths(self):
         """索引里有本次未列出的改动时必须拒绝，避免把别人的暂存内容一起提交。"""
         with tempfile.TemporaryDirectory() as tmp:

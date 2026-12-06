@@ -469,3 +469,22 @@ checks:
   expect_token:
     - "SEQ-DUP apt-dm #306"
     - "SEQ-HIGHWATER apt-dm 实际最大序号 307"
+
+- file: 38-a19-seq-lineage.sh
+  ids:
+  - A19
+  level: block
+  desc: A19 五种产物 {seq} 同源（ticket/ana/integration 必须有同号 SPEC 祖先，ana 必须有父 ticket）
+  # 注入：造一份合法的 SPEC 089 和一份 seq=090 的 integration ⇒ 门必须红。
+  # 不造 ticket：本门只在存在产物时才检查，两个文件足够触发断链断言。
+  # 2026-12-07 合流改名：本门原本占 32-a13-seq-lineage.sh + ids A13，与已合并的
+  # 32-a13-disposition.sh / ids A13 号段与 id 双撞（21-registry.sh 不检查 id 唯一性，
+  # 两门共存会静默通过）。现改为 A19，号段顺延到 38。
+  # 样本同步 v2 命名（`{seq}.spc-*`、`{seq}-integration-*`、时间戳 `{YYMMDD}T{HHMM}`）：
+  # 用 v1 名字（`spc089-*`）两份文件都匹配不上契约模式 ⇒ 门 SKIP rc=0，负控会假 blind。
+  negative: |
+    mkdir -p docs/pd/spec docs/handoff
+    printf '# spec\n' > docs/pd/spec/089.spc-demo-251201T0000-V1.md
+    printf '# handoff\n' > docs/handoff/090-integration-251201T0000-V1.md
+  expect_token: "integration 的 seq=090 无同号 SPEC 祖先"
+
