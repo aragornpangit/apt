@@ -2,6 +2,13 @@
 
 > 当前版本 `7.12.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
+## 未发布 · 2026-12-07
+
+- **`review-gate.sh` worktree 无 `--paths` 时保护性 SKIP test 段**（issue #2）：`--root` 指到 git worktree 且未给 `--paths` 时，pytest 会把主工作树的跨任务回归一起收集（本仓实测嵌套 check-all >5min）。此时直接 SKIP 并提示用 `--paths` 指定子树；`--strict`（默认）下该 SKIP 仍算证据缺口，不成免检通道。非 worktree 根与显式 `--paths` 行为不变。
+- **安装器末尾默认只跑 runtime 面**（issue #1）：`install-skills.sh` 末尾的 check-apt 默认面从「全部门」改为契约 `check_registry.runtime_ids` 声明的开工门；`APT_INSTALL_CHECK_ARGS` 由只接受「空值 / `--runtime`」扩展为「空值 / `--runtime` / `--full`」，`--full` 强制全量。`--require-artifacts` 依赖不在 runtime 面的 A3 产物目录门，自动强制全量，保持「空目录不得 ALL_PASS」的既有约束。
+- **A19 五种产物 `{seq}` 同源门**：prd/spec/ticket/ana/integration 五种文件名里的 `{seq}` 是同一个需求号，下游挂错号时追溯链断但结构门全绿。新门真扫产物文件名，ticket / ana / integration 必须有同号 SPEC 祖先；模板取自契约 `naming_contract`（v2 键名 `research` / `integration_record`，时间戳占位符 `{YYMMDD}T{HHMM}`）。本门初版占 `A13`，与验收处置表的 `32-a13-disposition.sh` 号段与 id 双撞（`21-registry.sh` 不检查 id 唯一性，两门共存会静默通过），合流时改名 A19 / `38-a19-seq-lineage.sh`。
+- **顺带修正**：`team/04-naming.md` 补「继承关系」段，把「PRD 与 SPEC 共用 `{seq}`、ticket 取自所属 SPEC、ana 继承 PRD 号、integration 由 DIR 预分配」写成显式约定并指明由 A19 机检。
+
 ## 7.12.0 · 2026-12-06
 
 - **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派**一个**未参与实现的 reviewer session（`tck_bundle.reviewer.session: one_per_bundle`）；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后**派新 reviewer 重派一次**（原判词保留，不改判）；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。评审调度不再引入独立的 `reviewTask` 控制层——`tckBundle` 本身既是容器也是调度单元。
