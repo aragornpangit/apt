@@ -668,6 +668,15 @@ workflow_contract:
     docs/dev/verification: apt-testplanner
     docs/dev/changes: apt-testplanner
 
+  # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
+  # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
+  # docs/dev/ticket-num-alloc.tsv 的注释与 inbox 往来里），结果与该项目实际执行的
+  # `artifact_owners.docs/dev/tickets = apt-dm` 直接打架 —— DM 每开一票要跨部门要号，
+  # 而 send-msg 的方向白名单禁止 AM↔DM 直连，只能手写落盘绕过 .seq 锁，6 天里撞号 29 组。
+  # 教训：发号是「机械自增」而不是「审批」。谁拥有目录谁发号，权责才闭合。
+  # 机检：A6i「票号发号权与目录归属一致」断言本字段 == artifact_owners['docs/dev/tickets']。
+  ticket_number_authority: apt-dm
+
   # 职责关键词集合：机检判「角色是否覆盖某项职责」用关键词集合，不锁定整句。
   # 同义表述都算覆盖；一个都不命中才是真的漏了职责。
   # （集合可随措辞演进扩充，改这里即可，不必改机检脚本。）
@@ -689,6 +698,9 @@ workflow_contract:
     # A14 门（approved_by 必须是 apt-dir）都要求 DIR 承担该职责，但此前 DIR 的 SKILL.md
     # 全文没有 readiness 字样 —— 文档补了、机检没补，改回去也没人发现。此处给同义集合。
     readiness_approval: [readiness, 验证就绪, 就绪计划]
+    # 票号发号（2026-12-06 用户裁定：票号归 DM）。只取「发号」语义的词，不取泛化的「编号」——
+    # 后者会把 AM 正文里「编号空间自检」这类无关表述误判成认领发号。
+    ticket_numbering: ["票号", "工单号", ".tck{NN}", "发号"]
 
 # 验收处置（2026-12-06 瘦身）：直通 PASS 用 tckBundle 交付记录闭环，不强制另写处置表。
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。

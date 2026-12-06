@@ -12,6 +12,9 @@
 - **DIR 承担 readiness 批准（机检补口）**：`verification_readiness.approver` 与 A14 门一直要求 DIR 批准 readiness，但 DIR 的 SKILL.md 一度全文无 readiness 字样、A6i 也无对应断言（文档漏了没人发现）。现契约新增 `flow_keywords.readiness_approval`（readiness/验证就绪/就绪计划 同义集合），A6i 增「readiness 批准者一致」「DIR 批准 readiness」两条结构断言，并按关键词集合判覆盖而非锁整句。
 - **消灭契约装饰字段（A2b 扩写）**：`workflow_contract` 的 `*_gate` 门名、`profiles.<档>.{artifacts,gates,issue_tracking,research,handoff}`、`resource_locks`、`reproducibility` 此前「只有声明、没有消费者」，改名或写错都静默通过。A2b 现校验：门名必须存在于磁盘且已登记 registry；档位 gates 每个 token 可解析到真实入口（`runtime`→`check_registry.runtime_ids`、`all`/`negative`→checks、`evals`→仓级脚本、其余→`apt-dir/scripts/<g>.sh`；仓级入口在 copy 安装副本里按布局跳过，不判红）；`standard.artifacts ⊆ full.artifacts`；三个正交开关取值受控；`resource_locks.max_idle_minutes` / `owner=dispatcher` 与 `reproducibility.default` / `modes` 必须与 `team/07-discipline.md` 一致（文档漂移即红）。
 - **change-order schema 成为唯一真相源**：A15 改读 `artifacts/change-order.schema.yaml`，并把 schema 的 `required` / `filename_pattern` / `dir` 与契约 `change_control.required_fields` / `artifact_dir` 逐项交叉校验 —— 两处不一致直接判红（此前 schema 无人读取，改一边不会报错）。
+- **票号发号权归 DM**：契约新增 `workflow_contract.ticket_number_authority: apt-dm` 与 `flow_keywords.ticket_numbering`，A6i 增三条断言（发号权必须等于 `artifact_owners['docs/dev/tickets']`、DM 正文必须覆盖发号、AM 正文不得认领发号）。BCR/PRD-016 曾把票号分配上收给 AM，只落在项目侧台账注释里，与该项目的 `docs/dev/tickets` 归属直接打架：DM 每开一票要跨部门要号，而 `send-msg.sh` 的方向白名单禁止 AM↔DM 直连，只能手写落盘绕过 `.seq` 锁，6 天里撞号 29 组。教训：发号是机械自增而非审批，谁拥有目录谁发号。
+- **新增 A18 收件箱序号门**：`37-a18-inbox-seq.sh` 校验 `inbox/<角色>/`（含 `.doing/`）序号不重复（SEQ-DUP）、不越 `.seq` 高水位（SEQ-HIGHWATER，= 手写绕过 `send-msg.sh` 的指纹）、方向段可解析为 `<发件方>2<收件方>` 且收件方与所在 inbox 一致（SEQ-DIRECTION）。此前 `board-verify.sh` 的 SEQ-GAP/SEQ-DUP 只管公告板 `#000123`，inbox 撞号在质量体系里不可见。
+- **A11 承担机制**：已 push 的历史不改写。某提交自身缺留档、但其后某提交在说明里同时写了 `evals/results/` 路径与 `A11-COVERED: <sha>`，则视为已被覆盖（有了名字就有可追溯的责任主体，比 amend 更好审计）。
 
 ## 7.11.0 · 2026-12-06
 

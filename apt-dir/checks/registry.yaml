@@ -219,7 +219,7 @@ checks:
   level: block
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
-  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告", "流程 DIR 批准 readiness"]
+  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告", "流程 DIR 批准 readiness", "流程 DM 覆盖票号发号", "流程 AM 不认领票号发号"]
   # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
   # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
   env: |
@@ -452,3 +452,20 @@ checks:
   expect_token: "harness codex 未以 bili 启动"
   env: |
     BILI_BIN=$PWD/tests/fixtures/bili
+- file: 37-a18-inbox-seq.sh
+  ids:
+  - A18
+  level: block
+  desc: A18 收件箱序号唯一性与 .seq 高水位一致（重号/手写绕过 send-msg.sh 即红）
+  # 注入（2026-12-06，BCR/PRD-016 教训）：造同一 inbox 内两组缺陷 ——
+  #   ① 306 号两份 ⇒ SEQ-DUP；② 实际最大 307 > .seq 306 ⇒ SEQ-HIGHWATER（手写落盘指纹）。
+  # 此前 checks/ 里没有任何门看得见 inbox 序号（board-verify.sh 只管公告板 #000123）。
+  negative: |
+    mkdir -p inbox/apt-dm
+    printf '306\n' > inbox/apt-dm/.seq
+    printf 'dup-a\n' > inbox/apt-dm/306-apt-dir2apt-dm-a-2612061200.md
+    printf 'dup-b\n' > inbox/apt-dm/306-apt-dir2apt-dm-b-2612061201.md
+    printf 'beyond\n' > inbox/apt-dm/307-apt-dir2apt-dm-c-2612061202.md
+  expect_token:
+    - "SEQ-DUP apt-dm #306"
+    - "SEQ-HIGHWATER apt-dm 实际最大序号 307"

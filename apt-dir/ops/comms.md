@@ -22,6 +22,7 @@
 
 - `{seq}` 至少三位零填充，超过 999 后继续自然增长；`.seq` 保存无前导零的十进制高水位。
 - 取号为现有消息、`.doing/` 和 `.seq` 的最大值加一，序列不得重用。
+- **只能走脚本落盘**：手写文件名不动 `.seq`、也不看 `.doing/`，必然撞号（BCR/PRD-016 6 天 29 组重号）。A18 `apt-dir/checks/37-a18-inbox-seq.sh` 用 SEQ-DUP / SEQ-HIGHWATER / SEQ-DIRECTION 三条判据把这种手写抓出来。
 - slug 简明可读；正文包含摘要、相关路径、请求动作、产物和回报要求。
 
 ```bash

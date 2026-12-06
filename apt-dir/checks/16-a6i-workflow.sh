@@ -87,6 +87,15 @@ checks += [
      and flow.get("verification_readiness_approver")
      == (contract.get("verification_readiness") or {}).get("approver")),
     ("DIR 批准 readiness", covered(director, "readiness_approval") and covered(director, "approve")),
+    # 票号发号权（2026-12-06 用户裁定：票号归 DM）：发号是机械自增，不是审批 ——
+    # 谁拥有 tickets 目录谁发号。BCR/PRD-016 把发号上收给 AM，与 artifact_owners 直接打架，
+    # 而 send-msg 禁止 AM↔DM 直连 ⇒ 只能手写落盘绕过 .seq 锁 ⇒ 6 天 29 组撞号。
+    # 断言三件事：契约字段与目录归属一致、DM 正文覆盖发号职责、AM 正文不得认领发号。
+    ("票号发号权与目录归属一致",
+     flow.get("ticket_number_authority") == "apt-dm"
+     and owners.get("docs/dev/tickets") == flow.get("ticket_number_authority")),
+    ("DM 覆盖票号发号", covered(dm, "ticket_numbering")),
+    ("AM 不认领票号发号", not covered(am, "ticket_numbering")),
     ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
     ("Worktree 归 DM", flow.get("worktree_creator") == "apt-dm" and "worktree.sh" in dm),
     ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
