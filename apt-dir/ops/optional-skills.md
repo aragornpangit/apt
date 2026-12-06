@@ -93,9 +93,22 @@ adb --version
 - 12 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
 - 6 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`、`handoff`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
-  - **`SKILL.md` 的 `disable-model-invocation: true`** —— codebuddy / claudecode / hermes / pi-coding-agent 据此把技能移出模型可见列表，只剩手敲 `/<name>` 一条路。`install-third-party-skills.sh --check` 逐落点硬校验这条。
+  - **`SKILL.md` 的 `disable-model-invocation: true`** —— 效力**按 harness 分档**，只有 claudecode 是硬门（见下表）。`install-third-party-skills.sh --check` 逐落点硬校验这条：六个落点一个带锁的正本都不许留。
   - **`agents/openai.yaml` 的 `policy.allow_implicit_invocation: false`** —— 只有 codex 读这个文件（codebuddy 完全不读 `agents/openai.yaml`），表现为列得出却不加载。
   解锁副本同时剥离两者；explicit-only 缺解锁副本时脚本直接报错，不再静默回退上游正本。
+
+  **带锁正本的实际效力（2026-12-05 逐 harness 实测，夹具为带 `disable-model-invocation: true` 的最小技能）**：
+
+  | harness | 模型/子代理主动调用 | 用户手敲 `/name` | 直读 `SKILL.md` |
+  |---|---|---|---|
+  | claudecode 2.1.335 | **硬拒**（主会话与子代理同一条 `tool_use_error`，errorCode 4） | 可以 | 可以 |
+  | codebuddy 2.189.0 | 可以（`Skill` 主会话与子代理都返回正文） | 可以 | 可以 |
+  | hermes 0.23.2 | 可以（`skill_view` 返回正文） | 可以 | 可以 |
+  | opencode 2.4.5 | 可以（`Skill` 返回 `<skill_content>`） | 可以 | 可以 |
+  | pi-coding-agent 1.8.0 | 子代理白名单注入时**静默丢弃**（不报错，见 `../harness/pi-coding-agent.md`） | 可以 | 可以 |
+  | codex 0.173.0 | 拒绝（`Unavailable: … has disable-model-invocation: true`） | — | 可以 |
+
+  故「解锁副本」是六个 harness 的共同要求，但**只有 claudecode 与 codex 会因为带锁而真拦模型调用**；其余四个的锁只是「不被广告」。反过来，即使某处落了带锁正本，角色也不会失能——直读 `SKILL.md` 在所有 harness 上都成立，这正是本表「不可用标 `[SKILL_UNAVAILABLE]` 并直读」的兜底。
 - 本适配器是可选件：机检对落点缺失只 WARN，硬保证由安装脚本 `--check` 承担；角色自带要求由 A6f 硬校验。实际技能能否进上下文仍以各 harness 运行时为准；OpenCode v2 的 `@<skill-id>` 已于 5.19.11 在 v2.2.5 收口（判据与证据见维护仓 `apt-dir/CHANGELOG.md`，`@` 纯引用限制见 [`../harness/opencode2.md`](../harness/opencode2.md)）。
 
 ## 已知限制（实证）

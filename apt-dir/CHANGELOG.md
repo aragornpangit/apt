@@ -52,6 +52,17 @@
 - **证据批**：只改证据/文档、同一基线、同一采集窗口的多件可一次评审、一次合流；代码票仍一票一评审。
 - **A13 门**：新增 `checks/32-a13-disposition.sh`，读真实处置表校验状态白名单、每档必填项、criterion 唯一；负控同时钉「状态非法」与「DEFERRED 缺 owner」。
 
+## 未发布 · 2026-12-05
+
+- **`disable-model-invocation: true` 的效力按 harness 重测并改口径**：此前 `ops/optional-skills.md` 与 `harness/codebuddy.md` 都写「置 true 后只剩手敲 `/<name>` 一条路」「codebuddy / claudecode / hermes / pi 据此移出列表」，把一个引擎的硬门当成了四家的共性。2026-12-05 用带锁的最小技能在 6 个 harness 上逐个实测：
+  - **claudecode 2.1.335**：硬拒。模型（主会话与**子代理同一条**）调 `Skill` 返回 `<tool_use_error>Skill <name> cannot be used with Skill tool due to disable-model-invocation …reserved for explicit user invocation.</tool_use_error>`（内部 errorCode 4，判据含「本轮是否用户手敲」）；用户手敲 `/<name>` 放行；`Read` 不受限。子代理永远没有「用户手敲」这一步 ⇒ **带锁技能不可能被子代理经 Skill 工具加载**。
+  - **codebuddy 2.189.0 / hermes 0.23.2 / opencode 2.4.5**：不拦。`Skill` / `skill_view` 在主会话与子代理里都直接返回正文，锁只影响「是否被推荐」。
+  - **pi-coding-agent 1.8.0**：子代理白名单（`inheritSkills: false` + `skills:`）注入时静默丢弃，不报错；`/skill:<名>` 手敲可用。
+  - **codex 0.173.0**：拒绝，`Unavailable: <name> has disable-model-invocation: true`。
+  - 结论不变但理由要改：`skills-unlocked` 解锁副本仍是六个 harness 的共同要求，但**只有 claudecode / codex 会因此真拦模型调用**；其余四个的锁只是「不被广告」。唯一兜底在所有 harness 上都成立：直读 `SKILL.md`。
+- **补一条此前没人写的降级约定**：上游 `code-review` 第 4 步要求并行起两个子代理（Standards / Spec），`research` 要求起后台 agent，而契约 `role_tools` 不给 `apt-reviewer` / `apt-ae` 任何子代理工具（`tools:` 是引擎级白名单）。实测 `apt-reviewer` 子代理自述「对本进程不可能执行，改为内联串行」。`team/07b-dispatch.md`「平台适配」新增一条：两轴评审与取证一律本进程内联串行，回执明写执行形态，**不得声称已并行派子代理**；要真并行由派发者自己拆多个子代理任务。
+- **发现但未改**（留待裁定）：`apt-reviewer` / `apt-ae` 的 `SKILL.md` 已顶到预算（3100 / 3400，余 82 / 8 B），要在角色正文里写这条降级得先等额瘦身或加 `AUTHORIZED-BY` 涨预算，故本轮只落在 `07b-dispatch.md`（派发者读，A6f 不校验它）。
+
 ## 未发布 · 2026-12-04
 
 - **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。
@@ -609,6 +620,7 @@
 - **评审增加规范基线与静态门**：`apt-reviewer` 工作流改为四段 —— ①按项目主语言联网核对编码规范（官方或事实标准，记来源与访问日期）→ ②类型检查 → ③lint → ④功能检查。静态门不过直接 FAIL 退回，不进入功能验收。常见语言与工具映射写进技能（mypy/pyright、tsc、go vet/staticcheck、cargo check/clippy、javac/spotbugs、clang-tidy、dotnet analyzers 等），并要求不自造命令、不放宽规则、不用 `# type: ignore` / `eslint-disable` 过门。
 - 同步落点：`team/06-workflow.md` 评审步骤、`team/07-discipline.md`「评审与证据」新增第 3 条、`team/07b-dispatch.md` reviewer 派发模板、`apt-dm` 派评审时的四段证据要求。
 - **修正 5.19.19 的措辞**：`disable-model-invocation: true` 的实际效果是「不进入模型可见列表，模型不会主动选它」；显式点名（`/handoff` 或 Skill 工具 `skill_name=handoff`）仍能加载。实测 `handoff`（带标记）与 `implement`（无标记）都能被 Skill 工具按名加载，差别只在是否被广告。
+  - ⚠️ **2026-12-05 更正（本条已在 claudecode 上失准）**：「Skill 工具按名仍能加载」只在 codebuddy / hermes / opencode 成立；claudecode 2.1.335 的 `Skill` 工具对带锁技能**硬拒**（主会话与子代理同一条错误），只有用户手敲才放行。当前口径见本文件 2026-12-05 条与 `ops/optional-skills.md` 的效力表。
 - 契约注释同步两道隐藏标记的口径。
 - 版本号升至 `5.19.20`。
 
