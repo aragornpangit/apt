@@ -64,25 +64,35 @@ base = yaml.safe_load(sys.stdin.read()) or {}
 cur  = yaml.safe_load(open(os.environ["BASE_CUR_YAML"], encoding="utf-8")) or {}
 b = {k: v for k, v in (base.get("skill_budgets") or {}).items()}
 c = {k: v for k, v in (cur.get("skill_budgets") or {}).items()}
-up = down = 0
+up = down = new_up = 0
 detail = []
+current_roles = set((cur.get("skills") or {}).keys())
+version_sources = set(cur.get("version_sources") or [])
 for k in sorted(set(b) | set(c)):
     old = b.get(k); new = c.get(k)
     if old == new: continue
     if old is None: old = 0
     if new is None: new = 0
     d = new - old
-    if d > 0: up += d
+    if d > 0:
+        # 新增角色本身需要预算。新角色必须同时登记在 skills 与 version_sources，
+        # 防止把已有角色的预算「删名重加」伪装成新角色绕过授权。
+        if old == 0 and k in current_roles and (k + "/SKILL.md") in version_sources:
+            new_up += d
+        else:
+            up += d
     elif d < 0: down += -d
     detail.append("%s\t%d\t%d\t%d" % (k, old, new, d))
 print(up)
 print(down)
+print(new_up)
 for line in detail: print(line)
 ')" || { bad "预算棘轮：契约解析失败"; exit "$fail"; }
 
 UP="$(printf '%s\n' "$RESULT" | sed -n 1p)"
 DOWN="$(printf '%s\n' "$RESULT" | sed -n 2p)"
-DETAIL="$(printf '%s\n' "$RESULT" | sed -n '3,$p')"
+NEW_UP="$(printf '%s\n' "$RESULT" | sed -n 3p)"
+DETAIL="$(printf '%s\n' "$RESULT" | sed -n '4,$p')"
 
 if [ -z "$DETAIL" ]; then
   ok "预算棘轮：基线 $BASE 以来 skill_budgets 无变化"
@@ -95,7 +105,7 @@ while IFS=$'\t' read -r k old new d; do
 done <<< "$DETAIL"
 
 if [ "$UP" -eq 0 ]; then
-  ok "预算棘轮：无涨价（降 $DOWN）"
+  ok "预算棘轮：已有角色无涨价（新增角色预算 $NEW_UP，降 $DOWN）"
   exit "$fail"
 fi
 

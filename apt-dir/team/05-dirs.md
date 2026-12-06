@@ -9,14 +9,18 @@
 
 ```text
 docs/pd/prd/       产品需求（DIR 写入）
+docs/pd/acceptance/ PRD 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
 docs/pd/spec/      技术规格（PDE 写入）
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
+docs/dev/verification/ 验证就绪矩阵（testplanner 写入；`{seq}.vrg-…`）
+docs/dev/changes/  AC/SPEC 变更单（testplanner 起草、DIR 批准；`{seq}.chg{NN}-…`）
+docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（DM 分配、TE 写入指定子目录）
 docs/analyst/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
 docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
-                   ＋ 集成交接/验收结论件（`{seq}-integration-*.md`：DM 单写，字段由契约校验）
-                   ＋ 验收处置表（`{seq}-disposition-*.tsv`：DM 汇总、DIR 裁决；只有 FAIL/MUST-NOW 阻断签收）
+                   ＋ tckBundle 集成交付记录（`{seq}-integration-*.md`：DM 单写，字段由契约校验）
+                   ＋ 验收处置表（条件件：`{seq}-disposition-*.tsv`；直通 PASS 不生成。DM 单写，DIR 裁决、reviewer 核证据）
                    ※ 跨角色**通信**不走这里：走 `inbox/` + 门铃（ops/comms.md）或平台原生回报通道。
 inbox/<role>/      启用收件箱适配器后的运行时消息
 locks/             启用文件占用适配器后的锁目录

@@ -2,14 +2,18 @@
 # setup-team.sh、spawn-helper.sh、install-skills.sh 与机检共用。改这里即改全部落点，
 # 不要在脚本或文档里再写死某个 harness 的前缀 / 目录 / 启动参数。
 #
-# 字段：dir_project / dir_user / dir_project_extra 技能发现目录；slash_prefix 斜杠前缀；
+# 字段：dir_project / dir_user / dir_project_extra / dir_user_extra 技能发现目录；slash_prefix 斜杠前缀；
 # start_cmd 代启动命令；start_needs_trust 首次需人工 trust；
 # skill_prefix 技能限定名前缀；subagent_skill 子代理加载角色技能方式（invoke / read / unknown）；
 # first_prompt 启动是否接受首轮 prompt；tree_mode 会话树；doorbell 门铃检测名。
 #
 # 启动档使用各 harness 的自动模式，减少逐次审批阻塞；仍是显式权限选择，不等于无限权限。
 # 例外：opencode2 的权限载具未实测坐实，默认非自动档（见下方 start_cmd 与契约 harness_authorizations）。
-# 参数一律以 `<harness> --help` 实测为准，逐项写在 start_cmd：
+# 所有 harness 的模型/API 流量都必须经 billion-context 启动器进入：
+#   bili <launcher> [-- <client args>]
+# billion-context 的责任是启动本次会话的本地代理并改写客户端 endpoint/证书环境；
+# `bili plugin install codex` 只装 MCP shell，不是 endpoint 代理，不能替代 start_cmd。
+# 参数一律以 `<harness> --help` 实测为准，逐项写在 bili 后的 client args：
 #   codebuddy       --permission-mode auto + --subagent-permission-mode auto（CLI: codebuddy/cbc）
 #   claudecode      --dangerously-skip-permissions（CLI: claude）
 #   codex           --dangerously-bypass-approvals-and-sandbox（全放行；-a never 只免审批、仍留沙箱）
@@ -23,7 +27,7 @@ harnesses:
       dir_user: .codebuddy/skills
     slash_prefix: "/"
     # 用户 2026-11-16 裁定：主会话和子代理统一 auto 档，不再默认全放行
-    start_cmd: "CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS=300000 codebuddy --permission-mode auto --subagent-permission-mode auto"
+    start_cmd: "CODEBUDDY_AUTO_REVIEW_TIMEOUT_MS=300000 bili codebuddy -- codebuddy --permission-mode auto --subagent-permission-mode auto"
     skill_prefix: null
     subagent_skill: invoke
     first_prompt: false
@@ -34,7 +38,7 @@ harnesses:
       dir_project: .claude/skills
       dir_user: .claude/skills
     slash_prefix: "/"
-    start_cmd: "claude --dangerously-skip-permissions"
+    start_cmd: "bili claude -- claude --dangerously-skip-permissions"
     skill_prefix: null
     subagent_skill: unknown
     first_prompt: false
@@ -47,7 +51,7 @@ harnesses:
       dir_project_extra: null
     slash_prefix: "/"
     # yolo 档：连沙箱一并放行（codex 启动屏显示 Full Access）；只免审批仍留沙箱时用 `-a never`。
-    start_cmd: "codex --dangerously-bypass-approvals-and-sandbox"
+    start_cmd: "bili codex -- codex --dangerously-bypass-approvals-and-sandbox"
     skill_prefix: "mattpocock-skills:"
     subagent_skill: read
     first_prompt: true
@@ -58,9 +62,10 @@ harnesses:
       dir_project: .agents/skills
       dir_user: .agents/skills
       dir_project_extra: .opencode/skills
+      dir_user_extra: .opencode/skills
     # 2026-11-06 用户裁定：opencode v2 用 @<skill-id> 显式引用技能（斜杠清单不全，/to-spec 等不生效）
     slash_prefix: "@"
-    start_cmd: "opencode"   # 2026-11-30 降为非自动档：权限载具 opencode.json 未实测坐实，不默认放行 --auto
+    start_cmd: "bili opencode -- opencode"   # 2026-11-30 降为非自动档：权限载具 opencode.json 未实测坐实，不默认放行 --auto
     skill_prefix: null
     subagent_skill: invoke
     first_prompt: false
@@ -75,7 +80,7 @@ harnesses:
     # 首次使用先 `hermes skills trust` 授权项目根。
     slash_prefix: "/"
     # --yolo 为自动批准档；需要更严格权限时用 APT_HARNESS_CMD 覆盖。
-    start_cmd: "hermes chat --yolo"
+    start_cmd: "bili hermes -- hermes chat --yolo"
     skill_prefix: null
     subagent_skill: read
     first_prompt: false
@@ -99,7 +104,7 @@ harnesses:
     # pi-subagents **不扫** ~/.pi/agents/；install-skills.sh --user 用后者，项目安装用前者。
     slash_prefix: "/skill:"
     # pi --help 没有 yolo / 审批开关：工具调用本身不逐次审批，--approve 是其最宽松档（信任项目文件）。
-    start_cmd: "pi --approve"
+    start_cmd: "bili pi -- pi --approve"
     skill_prefix: null
     subagent_skill: read
     # 子代理通道（2026-11-22 实测 pi 1.5.2）：装了 npm:pi-subagents 才有原生 `subagent` 工具，
@@ -111,6 +116,23 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: pi-coding-agent
+
+# billion-context 是 harness 运行时依赖，不是 apt 技能。
+# install-skills.sh 会确保 npm 包与 bili 可执行；A17 门校验下面的 launcher 映射和每条
+# start_cmd，防止有人把启动命令改回直连客户端、绕过本地 endpoint 代理。
+billion_context:
+  package: billion-context
+  command: bili
+  mode: launcher
+  install_cmd: "npm install -g billion-context --prefix=~/.local"
+  health_path: /__bili/health
+  launchers:
+    codebuddy: codebuddy
+    claudecode: claude
+    codex: codex
+    opencode2: opencode
+    hermes: hermes
+    pi-coding-agent: pi
 
 # harness 运行平台（harness-runtime-platform）：都不是 harness，是承载 harness 运行的环境；其中运行的仍是上面 harnesses 里的某个 agent CLI。
 # 按职责分两段，成员各带 kind 标明所属层（供机检与脚本消费，不靠段名猜）：
@@ -169,9 +191,13 @@ install_all_dirs:
 
 # 被服务项目默认创建的产物目录。收件箱与 locks 属可选运行适配器，不在此强制。
 artifact_dirs:
+  - docs/pd/acceptance
   - docs/pd/prd
   - docs/pd/spec
   - docs/dev/tickets
+  - docs/dev/verification
+  - docs/dev/changes
+  - docs/dev/evidence
   - docs/analyst
   - docs/handoff
   # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）

@@ -2,8 +2,9 @@
 # A6o codebuddy 命名子代理定义（.codebuddy/agents/<role>.md）与契约 role_tools 一致
 #
 # 为什么需要（2026-11-26 用户裁定，与 A6n 同构）：cbc 的命名子代理 `tools:` 是该子代理的工具白名单，
-# 与 claudecode 的 `.claude/agents/*.md` 同性质——「只读评审」「只产证据」在 cbc 上落地的位置是这些
-# 文件的 tools 行，不是散文。所以这里做**精确集合**比对：缺项 = 能力缺口（如漏 Skill ⇒ 技能加载不了），
+# 与 claudecode 的 `.claude/agents/*.md` 同性质——「只读评审」在 cbc 上落地的位置是这些文件的
+# tools 行，不是散文。TE 的「只写分配的证据目录」仍受 write 路径无关限制，不能由 tools 白名单保证。
+# 所以这里做**精确集合**比对：缺项 = 能力缺口（如漏 Skill ⇒ 技能加载不了），
 # 多项 = 权限越界。生成物一律来自 gen-role-agents.sh（第 ④ 阶段）。
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
@@ -70,6 +71,9 @@ for role in have:
         print("FAIL\t%s\ttools 与契约不一致：缺 [%s] 多 [%s]（契约→%s，文件→%s）"
               % (role, ",".join(miss), ",".join(extra), ",".join(want), ",".join(got) or "空")); continue
     body = text[m.end():]
+    if "pi 无通用 Skill 工具" in body:
+        print("FAIL\t%s\t正文含 pi 专属 Skill 说明，codebuddy 不适用" % role)
+        continue
     if not re.search(r"Skill[^\n]*`%s`" % re.escape(role), body):
         print("WARN\t%s\t正文未让子代理用 Skill 工具加载 `%s` 技能（职责不在文件里）" % (role, role))
         continue

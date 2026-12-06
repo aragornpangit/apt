@@ -2,8 +2,8 @@
 # bump-version.sh —— 版本单一来源同步（工程卫生 §4）
 #
 # 版本号的权威在 apt-dir/apt_contract.yaml 的 `version:`（+ `date:`）。
-# 本脚本把该版本刷进全部 version_sources（team.md 头部 + 现 7 份角色 SKILL.md 的 frontmatter），
-# 一条命令替代原来「手改 8 处 + 靠机检发现漏改」（原 10 处含已移出的 tm/te）。
+# 本脚本把该版本刷进契约声明的全部 version_sources（team.md 与各角色 SKILL.md frontmatter），
+# 一条命令替代手改多处，并让机检发现漏改。
 #
 # 用法：
 #   bash bump-version.sh <X.Y.Z> [--date YYYY-MM-DD] [--dry-run]

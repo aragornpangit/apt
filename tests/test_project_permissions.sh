@@ -4,6 +4,7 @@
 # 本用例：装一次项目 → 断言项目内权限文件存在且内容正确 → 断言**用户级文件未被改动**。
 set -u
 REPO="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+BILI_BIN="${BILI_BIN:-$REPO/tests/fixtures/bili}"; export BILI_BIN
 T="$(mktemp -d "${TMPDIR:-/tmp}/apt-perm.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 fail=0

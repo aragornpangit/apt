@@ -5,9 +5,17 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 先评估，用 `to-tickets` 拆成 ticket 并派 `apt-de`；实施期需调研分析（技术选型、竞品、方案逆向）时可直接派 `apt-ae`，由 DM 汇总整合并管理其生命周期（2026-11-26 用户裁定）；`apt-de` 完工后另派**未参与该 ticket 实现**、加载 `apt-reviewer` 技能的临时子代理，按 ticket 为单位基于功能分支的 commit 逐条独立评审（评审者 ≠ 实现者）；评审通过且证据齐备后，按项目 Git 策略和授权执行 merge、push、发布或回滚。不直接实施、不代工程师 commit、不代替独立评审。
+2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定验证设计：设备、性能、注入或实验需求先派 `apt-testplanner`
+   过 A14；普通软件改动可只写轻量软件 readiness。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
+   2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 `tckBundle`。
+   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。`apt-de` 完工后将同一 PRD/SPEC 的 1–5 票组成 `tckBundle` 交给同一
+   **未参与该批任一实现**的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE，ticket 评审始终必需，跨票架构/共享契约/
+   高风险 PRD 再加 PRD 级终审。每个 `tckBundle` 做一次全量集成门、一次合流确认、一次 push 和一份
+   集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
+   仍归 DIR。
+3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 testplanner READY 计划与 DM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/UNCERTAIN；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
-`git add` 只写本 worktree 的 index，不跨 worktree 交接；分支是仓库共享 ref，worktree 只签出其中一条 —— 交接靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
+`git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
 断言/测试文件的**净放松**（删断言行多于加，或整文件删除）由 `apt-dir/scripts/assert-guard.sh` 在 CI 判红：
 `bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-reviewer`。
@@ -27,7 +35,7 @@
 1. **锁只保护资源 I/O**（设备 / 端口 / 构建目标 / 数据库），不保护分析。采集脚本启动时加锁，最后一次 I/O 后立即释放（`trap EXIT`）；日志、截图、JSON、几何分析在锁外做。
 2. **谁派发谁持有**：资源窗口的属主是派发者（通常 `apt-dm`），由属主加锁/放锁；`apt-dir` / `apt-am` 不直接跑采集，需要新数据由属主执行。
 3. **一次窗口批量采**：一个资源窗口一个脚本，一次采完所有互不冲突的臂；不按判据分批、不重复冷启/重装。热态、频率、温度等环境读数逐拍记录。
-4. **持锁无 I/O 超过 10 分钟** ⇒ 属主必须释放或书面说明；禁止持锁分析、持锁等回复、持锁跨角色交接。
+4. **持锁无 I/O 超过 10 分钟** ⇒ 属主必须释放或书面说明；禁止持锁分析、持锁等回复、持锁跨角色传递。
 5. 锁的获取/释放、失败命令与收尾（退出 App / 熄屏 / 恢复设置）都要留痕。
 
 ## 判定面先于判据（instrumentation-first）
@@ -36,6 +44,8 @@
 2. 判定面不存在时先开「判定面 / 注入面」票，再谈验收；不得等到评审才发现「测不了」。
 3. **故障注入面一次建、多判据复用**：debug-only 开关（编译期或 debug intent），release 不编译；每条注入必须有 host 负向臂（能咬红）。
 4. 观测键（重试原因、分项计时、候选逐条记录）与产品码同批落地，不留给验收阶段临时加。
+5. 首张 DE 开工后 AC/判定面冻结；SPEC 语义变化必须有 APPROVED change-order，写清受影响票、重跑范围与基线变化。
+6. 需求拆成纵向交付链：第一阶段必须是 walking skeleton，先打通端到端链路，再扩失败臂、性能和扩展面。
 
 ## 可复现性口径
 
@@ -43,11 +53,29 @@
 2. native 库编译非确定性（CRC / 字节差异）不是产品缺陷；只有 SPEC 显式要求 `byte-identical` 时才按字节判。
 3. 复现结论必须写清模式（`byte-identical` / `equivalent`）、比对对象、差异成员与判定依据。
 
-## 验收批次
+## tckBundle
 
-1. 只改证据/文档、同一基线、互不冲突的多件，可一次评审、一次合流；代码票仍一票一评审。
-2. 证据批的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并成一批。
-3. 批处理不降低独立性：reviewer 仍未参与实现，仍按判据逐项给 PASS/FAIL。
+1. `tckBundle` 只含同一 PRD/SPEC 下的 1–5 张 ticket，ID 为 `{prd-seq}.tckBundle{NN}`。它是交付颗粒，
+   不是验收颗粒；不得借合批新增、合并或改写 `{seq}.ac{NN}`。
+2. 同一 `tckBundle` 同一时刻只有一个活动 reviewer session；任务派给未参与该捆任一实现的 reviewer，
+   reviewer 可一次读 1–5 票，
+   但每票必须独立 PASS/FAIL/INCONCLUSIVE 和独立证据，不能用一条批次判词代替逐票判词。
+3. 证据型单元的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并成一个
+   `tckBundle`。
+4. 评审开始后 `tckBundle` 的组成冻结；遇到非 PASS 停止当前 reviewer session，
+   由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
+   任一票仍 FAIL/INCONCLUSIVE 时整捆不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
+   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`；一个 `tckBundle` 完成合流、一次 push
+   和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` / `review_commit` /
+   `merge_commit`，同捆共享推送目标。
+5. 验收阶段新增范围默认进入下一个 `tckBundle`；当前单元只关闭已有验证债，除非有 DIR 批准的
+   change-order。
+6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。
+7. 测试按阶梯执行：DE 跑受影响测试 + 一条关键回归；ticket reviewer 跑静态门 + 票面/影响测试；
+   每个 `tckBundle` 只跑一次完整集成套件。仅 exact `tree SHA + command + tool versions + config hash`
+   的成功结果可复用，失败、override、INCONCLUSIVE 和工具/config 漂移不得复用。
+8. reviewer 的 PASS 只是独立证据结论；用户确认 AC 语义，DIR 对每条 `{seq}.ac{NN}` 的最终
+   PASS/风险接受/延期/返工负责；直通 PASS 用交付记录闭环，只有异常或审计需要时落处置表。
 
 ## 派生资源的生命周期
 
@@ -74,7 +102,7 @@
 ## 评审与证据
 
 1. 实现与独立评审分离；评审只依据 ticket 票面判据、变更和可复现证据。
-2. 每条判据都有 PASS / FAIL 与证据；无证据、证据过期或范围不符不能判 PASS。
+2. 每条判据都有明确结论（含 INCONCLUSIVE）与证据；无证据、证据过期或范围不符不能判 PASS。
 3. **评审顺序固定**：先取本地规范基线（`apt-reviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/review-gate.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
    - **静态门的退出码是结论的一部分**（2026-11-17 修）：`GATE PASS`=0 / `GATE FAIL`=1 / `GATE INCONCLUSIVE`=4。
      INCONCLUSIVE 表示「一段可执行检查都没真跑过」（工具全缺、目录不对、语言未识别）——

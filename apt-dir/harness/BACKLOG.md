@@ -7,9 +7,9 @@
 | # | 项 | 判据 | 状态 |
 |---|---|---|---|
 | X3 | codex `spawn_agent` 载荷不送达（0.166 失败；**0.172.0 复测 4/4 仍失败**：每次 `Started` → `Finished waiting` → `No agents completed yet`，连 `echo` 探针回执都拿不到；`[features] multi_agent/multi_agent_v2` 与 `[agents] enabled` 均已开，非配置问题） | 用当前版本执行最小载荷派发→wait_agent→核对完整 prompt 与回报并留证据；通过前不改判 | **WATCH**（待上游修；当前记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行；兜底另见下方「codex 子代理兜底」一节） |
-| D1 | `DESIGN.md` §3 七类产物 schema 化（P2）：ticket 类已于 2026-12-03 落地；其余六类仍无 schema 与门校验；能力评测第 1 层现有 7 例（含 ticket 字段缺陷） | ① 七类产物每类一份 schema 文件到 `apt-dir/artifacts/`，字段分标识/内容/证据三类；② **新增真正读产物文件的门**（现状 A6i 只读角色 SKILL.md 的职责词、不读产物，故不能直接造「删产物字段」的语料——那只会得到一个绿的假门），按 schema 校验必填并重放证据块（cmd/exit/sha），删一个必填字段必须红；③ 门落地后再在 `run-capability-evals.sh` 补对应产物缺陷语料（此时才有执行者），恢复有区分度的 recall 度量 | **部分落地（2026-12-03）**：ticket 类已落地——`apt-dir/artifacts/ticket.schema.yaml` + A12（`31-a11-artifact-schema.sh`，真读产物文件，DONE/REVIEW 时校验 40 位 sha）+ 能力评测语料 `ticket_missing_fields`（7 例）；其余六类（PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH）与「证据块重放」仍 PENDING（owner：DM 拆票→DE 实现→reviewer 独立验收） |
+| D1 | `DESIGN.md` §3 产物 schema 化（P2）：ticket、acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有 schema 与对应门；其余六类仍无 schema 与门校验；能力评测第 1 层现有 7 例（含 ticket 字段缺陷） | ① 每类产物一份 schema 到 `apt-dir/artifacts/`，字段分标识/内容/证据三类；② **新增真正读产物文件的门**，按 schema 校验必填并重放证据块（cmd/exit/sha），删一个必填字段必须红；③ 门落地后在 `run-capability-evals.sh` 补对应产物缺陷语料，恢复有区分度的 recall 度量 | **部分落地（2026-12-05）**：已落地 ticket（A12）、acceptance_criteria（A16）、verification_readiness（A14）、change_order（A15）、acceptance_disposition（A13）及 `ticket_missing_fields` 语料；剩余 PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与「证据块重放」PENDING（owner：DM 拆票→DE 实现→reviewer 独立验收） |
 | D2 | `role_permissions` 两条 debt 仍无执行者：`apt-am` 不写产品代码（`enforced_by: none`）、`apt-de` 不得 push/merge 在 pi 侧无执行者（pi 只有工具名 deny，表达不了「bash 里禁某条命令」） | ① AM 若未来上命名子代理，复用 `*_agent_tools` 执行者（与 claude/cbc 同构）；② DE pi 侧改可机检判据：CI 校验 push 来自允许分支/author，或 worktree 分支保护；③ 收口前不得按「已保证」对外讲，只按 debt 讲 | **DEBT**（已诚实登记在契约；owner：DIR 授权机制、DM 落地 CI 判据） |
-| D3 | `DESIGN.md` §7 `apt trace <ticket>` 生命周期可观测：全仓仅在该文档出现，无实现 | `apt trace <ticket>` 能从 git + artifacts 重建 ticket 当前卡点：worktree/branch → commits → review verdict → handoff → merge/push；不靠人工台账 | **PENDING**（设计项，未落地；owner：DM 拆票→DE 实现） |
+| D3 | `DESIGN.md` §7 `apt trace <ticket>` 生命周期可观测：全仓仅在该文档出现，无实现 | `apt trace <ticket>` 能从 git + artifacts 重建 ticket 当前卡点：worktree/branch → commits → review verdict → integration record → merge/push；不靠人工台账 | **PENDING**（设计项，未落地；owner：DM 拆票→DE 实现） |
 
 ## codex 子代理兜底：`codex exec` 非交互进程（2026-11-25 实测 codex-cli 0.172.0）
 
@@ -56,11 +56,11 @@ pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__
 扫描全部已落地技能正文的交叉引用，唯一的悬空引用是 `tdd` → `codebase-design`
 （`~/.codebuddy/skills/{grill-me,grill-with-docs,implement}` 的转发目标 `grilling` / `domain-modeling` /
 `code-review` / `tdd` 都在）。`codebase-design` 只存在于上游源克隆 `~/.agents/skills-src/mattpocock-skills/skills/engineering/`，
-5 个 harness 的用户级落点与项目级落点均无（契约 `names` 是 10 个，它没进）。
+当时 5 个 harness 的用户级落点与项目级落点均无（契约 `names` 当时是 10 个，它没进；截至 2026-12-06 为 12 个）。
 
 影响：`tdd` 正文让它「call the Skill tool with "codebase-design" for the vocabulary」；Skill 工具会报未知技能，
 直读 `SKILL.md` 也拿不到。已把降级要求写进点名表（`ops/optional-skills.md`）。
-**已定（2026-11-22）**：选 ① 铺上它 —— 契约 `names` → 11，`scripts/install-third-party-skills.sh` 已铺到 5 个 harness 用户级落点、`--check` ALL_LINKED，CodeBuddy 侧 Skill 通道实测可直接加载 `codebase-design`；文档里「10 个」的口径已同步为 11。
+**已定（2026-11-22）**：选 ① 铺上它 —— 契约 `names` 当时 → 11，`scripts/install-third-party-skills.sh` 当时已铺到 5 个 harness 用户级落点、`--check` ALL_LINKED，CodeBuddy 侧 Skill 通道实测可直接加载 `codebase-design`；文档里「10 个」的口径已同步为 11（截至 2026-12-06 为 12 个）。
 
 ## 硬规则的确定性分层与 debt 清单（2026-11-22）
 
@@ -79,8 +79,9 @@ pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__
 会去读 `.gitlab-ci.yml`、`gate_exists:` 会去读 registry 级别）；无执行者（`enforced_by: none`）
 一律 WARN 并计入 debt。
 
-当前 20 条硬规则：**有执行者 18 条**、**debt 2 条**（`apt-am` 不写产品代码无执行者；
-`apt-de` 不得 push/merge 在 pi 侧无执行者 —— pi 只有工具名 deny，无法表达「bash 里禁某条命令」）。
+硬规则与 debt 的当前数量由 A8 门实测输出，不在文档里写死；早期审计的 debt 包括
+`apt-am` 不写产品代码无执行者，以及 `apt-de` 不得 push/merge 在 pi 侧无执行者 ——
+pi 只有工具名 deny，无法表达「bash 里禁某条命令」。
 只读面在三侧都已是引擎级：pi `inheritSkills` 模板 tools、claudecode `.claude/agents/`、codebuddy `.codebuddy/agents/`
 （后两者同一份 `role_tools` 生成，A6n / A6o 抓漂移，A8 的 `claudecode_agent_tools` / `codebuddy_agent_tools`
 真去读定义文件的 tools 行）。debt 不是"已保证"，讲的时候不要按保证讲。

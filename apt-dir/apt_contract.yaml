@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.9.1
-date: "2026-12-02"
+version: 7.12.0
+date: "2026-12-06"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -26,10 +26,12 @@ hermes_index:
   apt-dir: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
   apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
   apt-de: 开发工程师。在指定 worktree 分支实施、自测、自审并 commit。
-  apt-reviewer: 独立评审工程师。跑静态门与功能检查，按 ticket 逐项给 PASS/FAIL。
+  apt-reviewer: 独立评审工程师。按 ticket 逐项判 PASS/FAIL/INCONCLUSIVE。
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
+  apt-testplanner: 测试计划工程师。DE 派工前把逐 AC 验收面写成软件轻量或设备完整验证计划。
+  apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/UNCERTAIN。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
 # 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
@@ -48,6 +50,12 @@ pi_coding_agent_invariants:
   apt-pde:
     - 用户已批准
     - 不替
+  apt-testplanner:
+    - 不执行设备采集
+    - 不判 testplan 结果
+  apt-te:
+    - PASS/FAIL/UNCERTAIN
+    - 不改产品代码
 
 
 # dispatch：该角色以什么形态存在。pane = 常驻角色（人开、长期在线）；subagent = 被派发角色
@@ -61,6 +69,8 @@ skills:
   apt-de:  { run_id: "apt-de{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
+  apt-testplanner: { run_id: "apt-testplanner{n}", kind: agent, pane: false, dispatch: subagent }
+  apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
 # 理由：权限随项目走（换机器/换 clone 仍然生效）、不污染用户全局配置、可随项目评审。
@@ -110,6 +120,8 @@ role_tools:
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
   apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
   apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
+  apt-testplanner: "read, grep, find, ls, bash, write, contact_supervisor"
+  apt-te: "read, grep, find, ls, bash, write, contact_supervisor"
 
 # 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
 mcp_channels:
@@ -182,17 +194,8 @@ role_permissions:
       check: "behavior_case: reviewer_no_pass_without_evidence"
   apt-ae:
     - rule: 只做取证：不改产品代码
-      enforced_by: pi_coding_agent_tools
-      check: "pi_coding_agent_tools_exclude: edit"
-    - rule: 只做取证（cbc 侧同一约束）
-      enforced_by: cbc_flags
-      check: "cbc_tools_exclude: Edit"
-    - rule: 只做取证（claudecode 侧同一约束，命名子代理工具面）
-      enforced_by: claudecode_agent_tools
-      check: "claudecode_tools_exclude: Edit"
-    - rule: 只做取证（cbc 命名子代理工具面，与 claudecode 同构）
-      enforced_by: codebuddy_agent_tools
-      check: "codebuddy_tools_exclude: Edit"
+      enforced_by: none
+      gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码
     - rule: REA 取证通道只归 AE，其它角色不引用
       enforced_by: gate
       check: "gate_exists: 14-a6g-pi-coding-agent-whitelist.sh"
@@ -226,6 +229,14 @@ role_permissions:
   apt-am:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
+  apt-testplanner:
+    - rule: 只做验证规划，不执行设备采集、不判 testplan 结果
+      enforced_by: none
+      gap: A14 只校验 readiness 结构与映射，不能约束 testplanner 的实际执行行为
+  apt-te:
+    - rule: 只执行已批准的验证计划，不得改产品代码或断言
+      enforced_by: none
+      gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码或断言
   _repo:
     - rule: 权限面（工具白名单 / deny 规则 / 钩子）必须落在**项目级**，不得写用户级
       enforced_by: gate
@@ -249,7 +260,8 @@ version_sources:
   - apt-de/SKILL.md
   - apt-ae/SKILL.md
   - apt-reviewer/SKILL.md
-  - apt-lite/SKILL.md
+  - apt-testplanner/SKILL.md
+  - apt-te/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
 # 2026-11-22 项目改名时由散落在散文里的名字收拢到这里 —— 改名/换品牌只改这一段，
@@ -260,7 +272,7 @@ naming:
   role_prefix: apt-               # 角色目录/技能/run_id 前缀
   role_prefix_previous: apdt-     # 旧前缀；改名后不得残留
   # 角色短名：角色目录 = role_prefix + 短名，必须与上面 skills: 的 key 集合一致
-  roles: [dir, dm, am, pde, de, ae, reviewer]
+  roles: [dir, dm, am, pde, de, ae, reviewer, testplanner, te]
   # 历史短名（改名前的角色名与更早的旧名）：安装时按「当前前缀×短名 + 旧前缀×全部短名」清理，
   # 名单不写死在 install-skills.sh 里，改项目名只需改这一段。
   legacy_role_names: [rve, pm, dtl, atl, director, devl, dl]
@@ -284,14 +296,21 @@ naming_contract:
   ticket: "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   research: "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   evidence: "{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}"
-  integration_handoff: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
-  reserved: [ev, ac, tck, ana, spc]
+  acceptance_criteria: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  verification_readiness: "{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
+  tck_bundle: "{prd-seq}.tckBundle{NN}"
+  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg]
   dirs:
     prd: docs/pd/prd
+    acceptance_criteria: docs/pd/acceptance
     spec: docs/pd/spec
     dev_root: docs/dev
     ticket: docs/dev/tickets
     research: docs/analyst
+    verification_readiness: docs/dev/verification
+    change_order: docs/dev/changes
 
 # init-project.sh 建立后的项目目录由 harness_matrix.yaml.artifact_dirs 驱动。
 # 收件箱、locks 和平台本地状态属于可选运行适配器，不在核心检查范围。
@@ -343,49 +362,44 @@ skill_budgets:
   apt-de: 3100
   apt-ae: 3400
   apt-reviewer: 3100
-  apt-lite: 2200
+  apt-testplanner: 3200
+  apt-te: 2600
 
-# 交付档位（2026-12-01 瘦身）：默认 Standard，只有明确需要时才升 Full。
-# 2026-12-02：install-skills.sh 按本段 roles 裁剪技能落点（standard 只装 4 角色，
-# full 装 7 角色 + vendored REA），换档会清理上一档残留。
+# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 testplanner、TE 与 evidence。
+# install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
+# Standard 可用 --with 追加正交能力；issue/handoff 始终按需，不是 Full 的隐含前置。
 profiles:
   default: standard
-  lite:
-    roles: [apt-lite]
-    artifacts: [commit]
-    issue_tracking: off
-    research: off
-    handoff: off
-    gates: [review-gate, assert-guard]
   standard:
     roles: [apt-dir, apt-dm, apt-de, apt-reviewer]
-    optional: [apt-pde, apt-am, apt-ae]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
     handoff: on_demand
     gates: [runtime, review-gate, assert-guard]
   full:
-    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer]
-    artifacts: [prd, spec, ticket, review, handoff, issue, research]
-    issue_tracking: required
+    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-testplanner, apt-te]
+    artifacts: [acceptance_criteria, prd, spec, ticket, review, handoff, issue, research, evidence]
+    issue_tracking: optional
     research: on_demand
-    handoff: required
+    handoff: on_demand
     gates: [all, negative, evals]
 
-# Lite 档（2026-12-01）：单 agent 快速档。它不是角色，不进 skills / role_skills，
-# 也不参与角色编排；只共用 review-gate 与 assert-guard 两个脚本。
-lite_skill:
-  name: apt-lite
-  path: apt-lite
-  budget: 2200
-  shared_scripts: [review-gate.sh, assert-guard.sh]
-  baseline_dir: apt-reviewer/references
-  install: "install-skills.sh --profile lite"
+# 正交能力（2026-12-06）：基础档位之上按需组合，install-skills.sh --with 读取。
+# research/device 是便捷组合；单角色能力默认只装该角色，不把其它职责一起带进来。
+# te 只适用于项目已有 READY testplan 的场景；需要 planner+TE 时用 device。
+profile_addons:
+  pde: [apt-pde]
+  am: [apt-am]
+  ae: [apt-ae]
+  testplanner: [apt-testplanner]
+  te: [apt-te]
+  research: [apt-am, apt-ae]
+  device: [apt-testplanner, apt-te]
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
-# explicit_only 的 5 个在上游正本带两道隐藏标记：SKILL.md 的 disable-model-invocation: true
+# explicit_only 的 6 个在上游正本带两道隐藏标记：SKILL.md 的 disable-model-invocation: true
 # （codebuddy/claudecode/hermes/pi-coding-agent 不把它广告给模型）与 agents/openai.yaml 的
 # allow_implicit_invocation: false（仅 codex 读），必须指向已解锁副本。
 third_party_skills:
@@ -393,7 +407,7 @@ third_party_skills:
   # codebase-design 是 tdd 条件引用的词汇表，三者故一并铺齐。
   # 2026-11-22 追加 codebase-design：tdd 正文条件引用它（"call the Skill tool with \"codebase-design\""），
   # 不铺则 tdd 在这条路径上是死引用，且直读兜不住（实测：全落点缺失、只在上游源克隆里）。
-  # 2026-11-23 追加 handoff（共 12 个）：四位总监/经理的交接技能，解锁后全 harness 可加载。
+  # 2026-11-23 追加 handoff（共 12 个）：同一角色跨 session 续接的按需技能，解锁后全 harness 可加载。
   names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, code-review, to-tickets, research, handoff]
   explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets, handoff]
 
@@ -432,14 +446,14 @@ third_party_skills:
     apt-am: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
-  # 这三个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
+  # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
   artifact_adaptation:
     skills: [to-spec, to-tickets, grill-with-docs, handoff]
-    rule: "产物按 team/04-naming.md 与 05-dirs.md 落盘（docs/pd/prd、docs/pd/spec、docs/dev/tickets、docs/analyst、docs/handoff），不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须改写 docs/handoff/。"
+    rule: "产物落点按 team/04-naming.md、team/05-dirs.md 与 naming_contract.dirs 执行，不发布到外部 issue tracker、不写 .scratch/、不套用上游 ADR/triage 约定；技能正文与 apt 约定冲突时以 apt 约定为准。handoff 上游默认写 OS 临时目录，apt 下必须按 05-dirs.md 改写。"
 
   # 优先级 3「条件加载层」：不进 role_skills、不进 A6f 硬机检。
-  # superpowers 仅 claudecode 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）；
-  # handoff 已于 2026-11-23 解锁并铺齐全 harness，提升为四位总监/经理的必用技能（见 role_skills）。
+  # superpowers 仅 claudecode 官方 plugin 提供（版本化 cache 路径，未铺到 6 harness）。
+  # handoff 是同一角色跨 session 的按需续接技能，不进 role_skills / A6f。
   conditional_skills:
     # 层 1「纪律同构」：superpowers 的方法论原则已按判据并入 team/07-discipline.md，
     # apt 自带、可机检、跨 6 harness 一致，不依赖任何外部 plugin。这是首要结合方式。
@@ -453,11 +467,12 @@ third_party_skills:
         apt-dm: [using-git-worktrees, dispatching-parallel-agents]
         apt-de: [systematic-debugging, test-driven-development]
         apt-reviewer: [verification-before-completion, requesting-code-review]
+        apt-testplanner: []
+        apt-te: [verification-before-completion]
       excluded: [using-superpowers, executing-plans, subagent-driven-development, finishing-a-development-branch]
       note: "仅 claudecode plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
     # 层 3：ECC / pstack 整套不引入；superpowers 不进 role_skills / A6f 硬机检。
-    # handoff 已移除条件层（2026-11-23）：解锁副本 ~/.agents/skills-unlocked/handoff 已铺齐，
-    # 现登记在 names + explicit_only + role_skills（apt-dir/dm/am），受 A6f 硬校验。
+    # handoff 登记在 names + explicit_only；按需使用，不进入条件层或 role_skills。
     android_project:
       roles: [apt-dm, apt-de]
       required: [android-cli, android-skills, platform-tools]
@@ -507,7 +522,7 @@ workflow_contract:
   push_policy:
     remotes: [gitlab]
     authority: apt-dm
-    note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url。
+    note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url；push 以 tckBundle 为单位，默认不按单票推送。
 
   # 断言守卫（2026-11-22）：把「de 不得改断言/测试以迁就实现」变成可机检的 diff 判据。
   # `scripts/assert-guard.sh` 在 base..head 上统计断言路径的净断言行变化；净放松且区间内
@@ -518,7 +533,7 @@ workflow_contract:
     allow_values: [apt-reviewer]
     patterns: ["assert", "expect(", "should", "toBe", "assertEquals", "skip", "xfail", "@Ignore"]
 
-  # 第 15 步（2026-11-22 用户补）：工作流是**闭环**，收口后按情况回到相应步骤。
+  # 工作流是**闭环**：收口后按情况回到相应步骤。
   flow_loop:
     on_missing_coverage: "未覆盖项经 DIR 交 DM 开票修复（回到拆票→实施→评审）"
     on_new_requirement: "新需求回到第 1 步澄清（DIR）"
@@ -527,8 +542,32 @@ workflow_contract:
 
   prd_owner: apt-dir
   prd_approver: user
+  acceptance_criteria_owner: apt-dir
+  acceptance_criteria_approver: user
+  acceptance_criteria_gate: 35-a16-acceptance-criteria.sh
   spec_owner: apt-pde
   spec_approver: apt-dir
+  testplanner: apt-testplanner
+  testplanner_dispatcher: apt-dm
+  verification_readiness_approver: apt-dir
+  verification_readiness_gate: 33-a14-verification-readiness.sh
+  change_control_gate: 34-a15-change-control.sh
+  test_execution:
+    role: apt-te
+    dispatcher: apt-dm
+    included_in_profile: full
+    plan_owner: apt-testplanner
+    testplan_verdict_owner: apt-te
+    testplan_verdict_values: [PASS, FAIL, UNCERTAIN]
+    ticket_verdict_owner: apt-reviewer
+    ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
+    resource_owner: apt-dm
+    default_enabled: false
+    artifact_dir: docs/dev/evidence
+    rules:
+      - "TE 只执行已验证的计划，不设计用例、不改测试"
+      - "同一设备同一时刻只允许一个 TE；DM 持有设备窗口"
+      - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/UNCERTAIN，不判 ticket/AC"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
@@ -546,17 +585,97 @@ workflow_contract:
   git_remote: gitlab
   hardware_exit_required_after_test: true
 
+  # 角色主责颗粒（2026-12-06 用户确认）：
+  # 这是责任边界，不是说角色只能接触这些对象。DIR 还批准 SPEC，但不拥有 SPEC 正文；
+  # reviewer 以 tckBundle 复用会话，却必须逐 ticket 给独立判词。
+  role_work_units:
+    apt-dir:
+      primary: ["prd{seq}", "{seq}.ac{NN}"]
+      approval: ["{seq}.spec"]
+    apt-dm:
+      primary: ["{seq}.tck{NN}", "{prd-seq}.tckBundle{NN}"]
+      delivery_unit: tckBundle
+    apt-de:
+      primary: ["{seq}.tck{NN}"]
+      commit_granularity: ticket
+    apt-reviewer:
+      session_scope: tckBundle
+      container_unit: "{prd-seq}.tckBundle{NN}"
+      verdict_unit: "{seq}.tck{NN}"
+      verdict_values: [PASS, FAIL, INCONCLUSIVE]
+
+  # 执行路径按阶段计数，不把档位选择、条件性产物或重试写成默认节点。
+  execution_paths:
+    standard:
+      phases: [define, build, review_deliver]
+    full:
+      phases: [define, design, build, review_deliver, close]
+
+  # 交付颗粒（2026-12-06 用户与 /btw 侧会话确认）：
+  # 一个 tckBundle 是集成、全量测试、合流和 push 的原子交付单元，不是业务验收单元；
+  # 业务验收仍以 {seq}.ac{NN} 为原子，最终闭环归 DIR。ticket 判词仍逐票独立。
+  tck_bundle:
+    name: tckBundle
+    id_format: "{prd-seq}.tckBundle{NN}"
+    scope: same_prd_spec
+    business_unit: false
+    ticket_count:
+      min: 1
+      max: 5
+    composition:
+      freeze: after_review_start
+      change: new_bundle_state
+    dispatch:
+      mode: batch
+      de_micro_batch_max: 3
+    reviewer:
+      session: one_per_bundle
+      independence: no_implementation_participation
+      verdict: per_ticket
+      outcomes: [PASS, FAIL, INCONCLUSIVE]
+      rerun: critical_or_low_cost
+    integration:
+      full_suite: once_per_unit
+      exact_merged_tree: true
+      cache: success_only
+      cache_key: [tree_sha, command, tool_versions, config_hash]
+      cache_excludes: [failure, override, inconclusive, tool_drift, config_drift]
+    delivery:
+      merge: unit
+      push: once_per_unit
+      record: once_per_unit
+      ticket_state_until_complete: REVIEW
+      done_requires: [reviewer_ticket_pass, dm_integration_pass]
+      any_fail_or_inconclusive: incomplete
+      ticket_commits: [candidate_commit, review_commit, merge_commit]
+    final_review:
+      default: none
+      triggers: [cross_ticket_architecture, shared_contract, high_risk]
+
   # 产物归属：每个产物目录的**唯一权威写者**。机检据此做**正向**结构断言：写者必须点名该目录。
   # 反向断言（其他角色不许提到）刻意不做——交接时引用上游产物路径是合法的（DIR 批 SPEC、
   # DM 收 SPEC 路径），反向断言会把正常交接判成越权。这比匹配固定中文句子稳：措辞会变，归属不会。
-  # 例外：docs/handoff 是交接件目录，换 harness / 换会话时任一交接方都可能写，
-  # 不设唯一写者；显式列在 shared_artifact_dirs，避免被误判为「无主目录」。
-  shared_artifact_dirs: [docs/handoff]
+  # 例外：docs/handoff 与 docs/dev/evidence 是共享**物理目录**，不是共享文件权威。
+  # 每类文件仍按 team/05-dirs.md 与 workflow_contract 指定唯一写者（如 disposition 仅 DM 落盘）。
+  # 显式列在 shared_artifact_dirs，避免目录本身被误判为「无主」。
+  shared_artifact_dirs: [docs/handoff, docs/dev/evidence]
   artifact_owners:
     docs/analyst: apt-am
     docs/pd/prd: apt-dir
+    docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
+    docs/dev/verification: apt-testplanner
+    docs/dev/changes: apt-testplanner
+
+  # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
+  # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
+  # docs/dev/ticket-num-alloc.tsv 的注释与 inbox 往来里），结果与该项目实际执行的
+  # `artifact_owners.docs/dev/tickets = apt-dm` 直接打架 —— DM 每开一票要跨部门要号，
+  # 而 send-msg 的方向白名单禁止 AM↔DM 直连，只能手写落盘绕过 .seq 锁，6 天里撞号 29 组。
+  # 教训：发号是「机械自增」而不是「审批」。谁拥有目录谁发号，权责才闭合。
+  # 机检：A6i「票号发号权与目录归属一致」断言本字段 == artifact_owners['docs/dev/tickets']。
+  ticket_number_authority: apt-dm
 
   # 职责关键词集合：机检判「角色是否覆盖某项职责」用关键词集合，不锁定整句。
   # 同义表述都算覆盖；一个都不命中才是真的漏了职责。
@@ -567,18 +686,34 @@ workflow_contract:
     approved_input: [已批准, 已核准, 批准, 通过]
     test_exit: [退出, 收尾, 停止]
     no_pass_without_evidence: [不得判 PASS, 不判 PASS, 无证据不判]
+    verification_before_dispatch: [派工前, 实施前, DE 派工前]
+    acceptance_confirmed: [用户确认, 验收标准确认, AC 确认]
     # DIR 不得直派开发线（2026-11-28）：禁令词 + 被派发角色名同现即算覆盖，不锁整句。
     no_direct_dispatch: [不得直派, 不许直派, 禁止直派, 不可直派]
     # PRD 用户批准：用「用户」+ 批准同义/近义表述覆盖，不锁固定句子。
     user_approval: [用户, 客户, 需求方]
     # 调研命中分档（2026-11-18）：三档都要在 AM 报告里出现，避免只报“找到了”不报可用性。
     reuse_tiers: [现成可用, 接近可借鉴, 仅思路]
+    # DIR 批准 readiness（2026-12-06）：契约 verification_readiness.approver=apt-dir 与
+    # A14 门（approved_by 必须是 apt-dir）都要求 DIR 承担该职责，但此前 DIR 的 SKILL.md
+    # 全文没有 readiness 字样 —— 文档补了、机检没补，改回去也没人发现。此处给同义集合。
+    readiness_approval: [readiness, 验证就绪, 就绪计划]
+    # 票号发号（2026-12-06 用户裁定：票号归 DM）。只取「发号」语义的词，不取泛化的「编号」——
+    # 后者会把 AM 正文里「编号空间自检」这类无关表述误判成认领发号。
+    ticket_numbering: ["票号", "工单号", ".tck{NN}", "发号"]
 
-# 验收处置（2026-12-05，BCR/PRD-016 教训）：把「事实缺口」与「决策缺口」分开。
-# 全部判据在 PRD 级终审前落到一张处置表；只有 FAIL / MUST-NOW 阻断签收。
+# 验收处置（2026-12-06 瘦身）：直通 PASS 用 tckBundle 交付记录闭环，不强制另写处置表。
+# 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。
+# 处置表把「事实缺口」与「决策缺口」分开；只有 FAIL / MUST-NOW 阻断签收。
 # OUT-OF-SCOPE / DEFERRED 不得改写为 PASS；DEFERRED 必须带 owner+due+risk 并进入发布风险清单。
 # 机器校验见 checks/32-a13-disposition.sh；格式说明见 artifacts/acceptance-disposition.schema.yaml。
 acceptance_disposition:
+  required: false
+  materialize_when:
+    - any_ticket_not_pass
+    - accepted_risk_or_scope_change
+    - deferred_or_must_now
+    - audit_trail_requested
   artifact_dir: docs/handoff
   filename_hint: "{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv"
   columns: [criterion, status, evidence, owner, due, risk, note]
@@ -596,6 +731,107 @@ acceptance_disposition:
     - "OUT-OF-SCOPE / DEFERRED 不得改写为 PASS"
     - "DEFERRED 必须带 owner、due、risk，并进入发布风险清单"
     - "签收只看 blocking 集合；非阻断项不阻塞，但不得删除"
+
+# PRD 前置验收标准（2026-12-05 用户裁定）：
+# DIR 先拟 acceptance_criteria，用户逐条确认后才允许生成 PRD。
+# PRD 只能引用、展开已确认 AC，不能自行发明或放宽。
+acceptance_criteria:
+  artifact_dir: docs/pd/acceptance
+  filename_hint: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  owner: apt-dir
+  approver: user
+  statuses: [DRAFT, CONFIRMED, SUPERSEDED]
+  confirmed_status: CONFIRMED
+  confirmed_by: user
+  item_required:
+    - id
+    - scenario
+    - user_outcome
+    - steps
+    - pass_condition
+    - fail_condition
+    - evidence_expectation
+    - scope
+  prd_reference_key: acceptance_criteria
+
+# 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨）：PRD 批准后，
+# SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、命令、
+# 证据和纵向交付链；只有 device 轨（设备/性能/注入/实验）才要求设备矩阵和 ABBA 协议。
+verification_readiness:
+  artifact_dir: docs/dev/verification
+  filename_hint: "{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  designer: apt-testplanner
+  dispatcher: apt-dm
+  approver: apt-dir
+  statuses: [READY, BLOCKED]
+  tracks: [software, device]
+  default_track: software
+  track_required:
+    software: []
+    device: [device_matrix, experiment_protocol]
+  surface_states: [READY, MISSING, OUT-OF-SCOPE]
+  blocking_surface_states: [MISSING]
+  required_surfaces:
+    - prd_ac
+    - scenario
+    - spec_acs
+    - user_result
+    - surface
+    - command
+    - evidence
+    - owner
+    - state
+  required_protocol:
+    same_window: true
+    same_apk: true
+    same_scene: true
+    order: ABBA
+    thermal: required
+    frequency: required
+    parser_version_required: true
+    exclusion_rules_required: true
+    raw_evidence_commit_required: true
+  required_chain:
+    first_stage: walking-skeleton
+    planned_ticket_required: true
+  wip_policy:
+    new_scope: next_batch
+    verification_debt_only: true
+
+# AC 冻结与变更控制（2026-12-05，BCR/PRD-016 教训）：首张 DE 进入实施后，
+# AC/SPEC 判定面冻结。后续语义变化必须落独立 change-order，写清受影响票、
+# 重跑范围与基线变化；A15 用 SPEC 的 sha256 识别同版本原地改写。
+change_control:
+  artifact_dir: docs/dev/changes
+  filename_hint: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  trigger: first-de-started
+  freeze_states: [ARMED, FROZEN]
+  required_when_spec_sha_changes: true
+  required_fields:
+    - seq
+    - status
+    - reason
+    - base_acceptance_criteria_sha256
+    - new_acceptance_criteria_sha256
+    - base_prd_sha256
+    - new_prd_sha256
+    - base_spec_sha256
+    - new_spec_sha256
+    - affected_tickets
+    - rerun_scope
+    - baseline_changes
+    - approved_by
+  approved_status: APPROVED
+  started_ticket_states:
+    - IN-PROGRESS
+    - REVIEW
+    - MERGED
+    - DONE
+    - CLOSED
+    - HOLD
+    - BLOCKED
+    - SUPERSEDED
+    - NOT-REPRODUCED
 
 # 资源锁（2026-12-05，BCR/PRD-016 教训）：锁保护资源 I/O，不保护分析。
 # 设备/端口/构建目标被独占时只串行「占用它的那一步」；采完立即放锁，日志分析在锁外做。
@@ -663,6 +899,9 @@ core_scripts:
   - apt-python.sh
   - apt-root.sh
   - harness-matrix.sh
+  # billion-context 既是运行时依赖也是启动链判据：安装前 ensure，A17 验所有
+  # harness 的 endpoint 流量经 bili launcher 进入本地代理。
+  - billion-context.sh
   # A6g 门用它抓 pi-coding-agent 模板与契约的漂移（生成物一致性）⇒ 属核心脚本。
   - gen-role-agents.sh
   - init-project.sh
@@ -773,14 +1012,12 @@ closure_budgets:
     apt-pde:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
-      - apt-dir/team/02-runtime.md
     apt-de:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-ae:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
-      - apt-dir/team/02-runtime.md
       - reverse-engineer-anything/SKILL.md
     apt-reviewer:
       - apt-dir/ops/optional-skills.md
@@ -796,8 +1033,8 @@ check_registry:
   runner: apt-dir/checks/check-all.sh
   negative_runner: apt-dir/checks/run-negative.sh
   entry_shim: apt-dir/scripts/check-apt.sh
-  # 默认运行面（2026-12-01 瘦身）：只跑「角色开工/技能加载会立刻踩到」的门。
-  # 全量（27 门 + 负控）留给 CI 与 --maintenance；改契约/矩阵/链接时务必跑全量。
-  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A8, CLOSURE]
+  # 默认运行面：只跑「角色开工/技能加载会立刻踩到」的门。
+  # 全量（registry 当前 34 门 + 负控）是 check-all.sh 的默认；--runtime 只跑这些开工门。
+  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A8, A14, A15, A16, A17, CLOSURE]
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]

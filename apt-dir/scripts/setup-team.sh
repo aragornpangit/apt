@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apt-dir 用：部署常驻 pane apt-dir / apt-am / apt-dm（2026-11-26 用户裁定 DIR 373：测试线角色移出 APT）（一个常驻角色一个 pane，按 pane label 识别；tab 只作展示），并代启动 harness（幂等）
+# apt-dir 用：部署常驻 pane apt-dir / apt-am / apt-dm（原测试线已移出；TE 仅作受限执行子代理存在，无 pane）；一个常驻角色一个 pane，按 pane label 识别，tab 只作展示；并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）

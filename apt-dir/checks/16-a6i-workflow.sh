@@ -18,9 +18,13 @@ skills_dir, contract_path, matrix_path, profile = sys.argv[1:5]
 contract = yaml.safe_load(open(contract_path, encoding="utf-8"))
 matrix = yaml.safe_load(open(matrix_path, encoding="utf-8"))
 flow = contract.get("workflow_contract") or {}
-# 按档裁剪（2026-12-02）：standard 不装 am/ae/pde，涉及这些角色的断言跳过；无档位 = 全量。
+# 按实际安装清单裁剪（2026-12-06）：显式组合 > profile 默认 roles；无清单/档位 = 全量。
 all_roles = set((contract.get("skills") or {}).keys())
-installed = set(((contract.get("profiles") or {}).get(profile) or {}).get("roles") or []) if profile else all_roles
+explicit = os.environ.get("APT_ROLES", "").split()
+installed = set(explicit) if explicit else (
+    set(((contract.get("profiles") or {}).get(profile) or {}).get("roles") or [])
+    if profile else all_roles
+)
 chain = {"apt-am", "apt-ae", "apt-pde"} <= installed
 
 def text(role):
@@ -30,8 +34,9 @@ def text(role):
     except OSError:
         return ""
 
-# 2026-11-26 用户裁定（DIR 373）：TM/TE 移出 APT，不再参与工作流覆盖判据。
-roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm", "apt-de", "apt-reviewer")}
+# 2026-11-26：TM 移出；2026-12-05：TE 恢复为 testplan 执行者；Full 内置，Standard 可经 te/device add-on 获得。
+roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm",
+                              "apt-de", "apt-reviewer", "apt-testplanner", "apt-te")}
 am, ae, director, pde, dm = (roles[k] for k in ("apt-am", "apt-ae", "apt-dir", "apt-pde", "apt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
@@ -68,7 +73,29 @@ for artifact, owner in owners.items():
 # ---- ② 覆盖断言：职责关键词 ----
 checks += [
     ("PRD 责任", flow.get("prd_owner") == "apt-dir" and "PRD" in director),
+    ("AC 前置确认", flow.get("acceptance_criteria_owner") == "apt-dir"
+     and flow.get("acceptance_criteria_approver") == "user"
+     and "docs/pd/acceptance" in director),
     ("SPEC 审批", flow.get("spec_approver") == "apt-dir" and covered(director, "approve") and "apt-dm" in director),
+    # DIR 批准 readiness（2026-12-06）：契约 verification_readiness.approver 与 A14 门的
+    # `approved_by 必须是 apt-dir` 都把批准权给了 DIR，而 DIR 的 SKILL.md 一度全文没有
+    # readiness 字样 —— 文档补了、机检没补，改回去也没人发现。两条断言：
+    # ① 契约两处对批准者的说法一致（workflow_contract 的摘要字段不得与正典段漂移）；
+    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），DM 侧另由下面的「DM 派 testplanner」守。
+    ("readiness 批准者一致",
+     (contract.get("verification_readiness") or {}).get("approver") == "apt-dir"
+     and flow.get("verification_readiness_approver")
+     == (contract.get("verification_readiness") or {}).get("approver")),
+    ("DIR 批准 readiness", covered(director, "readiness_approval") and covered(director, "approve")),
+    # 票号发号权（2026-12-06 用户裁定：票号归 DM）：发号是机械自增，不是审批 ——
+    # 谁拥有 tickets 目录谁发号。BCR/PRD-016 把发号上收给 AM，与 artifact_owners 直接打架，
+    # 而 send-msg 禁止 AM↔DM 直连 ⇒ 只能手写落盘绕过 .seq 锁 ⇒ 6 天 29 组撞号。
+    # 断言三件事：契约字段与目录归属一致、DM 正文覆盖发号职责、AM 正文不得认领发号。
+    ("票号发号权与目录归属一致",
+     flow.get("ticket_number_authority") == "apt-dm"
+     and owners.get("docs/dev/tickets") == flow.get("ticket_number_authority")),
+    ("DM 覆盖票号发号", covered(dm, "ticket_numbering")),
+    ("AM 不认领票号发号", not covered(am, "ticket_numbering")),
     ("DM 输入", covered(dm, "approved_input") and "SPEC" in dm),
     ("Worktree 归 DM", flow.get("worktree_creator") == "apt-dm" and "worktree.sh" in dm),
     ("GitLab 完成", flow.get("git_remote") == "gitlab" and "gitlab" in dm.lower()
@@ -82,7 +109,8 @@ if chain:
         ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
         # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
         ("AE 不代写报告", research_dir not in ae and ("AM" in ae or "DM" in ae)),
-        ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde and "to-spec" in pde and proposal in pde),
+        ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde
+         and "acceptance_criteria" in pde and "to-spec" in pde and proposal in pde),
     ]
 else:
     checks.append(("调研/SPEC 链按档裁剪", True))
@@ -94,7 +122,7 @@ for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
 android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
 # Android 前置要求允许两种载体：角色 SKILL.md 里写全，或指向 team/00-runtime-boundary.md 且那份文档
-# 里写全（2026-11-25 收敛：六份复述已漂移，细则统一到边界文档第 4 节）。
+# 里写全（细则统一到边界文档第 4 节，避免多份复述漂移）。
 _boundary = open(os.path.join(skills_dir, "apt-dir", "team", "00-runtime-boundary.md"), encoding="utf-8").read() if os.path.isfile(os.path.join(skills_dir, "apt-dir", "team", "00-runtime-boundary.md")) else ""
 for role in android.get("roles") or []:
     body = roles.get(role, "")
@@ -105,16 +133,17 @@ for role in android.get("roles") or []:
 artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
     path in artifact_dirs
-    for path in (research_dir, "docs/pd/prd", "docs/pd/spec",
-                 "docs/dev/tickets")
+    for path in (research_dir, "docs/pd/acceptance", "docs/pd/prd", "docs/pd/spec",
+                 "docs/dev/tickets", "docs/dev/verification",
+                 "docs/dev/changes", "docs/dev/evidence")
 )))
 # 文档命名单一来源（2026-12-04）：契约 naming_contract 与 team/04-naming.md 必须同时覆盖，
 # 且调研是需求级（{seq}.ana{NN} 落 docs/analyst/，AM 单写），不再有工单级调研目录。
 naming = contract.get("naming_contract") or {}
 _naming_path = os.path.join(os.path.dirname(contract_path), "team", "04-naming.md")
 naming_doc = open(_naming_path, encoding="utf-8").read() if os.path.isfile(_naming_path) else ""
-for key in ("prd{seq}-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
-            "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
+for key in ("prd{seq}-", "{seq}.acc-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
+            "{seq}.vrg-", "{seq}.chg{NN}-", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
     checks.append(("命名文档 %s" % key, key in naming_doc))
 checks.append(("命名契约 需求级调研", (
     naming.get("research") == "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
@@ -122,7 +151,7 @@ checks.append(("命名契约 需求级调研", (
     and flow.get("research_dir") == "docs/analyst"
     and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
-# 测试线（及其 docs/test 产物目录）已于 2026-11-26 整体移出 APT，不再做结构断言。
+# 旧测试线产物（docs/test）不再恢复；TE 只写 docs/dev/evidence/。
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
     implementer = roles["apt-de"]
@@ -147,14 +176,41 @@ try:
     team_md = open(team_md_path, encoding="utf-8").read()
 except OSError:
     team_md = ""
-dir_ban = covered(director, "no_direct_dispatch") and all(t in director for t in ("apt-de", "apt-reviewer", "apt-dm"))
-team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in ("apt-de", "apt-reviewer", "apt-dm"))
-dm_owns_dev = all(t in dm for t in ("apt-de", "apt-reviewer", "派发"))
+dir_ban = covered(director, "no_direct_dispatch") and all(
+    t in director for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testplanner", "apt-te"))
+team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testplanner", "apt-te"))
+dm_dispatch_roles = ["apt-de", "apt-reviewer"]
+if "apt-testplanner" in installed:
+    dm_dispatch_roles.append("apt-testplanner")
+if "apt-te" in installed:
+    dm_dispatch_roles.append("apt-te")
+dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
 checks += [
     ("DIR 不得直派开发线", dir_ban),
     ("团队规范写明开发线派发权", team_ban),
     ("DM 承接开发线派发", dm_owns_dev),
 ]
+if "apt-testplanner" in installed:
+    testplanner = roles["apt-testplanner"]
+    checks += [
+        ("testplanner DE 派工前规划", covered(testplanner, "verification_before_dispatch") and "DE" in testplanner),
+        ("testplanner 不判 testplan 结果", "不判 testplan 结果" in testplanner),
+        ("DM 派 testplanner", "apt-testplanner" in dm),
+    ]
+if "apt-te" in installed:
+    te = roles["apt-te"]
+    execution = flow.get("test_execution") or {}
+    checks += [
+        ("TE 只执行不改代码", "不改产品代码" in te or "不改产品" in te),
+        ("TE 测试计划三态判词",
+         execution.get("testplan_verdict_owner") == "apt-te"
+         and set(execution.get("testplan_verdict_values") or []) == {"PASS", "FAIL", "UNCERTAIN"}
+         and all(v in te for v in ("PASS", "FAIL", "UNCERTAIN"))),
+        ("reviewer 保留票级判词",
+         execution.get("ticket_verdict_owner") == "apt-reviewer"
+         and set(execution.get("ticket_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}),
+        ("DM 派 TE", "apt-te" in dm),
+    ]
 
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----
 # 需求调研不止 GitHub：渠道清单是数据（契约 `research_channels`），这里逐 channel 断言
@@ -175,7 +231,7 @@ if chain:
 pp = flow.get("push_policy") or {}
 checks.append(("推送远端策略已声明", pp.get("remotes") == ["gitlab"] and pp.get("authority") == "apt-dm"))
 checks.append(("DM 正文写明只推 GitLab", "GitLab" in dm))
-# ---- ③c 第 15 步=再循环（2026-11-22 用户补）：契约声明闭环 + 工作流文档写明 ----
+# ---- ③c 收口后闭环：契约声明闭环 + 工作流文档写明 ----
 fl = flow.get("flow_loop") or {}
 checks.append(("闭环已声明", bool(fl.get("on_missing_coverage")) and bool(fl.get("on_new_requirement"))))
 try:
@@ -186,6 +242,103 @@ checks.append(("工作流文档写明循环", "循环" in wf or "回到第 1 步
 if chain:
     for tier in (kw.get("reuse_tiers") or []):
         checks.append(("可复用分档 %s" % tier, tier in am))
+
+# ---- ③d tckBundle 交付颗粒（2026-12-06 用户确认）----
+# 契约是机器事实源；角色正文和派发/工作流文档必须与同一组结构不变量对齐。
+# 这里只锁颗粒、判词、缓存键和交付时序，不锁整段措辞。
+bundle = flow.get("tck_bundle") or {}
+execution_paths = flow.get("execution_paths") or {}
+count = bundle.get("ticket_count") or {}
+composition = bundle.get("composition") or {}
+dispatch = bundle.get("dispatch") or {}
+reviewer_policy = bundle.get("reviewer") or {}
+integration = bundle.get("integration") or {}
+delivery = bundle.get("delivery") or {}
+final_review = bundle.get("final_review") or {}
+disposition = contract.get("acceptance_disposition") or {}
+work_units = flow.get("role_work_units") or {}
+try:
+    dispatch_doc = open(os.path.join(os.path.dirname(contract_path), "team", "07b-dispatch.md"), encoding="utf-8").read()
+except OSError:
+    dispatch_doc = ""
+try:
+    org_doc = open(os.path.join(os.path.dirname(contract_path), "team", "01-org.md"), encoding="utf-8").read()
+except OSError:
+    org_doc = ""
+role_docs = (dm, roles["apt-de"], roles["apt-reviewer"])
+checks += [
+    ("执行路径 Standard 3 阶段", (execution_paths.get("standard") or {}).get("phases") ==
+     ["define", "build", "review_deliver"]),
+    ("执行路径 Full 5 阶段", (execution_paths.get("full") or {}).get("phases") ==
+     ["define", "design", "build", "review_deliver", "close"]),
+    ("tckBundle 命名与 ID", bundle.get("name") == "tckBundle"
+     and bundle.get("id_format") == "{prd-seq}.tckBundle{NN}"
+     and naming.get("tck_bundle") == "{prd-seq}.tckBundle{NN}"),
+    ("tckBundle 同 PRD/SPEC 且非业务单元", bundle.get("scope") == "same_prd_spec"
+     and bundle.get("business_unit") is False),
+    ("tckBundle 1–5 票并冻结组成", count.get("min") == 1 and count.get("max") == 5
+     and composition.get("freeze") == "after_review_start"
+     and composition.get("change") == "new_bundle_state"),
+    ("tckBundle 批量派工", dispatch.get("mode") == "batch"
+     and dispatch.get("de_micro_batch_max") == 3),
+    ("tckBundle 单 reviewer session", reviewer_policy.get("session") == "one_per_bundle"
+     and reviewer_policy.get("independence") == "no_implementation_participation"),
+    ("tckBundle 每票独立判词", reviewer_policy.get("verdict") == "per_ticket"
+     and set(reviewer_policy.get("outcomes") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}
+     and reviewer_policy.get("rerun") == "critical_or_low_cost"),
+    ("tckBundle 一次集成", integration.get("full_suite") == "once_per_unit"
+     and integration.get("exact_merged_tree") is True),
+    ("tckBundle 成功缓存键", integration.get("cache") == "success_only"
+     and integration.get("cache_key") == ["tree_sha", "command", "tool_versions", "config_hash"]
+     and set(integration.get("cache_excludes") or []) == {
+         "failure", "override", "inconclusive", "tool_drift", "config_drift"}),
+    ("tckBundle 一次交付", delivery.get("merge") == "unit"
+     and delivery.get("push") == "once_per_unit"
+     and delivery.get("record") == "once_per_unit"),
+    ("tckBundle 状态时序", delivery.get("ticket_state_until_complete") == "REVIEW"
+     and set(delivery.get("done_requires") or []) == {"reviewer_ticket_pass", "dm_integration_pass"}
+     and delivery.get("any_fail_or_inconclusive") == "incomplete"
+     and set(delivery.get("ticket_commits") or []) == {
+         "candidate_commit", "review_commit", "merge_commit"}),
+    ("tckBundle 条件终审", final_review.get("default") == "none"
+     and set(final_review.get("triggers") or []) == {
+         "cross_ticket_architecture", "shared_contract", "high_risk"}),
+    ("无独立 reviewTask 控制层", "review_task" not in flow),
+    ("验收处置条件化", disposition.get("required") is False
+     and set(disposition.get("materialize_when") or []) == {
+         "any_ticket_not_pass", "accepted_risk_or_scope_change",
+         "deferred_or_must_now", "audit_trail_requested"}),
+    ("角色主责颗粒 DIR", (work_units.get("apt-dir") or {}).get("primary") ==
+     ["prd{seq}", "{seq}.ac{NN}"]
+     and (work_units.get("apt-dir") or {}).get("approval") == ["{seq}.spec"]),
+    ("角色主责颗粒 DM", (work_units.get("apt-dm") or {}).get("primary") ==
+     ["{seq}.tck{NN}", "{prd-seq}.tckBundle{NN}"]
+     and (work_units.get("apt-dm") or {}).get("delivery_unit") == "tckBundle"),
+    ("角色主责颗粒 DE", (work_units.get("apt-de") or {}).get("primary") ==
+     ["{seq}.tck{NN}"]
+     and (work_units.get("apt-de") or {}).get("commit_granularity") == "ticket"),
+    ("角色主责颗粒 reviewer", (work_units.get("apt-reviewer") or {}).get("session_scope") ==
+     "tckBundle"
+     and (work_units.get("apt-reviewer") or {}).get("container_unit") ==
+     "{prd-seq}.tckBundle{NN}"
+     and (work_units.get("apt-reviewer") or {}).get("verdict_unit") == "{seq}.tck{NN}"
+     and set((work_units.get("apt-reviewer") or {}).get("verdict_values") or []) ==
+     {"PASS", "FAIL", "INCONCLUSIVE"}),
+    ("角色主责颗粒文档", all("角色主责颗粒" in body for body in (org_doc, wf))),
+    ("tckBundle 角色文档", all("tckBundle" in body for body in role_docs)),
+    ("reviewer 重派文档", all(
+        "派新" in body and "reviewer" in body and "环境" in body
+        for body in (wf, dispatch_doc, dm, roles["apt-reviewer"]))),
+    ("流程阶段文档", "默认路径（3 阶段）" in wf and "完整模式（5 阶段）" in wf),
+    ("tckBundle 工作流文档", "tckBundle" in wf and "1–5" in wf),
+    ("tckBundle 派发文档", "tckBundle" in dispatch_doc and "1–5" in dispatch_doc),
+    ("tckBundle 命名文档", "tckBundle" in naming_doc),
+    ("tckBundle 无旧术语", not any(
+        old in body for old in (
+            "ticket-batch", "tickets-one-go", "onego", "tck-onego",
+            "tckbuddle", "tckbundle", "票据批次")
+        for body in (wf, dispatch_doc, naming_doc, *role_docs))),
+]
 
 for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)

@@ -9,6 +9,8 @@
 #   harness-matrix.sh json                           # 输出整份矩阵 JSON（供 jq / 其它脚本消费）
 #   harness-matrix.sh install-dirs                   # install-skills.sh --harness all 的落点目录（每行一个）
 #   harness-matrix.sh install-dirs-for <h1,h2,…>     # 指定 harness 的落点目录（去重，每行一个）
+#   harness-matrix.sh install-dirs-user              # 全部 harness 的用户级落点目录（去重，每行一个）
+#   harness-matrix.sh install-dirs-user-for <h1,…>   # 指定 harness 的用户级落点目录（去重，每行一个）
 #   harness-matrix.sh doorbell <harness>             # 门铃通道名
 #
 # 依赖 python3 + PyYAML（矩阵是 YAML）。找不到时 rc=3，调用方应 fail-fast。
@@ -111,6 +113,39 @@ for d in seen:
     print(d)
 PY
     ;;
+  install-dirs-user)
+    "$PY" - <<'PY'
+import os, yaml
+m = yaml.safe_load(open(os.environ["APT_MATRIX_PATH"], encoding="utf-8"))
+seen = []
+for node in (m.get("harnesses") or {}).values():
+    sk = node.get("skills", {})
+    for d in (sk.get("dir_user"), sk.get("dir_user_extra")):
+        if d and d not in seen:
+            seen.append(d)
+for d in seen:
+    print(d)
+PY
+    ;;
+  install-dirs-user-for)
+    HS="${1:?usage: harness-matrix.sh install-dirs-user-for <h1,h2,…>}"
+    APT_HS="$HS" "$PY" - <<'PY'
+import os, yaml
+m = yaml.safe_load(open(os.environ["APT_MATRIX_PATH"], encoding="utf-8"))
+want = [x for x in os.environ["APT_HS"].replace(" ", "").split(",") if x]
+seen = []
+for h in want:
+    node = m.get("harnesses", {}).get(h)
+    if node is None:
+        raise SystemExit(f"harness-matrix: 未知 harness: {h}")
+    sk = node.get("skills", {})
+    for d in (sk.get("dir_user"), sk.get("dir_user_extra")):
+        if d and d not in seen:
+            seen.append(d)
+for d in seen:
+    print(d)
+PY
+    ;;
   doorbell)
     H="${1:?usage: harness-matrix.sh doorbell <harness>}"
     H="$H" "$PY" - <<'PY'
@@ -122,7 +157,7 @@ print(n.get("doorbell", os.environ["H"]))
 PY
     ;;
   *)
-    echo "usage: harness-matrix.sh {list|get <h> <field>|get <runtimes|ades>.<name> <field>|platform-list|json|install-dirs|install-dirs-for <h,…>|doorbell <h>}" >&2
+    echo "usage: harness-matrix.sh {list|get <h> <field>|get <runtimes|ades>.<name> <field>|platform-list|json|install-dirs|install-dirs-for <h,…>|install-dirs-user|install-dirs-user-for <h,…>|doorbell <h>}" >&2
     exit 2
     ;;
 esac

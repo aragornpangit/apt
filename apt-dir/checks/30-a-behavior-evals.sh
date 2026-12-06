@@ -13,6 +13,14 @@
 #     - 缺失 → FAIL，逐条点名 short sha + subject，便于补跑 --record 后 amend。
 #   门引入点用 git 自动找（--diff-filter=A -- <本门文件>），不需要契约里写一个会过期的 sha。
 #
+# 承担机制（2026-12-06 加）：不改写别人已 push 的历史。
+#   若某提交自身说明缺留档，但**它之后的某个提交**在说明里同时写了 `evals/results/` 路径与
+#   `A11-COVERED: <被覆盖的 short/full sha>`，则该提交视为已被覆盖，不再计入 missing。
+#   为什么需要这条路：留档是「改完之后才能跑」的动作，同一轮里常由后一个提交承担；
+#   而改写已 push 的历史（amend / rebase）会破坏对家已经引用过的 SHA。
+#   为什么不是「一律放行」：承担提交必须**显式点名**被覆盖的 sha，并自带留档路径 ——
+#   有了名字就有了可追溯的责任主体，比 amend 更好审计。
+#
 # 边界：无 .git（安装副本 / 非维护仓）→ SKIP rc=0。评测留档是维护仓纪律，不随技能安装。
 # 退出码：0=PASS/SKIP；1=FAIL；2=用法错；3=缺依赖。
 set -u
@@ -31,7 +39,41 @@ if [ -z "$INTRO" ]; then
   exit 0
 fi
 
-# 逐提交检查：改动相关文件 && 提交说明缺 evals/results/ ⇒ FAIL。
+# 先把「承担提交」收集成一张表：说明里既有 evals/results/ 路径，又有 A11-COVERED: <sha...>。
+# 一行可点名多个 sha（空格或逗号分隔），也允许一个提交写多行 A11-COVERED。
+covered=""
+while IFS= read -r sha; do
+  [ -n "$sha" ] || continue
+  msg="$(git log -1 --format=%B "$sha")"
+  case "$msg" in
+    *evals/results/*) ;;
+    *) continue ;;
+  esac
+  # 容错（2026-12-06 实测踩到）：标记常写在缩进的项目符号里，且 sha 后面紧跟中文解释
+  # （`A11-COVERED: f5c9059（另一会话的提交…`）。所以 ① 允许行首空白
+  # ② 只从该行里挑出 7–40 位十六进制串，其余文字一律不参与匹配。
+  printf '%s\n' "$msg" \
+    | sed -n 's/^[[:space:]]*A11-COVERED:[[:space:]]*//p' \
+    | grep -oE '[0-9a-f]{7,40}' || true
+done < <(git log --format=%H "$INTRO"..HEAD) > /tmp/.a11-covered.$$ 2>/dev/null || true
+covered="$(cat /tmp/.a11-covered.$$ 2>/dev/null || true)"
+rm -f /tmp/.a11-covered.$$
+
+is_covered() {
+  # 精确匹配 short sha（≥7 位）或 full sha；避免前缀误命中。
+  _sha="$1"
+  _short="$(git rev-parse --short "$_sha")"
+  printf '%s\n' "$covered" | while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    if [ "$c" = "$_sha" ] || [ "$c" = "$_short" ]; then echo hit; break; fi
+    # full sha 允许由短 sha 前置匹配（c 是短前缀且长度 ≥7）
+    case "$_sha" in
+      "$c"*) [ "${#c}" -ge 7 ] && { echo hit; break; } ;;
+    esac
+  done | grep -q hit
+}
+
+# 逐提交检查：改动相关文件 && 提交说明缺 evals/results/ && 未被后续提交点名承担 ⇒ FAIL。
 # -G'role_permissions' 只看 diff 中真正出现该键的提交（不是整文件包含），避免误报。
 missing=""
 while IFS= read -r sha; do
@@ -45,6 +87,10 @@ while IFS= read -r sha; do
   case "$msg" in
     *evals/results/*) continue ;;
   esac
+  # 自身没写留档，但被后续提交显式点名承担 ⇒ 放过（不改写已 push 历史）。
+  if is_covered "$sha"; then
+    continue
+  fi
   short="$(git rev-parse --short "$sha")"
   subj="$(git log -1 --format=%s "$sha")"
   missing="${missing}${short} ${subj}"$'\n'
@@ -53,8 +99,11 @@ done < <(git log --format=%H "$INTRO"..HEAD)
 if [ -n "$missing" ]; then
   bad "A11 行为评测留档：以下提交改了契约 role_permissions 或角色 SKILL.md，但提交说明未含 evals/results/ 路径"
   printf '%s' "$missing" >&2
-  echo "   处置：补跑 bash scripts/run-behavior-evals.sh --record 并把结果路径写进提交说明" >&2
+  echo "   处置：补跑 bash scripts/run-behavior-evals.sh --record 并把结果路径写进提交说明；" >&2
+  echo "         已 push 的历史不要改写 —— 在后续提交里写 evals/results/ 路径 + 'A11-COVERED: <sha>'" >&2
   exit 1
 fi
-ok "A11 行为评测留档：$INTRO..HEAD 内相关提交均已留档"
+_cn=0
+[ -n "$covered" ] && _cn="$(printf '%s\n' "$covered" | sed '/^$/d' | wc -l | tr -d ' ')"
+ok "A11 行为评测留档：$INTRO..HEAD 内相关提交均已留档（承担声明 $_cn 条）"
 exit 0
