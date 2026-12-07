@@ -177,7 +177,7 @@ harness_deny_map:
 # 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TL 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-testleader: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/report]
+  apt-testleader: [docs/dev/changes, docs/test/plan, docs/test/report]
   apt-te: [docs/dev/evidence]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
@@ -191,7 +191,6 @@ role_write_denies:
   apt-te:
     - docs/pd/**
     - docs/dev/tickets/**
-    - docs/dev/verification/**
     - docs/dev/changes/**
     - docs/test/**
     - docs/analyst/**
@@ -332,13 +331,12 @@ naming_contract:
   research: "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   evidence: "{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}"
   acceptance_criteria: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
-  verification_readiness: "{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
   tck_bundle: "{prd-seq}.tckBundle{NN}"
-  test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md"
+  test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   test_report: "{seq}.tr{NN}"
-  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg, tp, tr]
+  reserved: [ev, ac, acc, tck, ana, spc, chg, tp, tr]
   dirs:
     prd: docs/pd/prd
     acceptance_criteria: docs/pd/acceptance
@@ -346,7 +344,6 @@ naming_contract:
     dev_root: docs/dev
     ticket: docs/dev/tickets
     research: docs/analyst
-    verification_readiness: docs/dev/verification
     change_order: docs/dev/changes
     test_plan: docs/test/plan
     test_report: docs/test/report
@@ -718,7 +715,6 @@ workflow_contract:
     docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    docs/dev/verification: apt-testleader
     docs/dev/changes: apt-testleader
     docs/test/plan: apt-testleader
     docs/test/report: apt-testleader
@@ -809,12 +805,17 @@ acceptance_criteria:
     - scope
   prd_reference_key: acceptance_criteria
 
-# 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨）：PRD 批准后，
-# SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、命令、
-# 证据和纵向交付链；只有 device 轨（设备/性能/注入/实验）才要求设备矩阵和 ABBA 协议。
+# 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨；2026-12-07 并入 testplan）：
+# PRD 批准后，SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、
+# 命令、证据和纵向交付链；只有 device 轨（设备/性能/注入/实验）才要求设备矩阵和 ABBA 协议。
+# 2026-12-07 用户裁定：readiness 不再独立成文件，改为 testplan 的第 1 节（第 2 节是用例表），
+# TL 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
+# 它描述的是 testplan 里那节的判据，键名不变以免 A2b/A14/A15 的引用漂移。
 verification_readiness:
-  artifact_dir: docs/dev/verification
-  filename_hint: "{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  artifact_dir: docs/test/plan
+  filename_hint: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
+  section: readiness
+  plan_section: plan
   designer: apt-testleader
   dispatcher: apt-dir
   approver: apt-dir

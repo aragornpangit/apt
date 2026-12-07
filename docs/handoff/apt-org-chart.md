@@ -50,8 +50,8 @@ TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan �
 | `docs/pd/acceptance/` 验收标准 | DIR 起草，用户确认 |
 | `docs/pd/prd/` PRD | DIR |
 | `docs/pd/spec/` SPEC | PDE |
-| `docs/dev/verification/` 验证就绪矩阵 | testleader |
-| `docs/test/plan|report` 测试计划（含用例表）、测试报告 | testleader |
+| `docs/test/plan/` 测试计划（一份 YAML 两节：readiness 判定面 + plan 用例表） | testleader |
+| `docs/test/report/` 测试报告 | testleader |
 | `docs/dev/changes/` 变更单 | testleader 起草，DIR 批准 |
 | `docs/dev/tickets/` 工单 | DM |
 | `docs/analyst/` 调研报告与 Proposal | AM |

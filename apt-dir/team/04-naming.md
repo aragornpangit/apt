@@ -13,9 +13,8 @@
 | PRD | `prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/prd/` |
 | 验收标准（PRD 前置） | `{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/pd/acceptance/` |
 | SPEC | `{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/spec/` |
-| 验证就绪矩阵 | `{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/verification/` |
 | AC/SPEC 变更单 | `{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/changes/` |
-| 测试计划（含用例表） | `{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/plan/` |
+| 测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表） | `{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/test/plan/` |
 | 测试报告 | `{seq}.tr{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/report/` |
 
 - PRD 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `prd{seq}`，不拆 SPEC）；DIR 拟制 PRD 并记录用户批准的版本与时间，PDE 起草 SPEC、DIR 批准。
@@ -56,14 +55,14 @@
 
 ## 保留字
 
-- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `vrg` / `chg` / `tp` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
-- 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役。2026-12-07 `apt-testleader` 升为常驻 pane 并接回测试线编排后，`tp` / `tr` 重新启用；`tc`（独立用例文件）同日再退役——用例表并入计划正文，计划是用例的唯一索引，不再一用例一文件。角色名保持 `apt-testleader`，不做缩写改名。
+- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `chg` / `tp` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
+- 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役。2026-12-07 `apt-testleader` 升为常驻 pane 并接回测试线编排后，`tp` / `tr` 重新启用；`tc`（独立用例文件）同日再退役——用例表并入计划正文，计划是用例的唯一索引，不再一用例一文件。同日 `vrg` 也退役：readiness 并入 testplan 的第 1 节，不再有独立的验证就绪矩阵文件（`docs/dev/verification/` 一并退役），testplan 因此带 `-V{N}` 升版段——补用例时 V1→V2。角色名保持 `apt-testleader`，不做缩写改名。
 
 ## 序号空间（两套，别混）
 
 | 空间 | 形式 | 谁分配 | 范围 |
 |---|---|---|---|
-| 需求序号 | `prd{seq}`、`{seq}.acc`、`{seq}.spc`、`{seq}.vrg`、`{seq}.chg{NN}`、`{seq}.tck{NN}`、`{seq}.ac{NN}`、`{seq}.ana{NN}`、`{seq}.ev{NN}` | 人工按本文件 | 全项目自增，跨目录同号即同一需求 |
+| 需求序号 | `prd{seq}`、`{seq}.acc`、`{seq}.spc`、`{seq}.tp{NN}`、`{seq}.chg{NN}`、`{seq}.tck{NN}`、`{seq}.ac{NN}`、`{seq}.ana{NN}`、`{seq}.ev{NN}` | 人工按本文件 | 全项目自增，跨目录同号即同一需求 |
 | 公告板序号 | `#000123` | `board-append.sh` | 全项目连续 |
 
 - 两者不得互相顶替：`#000123` 永远不是票号，`089.tck02` 永远不是板序号；板序号空洞或重号即缺陷，`board-verify.sh` 必须报 `SEQ-GAP` / `SEQ-DUP`。收件箱见 [`../ops/comms.md`](../ops/comms.md)，机检见 [`09-check.md`](09-check.md)。

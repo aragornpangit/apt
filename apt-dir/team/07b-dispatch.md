@@ -34,11 +34,11 @@
 **TE 测试执行（2026-12-05 用户裁定）**：
 
 - Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）。**2026-12-07 用户裁定**：TE 由常驻 `apt-testleader`（TL）自主派发；TL 由 DIR 派发，DM 既不派 TL 也不派 TE；测试线不设独立经理层级，TL 自己就是编排者。
-- 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、TL 分配的设备窗口与证据目录。
+- 输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 里的 READY `readiness` 节与 `plan.cases` 用例表、TL 分配的设备窗口与证据目录。
 - TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/INCONCLUSIVE。
 - 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
-- **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/verification`、`docs/dev/changes`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。
-- 同理，DIR 给 `apt-testleader` 也要写明写入范围（默认 `docs/dev/verification`、`docs/dev/changes`，加上 `docs/test/plan|report`），收尾前跑 `write-scope-guard.sh --role apt-testleader ...`；TL 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
+- **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/changes`、`docs/test`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。
+- 同理，DIR 给 `apt-testleader` 也要写明写入范围（默认 `docs/dev/changes`、`docs/test/plan`、`docs/test/report`），收尾前跑 `write-scope-guard.sh --role apt-testleader ...`；TL 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
 
 **评审与集成**：
 
@@ -107,14 +107,14 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 ### 验证就绪与 TE 执行
 
 ```text
-验证设计：apt-testleader（TL），产出 docs/dev/verification/{seq}.vrg-*.yaml 与 docs/test/plan（用例表在计划内，不另建用例文件）
+验证设计：apt-testleader（TL），产出 docs/test/plan/{seq}.tp{NN}-…-V{N}.yaml（第 1 节 readiness 判定面、第 2 节 plan.cases 用例表；用例不另建文件）
 输入：用户 CONFIRMED 的 acceptance_criteria、已批准 PRD/SPEC、目标设备、现有证据
 必须：逐 AC 判定面、命令/证据、纵向交付链、AC 冻结、WIP 策略
 device 轨另加：设备矩阵、实验协议、ABBA、温控与频率记录
 门槛：A14 READY；首张 DE 开工前 DIR 批准
 
 TE 执行：apt-te，仅 apt-testleader（TL）派发；Full 内置，Standard 用 device add-on（已有 READY plan 时也可用 te）
-输入：READY plan、AC/用例 ID、设备窗口、资源锁、WORKTREE/EXPECTED_SHA、证据目录、写入范围
+输入：testplan 的 READY readiness 节与 plan.cases、AC/用例 ID、设备窗口、资源锁、WORKTREE/EXPECTED_SHA、证据目录、写入范围
 边界：只执行、只写证据；不改代码/测试/计划，对 testplan 判 PASS/FAIL/INCONCLUSIVE，不判 ticket/AC
 收尾：write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>（rc=0 才算守住）
 回报：testplan 三态判词、命令、退出码、原始证据、收尾状态、未执行项

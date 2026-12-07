@@ -195,7 +195,6 @@ artifact_dirs:
   - docs/pd/prd
   - docs/pd/spec
   - docs/dev/tickets
-  - docs/dev/verification
   - docs/dev/changes
   - docs/dev/evidence
   - docs/test/plan

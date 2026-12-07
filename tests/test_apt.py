@@ -1037,8 +1037,9 @@ class AptRegressionTests(unittest.TestCase):
             result = run("bash", INIT, root, "--no-check")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             for rel in ("docs/analyst", "docs/pd/acceptance", "docs/pd/prd", "docs/pd/spec",
-                        "docs/dev/tickets", "docs/dev/verification", "docs/dev/changes",
-                        "docs/dev/evidence", "docs/handoff"):
+                        "docs/dev/tickets", "docs/dev/changes",
+                        "docs/dev/evidence", "docs/test/plan", "docs/test/report",
+                        "docs/handoff"):
                 self.assertTrue((root / rel).is_dir(), rel)
             self.assertFalse((root / "research").exists())
             ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -1770,10 +1771,13 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(naming["research"],
                          "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         # 2026-12-07：tp / tr 随 apt-testleader 常驻重新启用；tc 同日再退役
-        # （用例表并入计划正文，不再一用例一文件）。
+        # （用例表并入计划正文，不再一用例一文件）。vrg 同日退役——readiness 并入
+        # testplan 的第 1 节，故保留段里不再有它。
         self.assertEqual(set(naming["reserved"]),
-                         {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc", "tp", "tr"})
-        self.assertEqual(naming["test_plan"], "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md")
+                         {"ev", "ac", "tck", "ana", "spc", "chg", "acc", "tp", "tr"})
+        self.assertEqual(naming["test_plan"],
+                         "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml")
+        self.assertNotIn("verification_readiness", naming)
         self.assertEqual(naming["test_report"], "{seq}.tr{NN}")
         self.assertNotIn("test_case", naming)
         self.assertEqual(naming["dirs"], {
@@ -1783,16 +1787,17 @@ class AptRegressionTests(unittest.TestCase):
             "dev_root": "docs/dev",
             "ticket": "docs/dev/tickets",
             "research": "docs/analyst",
-            "verification_readiness": "docs/dev/verification",
             "change_order": "docs/dev/changes",
             "test_plan": "docs/test/plan",
             "test_report": "docs/test/report",
         })
         doc = (REPO / "apt-dir/team/04-naming.md").read_text()
         for token in ("prd{seq}", "{seq}.acc", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
-                      "{seq}.vrg", "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}",
+                      "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}",
                       "{seq}.tp{NN}", "{seq}.tr{NN}", "docs/test/report"):
             self.assertIn(token, doc, "命名文档缺 %s" % token)
+        # vrg 段已退役：命名文档不该再把 {seq}.vrg 当在用格式列出来。
+        self.assertNotIn("{seq}.vrg-{slug}", doc)
         self.assertNotIn("docs/dev/analyst", doc)
         flow = contract["workflow_contract"]
         self.assertEqual(flow["research_dir"], "docs/analyst")

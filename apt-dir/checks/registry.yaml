@@ -370,10 +370,10 @@ checks:
   ids:
   - A14
   level: block
-  desc: A14 验证就绪矩阵（逐 AC 判定面；software 轻量/device 设备协议；纵向链/WIP）
-  # 注入：造一份缺 AC 判定面且 protocol 不完整的 readiness plan。
+  desc: A14 验证就绪矩阵 + 用例表（第 1 节 readiness 逐 AC 判定面/software 轻量·device 协议/纵向链/WIP；第 2 节 plan.cases 逐条必填）
+  # 注入：造一份缺 AC 判定面、protocol 不完整、且第 2 节有用例缺键的 testplan。
   negative: |
-    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/dev/verification
+    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/test/plan
     cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
     seq: "016"
     status: CONFIRMED
@@ -387,26 +387,32 @@ checks:
     ACC
     printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# PRD\n\n016.ac01\n016.ac02\n' > docs/pd/prd/prd016-demo.md
     printf '# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    cat > docs/dev/verification/016.vrg-demo-251205T1700-V1.yaml <<'EOF'
+    cat > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml <<'EOF'
     seq: "016"
     status: READY
+    version: V1
     track: device
-    acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
-    acceptance_criteria_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    prd: docs/pd/prd/prd016-demo.md
-    prd_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    spec_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    created_by: apt-testleader
-    approved_by: apt-dir
     device_matrix: []
-    surfaces: []
-    delivery_chain: []
-    ac_freeze: {}
-    wip_policy: {}
     experiment_protocol: {}
+    readiness:
+      acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
+      acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      prd: docs/pd/prd/prd016-demo.md
+      prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
+      spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      created_by: apt-testleader
+      approved_by: apt-dir
+      surfaces: []
+      delivery_chain: []
+      ac_freeze: {}
+      wip_policy: {}
+    plan:
+      cases:
+        - {id: "TC-01", seam: s}
+        - {id: "TC-02", seam: s, precondition: p, steps: [s], expected: e, evidence: ev, criterion: c}
     EOF
-  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺"]
+  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
 - file: 34-a15-change-control.sh
   ids:
   - A15

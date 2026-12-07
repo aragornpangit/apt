@@ -1,4 +1,9 @@
-"""A14/A15 验证就绪与 AC 冻结门自证。"""
+"""A14/A15 验证就绪与 AC 冻结门自证。
+
+2026-12-07 用户裁定：readiness 并入 testplan —— 一份 YAML 两节
+（第 1 节 `readiness:` 逐 AC 判定面，A14 主校验；第 2 节 `plan:` 用例表，开发线全 DONE 后补写、升 V2）。
+`docs/dev/verification/{seq}.vrg-*` 因此退役，本文件按两节形状自证。
+"""
 
 import hashlib
 import os
@@ -43,7 +48,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "docs/pd/acceptance",
             "docs/pd/prd",
             "docs/pd/spec",
-            "docs/dev/verification",
+            "docs/test/plan",
             "docs/dev/changes",
             "docs/dev/tickets",
             "docs/dev/evidence",
@@ -93,17 +98,14 @@ class VerificationReadinessGateTest(unittest.TestCase):
         )
         self.spec = self.root / f"docs/pd/spec/016.spc-demo-{TIMESTAMP}-V1.md"
         self.spec.write_text("# SPEC\n\n016.ac01\n016.ac02\n", encoding="utf-8")
-        self.plan_path = self.root / f"docs/dev/verification/016.vrg-demo-{TIMESTAMP}-V1.yaml"
+        self.plan_path = self.root / f"docs/test/plan/016.tp01-demo-{TIMESTAMP}-V1.yaml"
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def plan(self, **overrides):
+    def readiness(self):
         digest = sha(self.spec)
-        doc = {
-            "seq": "016",
-            "status": "READY",
-            "track": "device",
+        return {
             "acceptance_criteria": str(self.acc.relative_to(self.root)),
             "acceptance_criteria_sha256": sha(self.acc),
             "prd": str(self.prd.relative_to(self.root)),
@@ -112,15 +114,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "spec_sha256": digest,
             "created_by": "apt-testleader",
             "approved_by": "apt-dir",
-            "device_matrix": [
-                {
-                    "id": "phone-a",
-                    "model": "demo",
-                    "os": "android-16",
-                    "role": "primary",
-                    "capability_evidence": "docs/dev/evidence/016.ev01-capability/",
-                }
-            ],
             "surfaces": [
                 {
                     "prd_ac": "016.ac01",
@@ -168,6 +161,26 @@ class VerificationReadinessGateTest(unittest.TestCase):
                 "new_scope": "next_batch",
                 "verification_debt_only": True,
             },
+        }
+
+    def plan(self, readiness=None, plan=None, **overrides):
+        """两节形状：顶层 seq/status/version/track + readiness 节 + plan 节 + device 段。"""
+        doc = {
+            "seq": "016",
+            "status": "READY",
+            "version": "V1",
+            "track": "device",
+            "readiness": readiness if readiness is not None else self.readiness(),
+            "plan": plan if plan is not None else {"cases": []},
+            "device_matrix": [
+                {
+                    "id": "phone-a",
+                    "model": "demo",
+                    "os": "android-16",
+                    "role": "primary",
+                    "capability_evidence": "docs/dev/evidence/016.ev01-capability/",
+                }
+            ],
             "experiment_protocol": {
                 "same_window": True,
                 "same_apk": True,
@@ -225,7 +238,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
         doc = self.plan(track="software")
         doc.pop("device_matrix")
         doc.pop("experiment_protocol")
-        for row in doc["surfaces"]:
+        for row in doc["readiness"]["surfaces"]:
             row["surface"] = "software"
             row["owner"] = "apt-de"
         self.write_plan(doc)
@@ -237,10 +250,10 @@ class VerificationReadinessGateTest(unittest.TestCase):
         doc = self.plan(track="software")
         doc.pop("device_matrix")
         doc.pop("experiment_protocol")
-        for row in doc["surfaces"]:
+        for row in doc["readiness"]["surfaces"]:
             row["surface"] = "software"
             row["owner"] = "apt-de"
-        doc["surfaces"][0]["command"] = ""
+        doc["readiness"]["surfaces"][0]["command"] = ""
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
@@ -263,7 +276,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_missing_ac_surface_fails(self):
         doc = self.plan()
-        doc["surfaces"] = doc["surfaces"][:1]
+        doc["readiness"]["surfaces"] = doc["readiness"]["surfaces"][:1]
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
@@ -272,7 +285,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_missing_surface_and_bad_protocol_fail(self):
         doc = self.plan()
-        doc["surfaces"][0]["state"] = "MISSING"
+        doc["readiness"]["surfaces"][0]["state"] = "MISSING"
         doc["experiment_protocol"]["order"] = "serial"
         self.write_plan(doc)
         result = run_gate(A14, self.root)
@@ -282,7 +295,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_filename_seq_mismatch_fails(self):
         self.write_plan()
-        bad_path = self.plan_path.with_name(f"017.vrg-demo-{TIMESTAMP}-V1.yaml")
+        bad_path = self.plan_path.with_name(f"017.tp01-demo-{TIMESTAMP}-V1.yaml")
         self.plan_path.rename(bad_path)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
@@ -294,7 +307,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
             encoding="utf-8",
         )
         doc = self.plan()
-        doc["surfaces"].append(
+        doc["readiness"]["surfaces"].append(
             {
                 "prd_ac": "016.ac01",
                 "scenario": "unconfirmed",
@@ -315,8 +328,8 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_cross_mapped_ac_surfaces_fail(self):
         doc = self.plan()
-        doc["surfaces"][0]["spec_acs"] = ["016.ac02"]
-        doc["surfaces"][1]["spec_acs"] = ["016.ac01"]
+        doc["readiness"]["surfaces"][0]["spec_acs"] = ["016.ac02"]
+        doc["readiness"]["surfaces"][1]["spec_acs"] = ["016.ac01"]
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
@@ -324,19 +337,111 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_duplicate_plan_seq_fails(self):
         self.write_plan()
-        duplicate = self.plan_path.with_name(f"016.vrg-demo-{TIMESTAMP}-V2.yaml")
+        duplicate = self.plan_path.with_name(f"016.tp02-demo-{TIMESTAMP}-V1.yaml")
         duplicate.write_text(self.plan_path.read_text(encoding="utf-8"), encoding="utf-8")
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("同一 seq 有多份 readiness plan", result.stderr)
+        self.assertIn("同一 seq 有多份 testplan", result.stderr)
 
     def test_a14_out_of_scope_requires_evidence(self):
         doc = self.plan()
-        doc["surfaces"][0]["state"] = "OUT-OF-SCOPE"
+        doc["readiness"]["surfaces"][0]["state"] = "OUT-OF-SCOPE"
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
         self.assertIn("OUT-OF-SCOPE 缺：out_of_scope_evidence", result.stderr)
+
+    # ---- 第 2 节 plan.cases（2026-12-07 新增）----
+    def test_a14_missing_readiness_section_fails(self):
+        doc = self.plan()
+        doc.pop("readiness")
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("缺 readiness 节", result.stderr)
+
+    def test_a14_missing_plan_section_fails(self):
+        doc = self.plan()
+        doc.pop("plan")
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("缺 plan 节", result.stderr)
+
+    def test_a14_version_must_match_filename(self):
+        doc = self.plan(version="V2")
+        self.write_plan(doc)  # 文件名仍是 -V1.yaml
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("文件名版本与内容 version", result.stderr)
+
+    def test_a14_case_missing_keys_fail(self):
+        doc = self.plan(
+            plan={"cases": [{"id": "TC-01", "seam": "ac01->ui"}]},
+            version="V2",
+        )
+        # 文件名要跟 version 一起升，否则先被版本一致性拦下
+        self.plan_path = self.plan_path.with_name(f"016.tp01-demo-{TIMESTAMP}-V2.yaml")
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("plan.cases[1] 缺", result.stderr)
+        for key in ("precondition", "steps", "expected", "evidence", "criterion"):
+            self.assertIn(key, result.stderr)
+
+    def test_a14_complete_cases_pass(self):
+        case = {
+            "id": "TC-01",
+            "seam": "ac01->ui",
+            "precondition": "已装包",
+            "steps": ["拍照", "看结果"],
+            "expected": "五件组齐",
+            "evidence": "docs/dev/evidence/016.ev02-ac01/",
+            "criterion": "016.ac01",
+        }
+        doc = self.plan(plan={"cases": [case]}, version="V2")
+        self.plan_path = self.plan_path.with_name(f"016.tp01-demo-{TIMESTAMP}-V2.yaml")
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK A14", result.stdout + result.stderr)
+
+    def test_a14_cases_require_version_bump(self):
+        case = {
+            "id": "TC-01",
+            "seam": "ac01->ui",
+            "precondition": "已装包",
+            "steps": ["拍照"],
+            "expected": "五件组齐",
+            "evidence": "docs/dev/evidence/016.ev02-ac01/",
+            "criterion": "016.ac01",
+        }
+        self.write_plan(self.plan(plan={"cases": [case]}))  # V1 就填了用例
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("补用例必须升版到 V2", result.stderr)
+
+    def test_a14_cases_cannot_erase_readiness(self):
+        """补用例那一步只能加第 2 节——把判定面清空必须判红（防回退）。"""
+        rd = self.readiness()
+        rd["surfaces"] = []
+        rd["delivery_chain"] = []
+        rd["ac_freeze"] = {}
+        case = {
+            "id": "TC-01",
+            "seam": "ac01->ui",
+            "precondition": "已装包",
+            "steps": ["拍照"],
+            "expected": "五件组齐",
+            "evidence": "docs/dev/evidence/016.ev02-ac01/",
+            "criterion": "016.ac01",
+        }
+        doc = self.plan(readiness=rd, plan={"cases": [case]}, version="V2")
+        self.plan_path = self.plan_path.with_name(f"016.tp01-demo-{TIMESTAMP}-V2.yaml")
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("补用例不得抹掉已批准判定面", result.stderr)
 
     def test_a15_started_ticket_without_plan_fails(self):
         self.write_ticket()
@@ -346,7 +451,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a15_plan_filename_seq_mismatch_fails(self):
         self.write_plan()
-        self.plan_path.rename(self.plan_path.with_name(f"017.vrg-demo-{TIMESTAMP}-V1.yaml"))
+        self.plan_path.rename(self.plan_path.with_name(f"017.tp01-demo-{TIMESTAMP}-V1.yaml"))
         self.write_ticket()
         result = run_gate(A15, self.root)
         self.assertEqual(result.returncode, 1)
@@ -354,7 +459,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a15_started_ticket_requires_frozen_plan(self):
         doc = self.plan()
-        doc["ac_freeze"]["state"] = "ARMED"
+        doc["readiness"]["ac_freeze"]["state"] = "ARMED"
         self.write_plan(doc)
         self.write_ticket()
         result = run_gate(A15, self.root)
@@ -385,7 +490,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
         # 用旧 sha 作为 base，当前 sha 作为 new，模拟真实变更单。
         old_plan = yaml.safe_load(self.plan_path.read_text(encoding="utf-8"))
-        self.write_change(base_spec_sha=old_plan["spec_sha256"])
+        self.write_change(base_spec_sha=old_plan["readiness"]["spec_sha256"])
         result = run_gate(A15, self.root)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("OK A15", result.stdout + result.stderr)
