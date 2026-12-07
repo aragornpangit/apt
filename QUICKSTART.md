@@ -44,8 +44,10 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with res
 |---|---|
 | `apt-dir`（需求/裁决） | `apt-am` + `apt-ae`（调研/逆向） |
 | `apt-dm`（拆票/合流） | `apt-pde`（SPEC 起草） |
-| `apt-de`（实现） | `apt-testplanner`（测试计划，常驻 TP） |
-| `apt-reviewer`（独立验） | `apt-te`（设备/测试计划执行，给 testplan 三态判词） |
+| `apt-de`（实现） | `apt-te`（设备/测试计划执行，给 testplan 三态判词） |
+| `apt-reviewer`（独立验） | — |
+
+`apt-testplanner`（常驻 TP：验证就绪设计 + 测试线编排 + 证据收口 + 测试报告）在 Standard 与 Full 都常驻，不属于增量。
 
 `--with` 可选能力：`pde`、`am`、`ae`、`research`（AM+AE）、`device`（testplanner+TE）、`te`（仅在项目已有 READY testplan 时单独使用）。`testplanner` 仍可作为 add-on 名使用，但自 2026-12-07 起它已在 Standard 内。
 TE 在任何安装组合下都只按 testplanner READY 计划、在 TP 派发的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC。
