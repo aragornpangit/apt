@@ -1,0 +1,19 @@
+# ruff 配置（评审门 lint 段的唯一口径）
+#
+# 规则集来源：apt-reviewer/references/CHECKLIST.md 的 Python 段逐条映射——
+#   缩进 E/W、行宽 E501、import 排序 I、命名 N、`is None` E711/E712、
+#   未使用 import/变量 F401/F841、裸 except E722、可变默认参数 B006。
+# 新增规则须同时在 CHECKLIST.md 写出对应条目，否则清单与门会漂移。
+# 行宽取 120 而非 PEP 8 的 79：本仓 Python 全在 tests/，长断言与长命令行折行
+# 反而降低可读性；CHECKLIST 明确「行宽按 PEP 8 79 **或项目配置**」，这里就是项目配置。
+line-length = 120
+target-version = "py310"
+
+[lint]
+select = ["E", "W", "I", "N", "F", "B"]
+# 刻意不启用：UP（会要求改写既有 %-格式化）、C4（与显式写法可读性权衡）、
+# D（docstring 风格本仓不统一）、ANN（tests 不强制注解）。
+
+[lint.per-file-ignores]
+# 测试里大量构造 bash 命令行，避免为 N802（函数名小写）反复改名。
+"tests/*.py" = ["N802", "N806"]

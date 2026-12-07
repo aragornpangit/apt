@@ -11,3 +11,7 @@ PyYAML>=5.1
 # 门禁自证用（tests/test_*.sh 与 review-gate 的 test 段）：缺 pytest 时 test 段只能 SKIP，
 # 整门降级为 rc=4 INCONCLUSIVE。runner 装齐后行为才与判据设计一致。
 pytest>=7
+
+# review-gate 的 typecheck 段（mypy）在 tests/ 上需要 yaml 的类型桩，否则报
+# error: Library stubs not installed for "yaml" [import-untyped] 并把 typecheck 判红。
+types-PyYAML>=6
