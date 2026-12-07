@@ -41,7 +41,7 @@ Full 展开需求、调研与 TE 执行，并含 evidence。
 ```
 
 首张 DE 开工后 AC 冻结；后续 AC、PRD 或 SPEC 语义变化必须经 APPROVED change-order 并由 A15 放行。
-TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan 给 `PASS/FAIL/UNCERTAIN`，ticket/AC 判词仍归 reviewer 与 DIR。
+TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan 给 `PASS/FAIL/INCONCLUSIVE`，ticket/AC 判词仍归 reviewer 与 DIR。
 
 ## 3. 唯一权威写者
 

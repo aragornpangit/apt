@@ -47,7 +47,8 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 #   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
 #   apt-am → apt-dir
 #   apt-dm ↔ apt-testplanner（2026-12-07：TP 常驻后承接测试线的派发与回报，仍单线、不越级）
-#   apt-testplanner → apt-dir 拒绝（越级：TP 只向派发者 DM 回报）
+#   apt-testplanner → apt-dir（2026-12-07 用户裁定 B：**单向**报告通道，只递测试报告、缺口票号与
+#     AC 闭环证据；反向 apt-dir → apt-testplanner 仍拒绝 —— DIR 不指挥 TP，派发权只在 DM）
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
 # 拒绝：越级（apt-dir→apt-de / apt-ae / apt-reviewer 等执行层、执行层→apt-dir）、
 #       跨部门（apt-dm↔apt-am）、同角色自投。
@@ -67,7 +68,9 @@ dir_ok() {
     apt-dm)
       case "$tb" in apt-dir|apt-testplanner) return 0 ;; esac ;;
     apt-testplanner)
-      if [ "$tb" = "apt-dm" ]; then return 0; fi ;;
+      # 2026-12-07 用户裁定 B：TP → DIR **单向**报告通道（测试报告 / 缺口票号 / AC 闭环证据）。
+      # 反向 apt-dir → apt-testplanner 不在白名单里 —— DIR 只收报告，不指挥 TP。
+      case "$tb" in apt-dm|apt-dir) return 0 ;; esac ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac
@@ -85,7 +88,7 @@ case "$FROM" in
 esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir|apt-testplanner；apt-testplanner→apt-dm；apt-am→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir|apt-testplanner；apt-testplanner→apt-dm|apt-dir；apt-am→apt-dir；{角色}-helper→本体）" >&2
   exit 2
 fi
 [ -n "$WT_OPT" ] || {

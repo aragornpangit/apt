@@ -27,7 +27,7 @@
 
 ## 测试计划与 TE 执行
 
-原 TM 在 2026-11-26 移出且不恢复。验证设计由 `apt-testplanner` 承担。`apt-te` 是 Full 内置或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）的执行子代理。2026-12-07 起测试线的编排由常驻 `apt-testplanner` 承担（DM 派 TP、TP 派 TE），仍不恢复 TM 的测试经理层级：TP 不是「经理之上再套一层」，它就是原本该有的那个编排者；TE 仍无下级 agent。TE 对 testplan 给 PASS/FAIL/UNCERTAIN；未参与实现的 `apt-reviewer` 仍按 ticket 判据独立给票级判词。
+原 TM 在 2026-11-26 移出且不恢复。验证设计由 `apt-testplanner` 承担。`apt-te` 是 Full 内置或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）的执行子代理。2026-12-07 起测试线的编排由常驻 `apt-testplanner` 承担（DM 派 TP、TP 派 TE），仍不恢复 TM 的测试经理层级：TP 不是「经理之上再套一层」，它就是原本该有的那个编排者；TE 仍无下级 agent。TE 对 testplan 给 PASS/FAIL/INCONCLUSIVE（判词人是 TE）；未参与实现的 `apt-reviewer` 按 ticket 判据独立给票级判词，两层同词不同权。
 
 独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 
@@ -35,7 +35,7 @@
 
 - Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）。**2026-12-07 用户裁定**：TE 由常驻 `apt-testplanner`（TP）自主派发，DM 只派 TP、不直派 TE；测试线不设独立经理层级，TP 自己就是编排者。
 - 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、DM 分配的设备窗口与 TP 分配的证据目录。
-- TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/UNCERTAIN。
+- TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/INCONCLUSIVE。
 - 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
 - **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/verification`、`docs/dev/changes`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。
 - 同理，DM 给 `apt-testplanner` 也要写明写入范围（默认 `docs/dev/verification`、`docs/dev/changes`，加上 `docs/test/plan|case|report`），收尾前跑 `write-scope-guard.sh --role apt-testplanner ...`；TP 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
@@ -115,7 +115,7 @@ device 轨另加：设备矩阵、实验协议、ABBA、温控与频率记录
 
 TE 执行：apt-te，仅 apt-testplanner（TP）派发；Full 内置，Standard 用 device add-on（已有 READY plan 时也可用 te）
 输入：READY plan、AC/用例 ID、设备窗口、资源锁、WORKTREE/EXPECTED_SHA、证据目录、写入范围
-边界：只执行、只写证据；不改代码/测试/计划，对 testplan 判 PASS/FAIL/UNCERTAIN，不判 ticket/AC
+边界：只执行、只写证据；不改代码/测试/计划，对 testplan 判 PASS/FAIL/INCONCLUSIVE，不判 ticket/AC
 收尾：write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>（rc=0 才算守住）
 回报：testplan 三态判词、命令、退出码、原始证据、收尾状态、未执行项
 ```

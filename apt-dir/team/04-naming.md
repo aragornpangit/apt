@@ -49,7 +49,7 @@
 ## 证据与续接
 
 - 证据：`{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}`（目录或文件）。
-- Full 或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）下，TE 只写 TP 分配的 `docs/dev/evidence/` 子目录，并对 testplan 给 PASS/FAIL/UNCERTAIN；原始证据必须随 ticket 的 `evidence_commit` 入库。
+- Full 或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）下，TE 只写 TP 分配的 `docs/dev/evidence/` 子目录，并对 testplan 给 PASS/FAIL/INCONCLUSIVE；原始证据必须随 ticket 的 `evidence_commit` 入库。
 - `tckBundle` 集成交付记录：`docs/handoff/{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md`，DIR 派 DM 时预分配同一绝对路径，文件由 DM 在交付后创建；DM 单写、reviewer 只读，每个交付单元一份。
 
 - 继承关系：PRD 与 SPEC 共用 `{seq}`；ticket 的 `{seq}` 取自所属 SPEC；ana 继承父 ticket 的 `{seq}.tck{NN}`；integration 的 `{seq}` 由 DIR 派 DM 时指定同一需求号。本继承关系由 A19 门真扫产物文件名校验（断链即 FAIL）。

@@ -9,10 +9,12 @@
 | `apt-dir` | `apt-dm` / `apt-am` |
 | `apt-dm` / `apt-am` | `apt-dir` |
 | `apt-dm` | `apt-testplanner` |
-| `apt-testplanner` | `apt-dm` |
+| `apt-testplanner` | `apt-dm` / `apt-dir`（单向报告） |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-dir` 安排 `apt-pde` 定稿 SPEC；TM 不恢复。`apt-dm` 先派 `apt-testplanner`（自 2026-12-07 起是常驻 pane，简称 TP）做验证就绪规划，再按纵向交付链派 `apt-de`；TP 在开发线 DONE 后自主派 `apt-te` 执行（Full 内置，Standard 用 `device` add-on，已有 READY plan 时也可只加 `te`）。**TP 有收件箱、TE 没有**：接收件箱的角色见上表外的一条 `apt-dm ↔ apt-testplanner`（TP 只向 DM 回报，不越级向 DIR 投递、不直连 AM），TE 走 TP 的原生返回通道。`apt-dir → apt-dm` 是允许方向。**DM → AE 不走收件箱**：DM 汇总整合并管理其生命周期。
+`apt-dir` 安排 `apt-pde` 定稿 SPEC；TM 不恢复。`apt-dm` 先派 `apt-testplanner`（自 2026-12-07 起是常驻 pane，简称 TP）做验证就绪规划，再按纵向交付链派 `apt-de`；TP 在开发线 DONE 后自主派 `apt-te` 执行（Full 内置，Standard 用 `device` add-on，已有 READY plan 时也可只加 `te`）。**TP 有收件箱、TE 没有**：接收件箱的角色见上表 `apt-dm ↔ apt-testplanner` 与 `apt-testplanner → apt-dir`，TE 走 TP 的原生返回通道。`apt-dir → apt-dm` 是允许方向。**DM → AE 不走收件箱**：DM 汇总整合并管理其生命周期。
+
+**`apt-testplanner → apt-dir` 是单向报告通道（2026-12-07 用户裁定 B）**：TP 递测试报告路径、缺口票号与 AC 闭环证据给 DIR，因为 `{seq}.ac{NN}` 的终态裁决归 DIR，而 TP 的输入（CONFIRMED AC、批准 PRD/SPEC、批准 readiness）也全在 DIR 手上——让 DM 逐份转呈等于让 DM 转发自己不看的东西。**反向不开放**：`apt-dir → apt-testplanner` 仍被拒（DIR 不指挥 TP，派发权只在 DM）。该通道只递产物路径与结论，不构成汇报线变更——TP 的派发者仍是 DM，观测通道仍按下文由 DM 持有。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 

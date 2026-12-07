@@ -31,7 +31,7 @@ hermes_index:
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
   apt-testplanner: 测试计划工程师。DE 派工前定 readiness，开发线 DONE 后编排 TE、收口证据并写测试报告。
-  apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/UNCERTAIN。
+  apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/INCONCLUSIVE。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
 # 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
@@ -54,7 +54,7 @@ pi_coding_agent_invariants:
     - 不执行设备采集
     - 不判 testplan 结果
   apt-te:
-    - PASS/FAIL/UNCERTAIN
+    - PASS/FAIL/INCONCLUSIVE
     - 不改产品代码
 
 
@@ -600,7 +600,12 @@ workflow_contract:
     included_in_profile: full
     plan_owner: apt-testplanner
     testplan_verdict_owner: apt-te
-    testplan_verdict_values: [PASS, FAIL, UNCERTAIN]
+    # 判词词表统一（2026-12-07 用户裁定）：testplan 层与 ticket 层共用 PASS/FAIL/INCONCLUSIVE。
+    # 此前 testplan 层用 UNCERTAIN，与 reviewer 的 INCONCLUSIVE 是同义两词，读报告的人会把
+    # 「同一个没取到结论」当成两回事。**统一的是词，不是权限**：testplan_verdict_owner 仍是
+    # apt-te（判「这份计划跑没跑通」），ticket_verdict_owner 仍是 apt-reviewer（判「这张票过不过」），
+    # 两层各判各的，只是用同一套三值。
+    testplan_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     ticket_verdict_owner: apt-reviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     resource_owner: apt-dm
@@ -611,7 +616,7 @@ workflow_contract:
     rules:
       - "TE 只执行已验证的计划，不设计用例、不改测试"
       - "同一设备同一时刻只允许一个 TE；DM 持有设备窗口，TP 按窗口编排 TE"
-      - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/UNCERTAIN，不判 ticket/AC"
+      - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/INCONCLUSIVE，不判 ticket/AC"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
   te_worktree_creator: apt-testplanner   # 集成验证 worktree（2026-12-07 用户裁定：TP 自主派 TE）

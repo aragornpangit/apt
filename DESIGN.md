@@ -38,7 +38,7 @@
 
 执行路径按阶段计数：Standard 是 `定义 → 实施 → 评审交付` 3 阶段；Full 展开为 `定义 → 设计 → 实施 → 评审集成 → 闭环交付` 5 阶段。PRD、调研、SPEC、readiness、TE 都是阶段内的条件动作，不是默认节点；安装档位选择不属于流程。
 
-当前不恢复 TM；testplanner 升为常驻 pane（TP），承接原测试线的编排职责（派 TE、收证据、写报告）；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 TP 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/UNCERTAIN` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
+当前不恢复 TM；testplanner 升为常驻 pane（TP），承接原测试线的编排职责（派 TE、收证据、写报告）；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 TP 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
 
 AC 闭环责任不随角色拆分：用户确认语义，DIR 对每条 `{seq}.ac{NN}` 的最终 PASS/风险接受/延期/返工裁决负责；
 DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE，DM 汇总处置并合流。reviewer PASS 不等于 DIR 已接受范围或风险。

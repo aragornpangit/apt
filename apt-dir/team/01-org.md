@@ -4,12 +4,14 @@
 
 ```text
 产品线：DIR 分配需求 seq（PRD 名用 prd{seq}）→ 拟 acceptance_criteria → 用户逐条确认
-        →（按需 AM 调研）→ AC 稳定：DIR 拟 PRD ∥ testplanner 起草 readiness → A16/用户批准 PRD
-        → PDE 定稿 SPEC ∥ testplanner 定稿 readiness → DIR 一次批准 → A14 → DM
+        →（按需 AM 调研）→ AC 稳定：DIR 拟 PRD（与 testplanner 起草 readiness 并行）→ A16/用户批准 PRD
+        → PDE 定稿 SPEC（与 testplanner 定稿 readiness 并行）→ DIR 一次批准 → A14 → DM
 开发线：DM → DE（默认一票一子代理，微票可 2–3 张同批）→ reviewer session（一个 tckBundle 1–5 票，逐票判 PASS/FAIL/INCONCLUSIVE）→ DM 按 tckBundle merge/push
-执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），DM 持设备窗口，TP 按窗口自主派 TE 执行 READY 计划；TE 对 testplan 给 PASS/FAIL/UNCERTAIN 判词，不改计划/代码/断言
+执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），DM 持设备窗口，TP 按窗口自主派 TE 执行 READY 计划；TE 对 testplan 给 PASS/FAIL/INCONCLUSIVE 判词，不改计划/代码/断言
 验收闭环：DIR 对 `{seq}.ac{NN}` 最终状态负责；DM 记录处置，reviewer 只供证据判词
 ```
+
+图中的「并行」是**同时进行、无先后依赖**，不是「二者择一」。两个产物各有独立的上游：PRD 等 AC 稳定，readiness 只要 AC 已确认即可起草；SPEC 与 readiness 的定稿也互不等待，最终由 DIR 一次批准同时收口（A16 校验 AC↔PRD，A14 校验 readiness 的每条 surface 都能映射到 AC）。
 
 ## 角色主责颗粒
 
@@ -32,8 +34,8 @@
 - 开发线内部自行闭环；只有需求/SPEC/验收变化及跨域冲突交 DIR。
 - 代码验收只在开发线内完成；DIR 核对需求、文档与调研证据，不抽检代码。
 - 观测通道沿汇报线向下持有：DM 持有 DE / reviewer / testplanner / 其派出的 AE 句柄，TP 持有 TE 句柄，AM 持有 AE。DIR 不收下级实时屏幕，只收 commit、diff、测试输出和证据路径。
-- PDE、DE、AE、reviewer、TE 作为子代理，只向派发者回报；DIR、DM、AM、TP（testplanner）是常驻 pane 角色。
-- 2026-11-26 原测试线整体移出，TM 不恢复。**2026-12-07 用户裁定**：testplanner 升为常驻 pane（TP）并接回测试线的编排职责——DM 派 TP，TP 定 readiness、开发线 DONE 后派 TE、收口证据、写测试报告、回收 worktree。TE 仍是无 pane 的执行子代理，Full 内置、Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）。TE 对 testplan 给 PASS/FAIL/UNCERTAIN，逐票证据判词归 reviewer，AC 最终闭环与风险接受归 DIR，按 `tckBundle` 的 merge/push/回滚/发布归 DM。`tests/e2e/` 不设产出义务；跨票集成由每个 `tckBundle` 一次集成门与 SPEC `smoke:` 兼顾。
+- PDE、DE、AE、reviewer、TE 作为子代理，只向派发者回报；DIR、DM、AM、TP（testplanner）是常驻 pane 角色。TP 的派发者仍是 DM，但它同时有一条**单向报告通道**通向 DIR（递测试报告路径与 AC 闭环证据；反向不开，DIR 不指挥 TP）——见 [`../ops/comms.md`](../ops/comms.md)。
+- 2026-11-26 原测试线整体移出，TM 不恢复。**2026-12-07 用户裁定**：testplanner 升为常驻 pane（TP）并接回测试线的编排职责——DM 派 TP，TP 定 readiness、开发线 DONE 后派 TE、收口证据、写测试报告、回收 worktree。TE 仍是无 pane 的执行子代理，Full 内置、Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）。TE 对 testplan 给 PASS/FAIL/INCONCLUSIVE，逐票证据判词归 reviewer，AC 最终闭环与风险接受归 DIR，按 `tckBundle` 的 merge/push/回滚/发布归 DM。`tests/e2e/` 不设产出义务；跨票集成由每个 `tckBundle` 一次集成门与 SPEC `smoke:` 兼顾。
 - 用户可直接调用任意角色；独立使用时服从任务指定关系，不补建其余角色。
 
 被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。

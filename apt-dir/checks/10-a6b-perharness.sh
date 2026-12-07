@@ -158,11 +158,13 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir      apt-te             2
   dir_case apt-dm       apt-dm             2
   # 2026-12-07 用户裁定：apt-testplanner 改常驻 pane（TP），DM 派 TP、TP 回报 DM；
-  # TP 不得越级向 DIR 投递（与 de/reviewer 同一条越级禁令），也不得直连 AM。
+  # 同裁定 B：TP → DIR 开**单向**报告通道（报告路径 / 缺口票号 / AC 闭环证据），
+  # 反向 apt-dir → apt-testplanner 仍拒（DIR 只收报告，不指挥 TP）。不直连 AM。
+  # 注意 dir_case 的参数序是 (to, from, want)：第一列是收方。
   dir_case apt-testplanner apt-dm          0
   dir_case apt-dm          apt-testplanner 0
+  dir_case apt-dir         apt-testplanner 0
   dir_case apt-testplanner apt-dir         2
-  dir_case apt-dir         apt-testplanner 2
   dir_case apt-am          apt-testplanner 2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"

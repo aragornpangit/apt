@@ -55,7 +55,7 @@ TE 在任何安装组合下都只按 testplanner READY 计划、在 TP 派发的
 ## 4. AC 谁闭环
 
 用户确认 AC 的语义；DIR 是最终闭环责任人。testplanner 只把 AC 映射为可执行判定面，DE 提供实现与测试证据，
-reviewer 独立给 `PASS/FAIL/INCONCLUSIVE` ticket 判词，DM 汇总处置并合流。TE 的 `PASS/FAIL/UNCERTAIN` 只描述 testplan 执行结果，不替代 reviewer 或 DIR。reviewer PASS 不等于 DIR 接受范围、风险或延期；
+reviewer 独立给 `PASS/FAIL/INCONCLUSIVE` ticket 判词，DM 汇总处置并合流。TE 给 testplan 的 `PASS/FAIL/INCONCLUSIVE` 只描述计划执行结果（判词人是 TE，不是 reviewer），不替代 reviewer 的票级判词或 DIR 的 AC 裁决 —— 三层同词不同权。两层判词值相同但层次不同：TE 判「这份计划跑出来了吗」，reviewer 判「这张票过不过」。reviewer PASS 不等于 DIR 接受范围、风险或延期；
 每条 `{seq}.ac{NN}` 的最终状态由 DIR 裁决；直通 PASS 以交付记录闭环，只有非 PASS、风险接受、范围变化、延期或审计需要时再落处置表。必要时由用户共同签收。
 
 ## 5. 检查
@@ -79,7 +79,7 @@ bash apt-dir/scripts/apt.sh help                # 其余子命令：init / insta
 
 - 多票、跨模块、需要独立复核 → **Standard**（默认）。
 - 需要 PRD/SPEC、调研或多票验证设计 → Standard `--with pde,research`；长期需要完整角色集 → **Full**。
-- 硬件/设备实验、长时采集、多设备或跨测试域 → Standard `--with device` 或 **Full**；TE 对 testplan 给 `PASS/FAIL/UNCERTAIN`，ticket/AC 判词边界不变。
+- 硬件/设备实验、长时采集、多设备或跨测试域 → Standard `--with device` 或 **Full**；TE 对 testplan 给 `PASS/FAIL/INCONCLUSIVE`，ticket/AC 判词边界不变。
 
 ## 7. 读什么
 

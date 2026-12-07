@@ -10,7 +10,7 @@ description: 测试计划工程师。何时使用：首张 DE 派工前把 AC �
 
 ## 工作流
 
-1. PRD 批准前可只凭用户 CONFIRMED 的 AC 起草；定稿时必须有已批准 PRD/SPEC。缺确认件即回报 DIR，不自行补 AC。
+1. PRD 批准前可只凭用户 CONFIRMED 的 AC 起草；定稿时必须有已批准 PRD/SPEC。缺确认件即回报 `apt-dm`，由 DM 转询 DIR；不自行补 AC。
 2. 读契约 `verification_readiness` 与 schema/template，按风险选 `track: software|device`。DE 派工前 readiness 必须定稿并经 DIR 批准。
 3. 产出 `docs/dev/verification/{seq}.vrg-...yaml`。逐 AC 映射 `spec_acs`、命令、证据路径和 owner，确认双向覆盖。
 4. `device` 轨才写设备矩阵与采集协议（同窗口/APK/场景、ABBA、温控、频率、排除规则）；`software` 轨不写设备产物。testplanner 不执行设备采集。
@@ -22,7 +22,7 @@ description: 测试计划工程师。何时使用：首张 DE 派工前把 AC �
 10. 为每个 TE 串行 `$APT_SCRIPTS/worktree.sh add it-{seq}-tr{NN}-te{NN} --base <merge_commit>`，给独立 `WORKTREE` 绝对路径、`EXPECTED_SHA`、`APT_SCRIPTS`、环境命令和证据目录。TE 由本角色按域自主派发、可并行；**并行判据是资源**——设备/端口/数据库独占只串行占用它的采集步骤。
 11. 收口 commit SHA、命令、退出码、通过/失败/跳过计数与复现命令；失败同 ref 同环境重跑 3 次才算真失败，隔离项单列 `docs/test/report/quarantine.md`。
 12. 写报告 `docs/test/report/{seq}.tr{NN}`：覆盖矩阵、实跑 ref、逐用例结果、失败与未覆盖项、复现命令；签名位留 `apt-dm`，只填事实行。收齐证据后确认 TE 终端/进程/端口/设备已收尾，再逐个 `worktree.sh remove <unit> --delete-branch`。
-13. 回报 DIR：报告路径、三行结论、缺口票号与判据 ID，交 DM 逐项签收。
+13. 回报两路：向 `apt-dm` 报派发结果（报告路径、三行结论、缺口票号与判据 ID，交 DM 逐项签收）；同时向 `apt-dir` **单向**递报告路径与 AC 闭环证据（`{seq}.ac{NN}` → 用例 → 结果），供 DIR 逐条裁决。
 
 ## 边界
 

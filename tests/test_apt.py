@@ -752,6 +752,19 @@ class AptRegressionTests(unittest.TestCase):
                           f"path:{root}", "--check-dir", cwd=root)
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
+    def test_message_direction_tp_to_dir_is_one_way(self):
+        """2026-12-07 用户裁定 B：TP → DIR 是单向报告通道；反向仍拒（DIR 不指挥 TP）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
+            ok = run("bash", SEND, "apt-dir", "apt-testplanner", "report", body,
+                     "--worktree", f"path:{root}", "--check-dir", cwd=root)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            back = run("bash", SEND, "apt-testplanner", "apt-dir", "order", body,
+                       "--worktree", f"path:{root}", "--check-dir", cwd=root)
+            self.assertEqual(back.returncode, 2, back.stdout + back.stderr)
+
     def _runtime_detect(self, env):
         return subprocess.run(
             ["bash", str(REPO / "apt-dir/scripts/runtime-detect.sh")],
@@ -1678,7 +1691,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(te["dispatcher_owner"], "apt-dm")
         self.assertEqual(te["included_in_profile"], "full")
         self.assertEqual(te["testplan_verdict_owner"], "apt-te")
-        self.assertEqual(set(te["testplan_verdict_values"]), {"PASS", "FAIL", "UNCERTAIN"})
+        self.assertEqual(set(te["testplan_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
         self.assertEqual(te["ticket_verdict_owner"], "apt-reviewer")
         self.assertEqual(set(te["ticket_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
         self.assertFalse(te["default_enabled"])
@@ -1802,9 +1815,11 @@ class AptRegressionTests(unittest.TestCase):
         te = (REPO / "apt-te/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PASS", te)
         self.assertIn("FAIL", te)
-        self.assertIn("UNCERTAIN", te)
+        self.assertIn("INCONCLUSIVE", te)
         self.assertIn("不改产品代码", te)
-        self.assertIn("仅由 `apt-dm` 派发", te)
+        # 2026-12-07：TE 的派发者是 TP；写回 "仅由 apt-dm 派发" 即与 test_execution.dispatcher 冲突。
+        self.assertIn("仅由 `apt-testplanner`", te)
+        self.assertNotIn("仅由 `apt-dm` 派发", te)
         self.assertNotIn("test_contract", contract.get("workflow_contract") or {})
         install = (REPO / "apt-dir/scripts/install-skills.sh").read_text()
         self.assertNotIn("apt-t" + "m/", install)

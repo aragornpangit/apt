@@ -20,7 +20,7 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
 - `apt-testplanner`：测试计划工程师（TP，常驻 pane）。DE 派工前把 AC 转成可执行判定面与纵向交付链（软件轨写轻量验证计划，设备/性能/注入/实验轨才写设备矩阵和实验协议）；开发线 DONE 后自主派 TE 并收口证据、写测试报告。不执行测试、不判 testplan 结果、不闭环 AC。
-- `apt-te`：受限测试执行子代理（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），由 TP 派发。只按 testplanner READY 计划，在派发者分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC，只给测试计划 `PASS/FAIL/UNCERTAIN` 判词。
+- `apt-te`：受限测试执行子代理（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），由 TP 派发。只按 testplanner READY 计划，在派发者分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC，只给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词。
 
 角色数量和组合由任务决定。Full 的额外步骤只按需插入；TP 在 Standard 与 Full 都常驻，TE 属 Full 或 Standard add-on，设备执行由 TP 按 READY 计划与 DM 分配的窗口派发。
 

@@ -203,6 +203,38 @@ if "apt-testplanner" in installed:
         ("DM 派 testplanner", "apt-testplanner" in dm),
         ("testplanner 自主派 TE", "apt-te" in testplanner),
     ]
+
+# ---- ②c 回报对象（2026-12-07 用户裁定 B）：TP 常驻后汇报线变了，但角色正文是从历史 apt-tm
+# 整段照搬的，改形态时没跟着改 —— TP 写「回报 DIR」而 send-msg 拒收、TE 写「仅由 DM 派发」而
+# 契约写 dispatcher=apt-testplanner。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
+# 这里只断言**方向**，不锁整句：正文必须点名其真实派发者与回报对象。
+# 单线原则未变：TP 的派发者仍是 DM；→DIR 是单向报告通道（递产物路径与结论），不是汇报线变更。
+_comms_path = os.path.join(os.path.dirname(contract_path), "ops", "comms.md")
+try:
+    comms_doc = open(_comms_path, encoding="utf-8").read()
+except OSError:
+    comms_doc = ""
+_tp_row = next((ln for ln in comms_doc.splitlines()
+                if ln.lstrip().startswith("|") and "`apt-testplanner`" in ln.split("|")[1]), "")
+if "apt-testplanner" in installed:
+    testplanner = roles["apt-testplanner"]
+    checks += [
+        # TP 的派发者：正文必须写明由 DM 指派（形态句）
+        ("testplanner 派发者是 DM", "apt-dm" in testplanner),
+        # TP 的回报：正文须同时点名 DM（逐项签收）与 DIR（单向递报告）
+        ("testplanner 回报双路（DM 签收 + DIR 报告）",
+         "apt-dm" in testplanner and "apt-dir" in testplanner),
+        # 收件箱方向表必须有一行 TP 出发、同时指向 DM 与 DIR
+        ("comms 方向表含 TP 单向报告通道",
+         bool(_tp_row) and "apt-dm" in _tp_row and "apt-dir" in _tp_row),
+    ]
+if "apt-te" in installed:
+    te = roles["apt-te"]
+    checks += [
+        # TE 的派发者只能是 TP；写「仅由 apt-dm 派发」即与 test_execution.dispatcher 冲突
+        ("TE 派发者是 TP 而非 DM",
+         "apt-testplanner" in te and "仅由 `apt-dm` 派发" not in te),
+    ]
 if "apt-te" in installed:
     te = roles["apt-te"]
     execution = flow.get("test_execution") or {}
@@ -210,11 +242,17 @@ if "apt-te" in installed:
         ("TE 只执行不改代码", "不改产品代码" in te or "不改产品" in te),
         ("TE 测试计划三态判词",
          execution.get("testplan_verdict_owner") == "apt-te"
-         and set(execution.get("testplan_verdict_values") or []) == {"PASS", "FAIL", "UNCERTAIN"}
-         and all(v in te for v in ("PASS", "FAIL", "UNCERTAIN"))),
+         and set(execution.get("testplan_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}
+         and all(v in te for v in ("PASS", "FAIL", "INCONCLUSIVE"))),
         ("reviewer 保留票级判词",
          execution.get("ticket_verdict_owner") == "apt-reviewer"
          and set(execution.get("ticket_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}),
+        # 两层判词自 2026-12-07 起同值（用户裁定：TE 的 UNCERTAIN 统一为 INCONCLUSIVE）。
+        # 同值最容易让读者把「TE 判了 INCONCLUSIVE」当成「reviewer 判了 INCONCLUSIVE」，
+        # 而两者权责完全不同：前者的处置是补跑/补证，后者是停审重派。
+        # 所以要求判词**人**必须分属不同角色，且各自正典正文里都出现自己的判词人。
+        ("testplan 与 ticket 判词人分离",
+         execution.get("testplan_verdict_owner") != execution.get("ticket_verdict_owner")),
         ("TE 由 testplanner 派发而非 DM 直派",
          execution.get("dispatcher") == "apt-testplanner"
          and execution.get("dispatcher_owner") == "apt-dm"),

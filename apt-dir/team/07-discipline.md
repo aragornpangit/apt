@@ -13,7 +13,7 @@
    高风险 PRD 再加 PRD 级终审。每个 `tckBundle` 做一次全量集成门、一次合流确认、一次 push 和一份
    集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
    仍归 DIR。
-3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 testplanner READY 计划与 TP 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/UNCERTAIN；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
+3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 testplanner READY 计划与 TP 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
