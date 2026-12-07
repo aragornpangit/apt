@@ -46,7 +46,7 @@
 - **PRD 级终审（条件化）**：跨票架构、共享契约或高风险 PRD 在全部票 `REVIEW` 后、merge 前，再派**未参与本 PRD 任一票**的 `apt-reviewer`，输入 `main...<集成分支>` 全量 diff + SPEC，查架构一致、跨票重复实现和 `{seq}.ac{NN}` 覆盖。低风险 PRD 不重复这一层，以一个 `tckBundle` 的集成门收口。
 - **测试阶梯**：DE 跑受影响测试 + 一条关键回归；reviewer 跑静态门 + ticket/影响面测试；每个 `tckBundle` 只跑一次全量门。成功结果仅在 tree SHA、命令、工具版本、配置哈希全部一致时复用；任一变化、失败、override 或 INCONCLUSIVE 即重跑。
 - **合流树验证**：DM 将一个 `tckBundle` 合并到集成分支，运行 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行；合流树与成功结果满足完整 exact cache key 时复用，否则重跑。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
-- `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录，也不派任何测试线角色。
+- `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录。该裁定只针对 `tests/e2e/` 这个目录，不含义「测试线不干活」——2026-12-07 起 `apt-testplanner` 常驻，其产物落 `docs/test/`，与 `tests/e2e/` 无关。
 
 DM 派 DE 时默认只带本地 ticket；仅启用外部跟踪时，票面才带已由 `gitlab-issue.sh create` 建好的 `gitlab_issue:`。默认一票一个 DE；仅当同一 PRD/SPEC、无依赖、文件边界不相交且为微票时，允许 2–3 票交给同一 DE，仍一票一 commit、一票一份证据。reviewer 可在同一 `tckBundle` 内一次审 1–5 票，但每票独立判词。DM 派单模板（节选）：
 
