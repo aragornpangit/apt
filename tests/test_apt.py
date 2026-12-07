@@ -1475,6 +1475,56 @@ class AptRegressionTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("缺键：desc", combined)
 
+    def test_registry_check_rejects_duplicate_id(self):
+        """REG 门断言「一个门 id 只属于一个文件」，重复即红。
+
+        为什么要这条：ids 是 `--id` 与契约 runtime_ids 的唯一寻址键，可 21-registry.sh
+        从 P1 门拆分起只校验文件↔条目一一对应，从不查 id 唯一性。后果有两层：
+        ① 一个 id 被 2–3 个文件共享（A2 / A5 / A6e 各是），`--id A5` 会跑三门不相干的门；
+        ② 更严重的是新门与旧门撞号时静默通过 —— 2026-12-07 合流时 32-a13-seq-lineage.sh
+        与已合并的 32-a13-disposition.sh 号段与 id 双撞，两门共存了整轮，最后是人肉发现才改成 A19。
+        有了这条断言，撞号在第一次跑门时就红，不依赖谁记得去比对 registry。
+        """
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            reg = copy / "apt-dir/checks/registry.yaml"
+            data = yaml.safe_load(reg.read_text(encoding="utf-8"))
+            for entry in data["checks"]:
+                if entry["file"] == "07-a5-harness.sh":
+                    self.assertEqual(entry["ids"], ["A5"])  # 归纳后应为单元素
+                    entry["ids"] = ["A5", "A4"]  # A4 属 06-a4-scripts.sh → 制造重复
+            reg.write_text(
+                yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+                encoding="utf-8",
+            )
+            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, combined)
+            self.assertIn("门 id 重复：A4", combined)
+            self.assertIn("06-a4-scripts.sh", combined)
+            self.assertIn("07-a5-harness.sh", combined)
+
+    def test_registry_ids_are_unique_in_repo(self):
+        """现网 registry 必须自身为绿：任何 id 都不许被两个文件声明。
+
+        与上一条互为表里：上条证明门会红，这条守「门在仓库里实际是绿的」——
+        否则有人为了让自己新门通过，会去关掉断言而不是换 id。
+        """
+        reg = REPO / "apt-dir/checks/registry.yaml"
+        data = yaml.safe_load(reg.read_text(encoding="utf-8"))
+        owner = {}
+        for entry in data["checks"]:
+            for gate_id in entry.get("ids") or []:
+                owner.setdefault(gate_id, []).append(entry["file"])
+        dupes = {k: v for k, v in owner.items() if len(v) > 1}
+        self.assertEqual(dupes, {}, f"门 id 重复：{dupes}")
+
     def test_pre_commit_ip_regex_has_word_boundary(self):
         """内网地址正则必须带词边界 —— 否则 1.10.1.2 这类普通内容被误拦。"""
         hook = (REPO / "apt-dir/hooks/pre-commit").read_text(encoding="utf-8")

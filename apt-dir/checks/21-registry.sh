@@ -4,7 +4,11 @@
 # 为什么需要：拆成 checks/ 之后，"某个检查文件漏登记" 会静默通过——registry 说有一套门，
 # 磁盘上却是另一套。这条就是让两者必须一一对应。
 # 判据：① 每个 checks/[0-9]*.sh 都有 registry 条目；② 每条 registry 的文件都存在；
-#       ③ 每条都有 ids / level / desc / negative 四个键；④ level ∈ {block,warn}。
+#       ③ 每条都有 ids / level / desc / negative 四个键；④ level ∈ {block,warn}；
+#       ⑤ 每个门 id 只属于一个文件（id 是 --id 选择与 runtime_ids 的唯一寻址键）。
+# ⑤ 是 2026-12-07 补的：此前 ids 只当标签，A2 / A5 / A6e 各被 2–3 个文件共享，
+# 而 --id A2 会跑多个不相干的门；更糟的是同一 id 被两个新门占用时会静默通过
+# （A13 双撞那次就是靠人肉发现，见 registry.yaml 32-a13 条目的注释）。
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 echo "== REG) 门目录 registry 与文件一一对应 =="
@@ -43,7 +47,17 @@ for e in entries:
     if neg in (None, '', 'pending'):
         why = str(e.get('why_pending', '')).strip()
         print(f"WARN\t{f} 负控未补（pending）{('：' + why) if why else ''}")
-print(f'OK\tregistry 条目 {len(entries)} 条 / 检查文件 {len(files)} 个')
+# ⑤ 门 id 唯一性：id 是 --id / runtime_ids 的寻址键，重名会让选门选到不相干的门，
+# 也会让新门与旧门撞号时静默通过。反向索引按出现顺序保留，报错文案直接列出争用文件。
+owner = {}
+for e in entries:
+    f = str(e.get('file', ''))
+    for i in (e.get('ids') or []):
+        owner.setdefault(str(i), []).append(f)
+for i, fs in owner.items():
+    if len(fs) > 1:
+        print(f"FAIL\t门 id 重复：{i} 同时由 {', '.join(fs)} 声明")
+print(f'OK\tregistry 条目 {len(entries)} 条 / 检查文件 {len(files)} 个 / 门 id {len(owner)} 个')
 PYREG
 )"
 # 用 here-string 而不是管道：管道里的 while 跑在子 shell，bad 改的 fail 传不回本进程，

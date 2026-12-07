@@ -123,7 +123,6 @@ checks:
 - file: 06-a4-scripts.sh
   ids:
   - A4
-  - A5
   level: block
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
@@ -155,7 +154,6 @@ checks:
   expect_token: "技能 apt-de 缺两轴环境探测要求"
 - file: 10-a6b-perharness.sh
   ids:
-  - A5
   - A6b
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
@@ -185,7 +183,6 @@ checks:
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
 - file: 13-a6f-role-skills.sh
   ids:
-  - A6e
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
@@ -233,8 +230,6 @@ checks:
     sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
 - file: 18-a6m-vendored.sh
   ids:
-  - A2
-  - A6e
   - A6m
   level: block
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
@@ -344,6 +339,9 @@ checks:
   - A12
   level: block
   desc: A12 产物 schema（ticket 类，真读产物文件；缺必填字段/假 sha 即红）
+  # 文件名号段（31 = 原 A11 位）与 id（A12）错位属历史：本门先占 31 号段，id 后来才定成 A12。
+  # 2026-12-07 起 21-registry.sh 断言 id 唯一性，而唯一性只看 id、不看文件名号段，
+  # 故这里只记不改名（改名会牵动 `--id` 用法与历史 CHANGELOG 的叙述）。
   # 注入：在副本里造一份缺半数字段的 ticket（文件名合法）⇒ 门必须红。
   # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
   negative: |
