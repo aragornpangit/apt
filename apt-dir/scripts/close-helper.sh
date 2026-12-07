@@ -11,7 +11,8 @@ for a in "$@"; do
 done
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"; . "$DIR/lib-apt.sh"
 apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&2; exit 2; }
-LABEL="${ROLE}-helper"
+LABEL="${ROLE}-helper"          # 规范身份：方向码、回报 FROM、注册表 role 列仍用它
+RESOLVE_LABEL="$LABEL"          # 解析名：orca paneTitle 可能是「派生者 pane 名-helper」（F6）
 
 # 公共库必须在第一次用 apt_herdr 之前 source（此前放在下面，导致本脚本恒报 pane list 失败）
 
@@ -20,10 +21,27 @@ PLATFORM="$(bash "$APT_SCRIPTS_DIR_REAL/runtime-detect.sh" 2>/dev/null || true)"
 WT_SEL=""; HANDLE=""
 if [ "$PLATFORM" = orca ]; then
   WT_SEL="path:$(apt_root)"
-  HANDLE="$(EXISTING="$(apt_orca_resolve "$LABEL" "$WT_SEL" 2>/dev/null || true)" \
+  # F6：显示名与规范身份解耦。先按 $ORCA_TERMINAL_HANDLE 取 paneTitle，
+  # 再按注册表 title 列（col 5）反查；都不中才回落规范名 $LABEL。
+  _orca="${ORCA_CLI_COMMAND:-orca}"
+  if [ -n "${ORCA_TERMINAL_HANDLE:-}" ] && command -v "$_orca" >/dev/null 2>&1; then
+    DISPLAY="$("$_orca" terminal list --json 2>/dev/null | python3 -c 'import json,sys
+h=sys.argv[1]
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for t in (d.get("result",d).get("terminals") or []):
+    if t.get("handle")==h and t.get("paneTitle"):
+        print(t["paneTitle"]); break' "${ORCA_TERMINAL_HANDLE}" 2>/dev/null || true)"
+    [ -n "$DISPLAY" ] && RESOLVE_LABEL="$DISPLAY"
+  fi
+  if [ "$RESOLVE_LABEL" = "$LABEL" ] && [ -f "$(apt_root)/.apt/panes.tsv" ]; then
+    DISPLAY="$(awk -F'\t' -v r="$LABEL" '$1==r && $5!="" {print $5; exit}' "$(apt_root)/.apt/panes.tsv" 2>/dev/null || true)"
+    [ -n "$DISPLAY" ] && RESOLVE_LABEL="$DISPLAY"
+  fi
+  HANDLE="$(EXISTING="$(apt_orca_resolve "$RESOLVE_LABEL" "$WT_SEL" 2>/dev/null || true)" \
     python3 -c 'import os;print("".join(l[7:] for l in os.environ.get("EXISTING","").splitlines() if l.startswith("HANDLE=")))')"
   if [ -z "$HANDLE" ]; then
-    echo "$LABEL not found (already closed?)"
+    echo "$RESOLVE_LABEL not found (already closed?)"
     exit 0
   fi
   pane="$HANDLE"

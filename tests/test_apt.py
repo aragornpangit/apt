@@ -2029,10 +2029,11 @@ else:
             got = run("bash", spawn, "apt-dm", "拆两票", cwd=root, env=env)
             self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
             self.assertIn("apt-dm-helper", got.stdout)
-            # 任务随派生一次性下发：create 之后只有两条 send（启动命令 + 技能），外加任务那条
+            # F6-3：terminal create --command 已启动 harness，不再重复发启动命令；
+            # create 之后只有两条 send（技能提示词 + 任务），外加 create 那条
             actions = [l.split(" ", 1)[0] for l in log.read_text().splitlines()]
             self.assertEqual(actions.count("create"), 1)
-            self.assertEqual(actions.count("h-apt-dm-helper"), 3)
+            self.assertEqual(actions.count("h-apt-dm-helper"), 2)
             reg = (root / ".apt/panes.tsv").read_text(encoding="utf-8")
             self.assertTrue(reg.startswith("apt-dm-helper\t"), reg)
             self.assertIn("h-apt-dm-helper", (root / ".apt/orca-terminals.tsv").read_text())

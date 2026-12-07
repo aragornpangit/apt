@@ -83,19 +83,91 @@ else
 fi
 rm -rf "$T3"
 
-# ---------- P4 真探测（不隔离；判不出就跳过，不让环境差异变成假红）----------
-detected="$(bash "$HERE/../apt-dir/scripts/harness-detect.sh" 2>/dev/null || true)"
-if [ -n "$detected" ] && [ "$detected" != unknown ]; then
-  out="$(dry "$T" plain_ctx)"
-  if case "$out" in *"来源=detected"*) true;; *) false;; esac \
-     && case "$out" in *"harness=$detected"*) true;; *) false;; esac; then
-    ok "P4 本机 detect=$detected ⇒ 来源=detected 且 harness 与 detect 一致"
-  else
-    bad "P4 输出：$out"
-  fi
+# ---------- P4 真探测（用 APT_PANE_ARGV 注入进程事实，避免父进程链深度随调用者变化）----------
+# harness-detect.sh 头注明 $APT_PANE_ARGV 是机检逃生舱，优先级仅次于 $APT_HARNESS。
+out="$(cd "$T" && env -u APT_HARNESS APT_PANE_ARGV='claude --dangerously-skip-permissions' \
+        APT_PLATFORM=orca ORCA_CLI_COMMAND=/bin/true \
+        bash "$SPAWN" apt-dm probe --dry-run 2>&1)"
+if case "$out" in *"来源=detected"*) true;; *) false;; esac \
+   && case "$out" in *"harness=claudecode"*) true;; *) false;; esac; then
+  ok "P4 进程事实=claude ⇒ 来源=detected 且 harness=claudecode"
 else
-  printf 'SKIP  P4 本机 harness-detect 判不出（%s），不制造环境依赖的红\n' "${detected:-空}"
+  bad "P4 输出：$out"
 fi
+
+# ---------- F6 测试夹具：最小 fake orca，只回 terminal list --json ----------
+fake_orca_bin() { # $1=临时目录；回显 orca 可执行路径
+  local d="$1/bin"; mkdir -p "$d"
+  cat > "$d/orca" <<'PY'
+#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+try: terms = json.load(open(os.environ["FAKE_STATE"]))
+except Exception: terms = []
+if args[:2] == ["terminal", "list"]:
+    print(json.dumps({"result": {"terminals": terms}}))
+elif args[:2] == ["terminal", "create"]:
+    print(json.dumps({"result": {"terminal": {"handle": "h-helper", "paneTitle": "x", "tabId": "t", "leafId": "l"}}}))
+PY
+  chmod +x "$d/orca"
+  printf '%s' "$d/orca"
+}
+# 统一调用：spawner pane 名 / agentIdentity 由 FAKE_STATE 注入
+f6run() { # $1=临时目录  $2=state json  [spawn 参数…]
+  local d="$1" state="$2"; shift 2
+  local bin; bin="$(fake_orca_bin "$d")"
+  printf '%s' "$state" > "$d/state.json"
+  ( cd "$d" && ORCA_CLI_COMMAND="$bin" FAKE_STATE="$d/state.json" \
+      ORCA_TERMINAL_HANDLE=h-spawn APT_PLATFORM=orca \
+      bash "$SPAWN" apt-dm probe --dry-run "$@" 2>&1 )
+}
+
+# ---------- F6-1 pane 名 = 派生者 pane 名 + -helper ----------
+T6="$(mktemp -d)"
+out="$(f6run "$T6" '[{"handle":"h-spawn","paneTitle":"dm-bcr","agentIdentity":"claude"}]')"
+if case "$out" in *"--title dm-bcr-helper"*) true;; *) false;; esac \
+   && case "$out" in *"identity=apt-dm-helper"*) true;; *) false;; esac; then
+  ok "F6-1 paneTitle=dm-bcr-helper，规范身份仍 apt-dm-helper"
+else
+  bad "F6-1 输出：$out"
+fi
+rm -rf "$T6"
+
+# ---------- F6-2 agentIdentity=pi ⇒ harness=pi-coding-agent（优先于 detect）----------
+T7="$(mktemp -d)"
+out="$(f6run "$T7" '[{"handle":"h-spawn","paneTitle":"dm-bcr","agentIdentity":"pi"}]')"
+if case "$out" in *"来源=agentIdentity"*) true;; *) false;; esac \
+   && case "$out" in *"harness=pi-coding-agent"*) true;; *) false;; esac \
+   && case "$out" in *"bili pi"*) true;; *) false;; esac; then
+  ok "F6-2 agentIdentity=pi ⇒ 来源=agentIdentity，harness=pi-coding-agent，命令含 bili pi"
+else
+  bad "F6-2 输出：$out"
+fi
+rm -rf "$T7"
+
+# ---------- F6-2b agentIdentity 无法归一 ⇒ 下一档（不失败）----------
+T8="$(mktemp -d)"
+out="$(f6run "$T8" '[{"handle":"h-spawn","paneTitle":"dm-bcr","agentIdentity":"unknown-xyz"}]')"
+if case "$out" in *"无法归一"*) true;; *) false;; esac \
+   && case "$out" in *"来源=detected"*|*"来源=registry"*|*"来源=default"*) true;; *) false;; esac; then
+  ok "F6-2b agentIdentity 无法归一 ⇒ 警告后按下一档继承"
+else
+  bad "F6-2b 输出：$out"
+fi
+rm -rf "$T8"
+
+# ---------- F6-3 非 first_prompt 不重复发 HARNESS_CMD ----------
+T9="$(mktemp -d)"
+out="$(f6run "$T9" '[{"handle":"h-spawn","paneTitle":"dm-bcr","agentIdentity":"codex"}]' --harness codebuddy)"
+# codebuddy 非 first_prompt：create --command 已启动，dry 只需一条 send（技能提示词）
+send_lines="$(printf '%s\n' "$out" | grep -c '^+ \[dry\] send ' || true)"
+if [ "$send_lines" = "1" ] \
+   && case "$out" in *"harness 已由 create --command 启动"*) true;; *) false;; esac; then
+  ok "F6-3 非 first_prompt 只发技能提示词（1 条 send，不再发 HARNESS_CMD）"
+else
+  bad "F6-3 send 段数=$send_lines，输出：$out"
+fi
+rm -rf "$T9"
 
 printf -- '---- %d passed, %d failed ----\n' "$pass" "$fail"
 [ "$fail" = 0 ]
