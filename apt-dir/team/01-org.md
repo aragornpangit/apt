@@ -7,7 +7,7 @@
         →（按需 AM 调研）→ AC 稳定：DIR 拟 PRD ∥ testplanner 起草 readiness → A16/用户批准 PRD
         → PDE 定稿 SPEC ∥ testplanner 定稿 readiness → DIR 一次批准 → A14 → DM
 开发线：DM → DE（默认一票一子代理，微票可 2–3 张同批）→ reviewer session（一个 tckBundle 1–5 票，逐票判 PASS/FAIL/INCONCLUSIVE）→ DM 按 tckBundle merge/push
-执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），DM 持设备窗口并派 TE 按 READY 计划执行；TE 对 testplan 给 PASS/FAIL/UNCERTAIN 判词，不改计划/代码/断言
+执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），DM 持设备窗口，TP 按窗口自主派 TE 执行 READY 计划；TE 对 testplan 给 PASS/FAIL/UNCERTAIN 判词，不改计划/代码/断言
 验收闭环：DIR 对 `{seq}.ac{NN}` 最终状态负责；DM 记录处置，reviewer 只供证据判词
 ```
 

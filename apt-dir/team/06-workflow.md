@@ -25,7 +25,7 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 1. **定义**：分配需求 `{seq}`，确认目标、范围外、约束和验收口径；需要取证时 DIR 派 AM/AE。`acceptance_criteria` 经用户 `CONFIRMED` 后才进入 PRD。
 2. **设计**：DIR 拟 PRD 并取得用户对该版本的显式批准；PDE 用 `to-spec` 起草 SPEC，`apt-testplanner`（TP）从已确认 AC 起草 readiness。DIR 一次批准 SPEC 与 readiness，A14/A16 按产物触发。
-3. **实施**：DM 按纵向交付链拆票并派 DE。软件轨直接实施；device 轨在 READY testplan、资源锁和证据目录明确后派 TE。TE 只执行计划并给 testplan `PASS/FAIL/UNCERTAIN`，不判 ticket/AC。
+3. **实施**：DM 按纵向交付链拆票并派 DE。软件轨直接实施；device 轨在 READY testplan、资源锁和证据目录明确后，由 DM 派 TP、TP 派 TE。TE 只执行计划并给 testplan `PASS/FAIL/UNCERTAIN`，不判 ticket/AC。
 4. **评审与集成**：一个 `tckBundle` 对应一个 reviewer session，逐票判词；遇到非 PASS 按默认路径里的返工回路处理——`FAIL` 置 `REOPEN` 并重派 DE 修复、`INCONCLUSIVE` 补齐条件后直接重派 reviewer。低风险 PRD 不追加终审；跨票架构、共享契约或高风险 PRD 才追加一次未参与本 PRD 的终审。
 5. **闭环交付**：exact 合流树通过后一次 push，bundle 内票统一 `DONE`；DIR 按 reviewer 证据逐条闭环 `{seq}.ac{NN}`。直通 PASS 以集成交付记录为准；只有非 PASS、风险接受、范围变化、延期或需要审计轨迹时才落验收处置表。
 

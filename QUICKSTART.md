@@ -33,7 +33,7 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with res
 ## 2. Standard 默认 3 阶段
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；需要 PRD 时先确认 `acceptance_criteria`。PRD、调研、SPEC、readiness 只在复杂度需要时插入，档位与 `--with` 选择在安装时决定，不占执行节点。
-2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。device 轨才在 READY testplan 下派 TE。
+2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。device 轨才在 READY testplan 下由 TP 派 TE。
 3. **评审与交付**：DE 跑受影响测试 + 一条关键回归；DM 将同一 PRD/SPEC 的 1–5 票组成 `tckBundle`，由未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE。全票 PASS 后只跑一次完整集成套件，校验 exact 合流树再一次 merge/push，统一标 `DONE` 并写一份集成交付记录。非 PASS 时停审、核环境后派新 reviewer session；DM 不改判。直通 PASS 不强制另写处置表；同一角色跨 session 续接才按需用 `handoff`。
 
 每票只产出：**ticket + commit + 独立评审结论**。每个 `tckBundle` 额外产出一份集成交付记录；没有 issue 号、board 序号时无需补造。`tckBundle` 是同一 PRD/SPEC 下 1–5 票的交付单元，不是 AC 验收单位。
