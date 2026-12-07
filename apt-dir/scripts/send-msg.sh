@@ -46,9 +46,8 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
 #   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
 #   apt-am → apt-dir
-#   apt-dm ↔ apt-testleader（2026-12-07：TL 常驻后承接测试线的派发与回报，仍单线、不越级）
-#   apt-testleader → apt-dir（2026-12-07 用户裁定 B：**单向**报告通道，只递测试报告、缺口票号与
-#     AC 闭环证据；反向 apt-dir → apt-testleader 仍拒绝 —— DIR 不指挥 TL，派发权只在 DM）
+#   apt-dir ↔ apt-testleader（2026-12-07 用户裁定：测试线整条归产品侧，DIR 派 TL、TL 回报 DIR）
+#   注意 apt-dm 与 apt-testleader 之间**没有**消息边：测试结论只经 DIR 中转，DM 不直连 TL
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
 # 拒绝：越级（apt-dir→apt-de / apt-ae / apt-reviewer 等执行层、执行层→apt-dir）、
 #       跨部门（apt-dm↔apt-am）、同角色自投。
@@ -64,13 +63,12 @@ dir_ok() {
   esac
   case "$fb" in
     apt-dir)
-      case "$tb" in apt-dm|apt-am) return 0 ;; esac ;;
+      case "$tb" in apt-dm|apt-am|apt-testleader) return 0 ;; esac ;;
     apt-dm)
-      case "$tb" in apt-dir|apt-testleader) return 0 ;; esac ;;
+      case "$tb" in apt-dir) return 0 ;; esac ;;
     apt-testleader)
-      # 2026-12-07 用户裁定 B：TL → DIR **单向**报告通道（测试报告 / 缺口票号 / AC 闭环证据）。
-      # 反向 apt-dir → apt-testleader 不在白名单里 —— DIR 只收报告，不指挥 TL。
-      case "$tb" in apt-dm|apt-dir) return 0 ;; esac ;;
+      # TL 的派发者与回报对象都是 DIR（2026-12-07 用户裁定：测试线归产品侧）。
+      case "$tb" in apt-dir) return 0 ;; esac ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac

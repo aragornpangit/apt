@@ -752,18 +752,23 @@ class AptRegressionTests(unittest.TestCase):
                           f"path:{root}", "--check-dir", cwd=root)
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
-    def test_message_direction_tp_to_dir_is_one_way(self):
-        """2026-12-07 用户裁定 B：TL → DIR 是单向报告通道；反向仍拒（DIR 不指挥 TL）。"""
+    def test_message_direction_dir_and_testleader_are_linked_only_to_each_other(self):
+        """2026-12-07 用户裁定：测试线整条归产品侧。
+
+        DIR ↔ TL 双向（派发与回报同一条线）；DM 与 TL 之间没有消息边，测试结论经 DIR 中转。
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             body = root / "body.md"
             body.write_text("test\n", encoding="utf-8")
-            ok = run("bash", SEND, "apt-dir", "apt-testleader", "report", body,
-                     "--worktree", f"path:{root}", "--check-dir", cwd=root)
-            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            back = run("bash", SEND, "apt-testleader", "apt-dir", "order", body,
-                       "--worktree", f"path:{root}", "--check-dir", cwd=root)
-            self.assertEqual(back.returncode, 2, back.stdout + back.stderr)
+            for to, frm in (("apt-dir", "apt-testleader"), ("apt-testleader", "apt-dir")):
+                ok = run("bash", SEND, to, frm, "report", body,
+                         "--worktree", f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(ok.returncode, 0, f"{frm}->{to} " + ok.stdout + ok.stderr)
+            for to, frm in (("apt-dm", "apt-testleader"), ("apt-testleader", "apt-dm")):
+                bad = run("bash", SEND, to, frm, "report", body,
+                          "--worktree", f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(bad.returncode, 2, f"{frm}->{to} " + bad.stdout + bad.stderr)
 
     def _runtime_detect(self, env):
         return subprocess.run(
@@ -1686,9 +1691,11 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["change_control_gate"], "34-a15-change-control.sh")
         te = flow["test_execution"]
         self.assertEqual(te["role"], "apt-te")
-        # 2026-12-07 用户裁定「DM 派 TL、TL 自主派 TE」：TE 的派发者是常驻 TL，DM 只持编排所有权。
+        # 2026-12-07 用户裁定（最终）「测试线整条归产品侧」：DIR 派 TL、TL 派 TE，DM 不碰测试线。
         self.assertEqual(te["dispatcher"], "apt-testleader")
-        self.assertEqual(te["dispatcher_owner"], "apt-dm")
+        self.assertEqual(te["dispatcher_owner"], "apt-dir")
+        self.assertEqual(te["resource_owner"], "apt-testleader")
+        self.assertEqual(flow["testleader_dispatcher"], "apt-dir")
         self.assertEqual(te["included_in_profile"], "full")
         self.assertEqual(te["testplan_verdict_owner"], "apt-te")
         self.assertEqual(set(te["testplan_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
@@ -2624,7 +2631,7 @@ else:
 
         # 派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
         for role, target in (("apt-dir", "apt-dm"), ("apt-dm", "apt-de"),
-                             ("apt-dm", "apt-testleader"), ("apt-am", "apt-ae")):
+                             ("apt-dir", "apt-testleader"), ("apt-am", "apt-ae")):
             body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
             self.assertIn("subagent", body, role)
             self.assertIn("terminal create", body, role)

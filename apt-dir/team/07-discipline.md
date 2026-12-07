@@ -5,7 +5,7 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定验证设计：设备、性能、注入或实验需求先派 `apt-testleader`
+2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TL 产出）；DM 不派 TL
    过 A14；普通软件改动可只写轻量软件 readiness。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
    2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 `tckBundle`。
    实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。`apt-de` 完工后将同一 PRD/SPEC 的 1–5 票组成 `tckBundle` 交给同一

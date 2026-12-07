@@ -174,7 +174,7 @@ harness_deny_map:
 #   ① 启动期：`.apt/role-settings/<role>.json` 的 `permissions.deny` 路径规则（引擎级拒绝，
 #      只在以 `--settings` 指该文件的会话里生效）；
 #   ② 收尾期：`write-scope-guard.sh` 按下面的正典断言 diff 路径（覆盖 bash 重定向绕过 deny 的洞）。
-# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 TL 分配（设备窗口仍归 DM），派单时用
+# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TL 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
   apt-testleader: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/report]
@@ -588,14 +588,14 @@ workflow_contract:
   spec_owner: apt-pde
   spec_approver: apt-dir
   testleader: apt-testleader
-  testleader_dispatcher: apt-dm
+  testleader_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
   verification_readiness_approver: apt-dir
   verification_readiness_gate: 33-a14-verification-readiness.sh
   change_control_gate: 34-a15-change-control.sh
   test_execution:
     role: apt-te
     dispatcher: apt-testleader
-    dispatcher_owner: apt-dm
+    dispatcher_owner: apt-dir
     included_in_profile: full
     plan_owner: apt-testleader
     testplan_verdict_owner: apt-te
@@ -607,18 +607,19 @@ workflow_contract:
     testplan_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     ticket_verdict_owner: apt-reviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
-    resource_owner: apt-dm
+    resource_owner: apt-testleader
     report_writer: apt-testleader
     recycle_owner: apt-testleader
     default_enabled: false
     artifact_dir: docs/dev/evidence
     rules:
       - "TE 只执行已验证的计划，不设计用例、不改测试"
-      - "同一设备同一时刻只允许一个 TE；DM 持有设备窗口，TL 按窗口编排 TE"
+      - "同一设备同一时刻只允许一个 TE；设备窗口由 TL 按资源占用编排，是资源判据不是权限"
       - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/INCONCLUSIVE，不判 ticket/AC"
+      - "TL 由 DIR 派发、对 DIR 回报；DM 不派 TL、不直连 TL（2026-12-07 用户裁定：测试线归产品侧）"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
-  te_worktree_creator: apt-testleader   # 集成验证 worktree（2026-12-07 用户裁定：TL 自主派 TE）
+  te_worktree_creator: apt-testleader   # 集成验证 worktree（2026-12-07 用户裁定：TL 自主派 TE，TL 归 DIR）
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
   # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
   # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
@@ -815,7 +816,7 @@ verification_readiness:
   artifact_dir: docs/dev/verification
   filename_hint: "{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   designer: apt-testleader
-  dispatcher: apt-dm
+  dispatcher: apt-dir
   approver: apt-dir
   statuses: [READY, BLOCKED]
   tracks: [software, device]

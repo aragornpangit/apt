@@ -81,7 +81,7 @@ checks += [
     # `approved_by 必须是 apt-dir` 都把批准权给了 DIR，而 DIR 的 SKILL.md 一度全文没有
     # readiness 字样 —— 文档补了、机检没补，改回去也没人发现。两条断言：
     # ① 契约两处对批准者的说法一致（workflow_contract 的摘要字段不得与正典段漂移）；
-    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），DM 侧另由下面的「DM 派 testleader」守。
+    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），派发侧另由下面的「DIR 派 testleader」守。
     ("readiness 批准者一致",
      (contract.get("verification_readiness") or {}).get("approver") == "apt-dir"
      and flow.get("verification_readiness_approver")
@@ -185,26 +185,31 @@ try:
     team_md = open(team_md_path, encoding="utf-8").read()
 except OSError:
     team_md = ""
-dir_ban = covered(director, "no_direct_dispatch") and all(
-    t in director for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testleader", "apt-te"))
-team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testleader", "apt-te"))
-# 2026-12-07 用户裁定「DM 派 TL、TL 自主派 TE」：TE 不再由 DM 直派，
-# 开发线派发边收敛为 DM → {de, reviewer, testleader}，测试执行边为 TL → te。
+# 2026-12-07 用户裁定（最终）「测试线整条归产品侧」：DIR 派 TL、TL 派 TE；
+# DM 只派 {de, reviewer}。这与历史锚点一致（fa2dc46^ 的 test_contract.line_dispatcher: apt-dir）。
+# DIR 的禁令因此不能再把 apt-testleader 列进去 —— 它现在正是 DIR 的合法派发对象。
+dir_forbidden = ["apt-de", "apt-reviewer", "apt-dm", "apt-te"]
+dir_ban = covered(director, "no_direct_dispatch") and all(t in director for t in dir_forbidden)
+team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in dir_forbidden)
 dm_dispatch_roles = ["apt-de", "apt-reviewer"]
-if "apt-testleader" in installed:
-    dm_dispatch_roles.append("apt-testleader")
 dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
+# DIR 必须认 TL 为派发对象：断言 DIR 正文与团队规范都点名 apt-testleader 属 DIR 侧。
+dir_owns_tl = "apt-testleader" in director
+# DM 正文提到 TL 是必要的（要写清「不派 Tl」），所以不能断言「不出现」，只能断言禁令句在。
+dm_not_tl = "apt-testleader" in dm and "DM 不派" in dm
 checks += [
     ("DIR 不得直派开发线", dir_ban),
     ("团队规范写明开发线派发权", team_ban),
     ("DM 承接开发线派发", dm_owns_dev),
+    ("DIR 派 testleader", dir_owns_tl),
+    ("DM 不派 testleader", dm_not_tl),
 ]
 if "apt-testleader" in installed:
     testleader = roles["apt-testleader"]
     checks += [
         ("testleader DE 派工前规划", covered(testleader, "verification_before_dispatch") and "DE" in testleader),
         ("testleader 不判 testplan 结果", "不判 testplan 结果" in testleader),
-        ("DM 派 testleader", "apt-testleader" in dm),
+        ("testleader 由 DIR 指派", "apt-dir" in testleader and "由 `apt-dm`" not in testleader),
         ("testleader 自主派 TE", "apt-te" in testleader),
     ]
 
@@ -212,7 +217,8 @@ if "apt-testleader" in installed:
 # 整段照搬的，改形态时没跟着改 —— TL 写「回报 DIR」而 send-msg 拒收、TE 写「仅由 DM 派发」而
 # 契约写 dispatcher=apt-testleader。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
 # 这里只断言**方向**，不锁整句：正文必须点名其真实派发者与回报对象。
-# 单线原则未变：TL 的派发者仍是 DM；→DIR 是单向报告通道（递产物路径与结论），不是汇报线变更。
+# 单线原则：TL 的派发者是 DIR（2026-12-07 用户裁定「测试线整条归产品侧」）；
+# DM 与 TL 之间不再有消息边，DM 只经 DIR 拿到测试结论。
 _comms_path = os.path.join(os.path.dirname(contract_path), "ops", "comms.md")
 try:
     comms_doc = open(_comms_path, encoding="utf-8").read()
@@ -223,14 +229,11 @@ _tp_row = next((ln for ln in comms_doc.splitlines()
 if "apt-testleader" in installed:
     testleader = roles["apt-testleader"]
     checks += [
-        # TL 的派发者：正文必须写明由 DM 指派（形态句）
-        ("testleader 派发者是 DM", "apt-dm" in testleader),
-        # TL 的回报：正文须同时点名 DM（逐项签收）与 DIR（单向递报告）
-        ("testleader 回报双路（DM 签收 + DIR 报告）",
-         "apt-dm" in testleader and "apt-dir" in testleader),
-        # 收件箱方向表必须有一行 TL 出发、同时指向 DM 与 DIR
-        ("comms 方向表含 TL 单向报告通道",
-         bool(_tp_row) and "apt-dm" in _tp_row and "apt-dir" in _tp_row),
+        # TL 的派发者与回报对象都是 DIR
+        ("testleader 派发者是 DIR", "apt-dir" in testleader),
+        # 收件箱方向表：DIR ↔ TL 双向（派发与回报同一条线）
+        ("comms 方向表含 DIR↔TL 边",
+         bool(_tp_row) and "apt-dir" in _tp_row),
     ]
 if "apt-te" in installed:
     te = roles["apt-te"]
@@ -259,7 +262,7 @@ if "apt-te" in installed:
          execution.get("testplan_verdict_owner") != execution.get("ticket_verdict_owner")),
         ("TE 由 testleader 派发而非 DM 直派",
          execution.get("dispatcher") == "apt-testleader"
-         and execution.get("dispatcher_owner") == "apt-dm"),
+         and execution.get("dispatcher_owner") == "apt-dir"),
     ]
 
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----

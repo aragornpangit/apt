@@ -158,7 +158,7 @@ am_pane="$(ensure_pane_tab apt-am)"
 [ -n "$am_pane" ] || { echo "ERROR: apt-am pane 解析失败" >&2; exit 4; }
 ensure_started "$am_pane" apt-am apt-am
 
-# 4) apt-testleader pane：2026-12-07 用户裁定「DM 派 TL、TL 自主派 TE」，TL 必须是 pane
+# 4) apt-testleader pane：2026-12-07 用户裁定「DIR 派 TL、TL 自主派 TE」，TL 必须是 pane
 #    否则 TE 会变成「子代理的子代理」。Standard 与 Full 都常驻。
 tp_pane="$(ensure_pane_tab apt-testleader)"
 [ -n "$tp_pane" ] || { echo "ERROR: apt-testleader pane 解析失败" >&2; exit 4; }
