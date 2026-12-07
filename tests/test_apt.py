@@ -1748,7 +1748,11 @@ class AptRegressionTests(unittest.TestCase):
                          "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         self.assertEqual(naming["research"],
                          "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
-        self.assertEqual(set(naming["reserved"]), {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc"})
+        # tc / tr 随 apt-testplanner 常驻（2026-12-07）重新启用；tp 仍退役。
+        self.assertEqual(set(naming["reserved"]),
+                         {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc", "tc", "tr"})
+        self.assertEqual(naming["test_case"], "{seq}.tc{NN}")
+        self.assertEqual(naming["test_report"], "{seq}.tr{NN}")
         self.assertEqual(naming["dirs"], {
             "acceptance_criteria": "docs/pd/acceptance",
             "prd": "docs/pd/prd",
@@ -1758,10 +1762,14 @@ class AptRegressionTests(unittest.TestCase):
             "research": "docs/analyst",
             "verification_readiness": "docs/dev/verification",
             "change_order": "docs/dev/changes",
+            "test_plan": "docs/test/plan",
+            "test_case": "docs/test/case",
+            "test_report": "docs/test/report",
         })
         doc = (REPO / "apt-dir/team/04-naming.md").read_text()
         for token in ("prd{seq}", "{seq}.acc", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
-                      "{seq}.vrg", "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
+                      "{seq}.vrg", "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}",
+                      "{seq}.tc{NN}", "{seq}.tr{NN}", "docs/test/report"):
             self.assertIn(token, doc, "命名文档缺 %s" % token)
         self.assertNotIn("docs/dev/analyst", doc)
         flow = contract["workflow_contract"]
@@ -1834,8 +1842,12 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("herdr pane list", ops)
         self.assertIn("pane_id", ops)
         setup = (REPO / "apt-dir/scripts/setup-team.sh").read_text()
-        for role in ("apt-am", "apt-dm"):
-            self.assertIn(f"--label {role}", setup)
+        # 2026-12-07：dm/am/testplanner 的建 pane 逻辑抽成 ensure_pane_tab 函数，
+        # tab 标签由参数传入，脚本里不再有 `--label apt-am` 这类字面量。断言改为
+        # 「四个常驻角色都经 ensure_pane_tab 建、且标签走同一个传参点」。
+        for role in ("apt-dm", "apt-am", "apt-testplanner"):
+            self.assertIn(f'ensure_pane_tab {role}', setup, role)
+        self.assertIn('--label "$role"', setup)
         self.assertNotIn("pane split", setup)
 
     def _ratchet_repo(self, root, budgets):
