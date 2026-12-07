@@ -169,5 +169,45 @@ else
 fi
 rm -rf "$T9"
 
+# ---------- A6-1：显示名解耦后 helper 回报仍成功（派得出，也要收得回）----------
+TA="$(mktemp -d)"
+mkdir -p "$TA/.apt"; printf 'helper 回报正文\n' > "$TA/body.md"
+REPORT="$HERE/../apt-dir/scripts/helper-report.sh"
+# 注册表：role 列=规范身份 apt-dm-helper，title 列=显示名 dm-bcr-helper
+printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$TA" > "$TA/.apt/panes.tsv"
+out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
+  bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
+if [ "$rc" = 0 ] && case "$out" in *"apt-dm-helper2apt-dm"*) true;; *) false;; esac; then
+  ok "A6-1 role=apt-dm-helper + title=dm-bcr-helper ⇒ helper 回报 rc=0"
+else
+  bad "A6-1 helper 回报 rc=$rc（应 0）：$out"
+fi
+# 负控：role 列写成显示名（丢掉规范身份）⇒ 拒绝
+printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$TA" > "$TA/.apt/panes.tsv"
+out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
+  bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
+if [ "$rc" = 2 ]; then
+  ok "A6-1 负控 role 列=dm-bcr-helper ⇒ helper 回报 rc=2"
+else
+  bad "A6-1 负控 rc=$rc（应 2）：$out"
+fi
+# 第二入口：注册表完全缺失 ⇒ 回落 paneTitle，剥掉 -helper 还原规范身份
+rm -f "$TA/.apt/panes.tsv"
+out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm ORCA_PANE_TITLE=apt-dm-helper APT_PLATFORM=orca \
+  bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
+if [ "$rc" = 0 ] && case "$out" in *"apt-dm-helper2apt-dm"*) true;; *) false;; esac; then
+  ok "A6-1 无注册表 + paneTitle=apt-dm-helper ⇒ 还原规范身份 rc=0"
+else
+  bad "A6-1 无注册表回落 rc=$rc（应 0）：$out"
+fi
+out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm ORCA_PANE_TITLE=dm-bcr-helper APT_PLATFORM=orca \
+  bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
+if [ "$rc" = 2 ]; then
+  ok "A6-1 无注册表 + 显示名 dm-bcr-helper ⇒ 还原不出规范身份 rc=2"
+else
+  bad "A6-1 显示名回落 rc=$rc（应 2）：$out"
+fi
+rm -rf "$TA"
+
 printf -- '---- %d passed, %d failed ----\n' "$pass" "$fail"
 [ "$fail" = 0 ]
