@@ -91,7 +91,7 @@ bash apt-dir/scripts/monitor-stop.sh  --root <项目根>               # 收口�
 
 - **禁群发**：`send-msg.sh --all` / 收件方 `all` / `*` 一律 exit 2。群发会同时唤醒全部常驻角色、把所有人的上下文一起烧掉；要通知多人就**逐条点名**。
 - **唤醒要回读**：`send` 返回 `input_accepted` 只表示键盘收到，**不等于已读**；发完必须回读屏幕确认动起来了。
-- **休眠不等于失联**：`waiting` 期间 `lib-apt.sh` 的 stale 检查与哨兵仍然生效，卡住会被点名。
+- **休眠不等于失联**：`waiting` 期间哨兵 `monitor-tick.sh` 仍按 `--stale-min` 做 stale 判定并点名（2026-12-07 修正：stale 判定不在 `lib-apt.sh`，而在哨兵里；`ROLE_BACKLOG` 达到 `--backlog-min` 时还会落进该角色自己的 inbox）。卡住会被点名。
 
 ## 换模型（接力，不是热换）
 

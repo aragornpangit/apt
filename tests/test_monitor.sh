@@ -72,6 +72,46 @@ case "$out" in
 esac
 rm -rf "$R"
 
+# ---------- N5：3 条积压 ⇒ ROLE_BACKLOG 点名 + 落进该角色 inbox ----------
+R="$(mkfix)"
+mkdir -p "$R/inbox/apt-dm/.doing"
+for i in 1 2 3; do
+  f="$R/inbox/apt-dm/210-201120-09$(printf '%02d' "$i").md"
+  printf '积压消息 %s\n' "$i" > "$f"
+  touch -d '20 minutes ago' "$f"
+done
+out="$(bash "$TICK" --root "$R" --stale-min 10 --backlog-min 3 --window 0 2>&1)"; rc=$?
+case "$out" in
+  *ROLE_BACKLOG*apt-dm*)
+    [ "$rc" = "3" ] && ok "N5 3 条积压 ⇒ ROLE_BACKLOG 点名 rc=3" || bad "N5 rc=$rc（应为 3）" ;;
+  *) bad "N5 未报点名 apt-dm 的 ROLE_BACKLOG：$out" ;;
+esac
+if ls "$R"/inbox/apt-dm/*monitor2apt-dm*role-backlog*.md >/dev/null 2>&1; then
+  ok "N5 积压告警已落进 inbox/apt-dm/"
+else
+  bad "N5 inbox/apt-dm/ 无 monitor2apt-dm-role-backlog 落箱文件"
+fi
+rm -rf "$R"
+
+# ---------- N6：按角色去重 —— 窗口内第二次 tick 不再落箱 ----------
+R="$(mkfix)"
+mkdir -p "$R/inbox/apt-dm/.doing"
+for i in 1 2 3; do
+  f="$R/inbox/apt-dm/211-201120-10$(printf '%02d' "$i").md"
+  printf '积压消息 %s\n' "$i" > "$f"
+  touch -d '20 minutes ago' "$f"
+done
+bash "$TICK" --root "$R" --stale-min 10 --backlog-min 3 --window 30 >/dev/null 2>&1
+first_count="$(find "$R/inbox/apt-dm" -maxdepth 1 -name '*monitor2apt-dm*role-backlog*.md' | wc -l)"
+out2="$(bash "$TICK" --root "$R" --stale-min 10 --backlog-min 3 --window 30 2>&1)"; rc2=$?
+second_count="$(find "$R/inbox/apt-dm" -maxdepth 1 -name '*monitor2apt-dm*role-backlog*.md' | wc -l)"
+case "$out2" in
+  *ROLE_BACKLOG*) bad "N6 第二次 tick 仍报 ROLE_BACKLOG：$out2" ;;
+  *) [ "$first_count" -ge 1 ] && [ "$first_count" = "$second_count" ] && ok "N6 按角色去重（窗口内不再报、不再落箱）" || bad "N6 去重失败（first=$first_count second=$second_count）" ;;
+esac
+[ "$rc2" = "0" ] || bad "N6 第二次 tick rc=$rc2（期望 0：MISSED-MSG 也在窗口内）"
+rm -rf "$R"
+
 # ---------- P1：正常推进，连续 10 轮静默 ----------
 R="$(mkfix)"
 printf '# 202 工单 · 在办\n- 状态：**待派单**\n' > "$R/docs/dev/tickets/202-open.md"

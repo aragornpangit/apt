@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # 发收件箱消息 + herdr 门铃（文件名与方向自动生成）
-# 用法：bash send-msg.sh <to> <from> <slug> <body-file> --worktree <名|路径> [--dry-run|--check-dir]
+# 用法：bash send-msg.sh <to> <from> <slug> <body-file> --worktree <名|路径> [--dry-run|--check-dir] [--root DIR]
 #   --worktree **必需**（2026-11-26 用户裁定「门铃默认强制 --worktree」）：门铃只在指定工作树内解析收方 pane，
 #     缺省即 exit 2 且**不落盘**。形如 path:/abs/dir 或绝对路径时直接用，裸名字按 <项目根>/.worktrees/<名> 换算；
 #     默认档 / 项目根目录树写 path:<项目根>。herdr 通道同样只认该工作树内的 pane。
-#   from ∈ apt-dir|apt-dm|apt-am|{角色}-helper；to ∈ apt-dir|apt-dm|apt-am（helper 无自己的 inbox、不接受输入框内容）
+#   --root DIR：覆盖项目根（默认 apt_root()）。哨兵 monitor-tick.sh 带 --root 指向别处时用它，
+#     否则消息会被投进 git 主树的收件箱 —— 与调用方以为的位置不一致（2026-12-07 加）。
+#   from ∈ apt-dir|apt-dm|apt-am|{角色}-helper|monitor；to ∈ apt-dir|apt-dm|apt-am（helper 无自己的 inbox、不接受输入框内容）
+#   monitor=哨兵专用发方（monitor-tick.sh 的 ROLE_BACKLOG 落箱）：单向写箱、不按门铃，方向码 monitor2<角色>
 #   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
 #   --check-dir：只跑角色与方向校验，合法即打印 OK 并 rc=0（机检用，无副作用）
 #   helper 发出的单向汇报只写箱、不按门铃（本体扫箱收取）
@@ -16,12 +19,13 @@ TO="${1:?usage: send-msg.sh <to> <from> <slug> <body-file>}"
 FROM="${2:?missing from}"
 SLUG="${3:?missing slug}"
 BODY="${4:?missing body file}"
-DRY=0; CHECK_DIR=0; ORCA_WORKTREE=""; WT_OPT=""
+DRY=0; CHECK_DIR=0; ORCA_WORKTREE=""; WT_OPT=""; ROOT_ARG=""
 shift 4
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --check-dir) CHECK_DIR=1 ;;
+    --root) ROOT_ARG="${2:?missing root}"; shift ;;
     --worktree) WT_OPT="${2:?missing worktree}"; shift ;;
     # 禁群发（吸收 agy /swarm 的纪律）：唤醒是**逐个点名**，@all 会同时烧掉所有角色的上下文。
     # 要通知多人就逐条发；真需要群发时由 DIR 自己决定并发度，不许一条命令叫醒全员。
@@ -51,6 +55,11 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 dir_ok() {
   local to="$1" from="$2" tb fb
   tb="$(role_base "$to")"
+  # 哨兵 monitor：单向写箱、不按门铃，方向 monitor2<角色>（不算角色族，故先于 role_base 判空）
+  if [ "$from" = "monitor" ]; then
+    [ -n "$tb" ] && return 0
+    return 1
+  fi
   fb="$(role_base "$from")"
   if [ -z "$tb" ] || [ -z "$fb" ]; then return 1; fi
   case "$from" in
@@ -75,8 +84,8 @@ case "$TO" in
 esac
 [ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am，可带 -后缀)" >&2; exit 2; }
 case "$FROM" in
-  *-helper) ;;
-  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|{角色}-helper)" >&2; exit 2; } ;;
+  monitor|*-helper) ;;
+  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|{角色}-helper|monitor)" >&2; exit 2; } ;;
 esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
@@ -89,8 +98,8 @@ fi
 [ -f "$BODY" ] && [ -r "$BODY" ] || { echo "body file not found or unreadable: $BODY" >&2; exit 2; }
 [ -s "$BODY" ] || { echo "body file is empty: $BODY" >&2; exit 2; }
 
-# 收件箱定位到主工作树根（在 worktree 里跑也指回主树）
-ROOT="$(apt_root)"
+# 收件箱定位到主工作树根（在 worktree 里跑也指回主树）；--root 可覆盖（哨兵带 --root 指向别处时用）
+ROOT="${ROOT_ARG:-$(apt_root)}"
 
 # 工作树选择器 -> 绝对路径。门铃只解析这个 worktree 内的 pane；换算不出真实目录即拒发（不猜）。
 case "$WT_OPT" in
@@ -149,9 +158,9 @@ cp "$BODY" "$BOX/$NAME" || { echo "FATAL: 复制正文失败 $BODY -> $BOX/$NAME
 printf '%d\n' "$seq_num" > "$BOX/.seq.tmp" && mv "$BOX/.seq.tmp" "$BOX/.seq"
 rmdir "$LOCK" 2>/dev/null || true; trap - EXIT
 
-# helper 的单向汇报只写箱、不按门铃（无门铃往返）：本体扫箱收取
+# helper 的单向汇报 / 哨兵的 ROLE_BACKLOG 只写箱、不按门铃（无门铃往返）：本体扫箱收取
 case "$FROM" in
-  *-helper) echo "$NAME"; exit 0 ;;
+  monitor|*-helper) echo "$NAME"; exit 0 ;;
 esac
 
 # Orca 优先：Orca 运行时里常驻角色不是 herdr pane，且 orca 解析能把 worktree 维度做实。
