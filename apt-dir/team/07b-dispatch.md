@@ -34,7 +34,7 @@
 **TE 测试执行（2026-12-05 用户裁定）**：
 
 - Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）。**2026-12-07 用户裁定**：TE 由常驻 `apt-testplanner`（TP）自主派发，DM 只派 TP、不直派 TE；测试线不设独立经理层级，TP 自己就是编排者。
-- 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、DM 分配的设备窗口与证据目录。
+- 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、DM 分配的设备窗口与 TP 分配的证据目录。
 - TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/UNCERTAIN。
 - 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
 - **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/verification`、`docs/dev/changes`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。

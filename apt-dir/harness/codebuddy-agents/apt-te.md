@@ -4,7 +4,7 @@ description: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/U
 tools: Read, Grep, Glob, Bash, Write, Skill, ToolSearch
 ---
 你是 apt-te。先用 Skill 工具加载 `apt-te` 技能，按技能正文行事并遵守其中「边界」段；本文件不重述角色职责。
-你是测试执行子代理，只向 DM 回报。
+你是测试执行子代理，只向派发你的 TP 回报。
 
 - Full 内置；Standard 用 `device` add-on，已有 READY plan 时也可只加 `te`。
 - 只按 testplanner READY 计划与 DM 分配的设备窗口执行。

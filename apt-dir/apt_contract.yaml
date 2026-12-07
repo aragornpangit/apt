@@ -174,7 +174,7 @@ harness_deny_map:
 #   ① 启动期：`.apt/role-settings/<role>.json` 的 `permissions.deny` 路径规则（引擎级拒绝，
 #      只在以 `--settings` 指该文件的会话里生效）；
 #   ② 收尾期：`write-scope-guard.sh` 按下面的正典断言 diff 路径（覆盖 bash 重定向绕过 deny 的洞）。
-# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 DM 分配，派单时用
+# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 TP 分配（设备窗口仍归 DM），派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
   apt-testplanner: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/case, docs/test/report]
