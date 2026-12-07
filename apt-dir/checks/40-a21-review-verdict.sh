@@ -154,6 +154,11 @@ for p in ticket_paths:
             bad(f'{vname} 门读数 rc 非整数：{rc!r}')
         elif all_pass and rc != 0:
             bad(f'{vname} 判词全 PASS 但门读数 rc={rc}（cmd={txt(g.get("cmd"))}）')
+    # 复核补丁 2026-12-07：REVIEW/DONE 同守 —— 任一 verdict 非 PASS（FAIL/INCONCLUSIVE）
+    # ⇒ conclusion 不得 PASS。此前只查「全 PASS 但 rc≠0」，漏掉「逐 AC INCONCLUSIVE
+    # + conclusion PASS + rc=0」两门全绿的假 PASS。
+    if not all_pass and txt(doc.get('conclusion')) == 'PASS':
+        bad(f'{vname} 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
     if 'DONE' in up:
         if not all_pass:
             bad(f'{name} 转 DONE 前判词未全 PASS')

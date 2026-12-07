@@ -152,13 +152,20 @@ for tpath in ticket_files():
 
     # IR-1g 门必须给正反两态证据：结论与门读数 rc 一致
     rcs = [g.get('rc') for g in readings if isinstance(g, dict)]
-    if conclusion == 'PASS':
+    non_pass = [v for v in verdicts if isinstance(v, dict)
+                and str(v.get('verdict') or '').strip() != 'PASS']
+    # 复核补丁 2026-12-07：任一 verdict 非 PASS ⇒ conclusion 不得 PASS。
+    if conclusion == 'PASS' and non_pass:
+        check('IR-1g', False,
+              f'{vb} 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
+    elif conclusion == 'PASS':
         ok = bool(rcs) and all(r == 0 for r in rcs)
+        check('IR-1g', ok, f'{vb} 结论=PASS 但门读数 rc={rcs} 不全为 0')
     elif conclusion in ('FAIL', 'INCONCLUSIVE'):
         ok = bool(rcs) and any(r != 0 for r in rcs)
+        check('IR-1g', ok, f'{vb} 结论={conclusion} 但门读数 rc={rcs} 无非零')
     else:
-        ok = False
-    check('IR-1g', ok, f'{vb} 结论={conclusion or "缺"} 与门读数 rc={rcs} 不一致')
+        check('IR-1g', False, f'{vb} 结论非法或缺：{conclusion or "空"}')
 
 if total == 0:
     print('PASS 0/0（无 REVIEW/DONE 态 ticket，SKIP）')

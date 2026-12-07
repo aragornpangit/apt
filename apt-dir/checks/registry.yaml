@@ -543,3 +543,30 @@ checks:
     - "证据路径不存在"
     - "集合护栏失效"
     - "基线落后 master"
+- file: 40-a21-review-verdict.sh
+  ids:
+  - A21
+  level: block
+  desc: A21 复核补丁 —— 逐 AC INCONCLUSIVE + conclusion PASS 必须红（与首条负控分开，避免全 PASS 前提被破坏）
+  negative: |
+    mkdir -p docs/dev/tickets docs/dev/reviews
+    T=docs/dev/tickets/008.tck01-demo-261207T2325-V1.md
+    V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
+    printf '%s\n' '状态：REVIEW' 'candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '判据：008.ac01' > "$T"
+    printf '%s\n' 'ticket: "008.tck01"' 'candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
+  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+- file: 41-a22-review-verify.sh
+  ids:
+  - A22
+  level: block
+  desc: A22 复核补丁 —— IR-1g 同样拒「逐 AC INCONCLUSIVE + conclusion PASS」
+  negative: |
+    mkdir -p docs/dev/tickets docs/dev/reviews
+    git init -q . && git config user.email e@e && git config user.name t
+    printf 'a\n' > base.txt && git add . && git commit -qm base
+    SHA="$(git rev-parse HEAD)"
+    T=docs/dev/tickets/008.tck01-demo-261207T2325-V1.md
+    V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
+    printf '%s\n' '状态：REVIEW' "candidate_commit: $SHA" '判据：008.ac01' > "$T"
+    printf '%s\n' 'ticket: "008.tck01"' "candidate_commit: \"$SHA\"" 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
+  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
