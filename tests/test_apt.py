@@ -2620,6 +2620,38 @@ else:
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("ticket 的 seq=091 无同号 SPEC 祖先", result.stderr)
 
+    def test_a19_skip_is_not_reported_as_pass(self):
+        """A19：无产物时只许说 SKIP，不许同一道门再补一行「校验通过」。
+
+        2026-12-07 修：python 段在 total==0 时自己打「无产物，SKIP」并 exit 0，
+        bash 收尾再无条件 `ok "…校验通过"`，于是同一道门同时输出 SKIP 和 PASS。
+        以前无关痛痒，A19 进 runtime 面后每次安装都跑，两行矛盾文案成了日常噪声 ——
+        SKIP 与 PASS 在证据语义上是对立的，混读会让「没测到」重新变成「已守住」。
+        """
+        gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ("docs/pd/prd", "docs/pd/spec", "docs/dev/tickets",
+                        "docs/analyst", "docs/handoff"):
+                (root / rel).mkdir(parents=True, exist_ok=True)
+            result = run("bash", gate, cwd=root, env={
+                "APT_CHECK_ROOT": str(root),
+                "APT_SKILLS_DIR": "",
+                "APT_CONTRACT_YAML": "",
+                # _lib.sh 在非 verbose 下把 stdout 直接 exec 到 /dev/null（只留 stderr 的 FAIL），
+                # 所以要看 OK/SKIP 文案必须显式开 verbose —— 否则拿到的永远是空 stdout，
+                # 断言「不含校验通过」会永远通过，等于空门。
+                "APT_CHECK_VERBOSE": "1",
+            })
+            out = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 0, out)
+            self.assertIn("SKIP", out)
+            self.assertNotIn("校验通过", out, "无产物时不得再打「校验通过」：" + out)
+            self.assertEqual(
+                sum(1 for line in out.splitlines() if line.startswith(("OK   A19", "OK    A19"))),
+                1, "无产物时 A19 只应有一行 OK：" + out,
+            )
+
     def test_publish_rejects_index_entries_outside_paths(self):
         """索引里有本次未列出的改动时必须拒绝，避免把别人的暂存内容一起提交。"""
         with tempfile.TemporaryDirectory() as tmp:
