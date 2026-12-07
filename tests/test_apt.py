@@ -148,10 +148,10 @@ class AptRegressionTests(unittest.TestCase):
         """瘦身锁：默认 3 阶段/完整 5 阶段、必用技能只留本职、闭包上限不得再涨。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
-        # 2026-12-07：apt-testplanner 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
+        # 2026-12-07：apt-testleader 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
-            ["apt-dir", "apt-dm", "apt-testplanner", "apt-de", "apt-reviewer"],
+            ["apt-dir", "apt-dm", "apt-testleader", "apt-de", "apt-reviewer"],
         )
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
@@ -243,13 +243,13 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), "ALL_PASS")
 
     def test_install_profiles_ship_their_role_sets(self):
-        """standard 装 5 角色（2026-12-07 起含常驻 TP）；full 装完整角色集，含 TE 与 REA。"""
+        """standard 装 5 角色（2026-12-07 起含常驻 TL）；full 装完整角色集，含 TE 与 REA。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
             skills = target / ".codebuddy/skills"
             std = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
-            for r in ("apt-dir", "apt-dm", "apt-testplanner", "apt-de", "apt-reviewer"):
+            for r in ("apt-dir", "apt-dm", "apt-testleader", "apt-de", "apt-reviewer"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
             for r in ("apt-am", "apt-ae", "apt-pde", "apt-te", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
@@ -258,16 +258,16 @@ class AptRegressionTests(unittest.TestCase):
             full = run("bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-                      "apt-reviewer", "apt-testplanner", "apt-te", "reverse-engineer-anything"):
+                      "apt-reviewer", "apt-testleader", "apt-te", "reverse-engineer-anything"):
                 self.assertTrue((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "full")
 
             back = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
-            # apt-testplanner 自 2026-12-07 起属 standard 本体，回退档位时不得被清掉。
+            # apt-testleader 自 2026-12-07 起属 standard 本体，回退档位时不得被清掉。
             for r in ("apt-am", "apt-ae", "apt-pde", "apt-te", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
-            self.assertTrue((skills / "apt-testplanner" / "SKILL.md").is_file())
+            self.assertTrue((skills / "apt-testleader" / "SKILL.md").is_file())
 
     def test_standard_profile_addons_compose_and_cleanup(self):
         """Standard 可按需叠加角色；apt-roles/apt-addons 必须反映实际安装面。"""
@@ -283,7 +283,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             for role in (
                 "apt-dir", "apt-dm", "apt-de", "apt-reviewer",
-                "apt-testplanner", "apt-am", "apt-ae", "reverse-engineer-anything",
+                "apt-testleader", "apt-am", "apt-ae", "reverse-engineer-anything",
             ):
                 self.assertTrue((skills / role).exists(), role)
             self.assertFalse((skills / "apt-pde").exists())
@@ -293,7 +293,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-testplanner", "apt-de", "apt-reviewer",
+                ["apt-dir", "apt-dm", "apt-testleader", "apt-de", "apt-reviewer",
                  "apt-am", "apt-ae"],
             )
 
@@ -332,22 +332,22 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(
             contract["profiles"]["full"]["roles"],
             ["apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-             "apt-reviewer", "apt-testplanner", "apt-te"],
+             "apt-reviewer", "apt-testleader", "apt-te"],
         )
         self.assertIn("evidence", contract["profiles"]["full"]["artifacts"])
         self.assertNotIn("apt-te", contract["profiles"]["standard"]["roles"])
-        # 2026-12-07 用户裁定：TP 常驻且进 standard 档。
-        self.assertIn("apt-testplanner", contract["profiles"]["standard"]["roles"])
+        # 2026-12-07 用户裁定：TL 常驻且进 standard 档。
+        self.assertIn("apt-testleader", contract["profiles"]["standard"]["roles"])
         self.assertEqual(
             contract["profile_addons"],
             {
                 "pde": ["apt-pde"],
                 "am": ["apt-am"],
                 "ae": ["apt-ae"],
-                "testplanner": ["apt-testplanner"],
+                "testleader": ["apt-testleader"],
                 "te": ["apt-te"],
                 "research": ["apt-am", "apt-ae"],
-                "device": ["apt-testplanner", "apt-te"],
+                "device": ["apt-testleader", "apt-te"],
             },
         )
         for profile in ("standard", "full"):
@@ -753,15 +753,15 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
     def test_message_direction_tp_to_dir_is_one_way(self):
-        """2026-12-07 用户裁定 B：TP → DIR 是单向报告通道；反向仍拒（DIR 不指挥 TP）。"""
+        """2026-12-07 用户裁定 B：TL → DIR 是单向报告通道；反向仍拒（DIR 不指挥 TL）。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             body = root / "body.md"
             body.write_text("test\n", encoding="utf-8")
-            ok = run("bash", SEND, "apt-dir", "apt-testplanner", "report", body,
+            ok = run("bash", SEND, "apt-dir", "apt-testleader", "report", body,
                      "--worktree", f"path:{root}", "--check-dir", cwd=root)
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            back = run("bash", SEND, "apt-testplanner", "apt-dir", "order", body,
+            back = run("bash", SEND, "apt-testleader", "apt-dir", "order", body,
                        "--worktree", f"path:{root}", "--check-dir", cwd=root)
             self.assertEqual(back.returncode, 2, back.stdout + back.stderr)
 
@@ -1681,13 +1681,13 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["acceptance_criteria_gate"], "35-a16-acceptance-criteria.sh")
         self.assertEqual(flow["spec_owner"], "apt-pde")
         self.assertEqual(flow["spec_approver"], "apt-dir")
-        self.assertEqual(flow["testplanner"], "apt-testplanner")
+        self.assertEqual(flow["testleader"], "apt-testleader")
         self.assertEqual(flow["verification_readiness_gate"], "33-a14-verification-readiness.sh")
         self.assertEqual(flow["change_control_gate"], "34-a15-change-control.sh")
         te = flow["test_execution"]
         self.assertEqual(te["role"], "apt-te")
-        # 2026-12-07 用户裁定「DM 派 TP、TP 自主派 TE」：TE 的派发者是常驻 TP，DM 只持编排所有权。
-        self.assertEqual(te["dispatcher"], "apt-testplanner")
+        # 2026-12-07 用户裁定「DM 派 TL、TL 自主派 TE」：TE 的派发者是常驻 TL，DM 只持编排所有权。
+        self.assertEqual(te["dispatcher"], "apt-testleader")
         self.assertEqual(te["dispatcher_owner"], "apt-dm")
         self.assertEqual(te["included_in_profile"], "full")
         self.assertEqual(te["testplan_verdict_owner"], "apt-te")
@@ -1696,7 +1696,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(set(te["ticket_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
         self.assertFalse(te["default_enabled"])
         self.assertEqual(flow["worktree_creator"], "apt-dm")
-        self.assertEqual(flow["te_worktree_creator"], "apt-testplanner")
+        self.assertEqual(flow["te_worktree_creator"], "apt-testleader")
         self.assertEqual(flow["prd_approver"], "user")
         for op in ("merge", "push", "rollback", "release"):
             self.assertEqual(flow[op + "_owner"], "apt-dm")
@@ -1762,7 +1762,7 @@ class AptRegressionTests(unittest.TestCase):
                          "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         self.assertEqual(naming["research"],
                          "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
-        # 2026-12-07：tp / tr 随 apt-testplanner 常驻重新启用；tc 同日再退役
+        # 2026-12-07：tp / tr 随 apt-testleader 常驻重新启用；tc 同日再退役
         # （用例表并入计划正文，不再一用例一文件）。
         self.assertEqual(set(naming["reserved"]),
                          {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc", "tp", "tr"})
@@ -1811,15 +1811,15 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn(removed_role, contract.get("naming", {}).get("roles") or [])
         self.assertIn("apt-te", contract["profiles"]["full"]["roles"])
         self.assertNotIn("apt-te", contract["profiles"]["standard"]["roles"])
-        # 2026-12-07 用户裁定：TP 常驻且进 standard 档。
-        self.assertIn("apt-testplanner", contract["profiles"]["standard"]["roles"])
+        # 2026-12-07 用户裁定：TL 常驻且进 standard 档。
+        self.assertIn("apt-testleader", contract["profiles"]["standard"]["roles"])
         te = (REPO / "apt-te/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PASS", te)
         self.assertIn("FAIL", te)
         self.assertIn("INCONCLUSIVE", te)
         self.assertIn("不改产品代码", te)
-        # 2026-12-07：TE 的派发者是 TP；写回 "仅由 apt-dm 派发" 即与 test_execution.dispatcher 冲突。
-        self.assertIn("仅由 `apt-testplanner`", te)
+        # 2026-12-07：TE 的派发者是 TL；写回 "仅由 apt-dm 派发" 即与 test_execution.dispatcher 冲突。
+        self.assertIn("仅由 `apt-testleader`", te)
         self.assertNotIn("仅由 `apt-dm` 派发", te)
         self.assertNotIn("test_contract", contract.get("workflow_contract") or {})
         install = (REPO / "apt-dir/scripts/install-skills.sh").read_text()
@@ -1859,10 +1859,10 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("herdr pane list", ops)
         self.assertIn("pane_id", ops)
         setup = (REPO / "apt-dir/scripts/setup-team.sh").read_text()
-        # 2026-12-07：dm/am/testplanner 的建 pane 逻辑抽成 ensure_pane_tab 函数，
+        # 2026-12-07：dm/am/testleader 的建 pane 逻辑抽成 ensure_pane_tab 函数，
         # tab 标签由参数传入，脚本里不再有 `--label apt-am` 这类字面量。断言改为
         # 「四个常驻角色都经 ensure_pane_tab 建、且标签走同一个传参点」。
-        for role in ("apt-dm", "apt-am", "apt-testplanner"):
+        for role in ("apt-dm", "apt-am", "apt-testleader"):
             self.assertIn(f'ensure_pane_tab {role}', setup, role)
         self.assertIn('--label "$role"', setup)
         self.assertNotIn("pane split", setup)
@@ -2510,7 +2510,7 @@ else:
             inst = run("bash", INSTALL, target, "--harness", "all",
                        env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(inst.returncode, 0, inst.stdout + inst.stderr)
-            for role in ("apt-te", "apt-testplanner"):
+            for role in ("apt-te", "apt-testleader"):
                 deny = json.loads((target / ".apt/role-settings" / (role + ".json")).read_text())
                 rules = deny["permissions"]["deny"]
                 self.assertTrue(any(x.startswith("Edit(") for x in rules), rules)
@@ -2612,8 +2612,8 @@ else:
         """
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
-        # 2026-12-07 用户裁定：apt-testplanner 由子代理改常驻 pane（4 pane）。
-        pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-testplanner"}
+        # 2026-12-07 用户裁定：apt-testleader 由子代理改常驻 pane（4 pane）。
+        pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-testleader"}
         sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-reviewer", "apt-te"}
         skills = contract.get("skills") or {}
         self.assertEqual(set(skills), pane_roles | sub_roles)
@@ -2624,14 +2624,14 @@ else:
 
         # 派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
         for role, target in (("apt-dir", "apt-dm"), ("apt-dm", "apt-de"),
-                             ("apt-dm", "apt-testplanner"), ("apt-am", "apt-ae")):
+                             ("apt-dm", "apt-testleader"), ("apt-am", "apt-ae")):
             body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
             self.assertIn("subagent", body, role)
             self.assertIn("terminal create", body, role)
             self.assertIn(target, body, role)
 
         team = (REPO / "apt-dir/team.md").read_text(encoding="utf-8")
-        for token in ("subagent", "terminal create", "apt-de", "apt-reviewer", "apt-testplanner", "apt-te"):
+        for token in ("subagent", "terminal create", "apt-de", "apt-reviewer", "apt-testleader", "apt-te"):
             self.assertIn(token, team)
 
     def test_dispatch_wording_has_no_default_escape_hatch(self):

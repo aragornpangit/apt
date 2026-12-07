@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apt-dir 用：部署常驻 pane apt-dir / apt-dm / apt-am / apt-testplanner（2026-12-07 用户裁定：TP 常驻、4 pane；TE 仍是子代理，无 pane）；一个常驻角色一个 pane，按 pane label 识别，tab 只作展示；并代启动 harness（幂等）
+# apt-dir 用：部署常驻 pane apt-dir / apt-dm / apt-am / apt-testleader（2026-12-07 用户裁定：TL 常驻、4 pane；TE 仍是子代理，无 pane）；一个常驻角色一个 pane，按 pane label 识别，tab 只作展示；并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
@@ -110,7 +110,7 @@ verify_auto_mode() {
 h apt_herdr tab rename "$HERDR_TAB_ID" apt-dir
 h apt_herdr pane rename "$HERDR_PANE_ID" apt-dir
 
-# 2) 常驻 pane 建 tab + 正名（dm / am / testplanner 共用；2026-12-07 抽出函数以容纳第四个 pane）
+# 2) 常驻 pane 建 tab + 正名（dm / am / testleader 共用；2026-12-07 抽出函数以容纳第四个 pane）
 #    成功时 stdout 只打印 pane id，其余提示一律走 stderr。
 ensure_pane_tab() {
   local role="$1" pane tab curtab
@@ -158,10 +158,10 @@ am_pane="$(ensure_pane_tab apt-am)"
 [ -n "$am_pane" ] || { echo "ERROR: apt-am pane 解析失败" >&2; exit 4; }
 ensure_started "$am_pane" apt-am apt-am
 
-# 4) apt-testplanner pane：2026-12-07 用户裁定「DM 派 TP、TP 自主派 TE」，TP 必须是 pane
+# 4) apt-testleader pane：2026-12-07 用户裁定「DM 派 TL、TL 自主派 TE」，TL 必须是 pane
 #    否则 TE 会变成「子代理的子代理」。Standard 与 Full 都常驻。
-tp_pane="$(ensure_pane_tab apt-testplanner)"
-[ -n "$tp_pane" ] || { echo "ERROR: apt-testplanner pane 解析失败" >&2; exit 4; }
-ensure_started "$tp_pane" apt-testplanner apt-testplanner
+tp_pane="$(ensure_pane_tab apt-testleader)"
+[ -n "$tp_pane" ] || { echo "ERROR: apt-testleader pane 解析失败" >&2; exit 4; }
+ensure_started "$tp_pane" apt-testleader apt-testleader
 
-echo "team ready: apt-dir / apt-dm / apt-am / apt-testplanner（一个常驻角色一个 pane，按 pane label 识别）"
+echo "team ready: apt-dir / apt-dm / apt-am / apt-testleader（一个常驻角色一个 pane，按 pane label 识别）"

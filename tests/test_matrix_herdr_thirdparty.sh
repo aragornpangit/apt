@@ -153,10 +153,10 @@ for h in $HARNESSES; do
         [ -f "$f" ] || continue
         hit=1
         case ",$EXPLICIT," in
-          *",$s,"*) grep -q 'disable-model-invocation: *true' "$f" && bad="${bad}TP-LOCKED:$s@$ud " ;;
+          *",$s,"*) grep -q 'disable-model-invocation: *true' "$f" && bad="${bad}TL-LOCKED:$s@$ud " ;;
         esac
       done
-      [ "$hit" = 1 ] || bad="${bad}TP-MISSING:$s@[$USER_DIRS] "
+      [ "$hit" = 1 ] || bad="${bad}TL-MISSING:$s@[$USER_DIRS] "
     done
     # ④ pi-coding-agent：子代理白名单必须覆盖 role_skills
     if [ "$h" = pi-coding-agent ]; then

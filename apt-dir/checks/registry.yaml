@@ -397,7 +397,7 @@ checks:
     prd_sha256: 0000000000000000000000000000000000000000000000000000000000000000
     spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
     spec_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    created_by: apt-testplanner
+    created_by: apt-testleader
     approved_by: apt-dir
     device_matrix: []
     surfaces: []

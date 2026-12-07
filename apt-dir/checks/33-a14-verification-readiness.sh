@@ -103,8 +103,8 @@ for path in paths:
         bad(f"{name} status 非法：{status!r}")
     elif status != "READY":
         bad(f"{name} status={status}，未就绪计划不得进入实现线")
-    if text(doc.get("created_by")) != "apt-testplanner":
-        bad(f"{name} created_by 必须是 apt-testplanner")
+    if text(doc.get("created_by")) != "apt-testleader":
+        bad(f"{name} created_by 必须是 apt-testleader")
     if text(doc.get("approved_by")) != "apt-dir":
         bad(f"{name} approved_by 必须是 apt-dir")
 

@@ -22,8 +22,8 @@ mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,change
 INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
   "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
 [ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
-# 收件箱只给常驻角色 dir/dm/am/testplanner（2026-12-07 起 TP 常驻）；TE 仍是子代理，不建收件箱。
-mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,testplanner}
+# 收件箱只给常驻角色 dir/dm/am/testleader（2026-12-07 起 TL 常驻）；TE 仍是子代理，不建收件箱。
+mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,testleader}
 
 # 装到项目自己的技能目录；--skip-skills 只建目录，供随后显式选择其它 profile。
 if [ "$INSTALL" = 1 ]; then

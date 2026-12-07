@@ -110,7 +110,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "prd_sha256": sha(self.prd),
             "spec": str(self.spec.relative_to(self.root)),
             "spec_sha256": digest,
-            "created_by": "apt-testplanner",
+            "created_by": "apt-testleader",
             "approved_by": "apt-dir",
             "device_matrix": [
                 {

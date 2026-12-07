@@ -1,5 +1,5 @@
 # 复制到 docs/dev/verification/{seq}.vrg-<slug>-{YYMMDD}T{HHMM}-V1.yaml
-# BLOCKED 安全骨架，不可直接当 READY 产物；testplanner 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
+# BLOCKED 安全骨架，不可直接当 READY 产物；testleader 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
 # READY 可在首张 DE 开工前保持 ARMED；开工后必须 FROZEN，TE 只能执行 READY + FROZEN 计划。
 # 默认 software 轨；只有设备/性能/注入/实验才改为 device 并补设备矩阵与 experiment_protocol。
 seq: "016"
@@ -11,7 +11,7 @@ prd: docs/pd/prd/prd016-example.md
 prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
 spec: docs/pd/spec/016.spc-example.md
 spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-created_by: apt-testplanner
+created_by: apt-testleader
 approved_by: apt-dir
 
 surfaces:

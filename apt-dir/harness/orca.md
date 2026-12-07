@@ -10,7 +10,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 
 ## 技能
 
-- `install-skills.sh <worktree> --copy --harness all` 按档铺设技能：`standard` 装 5 个角色技能（dir/dm/testplanner/de/reviewer），`full` 装完整角色集（含 TE 与 evidence）+ `reverse-engineer-anything`。落点为四处 skills 目录；pi 另加 `.pi/agents/` 一处子代理定义；worktree 内 `check-apt.sh` 应 `ALL_PASS`。
+- `install-skills.sh <worktree> --copy --harness all` 按档铺设技能：`standard` 装 5 个角色技能（dir/dm/testleader/de/reviewer），`full` 装完整角色集（含 TE 与 evidence）+ `reverse-engineer-anything`。落点为四处 skills 目录；pi 另加 `.pi/agents/` 一处子代理定义；worktree 内 `check-apt.sh` 应 `ALL_PASS`。
 - `orca skills installed --json` 列出用户安装的技能（含 apt-\*，各带 selector id）；项目级 `.agents/skills` 优先于用户级同名技能。
 - `orca skills list/get` 只服务 Orca 自带的版本匹配指南，`skills get apt-dir` 报 `Unknown skill topic`，不是缺陷。
 - `orca skills share` 会发布外链，需 Settings → Share Skills 与用户显式授权，不作为团队通信默认前提。
@@ -19,7 +19,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 ## 工作区与派发
 
 - 一个实施单元一个 worktree：`orca repo add --path <path>` → `orca worktree create --repo path:<path> --name <name> --setup skip --json`，对应 [`../team/07-discipline.md`](../team/07-discipline.md) 的隔离要求。
-- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示，**不作为身份或布局判据**。常驻 pane 的 `paneTitle` 必须精确等于 `apt-dir` / `apt-dm` / `apt-am` / `apt-testplanner`（当前角色前缀；带旧前缀一律视为命名残留，须在 Orca 桌面端由人改正）。部署是**一个常驻角色一个 pane**（dir/dm/am/testplanner，按 `paneTitle` 识别；`apt-testplanner` 自 2026-12-07 起常驻，简称 TP）；被派发角色（pde/de/ae/reviewer/te）是 subagent，不新建 pane，子代理不改父 pane 标题。
+- **启动正名用窗格标题，不用 tab 标题**：`paneTitle` 是人读的**意图锚点**，不是 agent 会话身份；三层识别见下节。在终端区右键「设置标题」→「窗格标题」写入角色名；`tabTitle` 只作展示，**不作为身份或布局判据**。常驻 pane 的 `paneTitle` 必须精确等于 `apt-dir` / `apt-dm` / `apt-am` / `apt-testleader`（当前角色前缀；带旧前缀一律视为命名残留，须在 Orca 桌面端由人改正）。部署是**一个常驻角色一个 pane**（dir/dm/am/testleader，按 `paneTitle` 识别；`apt-testleader` 自 2026-12-07 起常驻，简称 TL）；被派发角色（pde/de/ae/reviewer/te）是 subagent，不新建 pane，子代理不改父 pane 标题。
 - `orca agent launch --agent <id> --worktree path:<path> --surface terminal --json` 返回 terminal handle；首轮 prompt 用 `orca terminal send` 注入，不假定启动即接受 prompt。但 `agent launch` 默认不经过矩阵的 `bili` 启动链，不能用于需要 endpoint 代理的常驻 harness 会话。
 - **统一从矩阵启动**：用 `orca-launch.sh <harness> --worktree path:<path>` 起终端；它按矩阵 `start_cmd` 的 `bili <launcher> -- <client>` 下发并登记台账，完成后 `orca-reap.sh` 回收。不要直接 `agent launch` 启动裸客户端绕过 billion-context。
 - **本机已打 Orca 本地补丁**：在 `orcad-artifacts/.../out/cli/index.js` 的 `YW={` 与 `orcad-server.js` 的 `yA={` 后各插入 `pi:"--approve",opencode:"--auto",`，使 `agent launch` 对全部 harness 走 yolo。原文件留 `.bak-apt-yolo` 备份，`node --check` 通过。**Orca 升级会覆盖，升级后需重打**；生效需重启运行时（`systemctl --user restart orca-serve`），重启会结束当前所有终端。

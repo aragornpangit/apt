@@ -477,8 +477,8 @@ apt_tool_mode() {
 # 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
 # close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
 # 2026-11-26 用户裁定（DIR 373）：原测试线收件箱撤销；TE 作为 Full 内置或 Standard add-on 执行子代理存在，仍无收件箱。
-# 2026-12-07 用户裁定：apt-testplanner 改常驻 pane（TP），重新持有收件箱；TE 仍无收件箱。
-APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am apt-testplanner}"
+# 2026-12-07 用户裁定：apt-testleader 改常驻 pane（TL），重新持有收件箱；TE 仍无收件箱。
+APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am apt-testleader}"
 
 apt_inbox_role_ok() {
   # 判据必须读同一份白名单变量（2026-12-04 清理）：此前 APT_INBOX_ROLES 可被覆盖，
@@ -527,9 +527,9 @@ apt_role_base() {
     apt-dir|apt-dir-*) printf 'apt-dir' ;;
     apt-dm|apt-dm-*)   printf 'apt-dm' ;;
     apt-am|apt-am-*)   printf 'apt-am' ;;
-    # 2026-12-07：apt-testplanner 常驻 pane（TP），重新进入收件箱/门铃解析。
+    # 2026-12-07：apt-testleader 常驻 pane（TL），重新进入收件箱/门铃解析。
     # 顺序无关（正则锚定基底），但必须排在通用分支之前。
-    apt-testplanner|apt-testplanner-*) printf 'apt-testplanner' ;;
+    apt-testleader|apt-testleader-*) printf 'apt-testleader' ;;
     *) return 1 ;;
   esac
 }

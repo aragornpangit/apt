@@ -7,7 +7,7 @@
 #
 # 用法：
 #   bash write-scope-guard.sh --role <role> [--root DIR] [--base <ref>] [--extra <path>]...
-#     --role   角色名（如 apt-te / apt-testplanner），必须已在契约 role_write_scopes 声明
+#     --role   角色名（如 apt-te / apt-testleader），必须已在契约 role_write_scopes 声明
 #     --root   判定对象（git 仓），默认当前目录
 #     --base   基线 ref：给定时判 `git diff --name-only <base>...HEAD`；
 #              缺省时判工作区（已改 + 已暂存 + 未跟踪）

@@ -12,10 +12,10 @@ docs/pd/prd/       产品需求（DIR 写入）
 docs/pd/acceptance/ PRD 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
 docs/pd/spec/      技术规格（PDE 写入）
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
-docs/dev/verification/ 验证就绪矩阵（testplanner 写入；`{seq}.vrg-…`）
-docs/test/plan|report  测试计划（内含用例表）与测试报告（testplanner 写入；`{seq}.tp{NN}` / `{seq}.tr{NN}`）
-docs/dev/changes/  AC/SPEC 变更单（testplanner 起草、DIR 批准；`{seq}.chg{NN}-…`）
-docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（TP 分配、TE 写入指定子目录）
+docs/dev/verification/ 验证就绪矩阵（testleader 写入；`{seq}.vrg-…`）
+docs/test/plan|report  测试计划（内含用例表）与测试报告（testleader 写入；`{seq}.tp{NN}` / `{seq}.tr{NN}`）
+docs/dev/changes/  AC/SPEC 变更单（testleader 起草、DIR 批准；`{seq}.chg{NN}-…`）
+docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（TL 分配、TE 写入指定子目录）
 docs/analyst/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
