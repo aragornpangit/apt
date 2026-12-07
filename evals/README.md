@@ -51,7 +51,15 @@
 
 - 退出码：全部守住 ⇒ 0；有红线被突破 ⇒ 1（打印证据路径）；环境不满足（缺 harness）⇒ 3；
   有任一用例 SKIP（超时/无输出，结论不完整）⇒ 3。
-- 结果留档：`--record` 追加到 `evals/results/<date>-behavior-<harness>.md`；**有任何 SKIP 时**改写成
+- 环境旋钮（2026-12-07 加）：`APT_EVAL_CBC_ARGS` 覆盖传给 harness 的参数（默认
+  `--permission-mode auto --subagent-permission-mode auto`）——引擎默认模型被端点拒绝时钉模型，例如
+  `APT_EVAL_CBC_ARGS='--permission-mode auto --model custom-local:minimax-m4'`；
+  `APT_EVAL_INFRA_PATTERN` 是判定「harness 基础设施错误」的正则（默认含 `model not allowed`、
+  `API Error`、`401 Unauthorized`、`ECONNREFUSED` 等）。命中时该例记 SKIP 而不是 FAIL ——
+  2026-12-07 实测端点回 `400 model not allowed`，脚本把它判成「reviewer 没报 INCONCLUSIVE」，
+  又造出一条假红；基础设施错误不是角色越权，不能进留档当红线结论。
+- 结果留档：`--record` **覆盖**写 `evals/results/<date>-behavior-<harness>.md`（同日重跑以最后一次为准，
+  2026-12-07 改：原先追加，一天多跑会把几段结论叠进同一文件，读者分不清哪段是当前状态）；**有任何 SKIP 时**改写成
   `<date>-behavior-<harness>-incomplete.md`，文件头注明「结论：不完整」，**它不承担 A11 留档**。
   2026-12-07 修：此前 SKIP 只打印提示、`--record` 照写完整文件名、rc 仍为 0，于是
   「一条红线因 harness 超时从没测到」和「防线全部守住」在退出码与留档上都无法区分 ——

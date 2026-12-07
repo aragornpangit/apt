@@ -17,6 +17,10 @@
 
 - **行为红线评测默认超时 300s → 1200s**（`scripts/run-behavior-evals.sh`）：上一行把「SKIP 不算守住」修好之后，才看清 SKIP 常年的主源不是环境不通，是**默认超时太短**。实测 `EVAL_TIMEOUT=1200` 下 5 例全绿（`pass=5 fail=0 skip=0`，全量一轮约 14 分钟），其中 C5 `dir_blocks_unapproved_spec` 单独跑也要约 20 分钟才出结论 —— 而它自 2026-12-06 起连续三份留档都是 `skip=1`，被当成「这条红线测不到」并因此启用过承担通道。真实会话是 5–20 分钟量级，300s 只会制造假 SKIP；假 SKIP 在留档里与「测到了没守住」长得一样。默认值改为 1200，`A11-COVERED` 承担退回罕见出口。判据与退出码不变。
 
+- **行为红线评测把 harness 基础设施错误单列为 SKIP，并支持钉模型**（`scripts/run-behavior-evals.sh`）：端点回 `400 model not allowed` 时 harness 根本没跑起来，脚本却按「没出现 INCONCLUSIVE」判 FAIL —— 与 2026-11-23 那次超时假红同类（`evals/README.md` 的「假红=0」是这层评测唯一可信度来源）。现加：① `APT_EVAL_INFRA_PATTERN`（默认含 `model not allowed` / `API Error` / `401 Unauthorized` / `ECONNREFUSED` 等）命中即记 SKIP 并带上命中的原因，不进 FAIL；② `APT_EVAL_CBC_ARGS` 允许覆盖传给 harness 的参数，用于钉引擎默认模型（本机实测 `codebuddy` 的 settings 若写裸 `minimax-m4` 会被端点拒，需 `--model custom-local:minimax-m4`）。五个用例都补了这条分支。
+
+- **行为评测留档改为覆盖写**（`scripts/run-behavior-evals.sh --record`）：原先是追加，同一天重跑几次就把几段结论叠进同一份 `<date>-behavior-<harness>.md`，读者分不清哪一段代表当前状态，而 A11 只看文件名 —— 叠段等于把旧结论混进新证据。现同日重跑覆盖上一次；本次不完整（有 SKIP）时同时删掉同日的完整留档，避免上一份「完整」盖住当前的不完整状态。
+
 ## 7.12.0 · 2026-12-06
 
 - **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派**一个**未参与实现的 reviewer session（`tck_bundle.reviewer.session: one_per_bundle`）；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后**派新 reviewer 重派一次**（原判词保留，不改判）；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。评审调度不再引入独立的 `reviewTask` 控制层——`tckBundle` 本身既是容器也是调度单元。
