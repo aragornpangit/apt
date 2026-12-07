@@ -46,7 +46,7 @@ checks:
   ids:
   - A2b
   level: block
-  desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / 纪律参数）
+  desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / runtime_ids 有效性 / 纪律参数）
   negative: |
     # ① skills 条目格式（原有样本）
     sed -i '0,/kind: pane/s//kind: bogus/' apt-dir/apt_contract.yaml

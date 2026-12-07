@@ -74,6 +74,14 @@ try:
 except OSError:
     print("FAIL\tregistry.yaml 不可读，无法校验门名引用"); raise SystemExit
 reg_files = {str(e.get("file", "")) for e in (reg.get("checks") or [])}
+reg_ids = set()
+# file -> ids，供 runtime_ids 反查「这个 id 到底会选中哪道门」（诊断用）。
+ids_by_file = {}
+for _e in (reg.get("checks") or []):
+    _f = str(_e.get("file", ""))
+    _ids = [str(x) for x in (_e.get("ids") or [])]
+    ids_by_file[_f] = _ids
+    reg_ids.update(_ids)
 ids = c.get("check_registry") or {}
 
 # ① 门名引用：契约点名的门必须在磁盘上且已登记（门名漂移会静默通过，正是装饰字段的成因）。
@@ -94,6 +102,25 @@ for key in ("acceptance_criteria_gate", "verification_readiness_gate", "change_c
 # 只在维护仓（REPO_MODE=1）核它；副本里记为跳过，不能据「文件不存在」判红
 # （2026-12-06 实测：不区分时 copy 安装副本 A2b 恒红）。
 runtime_ids = ids.get("runtime_ids") or []
+
+# ①b runtime_ids 的每个 id 必须真实存在于 registry（2026-12-07 加）。
+# 为什么：--runtime 面是日常开发与安装末尾的默认面，按 id 与 registry 条目求交选出文件。
+# 写错一个 id（拼错 / 门改名后忘改 / 收敛别名时漏改）不会报错，只会让那道门从此选不中，
+# 于是「门存在且在 CI 全量里跑」与「日常循环里它在跑」是两回事，而没人发现。这与 ①
+# 的 *_gate 门名漂移是同一类病：声明必须有人消费，且消费失败必须可见。
+# 反面：不要在这里断言「文件名号段前缀 == id」（31-a11 的 id 是 A12、29-a-neg-tokens 是 A10），
+# 那是历史错位，断言会大面积误报；唯一性由 21-registry.sh（REG）负责。
+bad_rt = [str(x) for x in runtime_ids if str(x) not in reg_ids]
+if not runtime_ids:
+    print("FAIL\tcheck_registry.runtime_ids 为空（--runtime 面会退化为 INCONCLUSIVE）")
+elif bad_rt:
+    known = sorted(reg_ids)
+    print("FAIL\tcheck_registry.runtime_ids 含 registry 未声明的 id：%s（写错的 id 会让那道门永远选不中；registry 现有 id：%s）"
+          % (",".join(bad_rt), ",".join(known)))
+else:
+    hit = sorted(f for f, fl in ids_by_file.items() if set(fl) & set(str(x) for x in runtime_ids))
+    print("OK\truntime_ids=%s 全部存在于 registry（选中 %d 道门）"
+          % (",".join(str(x) for x in runtime_ids), len(hit)))
 entrypoints = {
     "all": os.path.join(checks_dir, "check-all.sh"),
     "negative": os.path.join(checks_dir, "run-negative.sh"),

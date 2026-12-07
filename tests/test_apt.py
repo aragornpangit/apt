@@ -82,17 +82,23 @@ class AptRegressionTests(unittest.TestCase):
         return target / ".codebuddy/skills"
 
     def test_install_defaults_to_runtime_check(self):
-        """issue #1：安装末尾默认只跑 runtime 面；--full 恢复全量；非法旋钮 rc=2。"""
+        """issue #1：安装末尾默认只跑 runtime 面；--full 恢复全量；非法旋钮 rc=2。
+
+        判别门要选「只在全量面」的那道（A3c 预算棘轮、A3/A3b 产物目录都是维护仓专属），
+        不能用产物类门当判别门 —— 2026-12-07 起 A6m/A10/A12/A13/A18/A19 已收进 runtime 面
+        （它们无产物时 SKIP、有产物必查，进全量面等于日常循环里不跑）。
+        """
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "project"
             base = ["bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full"]
-            # 默认（不设旋钮）：verbose 输出应只含 runtime 面的门，不含全量专属门。
+            # 默认（不设旋钮）：verbose 输出应是 runtime 面 —— 含产物类门，不含维护仓专属门。
             run("bash", INIT, target, "--no-check")
             default = run(*base, env={"APT_CHECK_VERBOSE": "1"})
             self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
             self.assertIn("ALL_PASS", default.stdout)
-            self.assertNotIn("A12 产物 schema", default.stdout)
-            # 显式 --full：全量门恢复（A13 在无产物时 SKIP，但门名应出现）。
+            self.assertIn("A12 产物 schema", default.stdout)   # 2026-12-07 起在 runtime 面
+            self.assertNotIn("A3c", default.stdout)             # 维护仓专属，不在 runtime 面
+            # 显式 --full：全量门恢复（A3c 在维护仓才真跑，但门名应出现）。
             target2 = Path(tmp) / "project-full"
             run("bash", INIT, target2, "--no-check")
             full = run("bash", INSTALL, target2, "--harness", "codebuddy", "--profile", "full",
@@ -1589,6 +1595,54 @@ class AptRegressionTests(unittest.TestCase):
                 owner.setdefault(gate_id, []).append(entry["file"])
         dupes = {k: v for k, v in owner.items() if len(v) > 1}
         self.assertEqual(dupes, {}, f"门 id 重复：{dupes}")
+
+    def test_a2b_rejects_runtime_id_absent_from_registry(self):
+        """A2b 必须拦下「runtime_ids 里写了 registry 不存在的 id」。
+
+        为什么：--runtime 面按 id 与 registry 求交选文件，写错一个 id 不报错、只是那道门
+        永远选不中 —— 于是「门存在且在 CI 全量里跑」与「日常循环里它在跑」变成两回事，
+        而没人发现。这与 A2b 已有的 *_gate 门名漂移校验是同一类病。
+        """
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            contract = copy / "apt-dir/apt_contract.yaml"
+            text = contract.read_text(encoding="utf-8")
+            # 找一个真实在列表里的 id，换成 registry 没有的 A99。
+            self.assertIn("A6m", text)
+            self.assertNotIn("A99", text)
+            text = re.sub(r"runtime_ids: \[([^\]]*)\]",
+                          lambda m: "runtime_ids: [" + m.group(1).replace("A6m", "A99", 1) + "]",
+                          text, count=1)
+            contract.write_text(text, encoding="utf-8")
+            result = run("bash", copy / "apt-dir/checks/03-a2b-contract.sh", cwd=copy)
+            combined = result.stdout + result.stderr
+            self.assertNotEqual(result.returncode, 0, combined)
+            self.assertIn("runtime_ids 含 registry 未声明的 id", combined)
+            self.assertIn("A99", combined)
+
+    def test_runtime_ids_all_exist_in_registry(self):
+        """现网 runtime_ids 必须自身为绿：每个 id 都能解析到一道真实的门。
+
+        与上一条互为表里：上条证明门会红，这条守「仓库现状是绿的」，顺带钉住
+        2026-12-07 补进 runtime 面的产物类门（A12/A13/A18/A19/A6m/A10）真的在里面 ——
+        它们此前只在 CI 全量跑，日常循环里等于不存在。
+        """
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
+        runtime_ids = (contract.get("check_registry") or {}).get("runtime_ids") or []
+        self.assertTrue(runtime_ids, "runtime_ids 为空会让 --runtime 面退化为 INCONCLUSIVE")
+        reg = yaml.safe_load((REPO / "apt-dir/checks/registry.yaml").read_text(encoding="utf-8"))
+        known = {str(i) for e in reg.get("checks") or [] for i in (e.get("ids") or [])}
+        missing = [i for i in runtime_ids if str(i) not in known]
+        self.assertEqual(missing, [], f"runtime_ids 有 registry 未声明的 id：{missing}")
+        for must in ("A6m", "A10", "A12", "A13", "A18", "A19"):
+            self.assertIn(must, [str(x) for x in runtime_ids],
+                          f"{must} 必须留在 runtime 面：它是产物驱动的开放式断言，不进运行面就只在 CI 跑")
 
     def test_pre_commit_ip_regex_has_word_boundary(self):
         """内网地址正则必须带词边界 —— 否则 1.10.1.2 这类普通内容被误拦。"""

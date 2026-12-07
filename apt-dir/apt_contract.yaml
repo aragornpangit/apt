@@ -644,6 +644,9 @@ workflow_contract:
       merge: unit
       push: once_per_unit
       record: once_per_unit
+      # 完成前的常驻态：非 DONE 即未完成 —— ticket 现有 REVIEW / REOPEN / DONE / BLOCKED 四态
+      # （见 artifacts/ticket.schema.yaml 的 status_values）；REOPEN 是返工中、BLOCKED 是等外部条件，
+      # 两者都仍属「未完成」，不得据此标 DONE。本字段只表达「完成前保持哪个态」，不是状态全集。
       ticket_state_until_complete: REVIEW
       done_requires: [reviewer_ticket_pass, dm_integration_pass]
       any_fail_or_inconclusive: incomplete
@@ -1034,7 +1037,12 @@ check_registry:
   negative_runner: apt-dir/checks/run-negative.sh
   entry_shim: apt-dir/scripts/check-apt.sh
   # 默认运行面：只跑「角色开工/技能加载会立刻踩到」的门。
-  # 全量（registry 当前 34 门 + 负控）是 check-all.sh 的默认；--runtime 只跑这些开工门。
-  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A8, A14, A15, A16, A17, CLOSURE]
+  # 全量（registry 全部条目 + 负控）是 check-all.sh 的默认；--runtime 只跑这些开工门，顺序按门号。
+  # 收录判据（2026-12-07 收紧）：一道门只要满足「产物驱动的开放式断言」（无产物则 SKIP、有产物必查）
+  # 就必须进本列表 —— 否则它只在 CI/维护仓全量时才跑，日常循环里等于不存在。
+  # 被排除的只有两类：① 维护仓专属（REPO_MODE 感知，如 A3 产物目录 / A3b 维护件 / A3c 预算棘轮 /
+  # A6d 仓级脚本 / A11 行为评测留档）；② 负控与闭包这类由 CI 或显式调用承担的重活（negative 单独跑）。
+  # 本列表的每个 id 必须真实存在于 registry（A2b 机检），写错不会静默少跑。
+  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A6m, A8, A10, A12, A13, A14, A15, A16, A17, A18, A19, CLOSURE]
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]

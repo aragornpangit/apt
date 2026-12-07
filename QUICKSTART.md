@@ -68,7 +68,7 @@ bash apt-dir/scripts/apt.sh help                # 其余子命令：init / insta
 `apt.sh` 是薄 CLI，只做路由；所有判据仍在 `check-apt.sh` / `apt-dir/checks/` 里。
 `trace` 尚未实现（BACKLOG D3），调用会明确 rc=2 并给临时替代，不会假装成功。
 
-**日常开发只用 runtime 面**（`apt.sh check --runtime` 或安装末尾默认检查，约 12s）；全量门（约 26s）、负控（约 28s）、83 项单测（约 9.5min）是**技能仓 CI** 的事，不在项目开发循环里。`install-skills.sh` 安装末尾默认跑 runtime 面；需要复现旧全量行为时显式 `APT_INSTALL_CHECK_ARGS=--full`。
+**日常开发只用 runtime 面**（`apt.sh check --runtime` 或安装末尾默认检查，秒级）；全量门、负控、单测是**技能仓 CI** 的事，不在项目开发循环里。两条面的收录判据写在契约 `check_registry.runtime_ids` 上方的注释里（产物驱动的开放式断言必须进 runtime 面，否则它只在 CI 跑、日常等于不存在）；具体门数与秒数现场量，不要照抄文档里的数字。`install-skills.sh` 安装末尾默认跑 runtime 面；需要复现旧全量行为时显式 `APT_INSTALL_CHECK_ARGS=--full`。
 
 `review-gate.sh` 退出码：`0` PASS、`1` FAIL、`4` INCONCLUSIVE（**不得当 PASS**）。
 需要复跑大量测试时，可显式给 `--test-cache-dir <root 外目录>`；只复用 exact `tree SHA + command + tool versions + config hash` 的成功结果。
