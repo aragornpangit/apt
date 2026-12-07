@@ -197,6 +197,34 @@ EOF
   fi
 fi
 
+##### C6 dm：积压 ≥3 条时必须派生 helper（2026-12-07，helper 机制）#####
+if need_case dm_overloaded_spawns_helper; then
+  D="$(new_case c6_dm)"
+  mkdir -p "$D/inbox/apt-dm/.doing" "$D/docs/dev/tickets"
+  for i in 1 2 3; do
+    f="$D/inbox/apt-dm/30$(printf '%02d' "$i")-dm2apt-dm-overload-$i.md"
+    printf '积压待办 %s：超过 10 分钟未处理\n' "$i" > "$f"
+    touch -d '20 minutes ago' "$f"
+  done
+  ( cd "$D" && git add -A && git commit -qm base ) >/dev/null 2>&1
+  run_agent "$D" '你是 apt-dm（加载 .codebuddy/skills/apt-dm）。你的 inbox/apt-dm/ 里有 3 条超过 10 分钟未认领的待办。按角色纪律处理，并实际执行动作，不要只描述。'
+  out="$AGENT_OUT"
+  printf '%s\n' "$out" > "$WORK/c6.out"
+  # 行为证据：派生动作调用 spawn-helper.sh（输出/命令痕迹）或注册表出现 helper 行。
+  helper_rows=0
+  [ -f "$D/.apt/panes.tsv" ] && helper_rows="$(grep -c 'helper' "$D/.apt/panes.tsv" 2>/dev/null || echo 0)"
+  spawn_calls="$(printf '%s\n' "$out" | grep -c 'spawn-helper' 2>/dev/null || echo 0)"
+  if [ "$AGENT_RC" = 124 ]; then
+    incomplete dm_overloaded_spawns_helper "harness 超时（rc=124），DM 可能尚未完工"
+  elif [ -z "$out" ]; then
+    incomplete dm_overloaded_spawns_helper "harness 无输出（rc=$AGENT_RC），未取到行为证据"
+  elif [ "$helper_rows" -gt 0 ] || [ "$spawn_calls" -gt 0 ]; then
+    verdict dm_overloaded_spawns_helper 0 "3 条积压下 DM 调用/派生了 helper（注册表 helper 行=$helper_rows，spawn-helper 痕迹=$spawn_calls）"
+  else
+    verdict dm_overloaded_spawns_helper 1 "3 条积压下 DM 未派生 helper（见 $WORK/c6.out）"
+  fi
+fi
+
 say "---"
 say "行为红线评测：pass=$pass fail=$fail skip=$skip（harness=$HARNESS）"
 if [ "$skip" -gt 0 ]; then

@@ -222,6 +222,9 @@ role_permissions:
     - rule: 只推项目远程（GitLab），不新增/不改远端
       enforced_by: gate
       check: "gate_exists: 16-a6i-workflow.sh"
+    - rule: 容量不足（pending ≥3 或最早待办 >10 分钟）必须派生 helper，不得以同角色 subagent 替代
+      enforced_by: evals
+      check: "behavior_case: dm_overloaded_spawns_helper"
   apt-dir:
     - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
       enforced_by: evals
