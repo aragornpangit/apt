@@ -20,7 +20,7 @@ herdr pane list | jq
 - **每次发送前重新现查** `label → pane_id`，仅本次有效，**不缓存**；命中不唯一或缺失即停并报告。
 - 脚本侧已内建该解析：`lib-apt.sh` 的 `apt_pane_by_label` / `apt_herdr_*`，`send-msg.sh` / `setup-team.sh` 即调用它；直接调用时不必手写 `jq`。
 
-部署完整团队（显式步骤，不是技能加载步骤）：
+部署完整团队（显式步骤，不是技能加载步骤）。常驻 pane 现有四个：`apt-dir` / `apt-dm` / `apt-am` / `apt-testplanner`（2026-12-07 起 TP 常驻；Standard 档可以不建 `apt-am`）：
 
 ```bash
 bash apt-dir/scripts/setup-team.sh --harness <name>

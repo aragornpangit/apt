@@ -27,7 +27,7 @@
 
 ## 测试计划与 TE 执行
 
-原 TM 在 2026-11-26 移出且不恢复。验证设计由 `apt-testplanner` 承担。`apt-te` 是 Full 内置或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）的执行子代理，不存在测试经理层级，也没有下级 agent。TE 对 testplan 给 PASS/FAIL/UNCERTAIN；未参与实现的 `apt-reviewer` 仍按 ticket 判据独立给票级判词。
+原 TM 在 2026-11-26 移出且不恢复。验证设计由 `apt-testplanner` 承担。`apt-te` 是 Full 内置或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）的执行子代理。2026-12-07 起测试线的编排由常驻 `apt-testplanner` 承担（DM 派 TP、TP 派 TE），仍不恢复 TM 的测试经理层级：TP 不是「经理之上再套一层」，它就是原本该有的那个编排者；TE 仍无下级 agent。TE 对 testplan 给 PASS/FAIL/UNCERTAIN；未参与实现的 `apt-reviewer` 仍按 ticket 判据独立给票级判词。
 
 独立评审由 DM 派未参与实现者：先读本地基线，再跑默认 strict 的 `review-gate.sh`，最后功能检查；SKIP/INCONCLUSIVE 不得凑 PASS，不执行 merge/push/发布/回滚，只报 DM。
 
