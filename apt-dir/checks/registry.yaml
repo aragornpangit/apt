@@ -488,3 +488,13 @@ checks:
     printf '# handoff\n' > docs/handoff/090-integration-251201T0000-V1.md
   expect_token: "integration 的 seq=090 无同号 SPEC 祖先"
 
+- file: 39-a20-monitor-scheduling.sh
+  ids:
+  - A20
+  level: warn
+  desc: A20 monitor 调度责任（helper 启用时 monitor 已挂或 ops/helper.md 已交代人工挂载责任，缺失只 WARN）
+  # 负控：抹掉 helper.md 的「触发义务归」标记（模拟文档没交代责任主体），门必须报 WARN 且仍 rc=0。
+  negative: "sed -i 's/触发义务归/责任主体待确认/' apt-dir/ops/helper.md"
+  expect: warn
+  expect_token: "WARN A20 monitor 调度"
+  why: 挂 cron 是共享状态、须用户裁定，门不代挂也不改系统 crontab；文档明确责任主体即可，故只 WARN 不阻断
