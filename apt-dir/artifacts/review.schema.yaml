@@ -1,0 +1,30 @@
+# review verdict schema（2026-12-07，效率审计 P1-1）。
+# 单一来源：reviewer 每票一份判词文件，字段与文件名模式只在这里写；
+# A21（40-a21-review-verdict.sh）读本文件校验真实产物，门里不写死字段名。
+type: review-verdict
+dir: docs/dev/reviews
+filename_pattern: '^[0-9]+\.tck[0-9]{2}\.review-[0-9]{6}T[0-9]{4}-V[0-9]+\.yaml$'
+format: yaml
+required:
+  - ticket
+  - candidate_commit
+  - reviewer_context
+  - rubric_ref
+  - finding_trace
+  - verdicts
+  - gate_readings
+  - conclusion
+verdict_values: [PASS, FAIL, INCONCLUSIVE]
+verdict_required:
+  - ac
+  - verdict
+  - evidence
+gate_reading_required:
+  - cmd
+  - rc
+# 2026-12-07 增补（analyst EGM 裁决）：fresh-context 机检 + 判据指针 + 追溯矩阵。
+# 不引入多阶段独立报告文件 —— apt reviewer 是单角色单判词，只把追溯矩阵作为本文件的字段。
+reviewer_context_required: [kind, dispatcher, parent_session]
+reviewer_context_kinds: [fresh, same-session]
+finding_trace_required: [finding, action, status]
+finding_status_values: [OPEN, RESOLVED, DEFERRED]

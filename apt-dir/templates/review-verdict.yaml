@@ -1,0 +1,30 @@
+# reviewer 每票一份判词：复制到 docs/dev/reviews/{seq}.tck{NN}.review-{YYMMDD}T{HHMM}-V{N}.yaml
+# A21 要求：REVIEW 态必须有本文件；转 DONE 前逐 AC 判词必须全 PASS，
+# 且 candidate_commit 必须与票面一致。门读数每条都要带 cmd 与 rc（禁止只写数字）。
+ticket: "007.tck01"
+candidate_commit: "0000000000000000000000000000000000000000"
+# fresh-context 证明：派发者/父会话标识；same-session ⇒ A21 FAIL（不许自己审自己）
+reviewer_context:
+  kind: fresh
+  dispatcher: apt-dm
+  parent_session: "dm-session-261207T2300"
+# 判据指针：CHECKLIST.md + 票面判据（两者缺一不可）
+rubric_ref:
+  - "apt-reviewer/references/CHECKLIST.md"
+  - "docs/dev/tickets/007.tck01-demo-261207T2300-V1.md"
+# 追溯矩阵：finding → action → status（DIR 逐 AC 签收依据）
+finding_trace:
+  - finding: "证据路径缺失"
+    action: "补证据路径并重跑门"
+    status: RESOLVED
+verdicts:
+  - ac: "007.ac01"
+    verdict: PASS
+    evidence: "docs/dev/evidence/007/tck01-review-261207T2300.md"
+  # - ac: "007.ac02"
+  #   verdict: INCONCLUSIVE
+  #   evidence: "缺 <命令+rc>，不得写 PASS"
+gate_readings:
+  - cmd: "bash apt-dir/scripts/check-apt.sh ."
+    rc: 0
+conclusion: PASS
