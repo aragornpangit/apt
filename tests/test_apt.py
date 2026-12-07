@@ -148,9 +148,10 @@ class AptRegressionTests(unittest.TestCase):
         """瘦身锁：默认 3 阶段/完整 5 阶段、必用技能只留本职、闭包上限不得再涨。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
+        # 2026-12-07：apt-testplanner 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
-            ["apt-dir", "apt-dm", "apt-de", "apt-reviewer"],
+            ["apt-dir", "apt-dm", "apt-testplanner", "apt-de", "apt-reviewer"],
         )
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])

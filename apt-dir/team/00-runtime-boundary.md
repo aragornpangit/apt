@@ -16,7 +16,7 @@
 
 ## 2. 谁能起进程、谁不能
 
-- **常驻角色**（dir / dm / am）：一个角色一个 pane，以稳定角色标签识别（herdr `label`、Orca
+- **常驻角色**（dir / dm / am / testplanner）：一个角色一个 pane，以稳定角色标签识别（herdr `label`、Orca
   `paneTitle`；Orca 会话身份另看 `orcaSessionId`），**不以 tab 为判据**；判为 herdr / orca 时把 pane
   级名字改为本角色名。每次发送前对当前平台**实时现查当次地址**（herdr `pane_id`、Orca terminal
   `handle`），仅本次有效、不缓存，命中不唯一即停。

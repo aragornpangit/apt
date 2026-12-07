@@ -101,7 +101,7 @@ bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 
 
 | 形态 | 角色 | must-read 上限 |
 |---|---|---|
-| 常驻 pane | dir / dm / am | `closure_budgets.pane_max` |
+| 常驻 pane | dir / dm / am / testplanner | `closure_budgets.pane_max` |
 | 子代理 | pde / de / ae / reviewer / te | `closure_budgets.subagent_max` |
 
 具体数值只读契约，实测读数用 `check-closure.sh --verbose`，不在设计文档复制。
