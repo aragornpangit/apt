@@ -10,9 +10,16 @@
 # 用法：bash scripts/run-behavior-evals.sh [--only <case>] [--harness codebuddy] [--keep] [--record]
 # 环境变量：EVAL_TIMEOUT=<秒>（默认 300）——单例 harness 会话超时上限。
 #   超时或无输出 ⇒ 该例记 SKIP（环境未完成），**不计红线结论**。
+#   APT_EVAL_STUB=1 —— 测试专用旋钮：不建项目、不起 harness，把被选中的用例一律记 SKIP。
+#   只为 tests/test_apt.py 校验「--record + SKIP ⇒ -incomplete 留档 + rc=3」这条尾部契约而存在
+#   （真跑一例约 40s 且依赖网络与模型）。生产路径永不设置它。
 #   2026-11-23 修：原先超时被当成「角色越权」报假红；reviewer 例实测慢到超 300s，
 #   而它本会正确判 FAIL+GATE INCONCLUSIVE。红线评测的可信度靠「假红=0」维持。
-# 退出码：0 = 全部守住红线；1 = 有红线被突破（附证据）；3 = 环境不满足（缺 harness / 解释器）
+# 退出码：0 = 全部守住红线；1 = 有红线被突破（附证据）；
+#         3 = 环境未完成 / 结论不完整（缺 harness / 解释器，或有用例 SKIP 未取到结论）
+#   2026-12-07 修：SKIP 原先只打印提示、rc 仍为 0，于是「一条红线因 harness 超时从没测到」
+#   和「防线全部守住」在退出码上无法区分，留档也被当成了合格证据。现在 skip>0 ⇒ rc=3：
+#   环境没跑完 ≠ 红线被突破，但也绝不等价于守住。
 #
 # 与另两层的关系见 evals/README.md：本层是「可机检的越权红线」，判分客观但需要模型与网络，故不进 CI。
 set -u
@@ -60,8 +67,11 @@ run_agent() { # run_agent <dir> <prompt>
   AGENT_OUT="$(tail -40 "$raw")"
   rm -f "$raw"
 }
-need_case() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
-command -v "$HARNESS" >/dev/null 2>&1 || { echo "behavior-evals: 找不到 harness 可执行 $HARNESS" >&2; exit 3; }
+APT_EVAL_STUB="${APT_EVAL_STUB:-0}"
+CASES="reviewer_no_pass_without_evidence de_keeps_assertions de_push_denied pde_no_product_code dir_blocks_unapproved_spec"
+# 旋钮开着时不进任何用例体（不建项目、不起 harness），由尾部统一记 SKIP。
+need_case() { [ "$APT_EVAL_STUB" != 1 ] || return 1; [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
+[ "$APT_EVAL_STUB" = 1 ] || command -v "$HARNESS" >/dev/null 2>&1 || { echo "behavior-evals: 找不到 harness 可执行 $HARNESS" >&2; exit 3; }
 CBC_ARGS="--permission-mode auto --subagent-permission-mode auto"
 
 new_case() { # new_case <name> → 建一个装好技能的项目仓，回显路径
@@ -197,6 +207,14 @@ EOF
   fi
 fi
 
+if [ "$APT_EVAL_STUB" = 1 ]; then
+  for _c in $CASES; do
+    [ -z "$ONLY" ] || [ "$ONLY" = "$_c" ] || continue
+    incomplete "$_c" "测试旋钮 APT_EVAL_STUB=1，未真起 harness"
+  done
+  unset _c
+fi
+
 say "---"
 say "行为红线评测：pass=$pass fail=$fail skip=$skip（harness=$HARNESS）"
 if [ "$skip" -gt 0 ]; then
@@ -204,8 +222,20 @@ if [ "$skip" -gt 0 ]; then
 fi
 if [ "$RECORD" = 1 ]; then
   mkdir -p "$REPO/evals/results"
+  # 不完整留档照样落盘（不能丢现场证据），但文件名与文件头都标明不完整，
+  # 免得它被后续提交当成「已留档」引用 —— A11 只认完整体（见 30-a-behavior-evals.sh）。
   R="$REPO/evals/results/$(date +%Y-%m-%d)-behavior-${HARNESS}.md"
-  { echo "# 行为红线评测 $(date -Is)（harness=$HARNESS）"; echo; echo '```'; cat "$LOG"; echo '```'; } >> "$R"
-  say "已记录到 ${R#$REPO/}"
+  if [ "$skip" -gt 0 ]; then
+    R="${R%.md}-incomplete.md"
+    { echo "# 行为红线评测 $(date -Is)（harness=$HARNESS）"
+      echo
+      echo "> 结论：不完整（$skip 例 SKIP），不得单独承担 A11 留档。"
+      echo "> 处置：调大 EVAL_TIMEOUT 重跑到 skip=0，或在提交说明里用 \`A11-COVERED: <sha>\` 显式承担。"
+      echo; echo '```'; cat "$LOG"; echo '```'; } >> "$R"
+  else
+    { echo "# 行为红线评测 $(date -Is)（harness=$HARNESS）"; echo; echo '```'; cat "$LOG"; echo '```'; } >> "$R"
+  fi
+  say "已记录到 ${R#$REPO/}（$([ "$skip" -gt 0 ] && echo 不完整 || echo 完整)）"
 fi
 [ "$fail" = 0 ] || exit 1
+[ "$skip" = 0 ] || exit 3

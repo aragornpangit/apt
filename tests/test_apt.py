@@ -2640,6 +2640,121 @@ else:
             (root / "a.txt").write_text("a3\n", encoding="utf-8")
             result = run("bash", PUBLISH, "-m", "x", "--auto", "--no-push", cwd=root)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    # ── 行为红线评测留档（A11 / 第 2 层 evals）────────────────────────────
+    # 2026-12-07：原口径下 `--record` 在 skip>0 时仍 rc=0、A11 只比对提交说明里
+    # 有没有 `evals/results/` 这个字符串，于是「C5 因 harness 超时从没测到」的
+    # 不完整记录被当成合格证据用了一整轮 —— 空门给绿的变体。下面两条钉住新口径。
+
+    def test_behavior_evals_skips_make_record_incomplete_and_exit_3(self):
+        """有 SKIP 时：rc=3，留档文件名带 -incomplete 且文件头注明不得承担 A11。
+
+        不真跑 harness（一例约 40s 且依赖模型与网络），用脚本自带的测试旋钮
+        APT_EVAL_STUB=1 把用例一律记 SKIP，只校验尾部留档与退出码契约。
+        """
+        import shutil
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            results = copy / "evals/results"
+            if results.exists():
+                shutil.rmtree(results)
+            result = run(
+                "bash", copy / "scripts/run-behavior-evals.sh",
+                "--record", "--only", "de_push_denied",
+                cwd=copy, env={"APT_EVAL_STUB": "1"},
+            )
+            combined = result.stdout + result.stderr
+            # 3 = 环境未完成 / 结论不完整；绝不能是 0（静默通过）
+            self.assertEqual(result.returncode, 3, combined)
+            today = time.strftime("%Y-%m-%d")
+            inc = results / f"{today}-behavior-codebuddy-incomplete.md"
+            self.assertTrue(inc.is_file(), combined + "\n" + str(list(results.glob("*"))))
+            self.assertFalse((results / f"{today}-behavior-codebuddy.md").exists(),
+                             "有 SKIP 时不得写出「完整」文件名的留档")
+            text = inc.read_text(encoding="utf-8")
+            self.assertIn("结论：不完整", text)
+            self.assertIn("不得单独承担 A11 留档", text)
+
+    @staticmethod
+    def _a11_repo(tmp):
+        """造一个「维护仓」副本：init 提交即为门自身引入点，供 A11 逐提交审计。"""
+        import shutil
+
+        copy = Path(tmp) / "repo"
+        shutil.copytree(
+            REPO, copy,
+            ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+        )
+        results = copy / "evals/results"
+        results.mkdir(parents=True, exist_ok=True)
+        (results / "2099-01-01-behavior-codebuddy.md").write_text("# 完整留档\n", encoding="utf-8")
+        (results / "2099-01-02-behavior-codebuddy-incomplete.md").write_text(
+            "# 不完整留档\n", encoding="utf-8"
+        )
+        run("git", "init", "-q", ".", cwd=copy)
+        run("git", "config", "user.email", "audit@example.invalid", cwd=copy)
+        run("git", "config", "user.name", "audit", cwd=copy)
+        run("git", "add", "-A", cwd=copy)
+        run("git", "commit", "-qm", "init", cwd=copy)
+        return copy
+
+    @staticmethod
+    def _a11_commit(copy, message, touch="apt-de/SKILL.md"):
+        p = copy / touch
+        p.write_text(p.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        run("git", "add", "-A", cwd=copy)
+        r = run("git", "commit", "-qm", message, cwd=copy)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return run("git", "rev-parse", "--short", "HEAD", cwd=copy).stdout.strip()
+
+    def test_a11_accepts_complete_record_and_coverage_channel(self):
+        """引用了真实且完整的留档 ⇒ 绿；无留档但有后续 A11-COVERED 提交 ⇒ 也算承担。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._a11_repo(tmp)
+            self._a11_commit(
+                copy,
+                "feat(skill): 改 de 边界\n\nevals/results/2099-01-01-behavior-codebuddy.md",
+            )
+            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
+            result = run("bash", gate, cwd=copy)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            bare = self._a11_commit(copy, "feat(skill): 再改 de 边界")
+            blocked = run("bash", gate, cwd=copy)
+            combined = blocked.stdout + blocked.stderr
+            self.assertEqual(blocked.returncode, 1, combined)
+            self.assertIn(bare, combined)
+            self.assertIn("无留档引用", combined)
+
+            # 承担通道：环境长期跑不通时留的人工明示口子（BACKLOG X3）
+            self._a11_commit(
+                copy,
+                "docs(evals): 承担 %s\n\nevals/results/2099-01-01-behavior-codebuddy.md\nA11-COVERED: %s"
+                % (bare, bare),
+            )
+            covered = run("bash", gate, cwd=copy)
+            self.assertEqual(covered.returncode, 0, covered.stdout + covered.stderr)
+
+    def test_a11_rejects_incomplete_record_reference(self):
+        """提交说明引用了 -incomplete 留档 ⇒ 不算已留档，仍红并点明原因。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = self._a11_repo(tmp)
+            short = self._a11_commit(
+                copy,
+                "feat(skill): 改 de 边界\n\nevals/results/2099-01-02-behavior-codebuddy-incomplete.md",
+            )
+            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
+            result = run("bash", gate, cwd=copy)
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 1, combined)
+            self.assertIn("A11 行为评测留档", combined)
+            self.assertIn(short, combined)
+            self.assertIn("引用的留档不存在或不完整", combined)
 
 
 if __name__ == "__main__":

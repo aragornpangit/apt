@@ -981,6 +981,7 @@ optional_scripts:
 repo_scripts: [scripts/sync-mattpocock-codex-compat.sh, scripts/install-third-party-skills.sh,
                scripts/fetch-style-baselines.sh, scripts/run-capability-evals.sh,
                # 行为红线评测（第 2 层 A 类，按需跑：需模型与网络，不进 CI）
+               # 退出码 0=全部守住 / 1=红线被突破 / 3=环境未完成或有例 SKIP（不完整记录）
                scripts/run-behavior-evals.sh]
 
 # 引用闭包预算：预算单位是 must-read 行数，不是 SKILL.md 字节（门：check-closure.sh）。

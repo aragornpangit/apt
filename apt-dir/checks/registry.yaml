@@ -319,7 +319,7 @@ checks:
   ids:
   - A11
   level: block
-  desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档）
+  desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档，且留档须真实存在、非 -incomplete 不完整记录）
   # 注入：副本里造一段 git 历史——先提交含本门的初版，再造一个改 SKILL.md 但提交说明
   # 不含 evals/results/ 的提交 ⇒ 门必须红（expect_token 命中）。
   # 不用分号：registry 解析会把单行里的 ; 拆成多步，这里用 YAML 块原样交给 bash -c。
