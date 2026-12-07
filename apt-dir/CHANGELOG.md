@@ -2,7 +2,11 @@
 
 > 当前版本 `7.12.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
-## 未发布 · 2026-12-07
+## 未发布
+
+> 三节并一节（2026-12-07 整理）：原先 12-07 / 12-05 / 12-04 各自带一个「未发布」标题，且它们与已发布版本交错排布（`7.12.0` 与 `7.11.0` 夹在 12-07 和 12-05 之间），读者无法判断哪些是本轮还没进版本的改动。现按日期分子节归到同一「未发布」下，条目原文不动。
+
+### 2026-12-07
 
 - **测试线整条归产品侧：`apt-testleader` 由 DIR 派发，DM 与 TL 之间不再有消息边**（用户 2026-12-07 裁定，推翻同日「DM 派 TP」的中间结论）：上一轮把 testleader 挂到 DM 下面，代价是 TL 的产品侧输入（CONFIRMED AC、批准 PRD/SPEC、批准 readiness）与产出终态（`{seq}.ac{NN}` 逐条闭环）都在 DIR 手上，DM 只是两次转呈而不产生判断；同一轮还把「TL 回报 DIR」写成单向通道并注明「DIR 不指挥 TL」，阅读时与「DIR 是 TL 的输入源与裁决者」正面冲突。现回到历史锚点（`fa2dc46^` 的 `test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）：`testleader_dispatcher`、`test_execution.dispatcher_owner`、`verification_readiness.dispatcher` 三键由 `apt-dm` 改 `apt-dir`；`test_execution.resource_owner` 也改 `apt-testleader`（设备窗口与证据目录同属派单者，规则句改为「设备窗口由 TL 按资源占用编排，是资源判据不是权限」）；新增规则句「TL 由 DIR 派发、对 DIR 回报；DM 不派 TL、不直连 TL」。落地：`send-msg.sh` 的 `dir_ok()` 改为 `apt-dir ↔ apt-testleader` 双向、去掉 `apt-dm ↔ apt-testleader` 两向；`ops/comms.md` 方向表与说明段重写；`team.md` 原则 7/8、`team/01-org.md`（执行线、观测通道、2026-12-07 裁定段）、`team/06-workflow.md`（主链改为「测试线旁挂 DIR → TL → TE」）、`team/07-discipline.md`、`team/07b-dispatch.md`（五处）、`team/09-check.md`、`apt-dir/SKILL.md`（派发对象加 TL，禁令去掉 TL）、`apt-dm/SKILL.md`（改为「不派 TL、不直连 TL」）、`apt-testleader/SKILL.md`（形态句、回报步骤、设备窗口）、TE 三侧 agents 模板（设备窗口改 TL 分配）、`docs/handoff/apt-org-chart.md`（形态树里 TL 从 DM 子树移到 DIR 子树、权限表、禁令句）同步。门：A6i 的 `dir_ban` 把 `apt-testleader` 从 DIR 禁令清单移除并新增 `DIR 派 testleader` / `DM 不派 testleader` / `testleader 由 DIR 指派` 三条，`TE 由 testleader 派发而非 DM 直派` 的 `dispatcher_owner` 期望改 `apt-dir`；`10-a6b` 五条 `dir_case` 期望值随之调转（DIR↔TL 双向 0，DM↔TL 双向 2）。单测：`test_message_direction_tp_to_dir_is_one_way` 重写为 `test_message_direction_dir_and_testleader_are_linked_only_to_each_other`，契约断言补 `dispatcher_owner == apt-dir` 与 `resource_owner == apt-testleader`。
 - **TP 产物瘦身：用例并入计划，`docs/test/case` 退役，计划改用 `{seq}.tp{NN}-…` 命名**（用户 2026-12-07 裁定）：上一版让 TP 同时产出 vrg / chg / plan / case / report 五类，其中 `docs/test/case/{seq}.tc{NN}` 是最可疑的一类——一用例一文件，十用例十文件，而 TE 是按域派单执行、不按用例派，这些文件既无 schema 门校验（产物 schema 化只覆盖 ticket / acceptance-criteria / acceptance-disposition / change-order / verification-readiness 五类），也没有任何读者。现改为**用例表并入计划正文**，计划是用例的唯一索引：`naming_contract` 删 `test_case`、新增 `test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md"`，`reserved` 由 `tc` 换 `tp`，`dirs` 删 `test_case`；`role_write_scopes.apt-testplanner`、`artifact_owners`、`harness_matrix.artifact_dirs`、`init-project.sh`（只建 `docs/test/{plan,report}`）、`team/04-naming.md`、`05-dirs.md`、`07b-dispatch.md`、`docs/handoff/apt-org-chart.md` 同步；A6i 的「命名文档 docs/test」断言改认 `{seq}.tp{NN}`，并**额外断言 `test_case` 已从 `dirs` 消失**——否则旧目录会靠 `artifact_owners` 悄悄回流。`apt-testplanner/SKILL.md` 的工作流由 13 步压到 7 步（按「DE 派工前 / 开发线 DONE 后」两阶段合并，中间那段间隔从不发生在同一会话），`apt-te/SKILL.md` 由 7 步压到 5 步（合并协议执行与资源纪律、删掉与边界段重复的句子）；TP 正文 4329 → 3970 B、TE 正文 2593 → 2459 B，预算暂不下调（`skill_budgets` 保留 4600 / 2600，等流程稳定后再按棘轮收紧）。
@@ -25,6 +29,26 @@
 
 - **行为评测留档改为覆盖写**（`scripts/run-behavior-evals.sh --record`）：原先是追加，同一天重跑几次就把几段结论叠进同一份 `<date>-behavior-<harness>.md`，读者分不清哪一段代表当前状态，而 A11 只看文件名 —— 叠段等于把旧结论混进新证据。现同日重跑覆盖上一次；本次不完整（有 SKIP）时同时删掉同日的完整留档，避免上一份「完整」盖住当前的不完整状态。
 - **测试线命名段 `tc` / `tr` 随 TP 常驻重新启用**：`naming_contract` 加 `test_case: "{seq}.tc{NN}"`、`test_report: "{seq}.tr{NN}"`，`team/04-naming.md` 表与保留字清单同步（`tp` 仍退役，角色名保持 `apt-testplanner`），A6i 新增「命名文档 docs/test」断言，把「契约写了但文档没写」这类漂移挡在门里。
+
+### 2026-12-05
+
+- **`disable-model-invocation: true` 的效力按 harness 重测并改口径**：此前 `ops/optional-skills.md` 与 `harness/codebuddy.md` 都写「置 true 后只剩手敲 `/<name>` 一条路」「codebuddy / claudecode / hermes / pi 据此移出列表」，把一个引擎的硬门当成了四家的共性。2026-12-05 用带锁的最小技能在 6 个 harness 上逐个实测：
+  - **claudecode 2.1.335**：硬拒。模型（主会话与**子代理同一条**）调 `Skill` 返回 `<tool_use_error>Skill <name> cannot be used with Skill tool due to disable-model-invocation …reserved for explicit user invocation.</tool_use_error>`（内部 errorCode 4，判据含「本轮是否用户手敲」）；用户手敲 `/<name>` 放行；`Read` 不受限。子代理永远没有「用户手敲」这一步 ⇒ **带锁技能不可能被子代理经 Skill 工具加载**。
+  - **codebuddy 2.189.0 / hermes 0.23.2 / opencode 2.4.5**：不拦。`Skill` / `skill_view` 在主会话与子代理里都直接返回正文，锁只影响「是否被推荐」。
+  - **pi-coding-agent 1.8.0**：子代理白名单（`inheritSkills: false` + `skills:`）注入时静默丢弃，不报错；`/skill:<名>` 手敲可用。
+  - **codex 0.173.0**：拒绝，`Unavailable: <name> has disable-model-invocation: true`。
+  - 结论不变但理由要改：`skills-unlocked` 解锁副本仍是六个 harness 的共同要求，但**只有 claudecode / codex 会因此真拦模型调用**；其余四个的锁只是「不被广告」。唯一兜底在所有 harness 上都成立：直读 `SKILL.md`。
+- **补一条此前没人写的降级约定**：上游 `code-review` 第 4 步要求并行起两个子代理（Standards / Spec），`research` 要求起后台 agent，而契约 `role_tools` 不给 `apt-reviewer` / `apt-ae` 任何子代理工具（`tools:` 是引擎级白名单）。实测 `apt-reviewer` 子代理自述「对本进程不可能执行，改为内联串行」。`team/07b-dispatch.md`「平台适配」新增一条：两轴评审与取证一律本进程内联串行，回执明写执行形态，**不得声称已并行派子代理**；要真并行由派发者自己拆多个子代理任务。
+- **发现但未改**（留待裁定）：`apt-reviewer` / `apt-ae` 的 `SKILL.md` 已顶到预算（3100 / 3400，余 82 / 8 B），要在角色正文里写这条降级得先等额瘦身或加 `AUTHORIZED-BY` 涨预算，故本轮只落在 `07b-dispatch.md`（派发者读，A6f 不校验它）。
+
+### 2026-12-04
+
+- **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。
+- **调研维度上收到需求级**：调研挂 `prd{seq}`，由 AM 单写 `docs/analyst/{seq}.ana{NN}-…`；删掉工单级调研（`docs/dev/analyst/` 与 `spc{seq}.tck{NN}.ana{NN}` 只作历史命名）。DM 仍可派 AE 做一次性取证，成果以 `{seq}.ev{NN}` 进票，成篇报告只归 AM。
+- 同步：契约 `naming_contract`/`workflow_contract`/`artifact_owners`、`team/04-naming.md`、`01-org`/`03-comms`/`05-dirs`/`06-workflow`/`07b-dispatch`、`ops/comms`/`optional-skills`、`README`、`docs/handoff/apt-org-chart.md`、`apt-am`/`apt-dm` SKILL、`harness_matrix.artifact_dirs`、A6i 机检、`migrate-naming.sh`（含 12 位→T 归一与调研上收）、`ticket-parallel-check.sh` 解析、`gitlab-issue.sh` 示例。
+- **pi 子代理白名单文档与生成物对齐**：`harness/pi-coding-agent.md` 原写 `apt-de` → `apt-de, tdd, implement, code-review`，而模板（`gen-role-agents.sh` 从契约渲染）实际是 `apt-de, tdd, codebase-design` —— 文档让人以为 `implement`/`code-review` 已注入，实测子代理技能面只三项（`implement` 文件可 `read`，但不在技能面）。文档改为三项来源（角色 + `role_skills` + `pi_coding_agent_extra_skills`）并声明模板是生成物；2026-11-22 的旧读数标注失效；回退通道的「白名单四项」改为「白名单各项」。
+- **回归锁**：新增 `test_pi_agent_whitelist_doc_example_matches_template`，文档示例必须逐字等于模板 `skills:` 行。
+- **`apt-de` 吸收 `implement` 的有效内容**：收尾步骤要求「单测随改随跑，收尾跑全量」，`implement` 仍只作可选加速（契约不变：`apt-de: [tdd]`）。
 
 ## 7.12.0 · 2026-12-06
 
@@ -75,26 +99,6 @@
 - **可复现性口径**：新增契约 `reproducibility`。逐字节相同不得默认；SPEC 未声明时按 `equivalent`（源码树+工具链+依赖指纹+成员清单+行为读数），native 库 CRC 差异不单独判 FAIL。
 - **证据批**：只改证据/文档、同一基线、同一采集窗口的多件可一次评审、一次合流；代码票仍一票一评审。
 - **A13 门**：新增 `checks/32-a13-disposition.sh`，读真实处置表校验状态白名单、每档必填项、criterion 唯一；负控同时钉「状态非法」与「DEFERRED 缺 owner」。
-
-## 未发布 · 2026-12-05
-
-- **`disable-model-invocation: true` 的效力按 harness 重测并改口径**：此前 `ops/optional-skills.md` 与 `harness/codebuddy.md` 都写「置 true 后只剩手敲 `/<name>` 一条路」「codebuddy / claudecode / hermes / pi 据此移出列表」，把一个引擎的硬门当成了四家的共性。2026-12-05 用带锁的最小技能在 6 个 harness 上逐个实测：
-  - **claudecode 2.1.335**：硬拒。模型（主会话与**子代理同一条**）调 `Skill` 返回 `<tool_use_error>Skill <name> cannot be used with Skill tool due to disable-model-invocation …reserved for explicit user invocation.</tool_use_error>`（内部 errorCode 4，判据含「本轮是否用户手敲」）；用户手敲 `/<name>` 放行；`Read` 不受限。子代理永远没有「用户手敲」这一步 ⇒ **带锁技能不可能被子代理经 Skill 工具加载**。
-  - **codebuddy 2.189.0 / hermes 0.23.2 / opencode 2.4.5**：不拦。`Skill` / `skill_view` 在主会话与子代理里都直接返回正文，锁只影响「是否被推荐」。
-  - **pi-coding-agent 1.8.0**：子代理白名单（`inheritSkills: false` + `skills:`）注入时静默丢弃，不报错；`/skill:<名>` 手敲可用。
-  - **codex 0.173.0**：拒绝，`Unavailable: <name> has disable-model-invocation: true`。
-  - 结论不变但理由要改：`skills-unlocked` 解锁副本仍是六个 harness 的共同要求，但**只有 claudecode / codex 会因此真拦模型调用**；其余四个的锁只是「不被广告」。唯一兜底在所有 harness 上都成立：直读 `SKILL.md`。
-- **补一条此前没人写的降级约定**：上游 `code-review` 第 4 步要求并行起两个子代理（Standards / Spec），`research` 要求起后台 agent，而契约 `role_tools` 不给 `apt-reviewer` / `apt-ae` 任何子代理工具（`tools:` 是引擎级白名单）。实测 `apt-reviewer` 子代理自述「对本进程不可能执行，改为内联串行」。`team/07b-dispatch.md`「平台适配」新增一条：两轴评审与取证一律本进程内联串行，回执明写执行形态，**不得声称已并行派子代理**；要真并行由派发者自己拆多个子代理任务。
-- **发现但未改**（留待裁定）：`apt-reviewer` / `apt-ae` 的 `SKILL.md` 已顶到预算（3100 / 3400，余 82 / 8 B），要在角色正文里写这条降级得先等额瘦身或加 `AUTHORIZED-BY` 涨预算，故本轮只落在 `07b-dispatch.md`（派发者读，A6f 不校验它）。
-
-## 未发布 · 2026-12-04
-
-- **命名契约 v2（用户裁定）**：需求先行——不管用户提交需求还是发现问题，DIR 先给 `prd{seq}`；SPEC 改 `{seq}.spc-…`、工单 `{seq}.tck{NN}-…`、判据 `{seq}.ac{NN}`、调研 `{seq}.ana{NN}-…`；时间戳由 `YYMMDDHHMM`（12 位）改为 `{YYMMDD}T{HHMM}`（10 位，T 分隔）。`spc` 进保留字。
-- **调研维度上收到需求级**：调研挂 `prd{seq}`，由 AM 单写 `docs/analyst/{seq}.ana{NN}-…`；删掉工单级调研（`docs/dev/analyst/` 与 `spc{seq}.tck{NN}.ana{NN}` 只作历史命名）。DM 仍可派 AE 做一次性取证，成果以 `{seq}.ev{NN}` 进票，成篇报告只归 AM。
-- 同步：契约 `naming_contract`/`workflow_contract`/`artifact_owners`、`team/04-naming.md`、`01-org`/`03-comms`/`05-dirs`/`06-workflow`/`07b-dispatch`、`ops/comms`/`optional-skills`、`README`、`docs/handoff/apt-org-chart.md`、`apt-am`/`apt-dm` SKILL、`harness_matrix.artifact_dirs`、A6i 机检、`migrate-naming.sh`（含 12 位→T 归一与调研上收）、`ticket-parallel-check.sh` 解析、`gitlab-issue.sh` 示例。
-- **pi 子代理白名单文档与生成物对齐**：`harness/pi-coding-agent.md` 原写 `apt-de` → `apt-de, tdd, implement, code-review`，而模板（`gen-role-agents.sh` 从契约渲染）实际是 `apt-de, tdd, codebase-design` —— 文档让人以为 `implement`/`code-review` 已注入，实测子代理技能面只三项（`implement` 文件可 `read`，但不在技能面）。文档改为三项来源（角色 + `role_skills` + `pi_coding_agent_extra_skills`）并声明模板是生成物；2026-11-22 的旧读数标注失效；回退通道的「白名单四项」改为「白名单各项」。
-- **回归锁**：新增 `test_pi_agent_whitelist_doc_example_matches_template`，文档示例必须逐字等于模板 `skills:` 行。
-- **`apt-de` 吸收 `implement` 的有效内容**：收尾步骤要求「单测随改随跑，收尾跑全量」，`implement` 仍只作可选加速（契约不变：`apt-de: [tdd]`）。
 
 ## 7.9.1 · 2026-12-02
 
