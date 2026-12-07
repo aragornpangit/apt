@@ -8,6 +8,7 @@
 # 用法：
 #   bash review-gate.sh [--root <dir>] [--lang python|java|javascript|typescript|cpp|auto]
 #                       [--paths <p1[,p2...]>]... [--json] [--cmd <stage>=<command>]...
+#                       [--diff-base <ref>]
 #                       [--timeout <sec>] [--baseline-dir <dir>] [--strict]
 #                       [--baseline-diff [--baseline-ref=<ref>]]
 #                       [--require-evidence]
@@ -24,6 +25,12 @@
 #           当成用例 ⇒ 门从「永远 INCONCLUSIVE」变「永远 FAIL」。
 #           无 --paths 且 --root 是 git worktree 时，test 段直接 SKIP 并提示 --paths，
 #           避免 pytest 收集跨任务回归；--strict 下该 SKIP 仍算证据缺口（issue #2）。
+#   --diff-base <ref>（2026-12-07 效率审计 P0-3）自动推 --paths：取 merge-base HEAD <ref>，
+#           把 `git diff --name-only <base>`（含未提交与未跟踪）里仍然存在的改动文件当收集范围
+#           （>200 个时退化成它们的一级目录）。显式 --paths 优先，不会被覆盖。`--diff-base auto`
+#           等价于拿 merge-base HEAD origin/master。省掉「评审要人手猜 --paths」这一步。
+#   --diff-base 只推收集范围，不改判定口径：改动面里没有 .py 时 typecheck/lint 记 N/A
+#           （见下方「无可检查对象」段），不是伪造 PASS。
 #   --baseline-dir 指定规范基线目录；缺省按候选顺序探测（见下方 BASELINE 段）。
 #   --test-cache-dir 显式启用测试结果缓存；仅当工作树干净且 key 的 tree SHA、命令、
 #           工具版本、测试/构建配置哈希完全一致时复用成功结果。失败、SKIP/INCONCLUSIVE、
@@ -75,6 +82,7 @@ set -u
 
 ROOT="$PWD"; LANG_SEL="auto"; JSON=0; TIMEOUT=900; STRICT=1; STRICT_CLI=""; BASELINE_DIR_OVERRIDE=""
 BASELINE_DIFF=0; BASELINE_REF=""; REQUIRE_EVIDENCE=0
+DIFF_BASE=""; DIFF_BASE_SET=0
 TEST_CACHE_DIR=""
 declare -A OVERRIDE=()
 declare -a SCOPE_PATHS=()
@@ -96,6 +104,8 @@ while [ $# -gt 0 ]; do
     --baseline-diff) BASELINE_DIFF=1 ;;
     --baseline-ref) BASELINE_REF="${2:?missing ref}"; shift ;;
     --baseline-ref=*) BASELINE_REF="${1#--baseline-ref=}" ;;
+    --diff-base) DIFF_BASE="${2:?missing ref}"; DIFF_BASE_SET=1; shift ;;
+    --diff-base=*) DIFF_BASE="${1#--diff-base=}"; DIFF_BASE_SET=1 ;;
     --test-cache-dir) TEST_CACHE_DIR="${2:?missing dir}"; shift ;;
     --require-evidence) REQUIRE_EVIDENCE=1 ;;
     --timeout) TIMEOUT="${2:?missing seconds}"; shift ;;
@@ -189,6 +199,58 @@ for _p in ${SCOPE_PATHS[@]+"${SCOPE_PATHS[@]}"}; do
   [ -e "$ROOT/$_p" ] || { echo "review-gate: --paths 不存在：$_p（root=$ROOT）" >&2; exit 2; }
 done
 unset _p
+
+# ---------- P0-3（2026-12-07 审计）：--diff-base 自动推 --paths ----------
+#
+# 问题：评审实际只关心「相对 base 改了什么」，但 --paths 要人手填；不填时 worktree 下 test 段
+# 直接 SKIP、根目录下又收集整仓（48 项既有 lint 噪音把改动的问题淹没）。
+# 做法：给一个 base ref（分支名/tag/sha 都行），用 merge-base HEAD <ref> 取分叉点，
+# `git diff --name-only <base>`（对比工作树，含未提交与未跟踪件）取改动文件，
+# 只保留仍然存在的路径推成 SCOPE_PATHS。
+# 已经显式给了 --paths 时不覆盖（人手指定优先级更高）。
+# 改动文件太多时退化成它们的一级目录，避免命令行过长。
+if [ "$DIFF_BASE_SET" = 1 ] && [ "${#SCOPE_PATHS[@]}" -eq 0 ]; then
+  _db_ref="$DIFF_BASE"
+  case "$_db_ref" in ""|auto|AUTO)
+    _db_ref="$(git -C "$ROOT" merge-base HEAD origin/master 2>/dev/null || true)"
+    [ -n "$_db_ref" ] || _db_ref="HEAD~1"
+    ;;
+  esac
+  _db_base="$(git -C "$ROOT" merge-base HEAD "$_db_ref" 2>/dev/null || true)"
+  if [ -z "$_db_base" ]; then
+    echo "review-gate: --diff-base 无法解析基准（ref=$DIFF_BASE，root=$ROOT）" >&2
+    exit 2
+  fi
+  _db_files=()
+  # 用 `<base>`（对比工作树）而不是 `<base>...HEAD`：评审时改动常常还没 commit，
+  # 只看已提交会得到空集（实测：只改了工作树的 review-gate.sh ⇒ 「无改动文件」rc=4）。
+  # untracked 也一起收（新文件同样要检查），但排除 .gitignore 命中的构建产物。
+  # 用 process substitution 而不是管道：管道会让 while 落进子 shell，数组追加丢失。
+  while IFS= read -r _f; do
+    [ -n "$_f" ] || continue
+    [ -e "$ROOT/$_f" ] || continue          # 删除的文件没有可检查对象
+    _db_files+=("$_f")
+  done < <(
+    {
+      git -C "$ROOT" diff --name-only "$_db_base" 2>/dev/null || true
+      git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null || true
+    } | sort -u
+  )
+  if [ "${#_db_files[@]}" -eq 0 ]; then
+    echo "review-gate: --diff-base $DIFF_BASE 相对 $(printf '%.12s' "$_db_base") 无改动文件" >&2
+    exit 4
+  fi
+  if [ "${#_db_files[@]}" -gt 200 ]; then
+    while IFS= read -r _d; do
+      [ -n "$_d" ] && SCOPE_PATHS+=("$_d")
+    done <<< "$(printf '%s\n' "${_db_files[@]}" | awk -F/ 'NF>1{print $1} NF==1{print $0}' | sort -u)"
+  else
+    SCOPE_PATHS=(${_db_files[@]+"${_db_files[@]}"})
+  fi
+  unset _db_ref _db_files _f _d
+  [ "$JSON" = "1" ] || echo "DIFF_BASE ${DIFF_BASE}（merge-base $(printf '%.12s' "$_db_base")，收集 ${#SCOPE_PATHS[@]} 项）"
+  unset _db_base
+fi
 
 DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
@@ -327,12 +389,33 @@ command -v timeout >/dev/null 2>&1 && TIMEOUT_CMD=(timeout "$TIMEOUT")
 PY_SCOPE=""
 [ "${#SCOPE_PATHS[@]}" -gt 0 ] && PY_SCOPE="${SCOPE_PATHS[*]}"
 
+# Python 段的收集范围要与「有没有 .py」对齐（2026-12-07 审计 P0-1）：
+# --paths / --diff-base 给的路径可能整片没有 Python（`apt-dir/checks`、`x.sh`），
+# 直接喂给 mypy/ruff/pytest 会得到 "There are no .py[i] files"、"not found: x.sh" 这类
+# 与改动无关的红。这里先算一遍 PY_PATHS：.py 文件原样留，目录按有无 .py 决定，其余丢弃。
+# 给了范围但其中一片 .py 都没有 ⇒ PY_SCOPE_NONE=1，三段如实记 N/A（不是 PASS，也不是证据缺口）。
+PY_PATHS=()
+if [ "${#SCOPE_PATHS[@]}" -gt 0 ]; then
+  for _sp in "${SCOPE_PATHS[@]}"; do
+    case "$_sp" in
+      *.py) [ -f "$ROOT/$_sp" ] && PY_PATHS+=("$_sp") ;;
+      *) has_py_files "$ROOT/$_sp" && PY_PATHS+=("$_sp") ;;
+    esac
+  done
+  unset _sp
+fi
+PY_SCOPE_NONE=0
+PY_SCOPE=""
+if [ "${#SCOPE_PATHS[@]}" -gt 0 ]; then
+  if [ "${#PY_PATHS[@]}" -gt 0 ]; then PY_SCOPE="${PY_PATHS[*]}"; else PY_SCOPE_NONE=1; fi
+fi
+
 # 无 --paths 保护（issue #2）：git worktree 里的 --root 不是独立 Python 包，全仓 pytest
 # 会收集到主工作树的跨任务回归（本仓实测嵌套 check-all >5min）。此时默认 SKIP test 段，
 # 提示正确用法；--strict（默认）会把该 SKIP 算证据缺口，不会变成免检通道。
 # 普通项目根（非 worktree）与显式 --paths 的行为不变，不误伤单包 Python 工程。
 WORKTREE_ROOT=0
-if [ -z "$PY_SCOPE" ]; then
+if [ "${#SCOPE_PATHS[@]}" -eq 0 ]; then
   _git_dir="$(git -C "$ROOT" rev-parse --path-format=absolute --git-dir 2>/dev/null || true)"
   case "$_git_dir" in
     */.git/worktrees/*) WORKTREE_ROOT=1 ;;
@@ -368,6 +451,17 @@ run_py_entries() { # $1=mypy|ruff  $2=stdin-filename（ruff 用）
     fi
   done
   return $rc
+}
+
+# 根有没有 lint 配置（2026-12-07 审计 P0-1 第三点）：没有配置时 `ruff check .` 用默认规则集，
+# 既有噪音几十条与本次改动无关。这不是门能自己消除的 —— 要么给仓配 lint 配置（P0-2 的
+# ruff.toml），要么用 --diff-base / --paths 把收集范围收到改动面。这里只把事实打进 note。
+lint_config_present() {
+  local f
+  for f in ruff.toml .ruff.toml pyproject.toml setup.cfg tox.ini .flake8; do
+    [ -f "$ROOT/$f" ] && return 0
+  done
+  return 1
 }
 
 ROWS=(); FAILS=0; SKIPS=0; NAS=0; STRICT_SKIPS=0; RAN=0
@@ -437,10 +531,11 @@ run_stage() { # stage cmd...
   if [ "$rc" -eq 0 ]; then
     RAN=$((RAN + 1)); emit "$stage" PASS "$cmd" "$rc"; rm -f "$log"; return 0
   fi
-  # allow_skip_rc：某些工具用非零码表达「没有可检查对象」（如 pytest rc=5 无测试），
-  # 那不是失败，按 SKIP 记并写进 note，避免假 FAIL 逼实现者造测试。
-  if [ -n "${ALLOW_SKIP_RC:-}" ] && [ "$rc" = "$ALLOW_SKIP_RC" ]; then
-    emit "$stage" SKIP "$cmd" "$rc" "rc=$rc 表示无可检查对象"; rm -f "$log"; return 0
+  # allow_na_rc：某些工具用非零码表达「没有可检查对象」（如 pytest rc=5 无测试），
+  # 那不是失败，也不是证据缺口 —— 按 N/A 记（2026-12-07 审计 P0-1：此前记 SKIP，strict
+  # 下 SKIP 算证据缺口 ⇒ 「改动范围里没有测试」被记成 HIGH 并判 FAIL，与「工具没装」混为一谈）。
+  if [ -n "${ALLOW_NA_RC:-}" ] && [ "$rc" = "$ALLOW_NA_RC" ]; then
+    emit "$stage" N/A "$cmd" "$rc" "rc=$rc 表示无可检查对象"; rm -f "$log"; return 0
   fi
   RAN=$((RAN + 1)); emit "$stage" FAIL "$cmd" "$rc"
   echo "--- $stage 输出（末 30 行）---" >&2
@@ -590,8 +685,8 @@ run_test_stage() { # primary-tool command
     rm -f "$log"
     return 0
   fi
-  if [ -n "${ALLOW_SKIP_RC:-}" ] && [ "$rc" = "$ALLOW_SKIP_RC" ]; then
-    emit test SKIP "$cmd" "$rc" "rc=$rc 表示无可检查对象"
+  if [ -n "${ALLOW_NA_RC:-}" ] && [ "$rc" = "$ALLOW_NA_RC" ]; then
+    emit test N/A "$cmd" "$rc" "rc=$rc 表示无可检查对象"
     echo "### TEST_CACHE not_stored reason=no_tests"
     rm -f "$log"
     return 0
@@ -1118,6 +1213,8 @@ fi
 case "$LANG_SEL" in
   python)
     if [ -n "${OVERRIDE[typecheck]+set}" ]; then override_run_stage typecheck "${OVERRIDE[typecheck]}" || true
+    elif [ "$PY_SCOPE_NONE" = 1 ]; then
+      na_stage typecheck "收集范围内没有 .py（${SCOPE_PATHS[*]}），mypy 无可检查对象"
     elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has mypy; then
       if run_py_entries mypy "" >/dev/null 2>&1; then
         RAN=$((RAN + 1)); emit typecheck PASS "mypy -c（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
@@ -1129,6 +1226,8 @@ case "$LANG_SEL" in
     elif has pyright; then run_stage typecheck pyright ${PY_SCOPE} || true
     else skip_stage typecheck - "mypy/pyright 未安装"; fi
     if [ -n "${OVERRIDE[lint]+set}" ]; then override_run_stage lint "${OVERRIDE[lint]}" || true
+    elif [ "$PY_SCOPE_NONE" = 1 ] && [ "${#PY_ENTRIES[@]}" -eq 0 ]; then
+      na_stage lint "收集范围内没有 .py（${SCOPE_PATHS[*]}），ruff 无可检查对象"
     elif [ "${#PY_ENTRIES[@]}" -gt 0 ] && has ruff; then
       if run_py_entries ruff "${PY_ENTRIES[0]##*/}" >/dev/null 2>&1; then
         RAN=$((RAN + 1)); emit lint PASS "ruff check --stdin-filename（${#PY_ENTRIES[@]} 个无扩展名入口）" 0
@@ -1136,7 +1235,35 @@ case "$LANG_SEL" in
         RAN=$((RAN + 1)); emit lint FAIL "ruff check --stdin-filename（${#PY_ENTRIES[@]} 个无扩展名入口）" 1
         run_py_entries ruff "${PY_ENTRIES[0]##*/}" >&2 || true
       fi
-    elif has ruff; then run_stage lint ruff check ${PY_SCOPE:-.} || true
+    elif has ruff; then
+      # 根无 lint 配置时 `ruff check .` 用默认规则集，全仓既有噪音与本次改动无关（本仓实测 48 项，
+      # 全在未改动的 tests/ 里）。此时收窄到「相对分叉点的改动文件」，与 --diff-base 同一套事实。
+      LINT_SCOPE="${PY_SCOPE:-.}"
+      LINT_NOTE=""
+      if [ -z "$PY_SCOPE" ] && ! lint_config_present; then
+        _lc_base="$(git -C "$ROOT" merge-base HEAD origin/master 2>/dev/null || true)"
+        if [ -n "$_lc_base" ]; then
+          _lc_files=()
+          while IFS= read -r _f; do
+            [ -n "$_f" ] || continue
+            case "$_f" in *.py) [ -f "$ROOT/$_f" ] && _lc_files+=("$_f") ;; esac
+          done < <(
+            {
+              git -C "$ROOT" diff --name-only "$_lc_base" 2>/dev/null || true
+              git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null || true
+            } | sort -u
+          )
+          if [ "${#_lc_files[@]}" -gt 0 ] && [ "${#_lc_files[@]}" -le 200 ]; then
+            LINT_SCOPE="$(printf '%s ' ${_lc_files[@]+"${_lc_files[@]}"})"
+            LINT_NOTE="根无 lint 配置 ⇒ 只查改动文件（${#_lc_files[@]} 个，vs $(printf '%.12s' "$_lc_base")）"
+          fi
+          unset _lc_files _f
+        fi
+        unset _lc_base
+      fi
+      run_stage lint "ruff check $LINT_SCOPE" || true
+      [ -n "$LINT_NOTE" ] && echo "### NOTE lint：$LINT_NOTE"
+      unset LINT_SCOPE LINT_NOTE
     elif has flake8; then run_stage lint flake8 ${PY_SCOPE:-.} || true
     else skip_stage lint - "ruff/flake8 未安装"; fi
     # 探测与执行必须一致（2026-11-17 修）：此前探测 `pytest` 二进制、执行 `python3 -m pytest`
@@ -1151,14 +1278,16 @@ case "$LANG_SEL" in
       done
     fi
     if [ -n "${OVERRIDE[test]+set}" ]; then override_run_stage test "${OVERRIDE[test]}" || true
+    elif [ "$PY_SCOPE_NONE" = 1 ]; then
+      na_stage test "收集范围内没有 .py（${SCOPE_PATHS[*]}），pytest 无可收集对象"
     elif [ "$WORKTREE_ROOT" = 1 ]; then
       skip_stage test - "worktree 未给 --paths ⇒ 不收集整个仓；用 --paths <改动子树> 指定收集范围（strict 下算证据缺口）"
     elif [ "$LANG_SUB" = 1 ] && [ -z "$PY_SCOPE" ]; then
       skip_stage test - "Python 面在子目录，未给 --paths ⇒ 不收集整个仓；用 --paths <子树> 指定收集范围"
     elif "$PY_TEST" -c 'import pytest' >/dev/null 2>&1; then
-      ALLOW_SKIP_RC=5; run_test_stage "$PY_TEST" "$PY_TEST -m pytest -q ${PY_SCOPE}" || true; ALLOW_SKIP_RC=""
+      ALLOW_NA_RC=5; run_test_stage "$PY_TEST" "$PY_TEST -m pytest -q ${PY_SCOPE}" || true; ALLOW_NA_RC=""
     elif has pytest; then
-      ALLOW_SKIP_RC=5; run_test_stage pytest "pytest -q ${PY_SCOPE}" || true; ALLOW_SKIP_RC=""
+      ALLOW_NA_RC=5; run_test_stage pytest "pytest -q ${PY_SCOPE}" || true; ALLOW_NA_RC=""
     else skip_stage test - "pytest 未安装"; fi
     ;;
   typescript)

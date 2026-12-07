@@ -4,6 +4,10 @@
 
 ## 未发布 · 2026-12-07
 
+- **评审门「红得没有信息量」（效率审计 P0-1）**：`--paths apt-dir/checks` 这种「改动范围里没有 Python」的评审，此前会得到 `FAIL typecheck mypy … rc=2`（`There are no .py[i] files in directory`）与 `SKIP test … rc=5`（strict 记证据缺口 ⇒ GATE FAIL），两条都与本次改动无关。现在：① `--paths` / `--diff-base` 给的路径先按「有没有 `.py`」筛一遍，整片没有 ⇒ typecheck/lint/test 三段如实记 `N/A`（`[INFO]`，既不是 PASS 也不是证据缺口）；② `allow_skip_rc` 改名 `allow_na_rc` 并改记 `N/A` ——「改动范围里没有测试」与「测试工具没装」不再混为一谈；③ 根无 lint 配置（无 `ruff.toml`/`pyproject.toml`/`setup.cfg`/`tox.ini`/`.flake8`）时，`ruff check` 收窄到「相对分叉点的改动文件」，并在输出打 `### NOTE lint：…`。整体判定口径不变：三段全 N/A 仍是 `GATE INCONCLUSIVE(4)`，不给空绿。
+- **`review-gate.sh --diff-base <ref>`（效率审计 P0-3）**：自动推 `--paths` —— 取 `merge-base HEAD <ref>`，把 `git diff --name-only <base>`（含未提交与未跟踪件）里仍然存在的改动文件当收集范围，超过 200 个时退化成它们的一级目录。`--diff-base auto` 等价于 `merge-base HEAD origin/master`。显式 `--paths` 优先、不被覆盖；无改动文件 ⇒ `rc=4`（不假装跑过）；ref 无法解析 ⇒ `rc=2`（不静默退化成全仓）。
+- **自证**：新增 `tests/test_gate_scope.sh`（8 例：P1 三段 N/A 且 CRITICAL=0 HIGH=0、P2 仍 INCONCLUSIVE(4)、P3 有 `.py` 时 N/A 分支不吞真检查、N1 既有 `--paths` 校验不变、P4 `--diff-base` 收工作树未提交改动、P5 空改动 rc=4、N2 显式 `--paths` 优先、N3 坏 ref rc=2）。
+
 - **`review-gate.sh` worktree 无 `--paths` 时保护性 SKIP test 段**（issue #2）：`--root` 指到 git worktree 且未给 `--paths` 时，pytest 会把主工作树的跨任务回归一起收集（本仓实测嵌套 check-all >5min）。此时直接 SKIP 并提示用 `--paths` 指定子树；`--strict`（默认）下该 SKIP 仍算证据缺口，不成免检通道。非 worktree 根与显式 `--paths` 行为不变。
 - **安装器末尾默认只跑 runtime 面**（issue #1）：`install-skills.sh` 末尾的 check-apt 默认面从「全部门」改为契约 `check_registry.runtime_ids` 声明的开工门；`APT_INSTALL_CHECK_ARGS` 由只接受「空值 / `--runtime`」扩展为「空值 / `--runtime` / `--full`」，`--full` 强制全量。`--require-artifacts` 依赖不在 runtime 面的 A3 产物目录门，自动强制全量，保持「空目录不得 ALL_PASS」的既有约束。
 - **A19 五种产物 `{seq}` 同源门**：prd/spec/ticket/ana/integration 五种文件名里的 `{seq}` 是同一个需求号，下游挂错号时追溯链断但结构门全绿。新门真扫产物文件名，ticket / ana / integration 必须有同号 SPEC 祖先；模板取自契约 `naming_contract`（v2 键名 `research` / `integration_record`，时间戳占位符 `{YYMMDD}T{HHMM}`）。本门初版占 `A13`，与验收处置表的 `32-a13-disposition.sh` 号段与 id 双撞（`21-registry.sh` 不检查 id 唯一性，两门共存会静默通过），合流时改名 A19 / `38-a19-seq-lineage.sh`。
