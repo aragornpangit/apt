@@ -111,7 +111,7 @@ done
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/de/reviewer；full = 完整角色集，含 testplanner/TE/evidence。
+#   standard = dir/dm/testplanner/de/reviewer（2026-12-07 起 TP 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。

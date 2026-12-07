@@ -4,7 +4,8 @@
 #   --worktree **必需**（2026-11-26 用户裁定「门铃默认强制 --worktree」）：门铃只在指定工作树内解析收方 pane，
 #     缺省即 exit 2 且**不落盘**。形如 path:/abs/dir 或绝对路径时直接用，裸名字按 <项目根>/.worktrees/<名> 换算；
 #     默认档 / 项目根目录树写 path:<项目根>。herdr 通道同样只认该工作树内的 pane。
-#   from ∈ apt-dir|apt-dm|apt-am|{角色}-helper；to ∈ apt-dir|apt-dm|apt-am（helper 无自己的 inbox、不接受输入框内容）
+#   from ∈ apt-dir|apt-dm|apt-am|apt-testplanner|{角色}-helper；to ∈ apt-dir|apt-dm|apt-am|apt-testplanner
+#   （helper 无自己的 inbox、不接受输入框内容）
 #   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
 #   --check-dir：只跑角色与方向校验，合法即打印 OK 并 rc=0（机检用，无副作用）
 #   helper 发出的单向汇报只写箱、不按门铃（本体扫箱收取）
@@ -45,6 +46,8 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
 #   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
 #   apt-am → apt-dir
+#   apt-dm ↔ apt-testplanner（2026-12-07：TP 常驻后承接测试线的派发与回报，仍单线、不越级）
+#   apt-testplanner → apt-dir 拒绝（越级：TP 只向派发者 DM 回报）
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
 # 拒绝：越级（apt-dir→apt-de / apt-ae / apt-reviewer 等执行层、执行层→apt-dir）、
 #       跨部门（apt-dm↔apt-am）、同角色自投。
@@ -62,7 +65,9 @@ dir_ok() {
     apt-dir)
       case "$tb" in apt-dm|apt-am) return 0 ;; esac ;;
     apt-dm)
-      if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
+      case "$tb" in apt-dir|apt-testplanner) return 0 ;; esac ;;
+    apt-testplanner)
+      if [ "$tb" = "apt-dm" ]; then return 0; fi ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac
@@ -73,14 +78,14 @@ case "$TO" in
   *-helper)
     echo "helper 不接受输入框内容、无自己的 inbox（任务随 spawn-helper 一次性下发，成果由 helper 单向汇报主体）：$TO 不能作收方" >&2; exit 2 ;;
 esac
-[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am，可带 -后缀)" >&2; exit 2; }
+[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am|apt-testplanner，可带 -后缀)" >&2; exit 2; }
 case "$FROM" in
   *-helper) ;;
-  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|{角色}-helper)" >&2; exit 2; } ;;
+  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-testplanner|{角色}-helper)" >&2; exit 2; } ;;
 esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir；apt-am→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir|apt-testplanner；apt-testplanner→apt-dm；apt-am→apt-dir；{角色}-helper→本体）" >&2
   exit 2
 fi
 [ -n "$WT_OPT" ] || {

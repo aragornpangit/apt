@@ -179,11 +179,11 @@ except OSError:
 dir_ban = covered(director, "no_direct_dispatch") and all(
     t in director for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testplanner", "apt-te"))
 team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in ("apt-de", "apt-reviewer", "apt-dm", "apt-testplanner", "apt-te"))
+# 2026-12-07 用户裁定「DM 派 TP、TP 自主派 TE」：TE 不再由 DM 直派，
+# 开发线派发边收敛为 DM → {de, reviewer, testplanner}，测试执行边为 TP → te。
 dm_dispatch_roles = ["apt-de", "apt-reviewer"]
 if "apt-testplanner" in installed:
     dm_dispatch_roles.append("apt-testplanner")
-if "apt-te" in installed:
-    dm_dispatch_roles.append("apt-te")
 dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
 checks += [
     ("DIR 不得直派开发线", dir_ban),
@@ -196,6 +196,7 @@ if "apt-testplanner" in installed:
         ("testplanner DE 派工前规划", covered(testplanner, "verification_before_dispatch") and "DE" in testplanner),
         ("testplanner 不判 testplan 结果", "不判 testplan 结果" in testplanner),
         ("DM 派 testplanner", "apt-testplanner" in dm),
+        ("testplanner 自主派 TE", "apt-te" in testplanner),
     ]
 if "apt-te" in installed:
     te = roles["apt-te"]
@@ -209,7 +210,9 @@ if "apt-te" in installed:
         ("reviewer 保留票级判词",
          execution.get("ticket_verdict_owner") == "apt-reviewer"
          and set(execution.get("ticket_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}),
-        ("DM 派 TE", "apt-te" in dm),
+        ("TE 由 testplanner 派发而非 DM 直派",
+         execution.get("dispatcher") == "apt-testplanner"
+         and execution.get("dispatcher_owner") == "apt-dm"),
     ]
 
 # ---- ③ 调研渠道扫描与可复用分档（2026-11-18） ----

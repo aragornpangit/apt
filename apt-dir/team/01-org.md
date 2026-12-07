@@ -31,9 +31,9 @@
 - AM 是其 AE 线调研报告的唯一写者（DM 派出的 AE 由 DM 收口，不并入 AM 报告）；DE 是所分配功能分支唯一实现写者与 committer，但不自建 worktree。
 - 开发线内部自行闭环；只有需求/SPEC/验收变化及跨域冲突交 DIR。
 - 代码验收只在开发线内完成；DIR 核对需求、文档与调研证据，不抽检代码。
-- 观测通道沿汇报线向下持有：DM 持有 DE / reviewer / testplanner / TE / 其派出的 AE 句柄，AM 持有 AE。DIR 不收下级实时屏幕，只收 commit、diff、测试输出和证据路径。
-- PDE、DE、AE、reviewer、testplanner、TE 作为子代理，只向派发者回报；DM 与 AM 一样是常驻 pane 角色。
-- 2026-11-26 原测试线整体移出，TM 不恢复；testplanner 只补验证设计，Full 内置 TE，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），且 TE 只由 DM 派发执行。TE 对 testplan 给 PASS/FAIL/UNCERTAIN，逐票证据判词归 reviewer，AC 最终闭环与风险接受归 DIR，按 `tckBundle` 的 merge/push/回滚/发布归 DM。`tests/e2e/` 不设产出义务；跨票集成由每个 `tckBundle` 一次集成门与 SPEC `smoke:` 兼顾。
+- 观测通道沿汇报线向下持有：DM 持有 DE / reviewer / testplanner / 其派出的 AE 句柄，TP 持有 TE 句柄，AM 持有 AE。DIR 不收下级实时屏幕，只收 commit、diff、测试输出和证据路径。
+- PDE、DE、AE、reviewer、TE 作为子代理，只向派发者回报；DIR、DM、AM、TP（testplanner）是常驻 pane 角色。
+- 2026-11-26 原测试线整体移出，TM 不恢复。**2026-12-07 用户裁定**：testplanner 升为常驻 pane（TP）并接回测试线的编排职责——DM 派 TP，TP 定 readiness、开发线 DONE 后派 TE、收口证据、写测试报告、回收 worktree。TE 仍是无 pane 的执行子代理，Full 内置、Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）。TE 对 testplan 给 PASS/FAIL/UNCERTAIN，逐票证据判词归 reviewer，AC 最终闭环与风险接受归 DIR，按 `tckBundle` 的 merge/push/回滚/发布归 DM。`tests/e2e/` 不设产出义务；跨票集成由每个 `tckBundle` 一次集成门与 SPEC `smoke:` 兼顾。
 - 用户可直接调用任意角色；独立使用时服从任务指定关系，不补建其余角色。
 
 被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。

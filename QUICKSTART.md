@@ -2,12 +2,12 @@
 
 apt 是多角色交付技能包，但**默认是 Standard 薄路径**：DIR 定需求 → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付。
 PRD、调研、GitLab issue、handoff、公告板都是按需项，不是开工前置。
-Standard 可以用 `--with pde,testplanner,research,device` 只补需要的能力，不必为了一个角色装整套 Full。
+Standard 可以用 `--with pde,research,device` 只补需要的能力，不必为了一个角色装整套 Full（`apt-testplanner` 已是 Standard 本体）。
 
 | 档位 | 角色 | 适用 |
 |---|---|---|
 | **Standard**（默认） | `apt-dir` / `apt-dm` / `apt-de` / `apt-reviewer` | 多票、跨模块、需要独立复核 |
-| **Full**（完整） | Standard + AM/PDE/AE/testplanner/TE，含 evidence | 需要 PRD/SPEC、调研、设备执行或多票验证 |
+| **Full**（完整） | Standard + AM/PDE/AE/TE，含 evidence | 需要 PRD/SPEC、调研、设备执行或多票验证 |
 
 ## 1. 装上
 
@@ -21,12 +21,12 @@ bash apt-dir/scripts/init-project.sh <项目根>
 # 可选：用户级技能，pi/codex/codebuddy/claudecode/opencode2/hermes 跨项目即可见
 bash apt-dir/scripts/install-skills.sh --user --harness all
 
-# Full（与 Standard 二选一；先只建目录，再安装完整角色集 + testplanner + TE + evidence + REA）
+# Full（与 Standard 二选一；先只建目录，再安装完整角色集 + TE + evidence + REA）
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full
 
 # 已初始化的 Standard 项目可只补需要的正交能力（可逗号组合）
-bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde,testplanner
+bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with research,device
 ```
 
@@ -44,11 +44,11 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with res
 |---|---|
 | `apt-dir`（需求/裁决） | `apt-am` + `apt-ae`（调研/逆向） |
 | `apt-dm`（拆票/合流） | `apt-pde`（SPEC 起草） |
-| `apt-de`（实现） | `apt-testplanner`（测试计划，testplanner） |
+| `apt-de`（实现） | `apt-testplanner`（测试计划，常驻 TP） |
 | `apt-reviewer`（独立验） | `apt-te`（设备/测试计划执行，给 testplan 三态判词） |
 
-`--with` 可选能力：`pde`、`am`、`ae`、`testplanner`、`research`（AM+AE）、`device`（testplanner+TE）。`te` 仅在项目已有 READY testplan 时单独使用。
-TE 在任何安装组合下都只按 testplanner READY 计划，在 DM 分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC。
+`--with` 可选能力：`pde`、`am`、`ae`、`research`（AM+AE）、`device`（testplanner+TE）、`te`（仅在项目已有 READY testplan 时单独使用）。`testplanner` 仍可作为 add-on 名使用，但自 2026-12-07 起它已在 Standard 内。
+TE 在任何安装组合下都只按 testplanner READY 计划、在 TP 派发的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC。
 
 ## 4. AC 谁闭环
 
@@ -76,7 +76,7 @@ bash apt-dir/scripts/apt.sh help                # 其余子命令：init / insta
 ## 6. 什么时候升档
 
 - 多票、跨模块、需要独立复核 → **Standard**（默认）。
-- 需要 PRD/SPEC、调研或多票验证设计 → Standard `--with pde,research,testplanner`；长期需要完整角色集 → **Full**。
+- 需要 PRD/SPEC、调研或多票验证设计 → Standard `--with pde,research`；长期需要完整角色集 → **Full**。
 - 硬件/设备实验、长时采集、多设备或跨测试域 → Standard `--with device` 或 **Full**；TE 对 testplan 给 `PASS/FAIL/UNCERTAIN`，ticket/AC 判词边界不变。
 
 ## 7. 读什么

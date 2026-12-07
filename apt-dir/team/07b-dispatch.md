@@ -33,12 +33,12 @@
 
 **TE 测试执行（2026-12-05 用户裁定）**：
 
-- Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）；由 DM 直接派发，不存在测试经理层级。
+- Full 内置 `apt-te`；Standard 用 `--with device`（已有 READY plan 时也可只加 `te`）。**2026-12-07 用户裁定**：TE 由常驻 `apt-testplanner`（TP）自主派发，DM 只派 TP、不直派 TE；测试线不设独立经理层级，TP 自己就是编排者。
 - 输入必须是 `docs/dev/verification/{seq}.vrg-*.yaml` 的 READY plan、DM 分配的设备窗口与证据目录。
 - TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/UNCERTAIN。
 - 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
 - **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/verification`、`docs/dev/changes`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。
-- 同理，DM 派 `apt-testplanner` 时也要给写入范围（默认 `docs/dev/verification`、`docs/dev/changes`），收尾前跑 `write-scope-guard.sh --role apt-testplanner ...`。
+- 同理，DM 给 `apt-testplanner` 也要写明写入范围（默认 `docs/dev/verification`、`docs/dev/changes`，加上 `docs/test/plan|case|report`），收尾前跑 `write-scope-guard.sh --role apt-testplanner ...`；TP 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
 
 **评审与集成**：
 
@@ -74,7 +74,7 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 
 - 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。
 - **收活判据只看子代理的原始回执，不看主会话的转述**：claude / codebuddy 用 `Agent` 工具，判据是 `Agent` 那条 `tool_result`（cbc 回执带 `[Agent ID: …]`），不是最终 `result` 文本 —— 主会话倾向自己再 `Read` 一遍再把内容混在「子代理说」里，只看转述会把主会话的活记成子代理的活。取法：`claude -p --output-format json` 读 `subagent_stats.{spawned,completed,failed,by_type}`（`by_type: {"apt-reviewer": n}` 即按角色名派到了）；`claude -p --output-format stream-json --verbose` 取 `tool_use name=Agent` 的输入与对应 `tool_result`；`codebuddy -p --output-format stream-json` 取 `type=tool_use, name=Agent` 的输入与对应 `tool_result`。pi 用 `subagent` 返回的 `run <id>`。
-- **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` / `apt-testplanner` / `apt-te` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。**AE 有两个合法派发者（2026-11-26 用户裁定）**：调研线 `apt-am`（走 PRD 级、出 `{seq}.ana{NN}` 报告），实施期一次性取证 `apt-dm`（只出证据件 `{seq}.ev{NN}`，不写报告）。**谁派谁收口** —— 派生者汇总整合成果并管理其生命周期（起、停、回收）；下级只向派生者回报。testplanner/TE 都只由 DM 派发；TE 没有下级 agent。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
+- **角色形态先于平台**：`apt-dir` / `apt-dm` / `apt-am` / `apt-testplanner` 是常驻 pane；`apt-pde` / `apt-de` / `apt-ae` / `apt-reviewer` / `apt-te` 是 subagent，只能按 harness 原生 subagent / 命名 agent 派发。**AE 有两个合法派发者（2026-11-26 用户裁定）**：调研线 `apt-am`（走 PRD 级、出 `{seq}.ana{NN}` 报告），实施期一次性取证 `apt-dm`（只出证据件 `{seq}.ev{NN}`，不写报告）。**谁派谁收口** —— 派生者汇总整合成果并管理其生命周期（起、停、回收）；下级只向派生者回报。`apt-testplanner` 只由 DM 派发，`apt-te` 只由 `apt-testplanner` 派发；TE 没有下级 agent。harness 决定**怎么派**，平台只决定**怎么找 pane、怎么收发与回收**；`orchestration worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 重派，禁止改用 `orca terminal create` / `orca agent launch` / `herdr pane create` 起被派发角色，机制不可用标 `[UNK]` 回报。
 - pi-coding-agent 使用 `pi-coding-agent-agents/`；未安装时用 `delegate` + 技能绝对路径，不伪造派发。**用户级技能发现 ≠ 子代理白名单**：`~/.agents/skills/` 只让主会话看见技能，子代理白名单须装在 `<root>/.pi/agents/`（项目）或 `~/.pi/agent/agents/`（`install-skills.sh --user`）；pi-subagents 不扫 `~/.pi/agents/`，装错即主会话有技能、子代理报 `Unknown agent`。
 - **`code-review` / `research` 的「子代理」步骤在 APT 里不可执行**：上游 `code-review` 第 4 步要求并行起两个子代理（Standards / Spec 两轴），`research` 要求起后台 agent；而契约 `role_tools` 不给 `apt-reviewer` / `apt-ae` 任何 `Agent` / 子代理工具（`tools:` 是引擎级白名单，见 [`../harness/claudecode.md`](../harness/claudecode.md)）。**两轴评审与取证一律本进程内联串行执行**，回执明写执行形态（`内联：Standards → Spec`），**不得声称已并行派子代理**——这与本页「收活判据只看子代理的原始回执」同源：没发生过的派发不许出现在回执里。要真并行只能由派发者（DM / AM）自己拆成多个子代理任务。
 - reviewer 加载按 harness：codebuddy invoke；claudecode 命名子代理（`.claude/agents/apt-reviewer.md`，`subagent_type: apt-reviewer`）或未落定义时给绝对路径直读；codex 给绝对路径直读；opencode2 单独纯 `@apt-reviewer`；pi-coding-agent 用命名 agent。
@@ -107,13 +107,13 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 ### 验证就绪与 TE 执行
 
 ```text
-验证设计：apt-testplanner，产出 docs/dev/verification/{seq}.vrg-*.yaml
+验证设计：apt-testplanner（TP），产出 docs/dev/verification/{seq}.vrg-*.yaml、docs/test/plan 与 docs/test/case
 输入：用户 CONFIRMED 的 acceptance_criteria、已批准 PRD/SPEC、目标设备、现有证据
 必须：逐 AC 判定面、命令/证据、纵向交付链、AC 冻结、WIP 策略
 device 轨另加：设备矩阵、实验协议、ABBA、温控与频率记录
 门槛：A14 READY；首张 DE 开工前 DIR 批准
 
-TE 执行：apt-te，仅 DM 派发；Full 内置，Standard 用 device add-on（已有 READY plan 时也可用 te）
+TE 执行：apt-te，仅 apt-testplanner（TP）派发；Full 内置，Standard 用 device add-on（已有 READY plan 时也可用 te）
 输入：READY plan、AC/用例 ID、设备窗口、资源锁、WORKTREE/EXPECTED_SHA、证据目录、写入范围
 边界：只执行、只写证据；不改代码/测试/计划，对 testplan 判 PASS/FAIL/UNCERTAIN，不判 ticket/AC
 收尾：write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>（rc=0 才算守住）

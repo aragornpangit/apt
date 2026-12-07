@@ -16,7 +16,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 4. **集成与交付**：bundle 全票 PASS 后跑一次全量门，合流并校验 exact tree 与 `smoke:`，再一次 push（只推 GitLab）。push 后补 `merge_commit`，票统一 `DONE`，写一份集成交付记录；不按单票 push。
 5. **收口**：交付 ticket、commit、验证、push、风险与未决项；回滚和发布按授权。仅同一角色后续 session 续接且上下文将满时，才用 `handoff` 先落盘再压缩。
 
-开发线只派 `apt-de`、`apt-reviewer`；就绪/设备阶段按实际安装面派 `apt-testplanner` / `apt-te`。
+开发线只派 `apt-de`、`apt-reviewer` 与 `apt-testplanner`（TP）；`apt-te` 由 TP 自主派发，DM 不直派 TE。
 
 ## 身份与寻址规则
 

@@ -10,7 +10,7 @@
 | `apt-de` | `tdd`（`implement`/`code-review` 可选） | TDD 实施、按 SPEC 落地、提交前自审 |
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apt-testplanner` | 无第三方必用 | 产出 readiness matrix、实验协议与纵向交付链 |
+| `apt-testplanner` | `handoff`（常驻 pane，必用） | readiness matrix、实验协议、纵向交付链、测试计划与报告 |
 | `apt-te` | 无第三方必用（Full/`device`；已有 READY plan 时也可用 `te`） | 按 READY 计划执行，给 testplan `PASS/FAIL/UNCERTAIN` 判词 |
 | `apt-am` | 无必用（`handoff` 按需） | 拆调研任务、复核与汇总整合；同角色跨 session 续接 |
 

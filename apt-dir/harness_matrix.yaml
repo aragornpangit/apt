@@ -198,6 +198,9 @@ artifact_dirs:
   - docs/dev/verification
   - docs/dev/changes
   - docs/dev/evidence
+  - docs/test/plan
+  - docs/test/case
+  - docs/test/report
   - docs/analyst
   - docs/handoff
   # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）

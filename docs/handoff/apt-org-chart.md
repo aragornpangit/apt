@@ -14,15 +14,15 @@
 │  │  └─ apt-ae{1..N}     [subagent]   一单元一 AE，只交证据
 │  ├─ apt-pde             [subagent]   仅凭用户已批准 PRD 起草 SPEC
 │  └─ apt-dm              [常驻 pane]  拆票、worktree、验收编排、merge/push/回滚/发布
-│     ├─ apt-testplanner{1..N}    [subagent]   验证就绪设计，不执行设备
+│     ├─ apt-testplanner  [常驻 pane]  验证就绪设计 + 派 TE + 证据收口 + 测试报告
+│     │  └─ apt-te{1..N}  [subagent]   Full/device（或已有 READY plan 的 te）；按计划执行并判 testplan 三态
 │     ├─ apt-de{1..N}     [subagent]   一票一 DE，不跨票
 │     ├─ apt-reviewer{1..N} [subagent] 未参与实现者逐票判 PASS/FAIL/INCONCLUSIVE
-│     ├─ apt-ae{1..N}     [subagent]   实施期一次性取证
-│     └─ apt-te{1..N}     [subagent]   Full/device（或已有 READY plan 的 te）；按计划执行并判 testplan 三态
+│     └─ apt-ae{1..N}     [subagent]   实施期一次性取证
 ```
 
-档位以契约 `profiles` 为准：Standard 默认安装 `dir / dm / de / reviewer`，其余角色按需；
-Full 展开需求、调研、验证设计与 TE 执行，并含 evidence。
+档位以契约 `profiles` 为准：Standard 默认安装 `dir / dm / testplanner / de / reviewer`，其余角色按需；
+Full 展开需求、调研与 TE 执行，并含 evidence。
 
 ## 2. 主链
 
@@ -33,10 +33,10 @@ Full 展开需求、调研、验证设计与 TE 执行，并含 evidence。
   →（按需 AM 调研）
   → DIR 拟引用确认件的 PRD → A16 → 用户批准 PRD
   → PDE 起草 SPEC → DIR 批准 SPEC
-  → DM 派 testplanner 产出 readiness matrix → DIR 批准 → A14
+  → DM 派 testplanner（常驻 TP）产出 readiness matrix → DIR 批准 → A14
   → DM 按纵向交付链拆票
   → DE 实现 → reviewer 逐票验收 → PRD 级终审
-  →（device 轨）DM 派 TE 按 READY 计划执行
+  →（device 轨）TP 派 TE 按 READY 计划执行
   → DM merge/push
 ```
 
@@ -51,10 +51,11 @@ TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan �
 | `docs/pd/prd/` PRD | DIR |
 | `docs/pd/spec/` SPEC | PDE |
 | `docs/dev/verification/` 验证就绪矩阵 | testplanner |
+| `docs/test/plan|case|report` 测试计划、用例、报告 | testplanner |
 | `docs/dev/changes/` 变更单 | testplanner 起草，DIR 批准 |
 | `docs/dev/tickets/` 工单 | DM |
 | `docs/analyst/` 调研报告与 Proposal | AM |
-| `docs/dev/evidence/` 指定子目录 | TE；设备窗口与锁归 DM |
+| `docs/dev/evidence/` 指定子目录 | TE（TP 分配子目录）；设备窗口与锁归 DM |
 | integration record | DM |
 | 验收处置表（条件件） | DM 单写；DIR 裁决，reviewer 核证据 |
 
@@ -68,12 +69,12 @@ TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan �
 | AC、PRD、SPEC 裁决 | DIR；PRD 与 AC 的最终确认/批准归用户 |
 | merge、push、回滚、发布 | DM，且需项目授权 |
 | 代码评审 | reviewer，且不得评审自己参与的票 |
-| 设备窗口与资源锁 | DM |
+| 设备窗口与资源锁 | DM 分配，TP 按窗口编排 TE |
 
-- DIR 不得直派 `apt-de` / `apt-reviewer` / `apt-testplanner` / `apt-te`；开发线与验证执行派发权只属 DM。
-- 六个被派发角色一律走 harness 原生 subagent 或命名 agent；不可用标 `[UNK]`，不得降级为 pane。
+- DIR 不得直派 `apt-de` / `apt-reviewer` / `apt-testplanner` / `apt-te`；开发线派发权只属 DM，`apt-te` 由常驻 `apt-testplanner` 自主派发。
+- 五个被派发角色一律走 harness 原生 subagent 或命名 agent；不可用标 `[UNK]`，不得降级为 pane。
 - 子代理只向派发者回报；观测通道、句柄与回收责任都沿派生关系归属。
-- 不恢复 TM 测试经理层级。TE 属于 Full 内置或 Standard 的 `device` add-on；已有 READY plan 时也可只加 `te`。由 DM 直接派发，没有下级 agent。
+- 不恢复 TM 测试经理层级；测试线编排并入常驻 TP。TE 属于 Full 内置或 Standard 的 `device` add-on；已有 READY plan 时也可只加 `te`。由 TP 派发，没有下级 agent。
 
 运行时探测、平台寻址与回收方式只读
 [`apt-dir/team/00-runtime-boundary.md`](../../apt-dir/team/00-runtime-boundary.md)，本图不复述。

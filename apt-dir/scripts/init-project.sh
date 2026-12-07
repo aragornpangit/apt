@@ -16,14 +16,14 @@ mkdir -p "$ROOT"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
-mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,changes,evidence},analyst,human/{human-arch,human-plan},handoff} \
+mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,changes,evidence},test/{plan,case,report},analyst,human/{human-arch,human-plan},handoff} \
          "$ROOT"/locks
 # 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
 INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
   "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
 [ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
-# 收件箱只给常驻角色 dir/dm/am；testplanner/TE 都是子代理，不建收件箱。
-mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am}
+# 收件箱只给常驻角色 dir/dm/am/testplanner（2026-12-07 起 TP 常驻）；TE 仍是子代理，不建收件箱。
+mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,testplanner}
 
 # 装到项目自己的技能目录；--skip-skills 只建目录，供随后显式选择其它 profile。
 if [ "$INSTALL" = 1 ]; then

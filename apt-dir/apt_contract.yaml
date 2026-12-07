@@ -30,7 +30,7 @@ hermes_index:
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
-  apt-testplanner: 测试计划工程师。DE 派工前把逐 AC 验收面写成软件轻量或设备完整验证计划。
+  apt-testplanner: 测试计划工程师。DE 派工前定 readiness，开发线 DONE 后编排 TE、收口证据并写测试报告。
   apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/UNCERTAIN。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
@@ -69,7 +69,7 @@ skills:
   apt-de:  { run_id: "apt-de{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
-  apt-testplanner: { run_id: "apt-testplanner{n}", kind: agent, pane: false, dispatch: subagent }
+  apt-testplanner: { run_id: apt-testplanner, kind: pane, pane: true, dispatch: pane }
   apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
@@ -120,7 +120,6 @@ role_tools:
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
   apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
   apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
-  apt-testplanner: "read, grep, find, ls, bash, write, contact_supervisor"
   apt-te: "read, grep, find, ls, bash, write, contact_supervisor"
 
 # 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
@@ -178,7 +177,7 @@ harness_deny_map:
 # 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 DM 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-testplanner: [docs/dev/verification, docs/dev/changes]
+  apt-testplanner: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/case, docs/test/report]
   apt-te: [docs/dev/evidence]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
@@ -194,6 +193,7 @@ role_write_denies:
     - docs/dev/tickets/**
     - docs/dev/verification/**
     - docs/dev/changes/**
+    - docs/test/**
     - docs/analyst/**
     - docs/handoff/**
 # 路径 deny 的渲染模板（2026-12-07 实测）：claudecode **只认** `Edit(<path>)`——写成
@@ -263,10 +263,10 @@ role_permissions:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
   apt-testplanner:
-    - rule: 只做验证规划，不执行设备采集、不判 testplan 结果
+    - rule: 只做验证规划与执行编排，不执行设备采集、不判 testplan 结果
       enforced_by: cbc_flags
       check: "path_deny_renders: .apt/role-settings"
-      gap: "弱强制。子代理没有 per-agent 路径权限面（.claude/agents、.codebuddy/agents 的 `tools:` 只有工具名），故 deny 放在每角色 .apt/role-settings/apt-testplanner.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
+      gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-testplanner.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
   apt-te:
     - rule: 只执行已批准的验证计划，不得改产品代码或断言
       enforced_by: cbc_flags
@@ -336,7 +336,9 @@ naming_contract:
   change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
   tck_bundle: "{prd-seq}.tckBundle{NN}"
-  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg]
+  test_case: "{seq}.tc{NN}"
+  test_report: "{seq}.tr{NN}"
+  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg, tc, tr]
   dirs:
     prd: docs/pd/prd
     acceptance_criteria: docs/pd/acceptance
@@ -346,6 +348,9 @@ naming_contract:
     research: docs/analyst
     verification_readiness: docs/dev/verification
     change_order: docs/dev/changes
+    test_plan: docs/test/plan
+    test_case: docs/test/case
+    test_report: docs/test/report
 
 # init-project.sh 建立后的项目目录由 harness_matrix.yaml.artifact_dirs 驱动。
 # 收件箱、locks 和平台本地状态属于可选运行适配器，不在核心检查范围。
@@ -397,7 +402,7 @@ skill_budgets:
   apt-de: 3100
   apt-ae: 3400
   apt-reviewer: 3100
-  apt-testplanner: 3200
+  apt-testplanner: 4600
   apt-te: 2600
 
 # 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 testplanner、TE 与 evidence。
@@ -406,7 +411,7 @@ skill_budgets:
 profiles:
   default: standard
   standard:
-    roles: [apt-dir, apt-dm, apt-de, apt-reviewer]
+    roles: [apt-dir, apt-dm, apt-testplanner, apt-de, apt-reviewer]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
@@ -479,6 +484,7 @@ third_party_skills:
     apt-reviewer: [code-review]
     apt-ae: [research, rea]
     apt-am: []
+    apt-testplanner: [handoff]
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -589,7 +595,8 @@ workflow_contract:
   change_control_gate: 34-a15-change-control.sh
   test_execution:
     role: apt-te
-    dispatcher: apt-dm
+    dispatcher: apt-testplanner
+    dispatcher_owner: apt-dm
     included_in_profile: full
     plan_owner: apt-testplanner
     testplan_verdict_owner: apt-te
@@ -597,14 +604,17 @@ workflow_contract:
     ticket_verdict_owner: apt-reviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     resource_owner: apt-dm
+    report_writer: apt-testplanner
+    recycle_owner: apt-testplanner
     default_enabled: false
     artifact_dir: docs/dev/evidence
     rules:
       - "TE 只执行已验证的计划，不设计用例、不改测试"
-      - "同一设备同一时刻只允许一个 TE；DM 持有设备窗口"
+      - "同一设备同一时刻只允许一个 TE；DM 持有设备窗口，TP 按窗口编排 TE"
       - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/UNCERTAIN，不判 ticket/AC"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
+  te_worktree_creator: apt-testplanner   # 集成验证 worktree（2026-12-07 用户裁定：TP 自主派 TE）
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
   # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
   # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
@@ -705,6 +715,9 @@ workflow_contract:
     docs/dev/tickets: apt-dm
     docs/dev/verification: apt-testplanner
     docs/dev/changes: apt-testplanner
+    docs/test/plan: apt-testplanner
+    docs/test/case: apt-testplanner
+    docs/test/report: apt-testplanner
 
   # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
   # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
