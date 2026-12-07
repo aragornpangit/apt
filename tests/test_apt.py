@@ -2524,5 +2524,29 @@ else:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+    def test_a15_small_change_exempt_but_spec_ref_needs_plan(self):
+        """P0-4（修订）：不引用上游的小改票豁免 readiness plan；引用 SPEC 却无 plan 仍红。"""
+        gate = REPO / "apt-dir/checks/34-a15-change-control.sh"
+        env = {"APT_CHECK_ROOT": "", "APT_CHECK_VERBOSE": "1"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tickets = root / "docs/dev/tickets"
+            tickets.mkdir(parents=True)
+            # ① 带「验收判据:」但不引用 PRD/SPEC/acceptance_criteria ⇒ 小改票，A15 必须绿
+            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
+                "状态：IN-PROGRESS\n验收判据：逐条可验证\n判据：小改一行\n", encoding="utf-8")
+            small = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(small.returncode, 0, small.stdout + small.stderr)
+            self.assertIn("小改豁免=1", small.stdout + small.stderr)
+
+            # ② 同一张票加上 SPEC 引用 ⇒ 不再豁免，无 plan 必须红
+            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
+                "状态：IN-PROGRESS\n验收判据：逐条可验证\n"
+                "输入：docs/pd/spec/007.spc-demo-251201T0000-V1.md\n", encoding="utf-8")
+            spec = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(spec.returncode, 1, spec.stdout + spec.stderr)
+            self.assertIn("没有 readiness plan", spec.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

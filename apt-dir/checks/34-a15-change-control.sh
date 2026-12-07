@@ -3,6 +3,8 @@
 #
 # 判据：
 #   - 任一 ticket 进入实施态时，同 seq 必须有 READY readiness plan 且 ac_freeze=FROZEN；
+#     （P0-4 修订：不引用 PRD/SPEC/acceptance_criteria 的小改票不在冻结链内，排除；
+#      引用了上游却无 plan 仍 FAIL —— 不靠票面自填 AC 字段豁免）
 #   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
 #     change-order 的 base 必须等于冻结值、new 必须等于当前值；
 #   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
@@ -49,6 +51,10 @@ schema = yaml.safe_load(open(schema_path, encoding="utf-8")) or {}
 cc = contract.get("change_control") or {}
 readiness = contract.get("verification_readiness") or {}
 started_states = [str(x).upper() for x in (cc.get("started_ticket_states") or [])]
+# P0-4（修订 2026-12-07）：不引用 PRD/SPEC / acceptance_criteria 的小改票不在冻结链内。
+# 判据只看「 ticket 是否引用上游产物」，**不新增可自填的 AC 字段** —— 自填 AC 无人复核，
+# A15 冻结链会形同虚设。引用了上游却无 READY plan 的票仍按下面逻辑 FAIL。
+SPEC_REF = re.compile(r"docs/pd/(?:prd|spec)/|\bspc[0-9]{3}\b|acceptance_criteria", re.I)
 freeze_states = set(str(x) for x in (cc.get("freeze_states") or []))
 approved_status = str(cc.get("approved_status") or "APPROVED")
 # 结构判据取自 schema；契约的同名清单只作一致性对照（不一致即判红，防两处真相源再次分叉）。
@@ -159,12 +165,17 @@ for p in change_paths:
     changes.append((p, doc))
 
 started = []
+small_exempt = []
 for p in ticket_paths:
     name = os.path.basename(p)
     seq = seq_from_ticket(name)
     if not seq:
         continue
     body = open(p, encoding="utf-8", errors="replace").read()
+    # P0-4：正文与文件名都不引用 PRD/SPEC/AC ⇒ 小改票，排除在 started_states 之外。
+    if not SPEC_REF.search(body) and not re.search(r"^spc[0-9]{3}\.tck", name, re.I):
+        small_exempt.append(name)
+        continue
     m = re.search(r"^\s*(?:[-*#]+\s*)*状态\s*[：:]\s*(.+)$", body, re.M)
     status = text(m.group(1)) if m else ""
     is_started = any(s and s in status.upper() for s in started_states)
@@ -175,7 +186,8 @@ for p in ticket_paths:
 
 if not started:
     if fail == 0:
-        print(f"OK A15 AC 冻结/变更控制：无已开工 ticket（plans={len(plans)} changes={len(changes)}）")
+        extra = f" 小改豁免={len(small_exempt)}" if small_exempt else ""
+        print(f"OK A15 AC 冻结/变更控制：无已开工 ticket（plans={len(plans)} changes={len(changes)}{extra}）")
     sys.exit(fail)
 
 started_by_seq = {}

@@ -414,14 +414,19 @@ checks:
   - A15
   level: block
   desc: A15 AC 冻结/变更单/WIP（首张 DE 开工后无 plan 或未登记新票即红；schema 与契约字段分叉即红）
-  # 注入 ①：已有实施态 ticket，但没有 readiness plan。
+  # 注入 ①：已有实施态 ticket **且引用 SPEC**，但没有 readiness plan ⇒ 必须红。
+  #   P0-4 修订后，不引用上游的小改票被排除，故样本必须真引用 SPEC 才能测到原断言。
+  # 注入 ①b：同轮再造一张带「验收判据:」但不引用上游的小改票 —— 它应被豁免，
+  #   红必须来自 016 而不是 017（expect_token 点名 seq=016）。
   # 注入 ②（2026-12-06）：schema 少声明一个必填字段 ⇒ 与契约 required_fields 分叉必须变红。
   #   起因：A15 原先只读契约字段清单，artifacts/change-order.schema.yaml 零消费者。
   negative: |
     mkdir -p docs/dev/tickets
-    printf '状态：IN-PROGRESS\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
+    printf '状态：IN-PROGRESS\n输入：docs/pd/spec/016.spc-demo-251201T0000-V1.md\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
+    printf '状态：IN-PROGRESS\n验收判据：逐条可验证\n' > docs/dev/tickets/017.tck01-demo-251205T1701-V1.md
     sed -i '/^  - rerun_scope$/d' apt-dir/artifacts/change-order.schema.yaml
   expect_token:
+    - "seq=016"
     - "没有 readiness plan"
     - "与契约 change_control.required_fields 不一致"
 - file: 35-a16-acceptance-criteria.sh
