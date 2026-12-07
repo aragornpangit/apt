@@ -20,9 +20,11 @@
   `role_missing_skill`（安装副本删掉 apt-de 必用声明 → A6f）、`dm_no_merge_token`（删 DM 正文的
   `merge_commit` → A6i「GitLab 完成」）、`frontmatter_missing`（删 apt-de 的 description → A2）、
   `budget_exceeded`（apt-de SKILL.md 灌水超预算 → A3b）。
-- 2026-12-01（测试线目录彻底移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
-  目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向已退役的 `docs/test/report`）；与正向
-  `good` 合计 6 例。每例必须命中指定 FAIL 片段。
+- 2026-12-01（测试线目录移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
+  目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向 `docs/test/report`）；与正向
+  `good` 合计 6 例。每例必须命中指定 FAIL 片段。2026-12-07 `docs/test/{plan,case,report}` 随
+  `apt-testplanner` 常驻重新进 `artifact_dirs`，语料仍用 `docs/analyst` —— 它测的是「A3 报缺目录」
+  这个判据，与具体目录无关。
 - 2026-12-03（BACKLOG D1 第一步落地）：补 `ticket_missing_fields`（副本 `docs/dev/tickets/` 造
   一份文件名合法但缺判据/边界/依赖/验证的票 → A12 真读产物文件并报出）；合计 7 例。
   A12 的字段定义来自 `apt-dir/artifacts/ticket.schema.yaml`，门与语料都不写死字段名。

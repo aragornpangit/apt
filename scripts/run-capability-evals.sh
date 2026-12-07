@@ -60,10 +60,14 @@ BASE = {
 
 # 产物/技能缺陷注入语料。2026-11-26 测试线移出后原测试用例产物语料退役；
 # 2026-11-30 按「现存门真实判据」补回有区分度的负向用例，2026-12-01 随测试线目录
-# 从 artifact_dirs 彻底移除，把缺目录语料从 docs/test/report 改指 docs/analyst。
+# 从 artifact_dirs 移除，把缺目录语料从 docs/test/report 改指 docs/analyst。
+# 2026-12-07：docs/test/{plan,case,report} 随 apt-testplanner 常驻重新进 artifact_dirs，
+# 但缺目录语料仍用 docs/analyst —— 语料要测的是「A3 会报缺目录」，与具体目录无关，
+# 换一个目录等于无意义地改一次基线；要测 docs/test 再加一条独立用例。
 #
 # 重要边界：A6i 只做「角色 SKILL.md 是否提及某职责词」的文本门，并不读真实产物文件
-# （DESIGN §3 的产物 schema 校验至今未实现，见 BACKLOG D1）。因此这里注入的是
+# （产物 schema 门自 2026-12-03 起逐步落地，覆盖 A12 及 README 列出的几类，见 BACKLOG D1
+#  剩余项）。因此这里注入的是
 # **门真正会判的结构缺陷**，不虚构「删产物字段会红」的假语料——那等于测量一个不存在的门。
 # 语料（全部已验证对安装副本 SKILL.md 敏感）：
 #   - missing_analyst_dir  A3 产物目录门（回归保留）
