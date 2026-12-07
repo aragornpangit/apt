@@ -249,7 +249,7 @@ BEHAVIOR_FILES = {"10-a6b-perharness.sh", "test_apt.py"}
 IDENT = re.compile(r"[A-Za-z0-9_]*apt.?tm[A-Za-z0-9_]*")
 # 删除裁定本身必须点名被删之物（「TM/TE 移出」「xxx 于 2026-11-26 移出」）：
 # 同一行里有删除语义的 token 即算记录，不算残留。
-REMOVAL_HINTS = ("移出", "退役", "不恢复", "attic/")
+REMOVAL_HINTS = ("移出", "退役", "不恢复")
 REJECT_HINTS = ("dir_case", "assertEqual", "assertNotEqual", "assertNotIn",
                 "assertFalse", "returncode", "rc=2", "rc = 2", "拒绝", "拒发")
 # 扫描根：只扫随仓分发的文本（脚本/门/文档/测试/角色技能），不扫项目业务代码与临时目录。
