@@ -15,7 +15,7 @@ Standard 可以用 `--with pde,research,device` 只补需要的能力，不必�
 # 六个 harness 的模型 endpoint 流量统一经本机代理
 npm install -g billion-context --prefix=~/.local
 
-# Standard（默认，建产物目录并安装 dir/dm/de/reviewer 四个角色技能；与下方 Full 二选一）
+# Standard（默认，建产物目录并安装 dir/dm/testplanner/de/reviewer 五个角色技能；与下方 Full 二选一）
 bash apt-dir/scripts/init-project.sh <项目根>
 
 # 可选：用户级技能，pi/codex/codebuddy/claudecode/opencode2/hermes 跨项目即可见

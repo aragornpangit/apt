@@ -37,7 +37,7 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/install-skills.sh <项目根>                 # 默认 standard：dir/dm/de/reviewer
+bash apt-dir/scripts/install-skills.sh <项目根>                 # 默认 standard：dir/dm/testplanner/de/reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --copy
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full  # 完整角色集 + TE + evidence + REA
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
