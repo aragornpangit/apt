@@ -170,6 +170,39 @@ harness_deny_map:
   codebuddy: "Bash({cmd}:*)"
   pi-coding-agent: null
 
+# 角色写作用域（2026-12-07 评审第 5 条）：te / testplanner 的「只写自己产物」规则从散文降到
+# **弱强制**。两层执行者：
+#   ① 启动期：`.apt/role-settings/<role>.json` 的 `permissions.deny` 路径规则（引擎级拒绝，
+#      只在以 `--settings` 指该文件的会话里生效）；
+#   ② 收尾期：`write-scope-guard.sh` 按下面的正典断言 diff 路径（覆盖 bash 重定向绕过 deny 的洞）。
+# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 DM 分配，派单时用
+# `write-scope-guard.sh --extra` 追加，不改本段。
+role_write_scopes:
+  apt-testplanner: [docs/dev/verification, docs/dev/changes]
+  apt-te: [docs/dev/evidence]
+# 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
+# **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
+role_write_denies:
+  apt-testplanner:
+    - docs/pd/**
+    - docs/dev/tickets/**
+    - docs/dev/evidence/**
+    - docs/analyst/**
+    - docs/handoff/**
+  apt-te:
+    - docs/pd/**
+    - docs/dev/tickets/**
+    - docs/dev/verification/**
+    - docs/dev/changes/**
+    - docs/analyst/**
+    - docs/handoff/**
+# 路径 deny 的渲染模板（2026-12-07 实测）：claudecode **只认** `Edit(<path>)`——写成
+# `Write(docs/**)` 会打印 "Write(docs/**) is not matched by file permission checks — only
+# Edit(path) rules are"，规则静默失效；codebuddy 同为 `Edit(<path>)`。两处格式相同，此处并列声明。
+harness_path_deny_map:
+  codebuddy: "Edit({path})"
+  claudecode: "Edit({path})"
+
 # 硬规则 → 执行者映射（2026-11-22）。确定性只来自「谁能说不」：
 #   平台工具面 > 服务端 CI > 本地 hook > 门 > 数据/生成物 > 散文。
 # enforced_by 取值：pi_coding_agent_tools / claudecode_agent_tools / codebuddy_agent_tools（三者的命名子代理模板 tools 白名单，引擎强制；codebuddy_agent_tools 读 .codebuddy/agents 源模板）/ cbc_flags / ci_gate / gate / hook；
@@ -231,12 +264,14 @@ role_permissions:
       enforced_by: none
   apt-testplanner:
     - rule: 只做验证规划，不执行设备采集、不判 testplan 结果
-      enforced_by: none
-      gap: A14 只校验 readiness 结构与映射，不能约束 testplanner 的实际执行行为
+      enforced_by: cbc_flags
+      check: "path_deny_renders: .apt/role-settings"
+      gap: "弱强制。子代理没有 per-agent 路径权限面（.claude/agents、.codebuddy/agents 的 `tools:` 只有工具名），故 deny 放在每角色 .apt/role-settings/apt-testplanner.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
   apt-te:
     - rule: 只执行已批准的验证计划，不得改产品代码或断言
-      enforced_by: none
-      gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码或断言
+      enforced_by: cbc_flags
+      check: "path_deny_renders: .apt/role-settings"
+      gap: "弱强制。同上（deny 见 .apt/role-settings/apt-te.json，仅 `--settings` 会话生效；bash 重定向不被 Edit deny 拦，靠 write-scope-guard.sh 收尾复核）。产品代码路径不设 deny（项目结构未知），TE 不碰产品代码仍主要是纪律。"
   _repo:
     - rule: 权限面（工具白名单 / deny 规则 / 钩子）必须落在**项目级**，不得写用户级
       enforced_by: gate
@@ -938,6 +973,9 @@ core_scripts:
   - install-stamp.sh
 
 optional_scripts:
+  # 写入范围后置守卫（2026-12-07）：路径 deny 只在 `--settings` 会话生效、bash 重定向完全绕过；
+  # 本脚本在收尾时按契约 `role_write_scopes` 复核 diff 路径，是 te/testplanner 弱强制的第二层。
+  - write-scope-guard.sh
   # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）
   - assert-guard.sh
   # 换模型接力（2026-11-21 吸收 agy /swarm 的额度弹性；改配置不改运行中进程）

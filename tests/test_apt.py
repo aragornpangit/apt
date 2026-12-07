@@ -19,6 +19,7 @@ DONE = REPO / "apt-dir/scripts/msg-done.sh"
 GATE = REPO / "apt-dir/scripts/review-gate.sh"
 WORKTREE = REPO / "apt-dir/scripts/worktree.sh"
 INIT = REPO / "apt-dir/scripts/init-project.sh"
+WRITE_SCOPE = REPO / "apt-dir/scripts/write-scope-guard.sh"
 LAUNCH = REPO / "apt-dir/scripts/launch.sh"
 THIRD_PARTY = REPO / "scripts/install-third-party-skills.sh"
 ORCA_RESOLVE = REPO / "apt-dir/scripts/orca-resolve.sh"
@@ -2420,6 +2421,64 @@ else:
             self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
             self.assertEqual(hooks_path(), ".husky")
             self.assertEqual(backup().returncode, 1)
+
+    def test_write_scope_guard_flags_out_of_scope_path(self):
+        """越界写入 ⇒ rc=1 且逐条打印越界路径（te 只许写 docs/dev/evidence）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "proj"
+            (root / "docs/dev/evidence").mkdir(parents=True)
+            (root / "docs/pd").mkdir(parents=True)
+            (root / "docs/dev/evidence/a.log").write_text("x\n", encoding="utf-8")
+            (root / "docs/pd/prd001.md").write_text("y\n", encoding="utf-8")
+            run("git", "init", "-q", ".", cwd=root)
+            result = run("bash", WRITE_SCOPE, "--role", "apt-te", "--root", root)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("越界：docs/pd/prd001.md", result.stdout)
+            self.assertNotIn("越界：docs/dev/evidence/a.log", result.stdout)
+
+    def test_write_scope_guard_accepts_in_scope_and_extra(self):
+        """范围内 ⇒ rc=0；--extra 追加的根同样放行（DM 派单指定证据目录的入口）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "proj"
+            (root / "docs/dev/evidence").mkdir(parents=True)
+            (root / "artifacts/test").mkdir(parents=True)
+            (root / "docs/dev/evidence/a.log").write_text("x\n", encoding="utf-8")
+            (root / "artifacts/test/run.log").write_text("y\n", encoding="utf-8")
+            run("git", "init", "-q", ".", cwd=root)
+
+            plain = run("bash", WRITE_SCOPE, "--role", "apt-te", "--root", root)
+            self.assertEqual(plain.returncode, 1, plain.stdout + plain.stderr)
+
+            extra = run("bash", WRITE_SCOPE, "--role", "apt-te", "--root", root,
+                        "--extra", "artifacts/test")
+            self.assertEqual(extra.returncode, 0, extra.stdout + extra.stderr)
+
+    def test_write_scope_guard_rejects_undeclared_role(self):
+        """角色未在契约 role_write_scopes 声明 ⇒ rc=2（不能静默放行）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "proj"
+            root.mkdir()
+            run("git", "init", "-q", ".", cwd=root)
+            result = run("bash", WRITE_SCOPE, "--role", "apt-no-such-role", "--root", root)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("未在契约 role_write_scopes 声明", result.stderr)
+
+    def test_role_path_deny_renders_to_role_settings_only(self):
+        """路径 deny 只进每角色 role-settings，项目级 settings 不得被 te/planner 的路径规则污染。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "proj"
+            init = run("bash", INIT, target, "--no-check")
+            self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
+            inst = run("bash", INSTALL, target, "--harness", "all",
+                       env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            self.assertEqual(inst.returncode, 0, inst.stdout + inst.stderr)
+            for role in ("apt-te", "apt-testplanner"):
+                deny = json.loads((target / ".apt/role-settings" / (role + ".json")).read_text())
+                rules = deny["permissions"]["deny"]
+                self.assertTrue(any(x.startswith("Edit(") for x in rules), rules)
+            for rel in (".codebuddy/settings.json", ".claude/settings.json"):
+                settings = json.loads((target / rel).read_text())
+                self.assertNotIn("Edit(docs/pd/**)", settings["permissions"]["deny"], rel)
 
     def test_third_party_links_pi_skills_once(self):
         """pi-coding-agent 同时扫两个用户级根：技能只落 .agents/skills，旧版 .pi/agent/skills 链接要被清掉。"""

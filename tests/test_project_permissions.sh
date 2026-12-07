@@ -37,6 +37,23 @@ say "② 每角色一份（派发时 --settings 指定）"
 [ -f "$T/.apt/role-settings/apt-de.json" ] && grep -q 'git push' "$T/.apt/role-settings/apt-de.json"
 chk $? ".apt/role-settings/apt-de.json 存在且含 deny"
 
+say "②b 路径 deny 只进每角色文件，不污染项目级（2026-12-07）"
+for r in apt-te apt-testplanner; do
+  if [ -f "$T/.apt/role-settings/$r.json" ] && grep -q '"Edit(' "$T/.apt/role-settings/$r.json"; then
+    chk 0 ".apt/role-settings/$r.json 含 Edit( 路径 deny"
+  else
+    chk 1 ".apt/role-settings/$r.json 缺失或不含 Edit( 路径 deny"
+  fi
+done
+# 项目级 settings 对所有角色生效：te/planner 的 Edit(docs/pd/**) 若泄进去，会连带禁掉 DIR/PDE。
+for f in ".codebuddy/settings.json" ".claude/settings.json"; do
+  if grep -q 'Edit(docs/pd/\*\*)' "$T/$f"; then
+    chk 1 "$f 被 te/planner 的路径 deny 污染（项目级不得含 Edit(docs/pd/**)）"
+  else
+    chk 0 "$f 未含 te/planner 专属路径 deny"
+  fi
+done
+
 say "③ 幂等：复跑不重复追加"
 bash "$REPO/apt-dir/scripts/install-skills.sh" "$T" --harness all >/dev/null 2>&1
 n="$(grep -c 'Bash(git push:\*)' "$T/.codebuddy/settings.json")"
