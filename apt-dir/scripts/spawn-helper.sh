@@ -8,7 +8,7 @@
 #   ⇒ orca ：`orca terminal create` 起一个标题为 {角色}-helper 的终端，handle 与 pane 注册表分别登记，
 #             供 close-helper.sh / helper-report.sh 按 paneTitle 现查（不缓存 handle）
 #   ⇒ 代启动 harness 并输同角色技能命令（apt-dir→apt-dir、apt-dm→apt-dm、apt-am→apt-am；前缀按 harness 走 `apt_skill_cmd`）
-#   harness：默认 codebuddy；备选 pi-coding-agent / opencode2 / codex / claudecode（--harness 或 $APT_HARNESS；$APT_HARNESS_CMD 可整体覆盖）
+#   harness：继承本体（harness-detect ⇒ 显式 --harness ⇒ 注册表 ⇒ 回落 codebuddy）；备选 pi-coding-agent / opencode2 / codex / claudecode；$APT_HARNESS_CMD 可整体覆盖
 # 平台：herdr（在派生者 pane 内执行，需 HERDR_PANE_ID）或 orca（需 orca CLI 可用）；由 runtime-detect.sh 的同一判据选择
 # 生命周期由创建者（本体角色）维护：建立、改名（label 漂移自愈）、任务完成回收（close-helper.sh 关 pane；派生者 pane 与所在 tab 保留）
 # 独占动作不移交：硬件设备写操作归 apt-dm/apt-dir 本体、merge/push 归 apt-dm 本体
@@ -16,7 +16,7 @@
 # 工作成果单向汇报主体（inbox/<主体>/，方向 {seq}-{角色}-helper2{角色}-）；helper 没有自己的 inbox、不收件
 # 用法：bash spawn-helper.sh <apt-dir|apt-dm|apt-am> [任务文本] [--dry-run] [--no-start] [--harness <name>]
 #   任务文本：可选，随启动一次性下发给分身（此后不再发任何输入框内容）
-#   --harness：codebuddy（默认）| pi-coding-agent | opencode2 | codex | claudecode | hermes
+#   --harness：显式指定并覆盖继承结果；不传时按「harness-detect ⇒ 注册表 ⇒ codebuddy」继承本体
 #   幂等：label {角色}-helper 已存在 ⇒ echo 已存在 exit 0
 #   需要 HERDR_ENV=1、HERDR_PANE_ID（在派生者 pane 内执行）
 set -eu
@@ -47,7 +47,35 @@ fi
 [ "$PLATFORM" = "none" ] && { echo "spawn-helper: 无 harness 运行平台（裸跑），helper 只在 herdr / orca 下启用" >&2; exit 2; }
 
 
-HARNESS="$(apt_harness_name "$HARNESS_ARG")" || exit 2
+# ---- harness：显式 > 进程事实 > 注册表 > 默认 ---------------------------------
+# 为什么不能只靠 apt_harness_name 的回落（2026-12-07 修）：它的回落链是
+# 「显式参数 ⇒ $APT_HARNESS ⇒ codebuddy」，而全仓没有任何地方设置 APT_HARNESS
+# ⇒ 本体跑 claudecode/codex/pi 时 helper 仍被起成 codebuddy，技能加载方式与权限档全错
+# （`--dry-run` 里直接能看到 `bili codebuddy -- codebuddy …`）。
+# 顺序理由：显式参数是人类意志；harness-detect 是进程事实（helper 由本体进程派生，
+# 父进程链即本体 harness）；.apt/panes.tsv 只在 orca-launch.sh --role 这条路径才写
+# （setup-team.sh 不写），故排在进程事实之后；都没有才回落 codebuddy 并响亮告警 ——
+# 回落是兼容旧行为，不是推荐路径。
+if [ -n "$HARNESS_ARG" ]; then
+  HARNESS_RAW="$HARNESS_ARG"; HARNESS_SRC=explicit
+else
+  HARNESS_RAW="$(bash "$APT_SCRIPTS_DIR_REAL/harness-detect.sh" 2>/dev/null || true)"
+  case "$HARNESS_RAW" in ""|unknown) HARNESS_RAW="" ;; esac
+  if [ -n "$HARNESS_RAW" ]; then
+    HARNESS_SRC=detected
+  else
+    # 注册表 8 列制表符分隔：role/worktree_path/handle/harness/title/tabId/leafId/created_ts
+    HARNESS_RAW="$(awk -F'\t' -v r="$ROLE" '$1==r{print $4; exit}' "$(apt_root)/.apt/panes.tsv" 2>/dev/null || true)"
+    if [ -n "$HARNESS_RAW" ]; then
+      HARNESS_SRC=registry
+    else
+      HARNESS_RAW=codebuddy; HARNESS_SRC=default
+      echo "spawn-helper: 未能继承本体 harness（harness-detect 返回空、注册表也无该角色），已回落 codebuddy —— 若本体不是 codebuddy，请显式传 --harness" >&2
+    fi
+  fi
+fi
+HARNESS="$(apt_harness_name "$HARNESS_RAW")" || exit 2
+echo "spawn-helper: harness=$HARNESS（来源=$HARNESS_SRC）" >&2
 HARNESS_CMD="$(apt_harness_cmd "$HARNESS")" || exit 2
 FIRST_PROMPT=0
 if apt_start_has_first_prompt "$HARNESS"; then FIRST_PROMPT=1; fi

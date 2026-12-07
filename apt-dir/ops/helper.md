@@ -13,6 +13,7 @@ bash apt-dir/scripts/close-helper.sh <apt-dir|apt-dm|apt-am>      # 本体侧回
 ```
 
 - **派生**：平台由 `runtime-detect.sh` 判定，herdr 与 orca **都支持**。
+  - **harness 继承本体**（2026-12-07 修）：`harness-detect.sh` 判本进程所在会话 ⇒ 注册表 `.apt/panes.tsv` 第 4 列 ⇒ 才回落 `codebuddy`（回落时 stderr 告警并建议显式 `--harness`）。旧行为恒回落 `codebuddy`（全仓无人设 `APT_HARNESS`），本体跑 claudecode/codex/pi 时派出的 helper 技能加载方式与权限档全错。跑 `--dry-run` 会打印 `harness=<名>（来源=explicit|detected|registry|default）`。
   - herdr：在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split，label `{角色}-helper`（需在派生者 pane 内执行）。
   - orca：`orca terminal create` 起一个 title 为 `{角色}-helper` 的终端，登记回收台账 `.apt/orca-terminals.tsv` 与寻址注册表 `.apt/panes.tsv`；headless 下 `set-pane-title` 不可靠，身份以注册表为准。
   - 裸跑（`none`）无 helper，`unknown`（两平台标记冲突）直接拒绝、不猜。
