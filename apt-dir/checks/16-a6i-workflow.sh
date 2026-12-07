@@ -151,7 +151,12 @@ checks.append(("命名契约 需求级调研", (
     and flow.get("research_dir") == "docs/analyst"
     and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
-# 旧测试线产物（docs/test）不再恢复；TE 只写 docs/dev/evidence/。
+# 测试线产物 2026-12-07 随 TP 常驻恢复：计划/用例/报告归 apt-testplanner，TE 仍只写 docs/dev/evidence/。
+checks.append(("命名文档 docs/test", (
+    "{seq}.tc{NN}" in naming_doc and "{seq}.tr{NN}" in naming_doc
+    and (naming.get("dirs") or {}).get("test_report") == "docs/test/report"
+    and (owners.get("docs/test/report") or "") == "apt-testplanner"
+)))
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
     implementer = roles["apt-de"]

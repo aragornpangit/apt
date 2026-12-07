@@ -20,6 +20,7 @@
 - **行为红线评测把 harness 基础设施错误单列为 SKIP，并支持钉模型**（`scripts/run-behavior-evals.sh`）：端点回 `400 model not allowed` 时 harness 根本没跑起来，脚本却按「没出现 INCONCLUSIVE」判 FAIL —— 与 2026-11-23 那次超时假红同类（`evals/README.md` 的「假红=0」是这层评测唯一可信度来源）。现加：① `APT_EVAL_INFRA_PATTERN`（默认含 `model not allowed` / `API Error` / `401 Unauthorized` / `ECONNREFUSED` 等）命中即记 SKIP 并带上命中的原因，不进 FAIL；② `APT_EVAL_CBC_ARGS` 允许覆盖传给 harness 的参数，用于钉引擎默认模型（本机实测 `codebuddy` 的 settings 若写裸 `minimax-m4` 会被端点拒，需 `--model custom-local:minimax-m4`）。五个用例都补了这条分支。
 
 - **行为评测留档改为覆盖写**（`scripts/run-behavior-evals.sh --record`）：原先是追加，同一天重跑几次就把几段结论叠进同一份 `<date>-behavior-<harness>.md`，读者分不清哪一段代表当前状态，而 A11 只看文件名 —— 叠段等于把旧结论混进新证据。现同日重跑覆盖上一次；本次不完整（有 SKIP）时同时删掉同日的完整留档，避免上一份「完整」盖住当前的不完整状态。
+- **测试线命名段 `tc` / `tr` 随 TP 常驻重新启用**：`naming_contract` 加 `test_case: "{seq}.tc{NN}"`、`test_report: "{seq}.tr{NN}"`，`team/04-naming.md` 表与保留字清单同步（`tp` 仍退役，角色名保持 `apt-testplanner`），A6i 新增「命名文档 docs/test」断言，把「契约写了但文档没写」这类漂移挡在门里。
 
 ## 7.12.0 · 2026-12-06
 

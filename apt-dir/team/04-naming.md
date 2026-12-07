@@ -15,6 +15,8 @@
 | SPEC | `{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/spec/` |
 | 验证就绪矩阵 | `{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/verification/` |
 | AC/SPEC 变更单 | `{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/changes/` |
+| 测试用例 | `{seq}.tc{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/case/` |
+| 测试报告 | `{seq}.tr{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/report/` |
 
 - PRD 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `prd{seq}`，不拆 SPEC）；DIR 拟制 PRD 并记录用户批准的版本与时间，PDE 起草 SPEC、DIR 批准。
 - 验收判据 `{seq}.ac{NN}`：先在 acceptance_criteria 中交用户逐条确认，再写入 PRD；在同一 `{seq}` 自增不重用。SPEC 判据逐条回指。首张 DE 开工后 AC/判定面冻结，语义变化必须走 `{seq}.chgNN`。
@@ -54,8 +56,8 @@
 
 ## 保留字
 
-- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `vrg` / `chg`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
-- 历史保留字 `tp` / `tc` / `tr` 随测试线 2026-11-26 移出而退役；仅保留变更记录，不再保留角色或门历史件。
+- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `vrg` / `chg` / `tc` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
+- 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役，2026-12-07 `apt-testplanner` 升为常驻 pane 并接回测试线编排后，`tc` / `tr` 重新启用（`tp` 仍退役：角色名保持 `apt-testplanner`）。
 
 ## 序号空间（两套，别混）
 
