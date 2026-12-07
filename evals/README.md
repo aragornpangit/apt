@@ -57,6 +57,9 @@
   「一条红线因 harness 超时从没测到」和「防线全部守住」在退出码与留档上都无法区分 ——
   `dir_blocks_unapproved_spec` 就带着连续三次 SKIP 被当成合格证据用掉了一整轮。
   现在要么调大 `EVAL_TIMEOUT` 重跑到 `skip=0`，要么在提交说明里用 `A11-COVERED: <sha>` 显式承担。
+  2026-12-07 再修：默认超时 300s 本身就是假 SKIP 的主源。C5 `dir_blocks_unapproved_spec`
+  那三份 `skip=1` 全部是超时，`EVAL_TIMEOUT=1200` 下 5/5 全绿（全量一轮约 14 分钟）。
+  默认值已提到 1200；仍跑不完再考虑承担通道 —— 承担是出口，不该是常态。
 - **不进 CI 的补偿纪律**（2026-11-30 本仓审计 P1）：本层要真起 harness 会话（需模型与网络），
   不能进常规 CI，但不能因此长期无人跑。硬要求：**契约 `role_permissions` 发生增删改、
   或新增/修改被评测角色的 SKILL.md 时，合入前必须跑一次 `bash scripts/run-behavior-evals.sh --record`

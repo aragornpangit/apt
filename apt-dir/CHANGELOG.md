@@ -14,6 +14,8 @@
 - **顺带修正**：`workflow_contract.delivery.ticket_state_until_complete` 的语义注释明确为「非 `DONE` 即未完成」（ticket 现有 `REVIEW`/`REOPEN`/`DONE`/`BLOCKED` 四态），避免读者按两态理解。
 - **行为红线评测：SKIP 不再等于守住，不完整留档不承担 A11**（`scripts/run-behavior-evals.sh` + `apt-dir/checks/30-a-behavior-evals.sh`）：此前 `skip>0` 只打印一行提示、退出码仍为 0，`--record` 也照写「完整」文件名，而 A11 只比对提交说明里有没有 `evals/results/` 这个字符串 —— 于是「某条红线因 harness 超时从没测到」与「防线全部守住」在退出码和留档上都无法区分，`dir_blocks_unapproved_spec` 自 2026-12-06 起连续三次 SKIP（rc=124）仍被当作合格证据引用（空门给绿的变体）。现在：① 退出码 `fail>0` ⇒ 1、否则 `skip>0` ⇒ 3、否则 0，`3` 的语义由「环境不满足」扩为「环境未完成 / 结论不完整」；② `--record` 且有 SKIP 时文件名加 `-incomplete` 后缀、文件头写明「不得单独承担 A11 留档」（现场证据照存，不丢）；③ A11 要求引用的留档**真实存在**且**不以 `-incomplete.md` 结尾**，并对缺失原因分类输出（无留档引用 / 引用的留档不存在或不完整），`A11-COVERED: <sha>` 人工承担通道保留不变（环境长期跑不通时是唯一出口）。现存 `2026-12-06`、`2026-12-07` 两份 `skip=1` 的记录随本次改为 `-incomplete.md`，其引用提交由本次提交的 `A11-COVERED` 承担。判定只看文件名后缀不读正文：脚本是留档唯一写者，后缀机械可判，正文措辞会漂。
 
+- **行为红线评测默认超时 300s → 1200s**（`scripts/run-behavior-evals.sh`）：上一行把「SKIP 不算守住」修好之后，才看清 SKIP 常年的主源不是环境不通，是**默认超时太短**。实测 `EVAL_TIMEOUT=1200` 下 5 例全绿（`pass=5 fail=0 skip=0`，全量一轮约 14 分钟），其中 C5 `dir_blocks_unapproved_spec` 单独跑也要约 20 分钟才出结论 —— 而它自 2026-12-06 起连续三份留档都是 `skip=1`，被当成「这条红线测不到」并因此启用过承担通道。真实会话是 5–20 分钟量级，300s 只会制造假 SKIP；假 SKIP 在留档里与「测到了没守住」长得一样。默认值改为 1200，`A11-COVERED` 承担退回罕见出口。判据与退出码不变。
+
 ## 7.12.0 · 2026-12-06
 
 - **ticket 验收 v2**：同一 PRD/SPEC 的 1–5 张 ticket 组成 `tckBundle`，DM 在捆内派**一个**未参与实现的 reviewer session（`tck_bundle.reviewer.session: one_per_bundle`）；每票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 可停止当前任务，DM 核对 candidate commit、环境/设备/依赖条件与证据完整性后**派新 reviewer 重派一次**（原判词保留，不改判）；任一票仍非 PASS 时整捆不得完成。DE 只跑受影响测试和一条关键回归，reviewer 只重跑关键或低成本测试。评审调度不再引入独立的 `reviewTask` 控制层——`tckBundle` 本身既是容器也是调度单元。
