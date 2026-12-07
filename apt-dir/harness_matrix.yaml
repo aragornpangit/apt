@@ -199,7 +199,6 @@ artifact_dirs:
   - docs/dev/changes
   - docs/dev/evidence
   - docs/test/plan
-  - docs/test/case
   - docs/test/report
   - docs/analyst
   - docs/handoff

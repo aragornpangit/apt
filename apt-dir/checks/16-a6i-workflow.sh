@@ -151,10 +151,14 @@ checks.append(("命名契约 需求级调研", (
     and flow.get("research_dir") == "docs/analyst"
     and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
-# 测试线产物 2026-12-07 随 TP 常驻恢复：计划/用例/报告归 apt-testplanner，TE 仍只写 docs/dev/evidence/。
+# 测试线产物 2026-12-07 随 TP 常驻恢复：计划/报告归 apt-testplanner，TE 仍只写 docs/dev/evidence/。
+# 用例不再是独立产物（用户同日裁定）——用例表并入计划正文，`tc` 保留段退役，
+# 故这里同时断言 `test_case` 已从 dirs 消失，防止旧命名悄悄回流。
 checks.append(("命名文档 docs/test", (
-    "{seq}.tc{NN}" in naming_doc and "{seq}.tr{NN}" in naming_doc
+    "{seq}.tp{NN}" in naming_doc and "{seq}.tr{NN}" in naming_doc
+    and (naming.get("dirs") or {}).get("test_plan") == "docs/test/plan"
     and (naming.get("dirs") or {}).get("test_report") == "docs/test/report"
+    and "test_case" not in (naming.get("dirs") or {})
     and (owners.get("docs/test/report") or "") == "apt-testplanner"
 )))
 if flow.get("hardware_exit_required_after_test"):

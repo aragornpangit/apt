@@ -177,7 +177,7 @@ harness_deny_map:
 # 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录由 TP 分配（设备窗口仍归 DM），派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-testplanner: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/case, docs/test/report]
+  apt-testplanner: [docs/dev/verification, docs/dev/changes, docs/test/plan, docs/test/report]
   apt-te: [docs/dev/evidence]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
@@ -336,9 +336,9 @@ naming_contract:
   change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
   tck_bundle: "{prd-seq}.tckBundle{NN}"
-  test_case: "{seq}.tc{NN}"
+  test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md"
   test_report: "{seq}.tr{NN}"
-  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg, tc, tr]
+  reserved: [ev, ac, acc, tck, ana, spc, vrg, chg, tp, tr]
   dirs:
     prd: docs/pd/prd
     acceptance_criteria: docs/pd/acceptance
@@ -349,7 +349,6 @@ naming_contract:
     verification_readiness: docs/dev/verification
     change_order: docs/dev/changes
     test_plan: docs/test/plan
-    test_case: docs/test/case
     test_report: docs/test/report
 
 # init-project.sh 建立后的项目目录由 harness_matrix.yaml.artifact_dirs 驱动。
@@ -721,7 +720,6 @@ workflow_contract:
     docs/dev/verification: apt-testplanner
     docs/dev/changes: apt-testplanner
     docs/test/plan: apt-testplanner
-    docs/test/case: apt-testplanner
     docs/test/report: apt-testplanner
 
   # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。

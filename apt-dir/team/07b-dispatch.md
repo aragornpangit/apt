@@ -38,7 +38,7 @@
 - TE 只执行计划内命令，只写证据目录；不改产品代码、不改测试/断言、不改 testplan；对 testplan 输出 PASS/FAIL/INCONCLUSIVE。
 - 同一设备同一时刻只允许一个 TE；DM 持锁并负责收尾。reviewer 仍按 ticket 判据独立判定，不能由 TE 代判。
 - **写入范围（2026-12-07）**：派单必须写明写入范围，且该范围要能对上契约 `role_write_scopes`。启动会话若带 `--settings .apt/role-settings/apt-te.json`，引擎会按其中的 `Edit(...)` 规则拒绝写入 `docs/pd`、`docs/dev/tickets`、`docs/dev/verification`、`docs/dev/changes`、`docs/analyst`、`docs/handoff`；但该 deny 只在带 `--settings` 时生效，且 bash 重定向（`> path`）不过 Edit 权限面。**收尾前必须跑** `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住；rc=1 逐条列出越界路径），把这条弱强制落成证据。
-- 同理，DM 给 `apt-testplanner` 也要写明写入范围（默认 `docs/dev/verification`、`docs/dev/changes`，加上 `docs/test/plan|case|report`），收尾前跑 `write-scope-guard.sh --role apt-testplanner ...`；TP 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
+- 同理，DM 给 `apt-testplanner` 也要写明写入范围（默认 `docs/dev/verification`、`docs/dev/changes`，加上 `docs/test/plan|report`），收尾前跑 `write-scope-guard.sh --role apt-testplanner ...`；TP 派 TE 时同样要给 TE 的写入范围（`docs/dev/evidence` 下的分给它的子目录）。
 
 **评审与集成**：
 
@@ -107,7 +107,7 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 ### 验证就绪与 TE 执行
 
 ```text
-验证设计：apt-testplanner（TP），产出 docs/dev/verification/{seq}.vrg-*.yaml、docs/test/plan 与 docs/test/case
+验证设计：apt-testplanner（TP），产出 docs/dev/verification/{seq}.vrg-*.yaml 与 docs/test/plan（用例表在计划内，不另建用例文件）
 输入：用户 CONFIRMED 的 acceptance_criteria、已批准 PRD/SPEC、目标设备、现有证据
 必须：逐 AC 判定面、命令/证据、纵向交付链、AC 冻结、WIP 策略
 device 轨另加：设备矩阵、实验协议、ABBA、温控与频率记录

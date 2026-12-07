@@ -15,7 +15,7 @@
 | SPEC | `{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/spec/` |
 | 验证就绪矩阵 | `{seq}.vrg-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/verification/` |
 | AC/SPEC 变更单 | `{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/changes/` |
-| 测试用例 | `{seq}.tc{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/case/` |
+| 测试计划（含用例表） | `{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/plan/` |
 | 测试报告 | `{seq}.tr{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/report/` |
 
 - PRD 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `prd{seq}`，不拆 SPEC）；DIR 拟制 PRD 并记录用户批准的版本与时间，PDE 起草 SPEC、DIR 批准。
@@ -56,8 +56,8 @@
 
 ## 保留字
 
-- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `vrg` / `chg` / `tc` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
-- 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役，2026-12-07 `apt-testplanner` 升为常驻 pane 并接回测试线编排后，`tc` / `tr` 重新启用（`tp` 仍退役：角色名保持 `apt-testplanner`）。
+- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `vrg` / `chg` / `tp` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
+- 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役。2026-12-07 `apt-testplanner` 升为常驻 pane 并接回测试线编排后，`tp` / `tr` 重新启用；`tc`（独立用例文件）同日再退役——用例表并入计划正文，计划是用例的唯一索引，不再一用例一文件。角色名保持 `apt-testplanner`，不做缩写改名。
 
 ## 序号空间（两套，别混）
 

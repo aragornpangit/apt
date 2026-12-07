@@ -16,7 +16,7 @@ mkdir -p "$ROOT"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
-mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,changes,evidence},test/{plan,case,report},analyst,human/{human-arch,human-plan},handoff} \
+mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,verification,changes,evidence},test/{plan,report},analyst,human/{human-arch,human-plan},handoff} \
          "$ROOT"/locks
 # 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
 INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \

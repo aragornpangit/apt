@@ -1762,11 +1762,13 @@ class AptRegressionTests(unittest.TestCase):
                          "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         self.assertEqual(naming["research"],
                          "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
-        # tc / tr 随 apt-testplanner 常驻（2026-12-07）重新启用；tp 仍退役。
+        # 2026-12-07：tp / tr 随 apt-testplanner 常驻重新启用；tc 同日再退役
+        # （用例表并入计划正文，不再一用例一文件）。
         self.assertEqual(set(naming["reserved"]),
-                         {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc", "tc", "tr"})
-        self.assertEqual(naming["test_case"], "{seq}.tc{NN}")
+                         {"ev", "ac", "tck", "ana", "spc", "vrg", "chg", "acc", "tp", "tr"})
+        self.assertEqual(naming["test_plan"], "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}.md")
         self.assertEqual(naming["test_report"], "{seq}.tr{NN}")
+        self.assertNotIn("test_case", naming)
         self.assertEqual(naming["dirs"], {
             "acceptance_criteria": "docs/pd/acceptance",
             "prd": "docs/pd/prd",
@@ -1777,13 +1779,12 @@ class AptRegressionTests(unittest.TestCase):
             "verification_readiness": "docs/dev/verification",
             "change_order": "docs/dev/changes",
             "test_plan": "docs/test/plan",
-            "test_case": "docs/test/case",
             "test_report": "docs/test/report",
         })
         doc = (REPO / "apt-dir/team/04-naming.md").read_text()
         for token in ("prd{seq}", "{seq}.acc", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
                       "{seq}.vrg", "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}",
-                      "{seq}.tc{NN}", "{seq}.tr{NN}", "docs/test/report"):
+                      "{seq}.tp{NN}", "{seq}.tr{NN}", "docs/test/report"):
             self.assertIn(token, doc, "命名文档缺 %s" % token)
         self.assertNotIn("docs/dev/analyst", doc)
         flow = contract["workflow_contract"]
