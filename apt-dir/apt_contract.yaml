@@ -943,6 +943,8 @@ optional_scripts:
   - monitor-tick.sh
   - monitor-install.sh
   - monitor-stop.sh
+  # review-verify.sh（2026-12-07 P1-2）：CHECKLIST IR-1a~1g 的一条命令机检入口
+  - review-verify.sh
   - launch.sh
   - setup-team.sh
   - spawn-helper.sh

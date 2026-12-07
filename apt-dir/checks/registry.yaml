@@ -518,3 +518,28 @@ checks:
     - "candidate_commit 与票面不一致"
     - "reviewer_context=same-session"
     - "finding_trace 条目缺「action」"
+- file: 41-a22-review-verify.sh
+  ids:
+  - A22
+  level: block
+  desc: A22 review-verify（IR-1a~1g 一条命令机检；缺证据路径/集合护栏失效/基线落后一笔均红）
+  # 单样本造一个 git 仓（master 比 review 多一笔），再注入三处违规：
+  #   ① evidence 指向不存在的文件 ② 票面引用两个 AC 但判词只覆盖一个（集合护栏失效）
+  #   ③ 分支基线落后 master 1 笔。三条 token 都必须命中。
+  negative: |
+    mkdir -p docs/dev/tickets docs/dev/reviews
+    git init -q . && git config user.email e@e && git config user.name t
+    printf 'a\n' > base.txt && git add . && git commit -qm base
+    git checkout -qb review
+    printf 'b\n' > b.txt && git add . && git commit -qm review
+    git checkout -q master && printf 'c\n' > c.txt && git add . && git commit -qm later
+    git checkout -q review
+    SHA="$(git rev-parse HEAD)"
+    T=docs/dev/tickets/007.tck01-demo-261207T2300-V1.md
+    V=docs/dev/reviews/007.tck01.review-261207T2300-V1.yaml
+    printf '%s\n' '状态：REVIEW' "candidate_commit: $SHA" '判据：007.ac01 007.ac02' > "$T"
+    printf '%s\n' 'ticket: "007.tck01"' "candidate_commit: \"$SHA\"" 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: RESOLVED' 'verdicts:' '  - ac: "007.ac01"' '    verdict: PASS' '    evidence: "missing.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
+  expect_token:
+    - "证据路径不存在"
+    - "集合护栏失效"
+    - "基线落后 master"
