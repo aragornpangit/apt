@@ -65,9 +65,13 @@
 4. 评审开始后 `tckBundle` 的组成冻结；遇到非 PASS 停止当前 reviewer session，
    由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
    任一票仍 FAIL/INCONCLUSIVE 时整捆不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
-   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`；一个 `tckBundle` 完成合流、一次 push
-   和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` / `review_commit` /
-   `merge_commit`，同捆共享推送目标。
+   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 `tckBundle`
+   完成合流、一次 push 和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` /
+   `review_commit` / `merge_commit`，同捆共享推送目标。
+   判 `FAIL` 的票走返工回路（`team/06-workflow.md` 非 PASS 段）：DM 置 `REOPEN` 并写 `reopen_reason`
+   指回判词 → 重派 DE 在原 worktree 修复并更新 `candidate_commit` → 票回 `REVIEW` → DM 派新 reviewer
+   重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为组成变更，按冻结规则处理。
+   判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后直接派新 reviewer。
 5. 验收阶段新增范围默认进入下一个 `tckBundle`；当前单元只关闭已有验证债，除非有 DIR 批准的
    change-order。
 6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。

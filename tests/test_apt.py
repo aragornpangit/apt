@@ -391,6 +391,71 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
             self.assertIn("缺证据字段「candidate_commit」", done.stderr)
 
+    def test_ticket_schema_enforces_status_enum_and_reopen(self):
+        """状态必须是四态之一；REOPEN/BLOCKED 缺 reopen_reason 即红。
+
+        为什么要有这条（2026-12-07 评审第 5 条）：schema 原先只有 REVIEW/DONE 两条
+        条件规则，`状态` 字段没有取值集合 —— 写「状态：OPEN」既不触发条件也不报错，
+        等于失败回路在机检层面没有落点。ticket 状态机补 REOPEN 后，枚举本身也必须被门
+        强制，否则「返工」和「重开一张新票」在产物上无法区分，失败记录会丢失。
+        """
+        sha = "b" * 40
+        base = (
+            "目标：验证 ticket 状态机\n"
+            "输入：ticket.schema.yaml\n"
+            "判据：状态取值受限\n"
+            "判定面：A12\n"
+            "文件边界：docs/dev/tickets/\n"
+            "依赖：无\n"
+            "验证：apt-dir/checks/31-a11-artifact-schema.sh\n"
+        )
+        ticket_name = "002.tck01-reopen-251207T1000-V1.md"
+
+        def check(status_line):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                tickets = root / "docs/dev/tickets"
+                tickets.mkdir(parents=True)
+                (tickets / ticket_name).write_text(base + status_line, encoding="utf-8")
+                return run(
+                    "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
+                    env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
+                )
+
+        # ① REOPEN 合法：失败候选 commit + 指回判词的原因。
+        legal = check(
+            "状态：REOPEN\n"
+            + f"candidate_commit: {sha}\n"
+            + f"reopen_reason: reviewer 判 FAIL，判词见 review_commit {sha}\n"
+        )
+        self.assertEqual(legal.returncode, 0, legal.stdout + legal.stderr)
+        self.assertIn("校验通过", legal.stdout)
+
+        # ② 状态带注解（真实产物常见写法）不得被误判成非法。
+        annotated = check(
+            "状态：REVIEW（待评审）\n"
+            + f"candidate_commit: {sha}\n"
+            + f"review_commit: {sha}\n"
+            + f"evidence_commit: {sha}\n"
+        )
+        self.assertEqual(annotated.returncode, 0, annotated.stdout + annotated.stderr)
+
+        # ③ 非法状态必须被枚举拦下（OPEN 是负控样本用的历史写法）。
+        illegal = check("状态：OPEN\n")
+        self.assertEqual(illegal.returncode, 1, illegal.stdout + illegal.stderr)
+        self.assertIn("不在合法取值", illegal.stderr)
+        self.assertIn("REOPEN", illegal.stderr)
+
+        # ④ REOPEN 缺原因即红 —— 返工必须能指回判词。
+        no_reason = check("状态：REOPEN\n" + f"candidate_commit: {sha}\n")
+        self.assertEqual(no_reason.returncode, 1, no_reason.stdout + no_reason.stderr)
+        self.assertIn("缺证据字段「reopen_reason」", no_reason.stderr)
+
+        # ⑤ BLOCKED 同样要写原因，不得用静默的 REVIEW 冒充阻塞。
+        blocked = check("状态：BLOCKED\n")
+        self.assertEqual(blocked.returncode, 1, blocked.stdout + blocked.stderr)
+        self.assertIn("缺证据字段「reopen_reason」", blocked.stderr)
+
     def test_tck_bundle_contract_and_docs(self):
         """标准路径 3 阶段、完整路径 5 阶段；tckBundle 是交付与集成单元。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())

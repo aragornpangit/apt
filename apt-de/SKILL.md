@@ -11,7 +11,7 @@ description: 开发工程师。何时使用：在派发指定的 worktree 功能
 ## 工作流
 
 1. **确认边界**：`git rev-parse --show-toplevel` 必须是派发 worktree，当前分支必须是派发分支；否则停止回报。读 ticket、边界和判据，缺口先回问。
-2. **实现**：按 `tdd` 先红、再最小实现、绿后自审；一票一 commit，不夹带范围外改动。默认只做一张票，做完即退出。
+2. **实现**：按 `tdd` 先红、再最小实现、绿后自审；一票一 commit，不夹带范围外改动。默认只做一张票，做完即退出。被派修 `REOPEN` 的票时，仍在原 worktree 与原分支上改，修完更新 `candidate_commit` 并把票改回 `REVIEW`；不自行把票推进 `DONE`（那是 DM 集成后的事）。
 3. **验证与回报**：跑受影响测试 + 一条关键回归；只有派单要求或共享契约变化才跑全量。回报分支、commit、文件、读数、证据和未决项；候选 commit 由 DM 归入 `tckBundle`。评审与合流由 `apt-dm` 组织，DE 不自行 merge/push。
 
 ## 边界

@@ -22,18 +22,40 @@ fields:
     - 验证
   # 证据字段按状态分期必填：REVIEW 只要求评审前的候选/评审/证据提交；
   # merge/push 只能在终审通过后由 DM 填写，故只在 DONE 要求。
+  # reopen_reason（2026-12-07）：返工与阻塞的原因字段，只在 REOPEN/BLOCKED 要求，
+  #   内容须指回判词或阻塞源（review_commit / evid 路径 / 外部条件），不接受空值。
   evidence:
     - candidate_commit
     - review_commit
     - merge_commit
     - push_remote
     - evidence_commit
+    - reopen_reason
+
+# 状态合法取值（2026-12-07 补）：此前只有 REVIEW/DONE 两条条件规则，状态字段本身
+# 没有取值集合 —— 写「状态：OPEN」既不触发任何条件、也不报错，等于失败回路无落点。
+# 四态的语义与流转见 team/06-workflow.md「评审与交付」段；门 31-a11 读本字段强制。
+#   REVIEW  = 已实施、待评审（评审期间的常态）
+#   REOPEN  = 评审判 FAIL 后的返工态，由 DM 置、DE 修完回 REVIEW
+#   BLOCKED = 被外部条件挡住（设备/依赖/上游），原因字段必填
+#   DONE    = 整捆集成成功并 push 后的终态
+status_values: [REVIEW, REOPEN, DONE, BLOCKED]
 
 conditional:
   # REVIEW 发生在 merge 之前：此时不得要求尚不存在的 merge/push 字段。
   - when_field: 状态
     matches: '^REVIEW$'
     require: [candidate_commit, review_commit, evidence_commit]
+  # REOPEN（2026-12-07 补）：评审判 FAIL 后回到返工。失败候选的 commit 必须留痕
+  # （哪怕是上一轮的），且必须写清 reopen_reason 指回判词 —— 否则「返工」无法与
+  # 「重开一张新票」区分，失败记录会丢失。
+  - when_field: 状态
+    matches: '^REOPEN$'
+    require: [candidate_commit, reopen_reason]
+  # BLOCKED（2026-12-07 补）：被外部条件挡住时同样必须写原因，不得用静默的 REVIEW 冒充。
+  - when_field: 状态
+    matches: '^BLOCKED$'
+    require: [reopen_reason]
   # DONE 是终态：评审、合流、推送、证据必须全部落定。
   - when_field: 状态
     matches: '^DONE$'
