@@ -414,7 +414,8 @@ checks:
     EOF
   expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
 # A15 六条独立负控（2026-12-08 small_change 独立通道）：每条一个样本，互不依赖。
-# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。- file: 34-a15-change-control.sh
+# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。
+- file: 34-a15-change-control.sh
   ids:
   - A15
   level: block
