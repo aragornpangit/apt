@@ -836,6 +836,26 @@ change_control:
     - SUPERSEDED
     - NOT-REPRODUCED
 
+# small_change 独立通道（2026-12-08）：替换 A15「按引用排除小改票」的裸豁免。
+# 不再让小改票「完全无证据」绕过冻结链；必留证据是独立产物，不是票内自填字段
+# （自填无人复核是 P0-5 被撤销的原因）。一旦引用 PRD/SPEC/acceptance_criteria 即回冻结链。
+small_change:
+  trigger: "票面及正文不引用 PRD/SPEC/acceptance_criteria；一旦引用即回冻结链"
+  schema: apt-dir/artifacts/small-change.schema.yaml
+  evidence_dir: docs/dev/evidence
+  required_evidence:
+    - dir_ack        # docs/dev/evidence/<seq>/small-change-<YYMMDD>T<HHMM>.md，含 DIR 承担标记 + AC 列表
+    - diff_review    # docs/dev/evidence/<seq>/diff-review-<YYMMDD>T<HHMM>.yaml，kind: diff-review / conclusion: PASS
+  prohibitions:
+    - 小改票不得改判据/门
+    - 小改票不得跳过 diff review
+    - 引用 PRD/SPEC 后仍标小改通道 ⇒ 回冻结链并判红
+  negative_invariants:
+    - no_dir_ack_no_start          # 无 DIR 确认 AC ⇒ 不得进实施态
+    - no_diff_review_no_done       # 无 diff review 判词 ⇒ 不得转 DONE
+    - stop_only_by_dir             # 停止/撤销只由 DIR 发起，不得由实施者自判
+    - non_pass_verdict_no_pass_conclusion  # 判词非 PASS ⇒ 结论不得 PASS（与 A21/IR-1g 同口径）
+
 # 资源锁（2026-12-05，BCR/PRD-016 教训）：锁保护资源 I/O，不保护分析。
 # 设备/端口/构建目标被独占时只串行「占用它的那一步」；采完立即放锁，日志分析在锁外做。
 resource_locks:
