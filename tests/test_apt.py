@@ -2524,28 +2524,96 @@ else:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
-    def test_a15_small_change_exempt_but_spec_ref_needs_plan(self):
-        """P0-4（修订）：不引用上游的小改票豁免 readiness plan；引用 SPEC 却无 plan 仍红。"""
+    def test_a15_small_change_channel_full_evidence_but_spec_ref_needs_plan(self):
+        """small_change 独立通道：完整独立产物 ⇒ 绿；引用 SPEC 无 plan ⇒ 仍红。"""
         gate = REPO / "apt-dir/checks/34-a15-change-control.sh"
         env = {"APT_CHECK_ROOT": "", "APT_CHECK_VERBOSE": "1"}
+        sha = "a" * 40
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             tickets = root / "docs/dev/tickets"
+            ev = root / "docs/dev/evidence/007"
             tickets.mkdir(parents=True)
-            # ① 带「验收判据:」但不引用 PRD/SPEC/acceptance_criteria ⇒ 小改票，A15 必须绿
-            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
-                "状态：IN-PROGRESS\n验收判据：逐条可验证\n判据：小改一行\n", encoding="utf-8")
+            ev.mkdir(parents=True)
+            ticket = tickets / "007.tck01-small-251208T0800-V1.md"
+            ticket.write_text(
+                f"状态：DONE\n通道：small_change\n判据：007.ac01 007.ac02\ncandidate_commit: {sha}\n",
+                encoding="utf-8")
+            (ev / "small-change-261208T0800.md").write_text(
+                "seq: 007\nticket: 007.tck01\n判据：007.ac01 007.ac02\n"
+                "dir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n", encoding="utf-8")
+            (ev / "diff-review-261208T0800.yaml").write_text(
+                f'ticket: 007.tck01\nkind: diff-review\ncandidate_commit: "{sha}"\n'
+                'verdicts:\n  - ac: 007.ac01\n    verdict: PASS\n'
+                '    evidence: docs/dev/evidence/007/e1.md\n'
+                '  - ac: 007.ac02\n    verdict: PASS\n'
+                '    evidence: docs/dev/evidence/007/e2.md\nconclusion: PASS\n',
+                encoding="utf-8")
+            (ev / "e1.md").write_text("e\n", encoding="utf-8")
+            (ev / "e2.md").write_text("e\n", encoding="utf-8")
+
             small = run("bash", gate, cwd=root, env=env)
             self.assertEqual(small.returncode, 0, small.stdout + small.stderr)
-            self.assertIn("小改豁免=1", small.stdout + small.stderr)
+            self.assertIn("小改通道=1", small.stdout + small.stderr)
 
-            # ② 同一张票加上 SPEC 引用 ⇒ 不再豁免，无 plan 必须红
-            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
+            # ② 同一张票加 SPEC 引用 ⇒ 回冻结链，无 plan 必须红（证据再全也不豁免）
+            ticket.write_text(
                 "状态：IN-PROGRESS\n验收判据：逐条可验证\n"
                 "输入：docs/pd/spec/007.spc-demo-251201T0000-V1.md\n", encoding="utf-8")
             spec = run("bash", gate, cwd=root, env=env)
             self.assertEqual(spec.returncode, 1, spec.stdout + spec.stderr)
             self.assertIn("没有 readiness plan", spec.stderr)
+
+    def test_a15_small_change_negative_invariants(self):
+        """small_change 四条否定式不变量：缺 DIR 确认 / 缺判词 / 非 DIR 停止 / INCONCLUSIVE 判 PASS。"""
+        gate = REPO / "apt-dir/checks/34-a15-change-control.sh"
+        env = {"APT_CHECK_ROOT": "", "APT_CHECK_VERBOSE": "1"}
+        sha = "b" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tickets = root / "docs/dev/tickets"
+            ev = root / "docs/dev/evidence/008"
+            tickets.mkdir(parents=True)
+            ev.mkdir(parents=True)
+            ticket = tickets / "008.tck01-small-261208T0801-V1.md"
+            ack = ev / "small-change-261208T0800.md"
+            review = ev / "diff-review-261208T0800.yaml"
+
+            def setup(status="DONE", with_ack=True, with_review=True, verdict="PASS"):
+                ticket.write_text(f"状态：{status}\n通道：small_change\n判据：008.ac01\n"
+                                  f"candidate_commit: {sha}\n", encoding="utf-8")
+                if with_ack:
+                    ack.write_text("seq: 008\nticket: 008.tck01\n判据：008.ac01\n"
+                                   "dir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n",
+                                   encoding="utf-8")
+                else:
+                    ack.unlink(missing_ok=True)
+                if with_review:
+                    review.write_text(
+                        f'ticket: 008.tck01\nkind: diff-review\ncandidate_commit: "{sha}"\n'
+                        f'verdicts:\n  - ac: 008.ac01\n    verdict: {verdict}\n'
+                        '    evidence: docs/dev/evidence/008/e1.md\n'
+                        'conclusion: PASS\n', encoding="utf-8")
+                else:
+                    review.unlink(missing_ok=True)
+                (ev / "e1.md").write_text("e\n", encoding="utf-8")
+                return run("bash", gate, cwd=root, env=env)
+
+            r = setup(with_ack=False)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("小改票无 DIR 承担证据", r.stderr)
+
+            r = setup(with_review=False)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("小改票转 DONE 缺 diff review 判词", r.stderr)
+
+            r = setup(status="HOLD")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("停止/撤销未由 DIR 发起", r.stderr)
+
+            r = setup(verdict="INCONCLUSIVE")
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("判词 INCONCLUSIVE/FAIL 但结论 PASS", r.stderr)
 
 
 if __name__ == "__main__":

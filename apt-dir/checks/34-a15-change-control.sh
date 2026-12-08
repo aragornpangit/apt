@@ -3,8 +3,9 @@
 #
 # 判据：
 #   - 任一 ticket 进入实施态时，同 seq 必须有 READY readiness plan 且 ac_freeze=FROZEN；
-#     （P0-4 修订：不引用 PRD/SPEC/acceptance_criteria 的小改票不在冻结链内，排除；
-#      引用了上游却无 plan 仍 FAIL —— 不靠票面自填 AC 字段豁免）
+#     （2026-12-08 small_change 独立通道：不引用 PRD/SPEC/acceptance_criteria 的小改票
+#      不再「裸豁免」，改走必留独立产物 + 否定式不变量校验；引用了上游却无 plan 仍 FAIL。
+#      证据形状以 artifacts/small-change.schema.yaml 为唯一来源，不是票内自填字段）
 #   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
 #     change-order 的 base 必须等于冻结值、new 必须等于当前值；
 #   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
@@ -30,6 +31,7 @@ if [ "${#plan_files[@]}" = 0 ] && [ "${#change_files[@]}" = 0 ] && [ "${#ticket_
 fi
 
 python3 - "$CONTRACT_YAML" "$SCHEMA" "${plan_files[@]}" -- "${change_files[@]}" -- "${ticket_files[@]}" <<'PY'
+import glob
 import hashlib
 import os
 import re
@@ -73,6 +75,32 @@ def bad(msg):
 def text(v):
     return "" if v is None else str(v).strip()
 
+# small_change 独立通道：契约声明 + schema 单一来源。缺声明/schema 即红（防通道被静默摘掉）。
+sc = contract.get("small_change") or {}
+if not sc:
+    bad("契约缺 small_change 通道声明（独立证据产物 + 否定式不变量）")
+sc_evidence_dir = str(sc.get("evidence_dir") or "docs/dev/evidence")
+sc_required = [str(x) for x in (sc.get("required_evidence") or [])]
+for need in ("dir_ack", "diff_review"):
+    if need not in sc_required:
+        bad(f"契约 small_change.required_evidence 缺 {need}")
+sc_invariants = [str(x) for x in (sc.get("negative_invariants") or [])]
+for inv in ("no_dir_ack_no_start", "no_diff_review_no_done",
+            "stop_only_by_dir", "non_pass_verdict_no_pass_conclusion"):
+    if inv not in sc_invariants:
+        bad(f"契约 small_change.negative_invariants 缺 {inv}")
+sc_rel = str(sc.get("schema") or "apt-dir/artifacts/small-change.schema.yaml")
+_sc_candidates = [
+    os.path.normpath(os.path.join(os.path.dirname(contract_path), sc_rel)),
+    os.path.normpath(os.path.join(os.path.dirname(os.path.dirname(contract_path)), sc_rel)),
+]
+sc_schema_path = next((p for p in _sc_candidates if os.path.isfile(p)), _sc_candidates[0])
+try:
+    sc_schema = yaml.safe_load(open(sc_schema_path, encoding="utf-8")) or {}
+except Exception as exc:
+    bad(f"small_change schema 无法解析：{exc}")
+    sc_schema = {}
+
 def valid_list(v):
     return isinstance(v, list) and any(text(x) for x in v)
 
@@ -104,6 +132,91 @@ def load_yaml(path, label):
         bad(f"{label} {os.path.basename(path)} YAML 无法解析：{exc}")
         return {}
     return doc if isinstance(doc, dict) else {}
+
+# ---- small_change 否定式不变量（2026-12-08）------------------------------------
+SC_FIELDS = [str(x) for x in (sc_schema.get("required") or [])]
+SC_MARKER = sc_schema.get("marker") or {}
+SC_STOP = sc_schema.get("stop_marker") or {}
+SC_DIFF = sc_schema.get("diff_review") or {}
+SC_STOP_STATES = ("HOLD", "BLOCKED", "SUPERSEDED", "NOT-REPRODUCED",
+                  "STOPPED", "CANCELLED", "ABORTED", "WITHDRAWN", "撤销", "停止")
+SC_TERMINAL = ("DONE", "CLOSED", "MERGED")
+DIFF_KIND = str(SC_DIFF.get("kind") or "diff-review")
+DIFF_CONCLUSION = str(SC_DIFF.get("conclusion") or "PASS").upper()
+DIFF_VERDICT_REQ = [str(x) for x in (SC_DIFF.get("verdict_required") or [])]
+DIFF_FILE_RE = re.compile(str(SC_DIFF.get("filename_pattern") or r".*"))
+
+def field_value(body, key):
+    m = re.search(r"^\s*(?:[-*#]+\s*)*" + re.escape(key) + r"\s*[：:]\s*(\S.*)$", body, re.M)
+    return text(m.group(1)) if m else ""
+
+def has_value(body, key):
+    v = field_value(body, key)
+    return bool(v and v not in ("待填", "TBD", "N/A"))
+
+def ac_tokens(value):
+    return [t.lower() for t in re.split(r"[\s,，;；、]+", text(value)) if t and t not in ("待填", "TBD", "N/A")]
+
+def ticket_commit(body, key="candidate_commit"):
+    m = re.search(r"^\s*(?:[-*#]+\s*)*" + re.escape(key) + r"\s*[：:]\s*([0-9a-fA-F]{40})", body, re.M)
+    return m.group(1).lower() if m else ""
+
+def validate_small_ticket(seq, tid, name, status, body):
+    """返回是否进入实施态（进了才做证据校验）。失败写 bad() 不抛异常。"""
+    up = status.upper()
+    cc = ticket_commit(body) or ticket_commit(body, "review_commit") or ticket_commit(body, "merge_commit")
+    is_started = any(s and s in up for s in started_states) or bool(cc)
+    if not is_started:
+        return False
+    ev_dir = os.path.join(root, sc_evidence_dir, seq)
+    acks = sorted(p for p in glob.glob(os.path.join(ev_dir, "small-change-*.md")) if os.path.isfile(p))
+    if not acks:
+        bad(f"{name} 小改票无 DIR 承担证据（{sc_evidence_dir}/{seq}/small-change-*.md）")
+        return True
+    ack = open(acks[0], encoding="utf-8", errors="replace").read()
+    for key in SC_FIELDS:
+        if not has_value(ack, key):
+            bad(f"{name} 小改证据缺字段「{key}」")
+    marker_field = str(SC_MARKER.get("field") or "dir_confirmed")
+    marker_value = str(SC_MARKER.get("value") or "apt-dir")
+    if field_value(ack, marker_field).lower() != marker_value.lower():
+        bad(f"{name} 小改证据缺 DIR 承担标记（须 {marker_field}: {marker_value}）")
+    ticket_ac, ack_ac = ac_tokens(field_value(body, "判据")), ac_tokens(field_value(ack, "判据"))
+    if not ticket_ac or not ack_ac or set(ticket_ac) != set(ack_ac):
+        bad(f"{name} 小改证据 AC 列表与票面判据不一致（票面={ticket_ac} 证据={ack_ac}）")
+    if any(s in up or s in status for s in SC_STOP_STATES):
+        stop_field = str(SC_STOP.get("field") or "stop_requested_by")
+        stop_value = str(SC_STOP.get("value") or "apt-dir")
+        if field_value(ack, stop_field).lower() != stop_value.lower():
+            bad(f"{name} 停止/撤销未由 DIR 发起（须 {stop_field}: {stop_value}）")
+    terminal = (any(s in up for s in SC_TERMINAL)
+                or bool(ticket_commit(body, "review_commit"))
+                or bool(ticket_commit(body, "merge_commit")))
+    if terminal:
+        reviews = sorted(p for p in glob.glob(os.path.join(ev_dir, "diff-review-*.yaml"))
+                         if os.path.isfile(p) and DIFF_FILE_RE.match(os.path.basename(p)))
+        if not reviews:
+            bad(f"{name} 小改票转 DONE 缺 diff review 判词（{sc_evidence_dir}/{seq}/diff-review-*.yaml）")
+            return True
+        doc = load_yaml(reviews[0], "diff-review")
+        if text(doc.get("kind")) != DIFF_KIND:
+            bad(f"{name} diff review 判词 kind 不是 {DIFF_KIND}")
+        if text(doc.get("conclusion")).upper() != DIFF_CONCLUSION:
+            bad(f"{name} diff review 判词 conclusion 不是 {DIFF_CONCLUSION}")
+        if cc and text(doc.get("candidate_commit")).lower() != cc:
+            bad(f"{name} diff review candidate_commit 与票面不一致")
+        verdicts = [v for v in (doc.get("verdicts") or []) if isinstance(v, dict)]
+        for v in verdicts:
+            for key in DIFF_VERDICT_REQ:
+                if not text(v.get(key)):
+                    bad(f"{name} diff review 判词缺字段「{key}」")
+            ev_path = text(v.get("evidence"))
+            if ev_path and not os.path.isabs(ev_path) and not os.path.isfile(os.path.join(root, ev_path)):
+                bad(f"{name} 判词证据路径不存在：{ev_path}")
+        if any(text(v.get("verdict")).upper() != "PASS" for v in verdicts) and \
+           text(doc.get("conclusion")).upper() == "PASS":
+            bad(f"{name} 判词 INCONCLUSIVE/FAIL 但结论 PASS")
+    return True
 
 plans = {}
 for p in plan_paths:
@@ -165,19 +278,25 @@ for p in change_paths:
     changes.append((p, doc))
 
 started = []
-small_exempt = []
+small_checked = []
 for p in ticket_paths:
     name = os.path.basename(p)
     seq = seq_from_ticket(name)
     if not seq:
         continue
     body = open(p, encoding="utf-8", errors="replace").read()
-    # P0-4：正文与文件名都不引用 PRD/SPEC/AC ⇒ 小改票，排除在 started_states 之外。
-    if not SPEC_REF.search(body) and not re.search(r"^spc[0-9]{3}\.tck", name, re.I):
-        small_exempt.append(name)
-        continue
     m = re.search(r"^\s*(?:[-*#]+\s*)*状态\s*[：:]\s*(.+)$", body, re.M)
     status = text(m.group(1)) if m else ""
+    has_spec_ref = bool(SPEC_REF.search(body) or re.search(r"^spc[0-9]{3}\.tck", name, re.I))
+    declared_small = bool(re.search(
+        r"^\s*(?:[-*#]+\s*)*(?:通道|类型)\s*[：:]\s*(?:small[_\- ]?change|小改)", body, re.I | re.M))
+    if declared_small and has_spec_ref:
+        bad(f"{name} 引用 PRD/SPEC 却标小改通道（须回冻结链）")
+    # 2026-12-08：小改票不再裸豁免，改走独立产物 + 否定式不变量。
+    if not has_spec_ref:
+        if validate_small_ticket(seq, ticket_id(name), name, status, body):
+            small_checked.append(name)
+        continue
     is_started = any(s and s in status.upper() for s in started_states)
     if re.search(r"^\s*(?:candidate_commit|review_commit|merge_commit|evidence_commit)\s*[：:]\s*[0-9a-fA-F]{40}", body, re.M):
         is_started = True
@@ -186,8 +305,8 @@ for p in ticket_paths:
 
 if not started:
     if fail == 0:
-        extra = f" 小改豁免={len(small_exempt)}" if small_exempt else ""
-        print(f"OK A15 AC 冻结/变更控制：无已开工 ticket（plans={len(plans)} changes={len(changes)}{extra}）")
+        extra = f" 小改通道={len(small_checked)}" if small_checked else ""
+        print(f"OK A15 AC 冻结/变更控制：无已开工冻结链 ticket（plans={len(plans)} changes={len(changes)}{extra}）")
     sys.exit(fail)
 
 started_by_seq = {}
@@ -270,7 +389,8 @@ for seq, rows in sorted(started_by_seq.items()):
                 f"（status={status!r}；本轮新范围必须进入下一批）")
 
 if fail == 0:
-    print(f"OK A15 AC 冻结/变更控制：started={len(started)} plans={len(plans)} changes={len(changes)}")
+    print(f"OK A15 AC 冻结/变更控制：started={len(started)} plans={len(plans)} changes={len(changes)}"
+          f" 小改通道={len(small_checked)}")
 sys.exit(fail)
 PY
 rc=$?

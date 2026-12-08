@@ -409,18 +409,33 @@ checks:
     experiment_protocol: {}
     EOF
   expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺"]
+# A15 六条独立负控（2026-12-08 small_change 独立通道）：每条一个样本，互不依赖。
+# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。
 - file: 34-a15-change-control.sh
   ids:
   - A15
   level: block
-  desc: A15 AC 冻结/变更单/WIP（首张 DE 开工后无 plan 或未登记新票即红；schema 与契约字段分叉即红）
-  # 注入 ①：已有实施态 ticket **且引用 SPEC**，但没有 readiness plan ⇒ 必须红。
-  #   P0-4 修订后，不引用上游的小改票被排除，故样本必须真引用 SPEC 才能测到原断言。
-  # 注入 ①b：同轮再造一张带「验收判据:」但不引用上游的小改票 —— 它应被豁免，
-  #   红必须来自 016 而不是 017（expect_token 点名 seq=016）。
-  # 注入 ②（2026-12-06）：schema 少声明一个必填字段 ⇒ 与契约 required_fields 分叉必须变红。
-  #   起因：A15 原先只读契约字段清单，artifacts/change-order.schema.yaml 零消费者。
+  desc: A15 正控 —— 小改票走完整通道（DIR 承担证据 + diff review 判词）⇒ 绿
+  expect: 0
   negative: |
+    # 同 file 的多条样本共用副本目录，先清掉上一条留下的产物，保证独立。
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/018
+    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    printf '状态：DONE\n通道：small_change\n判据：018.ac01 018.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
+    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01 018.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
+    printf 'ticket: 018.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 018.ac01\n    verdict: PASS\n    evidence: docs/dev/evidence/018/e1.md\n  - ac: 018.ac02\n    verdict: PASS\n    evidence: docs/dev/evidence/018/e2.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/018/diff-review-261208T0800.yaml
+    printf 'e\n' > docs/dev/evidence/018/e1.md
+    printf 'e\n' > docs/dev/evidence/018/e2.md
+  expect_token: "小改通道=1"
+# ② 保留原样本：引用 SPEC 无 plan ⇒ 红；schema 与契约字段分叉 ⇒ 红。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 引用 PRD/SPEC 无 readiness plan ⇒ 红（保留原样本，含 schema 分叉）
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
     mkdir -p docs/dev/tickets
     printf '状态：IN-PROGRESS\n输入：docs/pd/spec/016.spc-demo-251201T0000-V1.md\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
     printf '状态：IN-PROGRESS\n验收判据：逐条可验证\n' > docs/dev/tickets/017.tck01-demo-251205T1701-V1.md
@@ -429,6 +444,60 @@ checks:
     - "seq=016"
     - "没有 readiness plan"
     - "与契约 change_control.required_fields 不一致"
+# ③ 删掉 DIR 确认的 AC（证据侧把 018.ac02 改成 018.ac99）⇒ AC 列表不一致红。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 否定式不变量 —— 小改证据 AC 与票面判据不一致 ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/018
+    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    printf '状态：DONE\n通道：small_change\n判据：018.ac01 018.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
+    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01 018.ac99\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
+    printf 'ticket: 018.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 018.ac01\n    verdict: PASS\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/018/diff-review-261208T0800.yaml
+    printf 'e\n' > docs/dev/evidence/018/e1.md
+  expect_token: "小改证据 AC 列表与票面判据不一致"
+# ④ 缺 diff review 判词 ⇒ 不得转 DONE。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 否定式不变量 —— 小改票转 DONE 缺 diff review 判词 ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/018
+    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    printf '状态：DONE\n通道：small_change\n判据：018.ac01\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
+    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
+  expect_token: "小改票转 DONE 缺 diff review 判词"
+# ⑤ 引用 SPEC 后仍标小改通道 ⇒ 红（堵住「标个通道就绕过冻结链」）。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 禁止 —— 引用 PRD/SPEC 后仍标小改通道 ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets
+    printf '状态：IN-PROGRESS\n通道：small_change\n判据：019.ac01\n输入：docs/pd/spec/019.spc-demo-261208T0000-V1.md\n' > docs/dev/tickets/019.tck01-demo-261208T0802-V1.md
+  expect_token: "引用 PRD/SPEC 却标小改通道"
+# ⑥ 判词 INCONCLUSIVE + conclusion PASS ⇒ 红（与 A21/IR-1g 同口径）。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 否定式不变量 —— 判词 INCONCLUSIVE/FAIL 但结论 PASS ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/020
+    SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    printf '状态：DONE\n通道：small_change\n判据：020.ac01\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/020.tck01-demo-261208T0803-V1.md
+    printf 'seq: 020\nticket: 020.tck01\n判据：020.ac01\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/020/small-change-261208T0800.md
+    printf 'ticket: 020.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 020.ac01\n    verdict: INCONCLUSIVE\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/020/diff-review-261208T0800.yaml
+    printf 'e\n' > docs/dev/evidence/020/e1.md
+  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
 - file: 35-a16-acceptance-criteria.sh
   ids:
   - A16

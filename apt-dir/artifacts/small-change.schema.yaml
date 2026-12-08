@@ -1,0 +1,31 @@
+# small_change 独立通道 schema（2026-12-08）。
+# 单一来源：小改票「必留证据」的形状只在这里写；A15（34-a15-change-control.sh）读本文件校验真实产物。
+# 关键：证据必须是**独立产物**，不是票内自填字段 —— 自填无人复核是 P0-5 被撤销的原因。
+# 两份产物都落在 docs/dev/evidence/<seq>/ 下（docs/dev/evidence 已在 harness_matrix 注册）。
+type: small-change
+dir: docs/dev/evidence
+filename_pattern: '^[0-9]+/small-change-[0-9]{6}T[0-9]{4}\.md$'
+format: markdown
+# DIR 承担证据：字段名/值沿用「DIR 承担」口径（非空、非待填/TBD），且值必须精确为 apt-dir。
+required:
+  - seq
+  - ticket
+  - 判据
+  - dir_confirmed
+  - dir_confirmed_at
+marker:
+  field: dir_confirmed
+  value: apt-dir
+stop_marker:
+  field: stop_requested_by
+  value: apt-dir
+# 轻量 diff review 判词：形状对齐 review.schema.yaml（kind/conclusion/candidate_commit/verdicts/evidence），
+# 在本分支未合流 review-verdict 的情况下就近定义，避免跨 worktree 依赖；合流后可别名到 review.schema.yaml。
+diff_review:
+  filename_pattern: '^diff-review-[0-9]{6}T[0-9]{4}\.yaml$'
+  format: yaml
+  kind: diff-review
+  conclusion: PASS
+  required: [ticket, kind, candidate_commit, verdicts, conclusion]
+  verdict_values: [PASS, FAIL, INCONCLUSIVE]
+  verdict_required: [ac, verdict, evidence]
