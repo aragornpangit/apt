@@ -136,6 +136,18 @@ ticket → worktree/branch → commits → review verdict → integration record
 - 不引入外部 tracker / 数据库：事实源仍是 git + artifacts。
 - 不为"看起来工程化"增加文档数量；不把流程细节塞回 SKILL.md。
 
+### 外部方案吸收：已拒绝过的（2026-11-20/21 评审，理由仍然成立）
+
+外部框架的提案原件已于 2026-12-08 清理（`attic/` 删除），结论留在这里——避免同一议题被反复提出：
+
+| 被拒机制 | 理由 |
+|---|---|
+| 调度员自动验收（agy `/swarm`） | 协调者自行判定交付，会把"能跑"当"合格"；本仓的 PASS 必须能追溯到判据与证据，且实现与评审分离。 |
+| `narrator` / UI 渲染层 | 本仓无可视化层，公告板即叙事；多一层渲染器只增维护面。 |
+| 公告板反向覆盖 inbox | 板是索引、inbox 是事实源；反过来会让"谁真的收到活了"变得不可判定。 |
+| `Tests are OPTIONAL`（spec-kit） | 测试是验收证据的唯一来源，可选即等于放弃证据链。 |
+| `constitution` 当唯一权威（spec-kit） | 单一权威在本仓是 `apt_contract.yaml` + 执行门，不是一份不可机检的文档。 |
+
 ## 9. 落地状态看板
 
 下表是**交付快照**，不是状态事实源；状态事实以契约、门 registry、BACKLOG 与 CHANGELOG 为准。状态只允许 `✅ 已落地` / `🚧 进行中` / `📋 未落地（已登记 BACKLOG）` 三种；

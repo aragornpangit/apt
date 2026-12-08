@@ -1780,12 +1780,13 @@ class AptRegressionTests(unittest.TestCase):
 
         原先这里驱动 check-apt 断言「用例闭环 / 报告 SHA / 计划派生源 / 集成交付记录 SHA」，
         该判据只存在于已移出的 A6k 门里。现在反过来锁住：产物侧不再因为缺测试线目录而变红，
-        旧测试线历史件删除；TE 历史件仍留在 attic 可追溯。
+        旧测试线历史件已被清理（2026-12-08 删 attic：已推进决策的依据改写进 DESIGN.md §8，
+        提案原件不再保留，避免"提案留档"被误读成"现行口径"）。
         """
         c = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertNotIn("test_contract", c.get("workflow_contract") or {})
         self.assertFalse(any(p.name == "17-a6k-testline.sh" for p in (REPO / "apt-dir/checks").iterdir()))
-        self.assertFalse((REPO / "attic/2026-11-26-tm-te-attic/17-a6k-testline.sh").exists())
+        self.assertFalse((REPO / "attic").exists())
 
     def test_worktree_add_remove_roundtrip(self):
         """实施单元拿到独立 worktree + 分支；主工作树保持干净；分支默认保留。"""

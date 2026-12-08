@@ -2,6 +2,10 @@
 
 > 当前版本 `7.12.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
+## 未发布 · 2026-12-08
+
+- **「减肥」内容清理（用户裁定，全范围）**：删两份失效规划件（`apt-content-audit-260208T1152.md`、`dm-merge-checklist-260208T1149.md`，结论已固化在 `docs/planner/status-2026-12-08.md`）；66 条 inbox 历史消息合并归档为 `docs/planner/inbox-archive-2026-12-08.md` 后删除散落件（原文件 untracked，归档是唯一留存），修正 `FILENAME-CONVENTIONS.md` 的过期「19 条」口径；日期 token `260208`（=2026-02-08，错拼）在存活文档中统一为 `261208`；三份 analyst 报告加裁决状态标记、两份历史 handoff 审计件加失效标记。`attic/` 7 文件清理（未合分支 `apt/review-fixes-261207` 的 `64a4261` 同伴改动移植）：被拒机制五条理由移进 `DESIGN.md` §8，`24-hardrules.sh` 的 `REMOVAL_HINTS` 去掉 `attic/`，`tests/test_apt.py` 的假通过断言改为断言 `attic/` 目录整体不存在。不改角色行为；未 push、未 merge 任何分支。
+
 ## 未发布 · 2026-12-07
 
 - **`ruff.toml`：lint 段从「无配置、407 条默认规则」变成显式口径（效率审计 P0-2）**：此前仓内与所有父目录都没有任何 ruff 配置，`ruff check .` 走默认 407 条规则集报 48 项（UP031×33、PLW1510×7、FURB167×3…），而这些规则与 `apt-reviewer/references/CHECKLIST.md` 的 Python 段一条都不对应 —— 门在报评审清单里没有的东西。新增 `ruff.toml`：`line-length = 120`、`select = ["E","W","I","N","F","B"]`、`target-version = "py310"`，逐条对应 CHECKLIST 的缩进/行宽/import 排序/命名/`is None`/未使用 import 变量/裸 except/可变默认参数；文件头写明「新增规则须同时在 CHECKLIST.md 写出对应条目」。**为什么不是 79**：CHECKLIST 原文是「行宽按 PEP 8 79 **或项目配置**」，此处即项目配置；79 会让 50 行长断言与运维命令行折成多行，可读性反而下降。附带清掉 23 处「同一行多条语句/歧义变量名 `l`」，并发现一处**真错**：`tests/test_apt.py:1283` 的 `l.startswith(...)` 引用了已改名的生成器变量（`F821 Undefined name`，原写法在 `next()` 里用 `l` 而外层用 `ln`，一旦走到该分支就 NameError）。
