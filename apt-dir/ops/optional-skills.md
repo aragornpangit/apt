@@ -10,8 +10,8 @@
 | `apt-de` | `tdd`（`implement`/`code-review` 可选） | TDD 实施、按 SPEC 落地、提交前自审 |
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apt-testplanner` | 无第三方必用 | 产出 readiness matrix、实验协议与纵向交付链 |
-| `apt-te` | 无第三方必用（Full/`device`；已有 READY plan 时也可用 `te`） | 按 READY 计划执行，给 testplan `PASS/FAIL/UNCERTAIN` 判词 |
+| `apt-testleader` | `handoff`（常驻 pane，必用） | readiness matrix、实验协议、纵向交付链、测试计划与报告 |
+| `apt-te` | 无第三方必用（Full/`device`；已有 READY plan 时也可用 `te`） | 按 READY 计划执行，给 testplan `PASS/FAIL/INCONCLUSIVE` 判词 |
 | `apt-am` | 无必用（`handoff` 按需） | 拆调研任务、复核与汇总整合；同角色跨 session 续接 |
 
 角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；`rea` 是 REA MCP，不在该仓；上游无 `to-prd`，PRD 由 `apt-dir` 起草，不由 `apt-pde` 起草。

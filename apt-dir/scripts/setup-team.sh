@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apt-dir 用：部署常驻 pane apt-dir / apt-am / apt-dm（原测试线已移出；TE 仅作受限执行子代理存在，无 pane）；一个常驻角色一个 pane，按 pane label 识别，tab 只作展示；并代启动 harness（幂等）
+# apt-dir 用：部署常驻 pane apt-dir / apt-dm / apt-am / apt-testleader（2026-12-07 用户裁定：TL 常驻、4 pane；TE 仍是子代理，无 pane）；一个常驻角色一个 pane，按 pane label 识别，tab 只作展示；并代启动 harness（幂等）
 # 用法：bash setup-team.sh [--dry-run] [--no-start] [--force-start] [--reload] [--harness <name>]
 #   --no-start     只建 pane，不启动
 #   --force-start  即使 agent 已在跑也重发启动命令（默认跳过：对运行中的 agent 发启动命令会被当成用户提问）
@@ -110,73 +110,58 @@ verify_auto_mode() {
 h apt_herdr tab rename "$HERDR_TAB_ID" apt-dir
 h apt_herdr pane rename "$HERDR_PANE_ID" apt-dir
 
-# 2) apt-dm tab：apt-dm 独占
-dm_pane="$(pane_by_label apt-dm || true)"
-aptab="$(tab_id_by_label apt-dm || true)"
-if [ -z "$dm_pane" ]; then
-  if [ -z "$aptab" ]; then
-    if [ "$DRY" = 1 ]; then
-      echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label apt-dm" >&2
-      echo "+ herdr pane rename <apt-dm-pane> apt-dm" >&2
-      dm_pane="<apt-dm-pane>"
+# 2) 常驻 pane 建 tab + 正名（dm / am / testleader 共用；2026-12-07 抽出函数以容纳第四个 pane）
+#    成功时 stdout 只打印 pane id，其余提示一律走 stderr。
+ensure_pane_tab() {
+  local role="$1" pane tab curtab
+  pane="$(pane_by_label "$role" || true)"
+  tab="$(tab_id_by_label "$role" || true)"
+  if [ -z "$pane" ]; then
+    if [ -z "$tab" ]; then
+      if [ "$DRY" = 1 ]; then
+        echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label $role" >&2
+        echo "+ herdr pane rename <$role-pane> $role" >&2
+        pane="<$role-pane>"
+      else
+        pane="$(apt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$role" | jq -r '.result.root_pane.pane_id // empty')"
+        [ -n "$pane" ] || { echo "ERROR: tab create 失败（$role）" >&2; exit 4; }
+        apt_herdr pane rename "$pane" "$role"
+      fi
     else
-      dm_pane="$(apt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label apt-dm | jq -r '.result.root_pane.pane_id // empty')"
-      [ -n "$dm_pane" ] || { echo "ERROR: tab create 失败（apt-dm）" >&2; exit 4; }
-      apt_herdr pane rename "$dm_pane" apt-dm
+      if [ "$DRY" = 1 ]; then
+        pane="<$role-pane>"
+      else
+        pane="$(first_pane_in_tab "$tab")"
+        [ -n "$pane" ] || { echo "ERROR: $role tab 内没有 pane" >&2; exit 4; }
+        apt_herdr pane rename "$pane" "$role"
+      fi
     fi
   else
-    if [ "$DRY" = 1 ]; then
-      dm_pane="<apt-dm-pane>"
-    else
-      dm_pane="$(first_pane_in_tab "$aptab")"
-      [ -n "$dm_pane" ] || { echo "ERROR: apt-dm tab 内没有 pane" >&2; exit 4; }
-      apt_herdr pane rename "$dm_pane" apt-dm
+    curtab="$(apt_herdr pane get "$pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
+    if [ -n "$curtab" ] && [ "$curtab" != "$tab" ]; then
+      if [ -z "$tab" ]; then
+        h apt_herdr pane move "$pane" --new-tab --tab-label "$role" --no-focus
+      else
+        echo "WARN: $role 已在 $curtab，但 $role tab 已存在（$tab）；请手工把 $role 移入或先关空 tab" >&2
+      fi
     fi
   fi
-else
-  curtab="$(apt_herdr pane get "$dm_pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
-  if [ -n "$curtab" ] && [ "$curtab" != "$aptab" ]; then
-    if [ -z "$aptab" ]; then
-      h apt_herdr pane move "$dm_pane" --new-tab --tab-label apt-dm --no-focus
-    else
-      echo "WARN: apt-dm 已在 $curtab，但 apt-dm tab 已存在（$aptab）；请手工把 apt-dm 移入或先关空 tab" >&2
-    fi
-  fi
-fi
+  printf '%s' "$pane"
+}
+
+dm_pane="$(ensure_pane_tab apt-dm)"
+[ -n "$dm_pane" ] || { echo "ERROR: apt-dm pane 解析失败" >&2; exit 4; }
 ensure_started "$dm_pane" apt-dm apt-dm
 
-# 3) apt-am pane：apt-am 独占
-am_pane="$(pane_by_label apt-am || true)"
-amtab="$(tab_id_by_label apt-am || true)"
-if [ -z "$am_pane" ]; then
-  if [ -z "$amtab" ]; then
-    if [ "$DRY" = 1 ]; then
-      echo "+ herdr tab create --workspace $HERDR_WORKSPACE_ID --cwd $PWD --label apt-am" >&2
-      echo "+ herdr pane rename <apt-am-pane> apt-am" >&2
-      am_pane="<apt-am-pane>"
-    else
-      am_pane="$(apt_herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label apt-am | jq -r '.result.root_pane.pane_id // empty')"
-      [ -n "$am_pane" ] || { echo "ERROR: tab create 失败（apt-am）" >&2; exit 4; }
-      apt_herdr pane rename "$am_pane" apt-am
-    fi
-  else
-    if [ "$DRY" = 1 ]; then
-      am_pane="<apt-am-pane>"
-    else
-      am_pane="$(first_pane_in_tab "$amtab")"
-      [ -n "$am_pane" ] || { echo "ERROR: apt-am tab 内没有 pane" >&2; exit 4; }
-      apt_herdr pane rename "$am_pane" apt-am
-    fi
-  fi
-else
-  curtab="$(apt_herdr pane get "$am_pane" 2>/dev/null | jq -r '.result.pane.tab_id // empty')"
-  if [ -n "$curtab" ] && [ "$curtab" != "$amtab" ]; then
-    if [ -z "$amtab" ]; then
-      h apt_herdr pane move "$am_pane" --new-tab --tab-label apt-am --no-focus
-    else
-      echo "WARN: apt-am 已在 $curtab，但 apt-am tab 已存在（$amtab）；请手工把 apt-am 移入或先关空 tab" >&2
-    fi
-  fi
-fi
+# 3) apt-am pane（Standard 档不需要：调研走 add-on，故 --harness 装 standard 时可不建）
+am_pane="$(ensure_pane_tab apt-am)"
+[ -n "$am_pane" ] || { echo "ERROR: apt-am pane 解析失败" >&2; exit 4; }
 ensure_started "$am_pane" apt-am apt-am
-echo "team ready: apt-dir / apt-am / apt-dm（一个常驻角色一个 pane，按 pane label 识别）"
+
+# 4) apt-testleader pane：2026-12-07 用户裁定「DIR 派 TL、TL 自主派 TE」，TL 必须是 pane
+#    否则 TE 会变成「子代理的子代理」。Standard 与 Full 都常驻。
+tp_pane="$(ensure_pane_tab apt-testleader)"
+[ -n "$tp_pane" ] || { echo "ERROR: apt-testleader pane 解析失败" >&2; exit 4; }
+ensure_started "$tp_pane" apt-testleader apt-testleader
+
+echo "team ready: apt-dir / apt-dm / apt-am / apt-testleader（一个常驻角色一个 pane，按 pane label 识别）"

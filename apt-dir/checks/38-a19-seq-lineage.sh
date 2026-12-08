@@ -20,7 +20,10 @@ set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 
 CONTRACT="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
-python3 - "$CONTRACT" "$ROOT" <<'PY'
+# 捕获 stdout 再统一回显：无产物时 python 自己打了「无产物，SKIP」，下面的 bash 收尾
+# 若再加一行「校验通过」，同一道门会同时说 SKIP 和 PASS（2026-12-07 修：A19 进 runtime
+# 面后每次安装都跑，两行矛盾文案成了日常噪声）。stderr 的 FAIL 明细不经过这里，照旧直出。
+A19_OUT="$(python3 - "$CONTRACT" "$ROOT" <<'PY'
 import os, re, sys
 import yaml
 
@@ -107,10 +110,10 @@ if fail == 0:
     print(f'OK   A19 seq 同源：{counts} 五种产物 seq 链一致')
 raise SystemExit(fail)
 PY
+)"
 rc=$?
-if [ "$rc" = 0 ]; then
-  ok "A19 五种产物 seq 同源：校验通过"
-else
+[ -z "$A19_OUT" ] || printf '%s\n' "$A19_OUT"
+if [ "$rc" -ne 0 ]; then
   bad "A19 五种产物 seq 同源：存在断链（见上）"
 fi
 exit "$rc"

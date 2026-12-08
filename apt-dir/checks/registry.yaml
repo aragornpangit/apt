@@ -46,7 +46,7 @@ checks:
   ids:
   - A2b
   level: block
-  desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / 纪律参数）
+  desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / runtime_ids 有效性 / 纪律参数）
   negative: |
     # ① skills 条目格式（原有样本）
     sed -i '0,/kind: pane/s//kind: bogus/' apt-dir/apt_contract.yaml
@@ -123,7 +123,6 @@ checks:
 - file: 06-a4-scripts.sh
   ids:
   - A4
-  - A5
   level: block
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
@@ -155,7 +154,6 @@ checks:
   expect_token: "技能 apt-de 缺两轴环境探测要求"
 - file: 10-a6b-perharness.sh
   ids:
-  - A5
   - A6b
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
@@ -185,7 +183,6 @@ checks:
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
 - file: 13-a6f-role-skills.sh
   ids:
-  - A6e
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
@@ -233,8 +230,6 @@ checks:
     sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
 - file: 18-a6m-vendored.sh
   ids:
-  - A2
-  - A6e
   - A6m
   level: block
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
@@ -324,7 +319,7 @@ checks:
   ids:
   - A11
   level: block
-  desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档）
+  desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档，且留档须真实存在、非 -incomplete 不完整记录）
   # 注入：副本里造一段 git 历史——先提交含本门的初版，再造一个改 SKILL.md 但提交说明
   # 不含 evals/results/ 的提交 ⇒ 门必须红（expect_token 命中）。
   # 不用分号：registry 解析会把单行里的 ; 拆成多步，这里用 YAML 块原样交给 bash -c。
@@ -344,6 +339,9 @@ checks:
   - A12
   level: block
   desc: A12 产物 schema（ticket 类，真读产物文件；缺必填字段/假 sha 即红）
+  # 文件名号段（31 = 原 A11 位）与 id（A12）错位属历史：本门先占 31 号段，id 后来才定成 A12。
+  # 2026-12-07 起 21-registry.sh 断言 id 唯一性，而唯一性只看 id、不看文件名号段，
+  # 故这里只记不改名（改名会牵动 `--id` 用法与历史 CHANGELOG 的叙述）。
   # 注入：在副本里造一份缺半数字段的 ticket（文件名合法）⇒ 门必须红。
   # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
   negative: |
@@ -372,10 +370,10 @@ checks:
   ids:
   - A14
   level: block
-  desc: A14 验证就绪矩阵（逐 AC 判定面；software 轻量/device 设备协议；纵向链/WIP）
-  # 注入：造一份缺 AC 判定面且 protocol 不完整的 readiness plan。
+  desc: A14 验证就绪矩阵 + 用例表（第 1 节 readiness 逐 AC 判定面/software 轻量·device 协议/纵向链/WIP；第 2 节 plan.cases 逐条必填）
+  # 注入：造一份缺 AC 判定面、protocol 不完整、且第 2 节有用例缺键的 testplan。
   negative: |
-    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/dev/verification
+    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/test/plan
     cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
     seq: "016"
     status: CONFIRMED
@@ -389,29 +387,34 @@ checks:
     ACC
     printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# PRD\n\n016.ac01\n016.ac02\n' > docs/pd/prd/prd016-demo.md
     printf '# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    cat > docs/dev/verification/016.vrg-demo-251205T1700-V1.yaml <<'EOF'
+    cat > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml <<'EOF'
     seq: "016"
     status: READY
+    version: V1
     track: device
-    acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
-    acceptance_criteria_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    prd: docs/pd/prd/prd016-demo.md
-    prd_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    spec_sha256: 0000000000000000000000000000000000000000000000000000000000000000
-    created_by: apt-testplanner
-    approved_by: apt-dir
     device_matrix: []
-    surfaces: []
-    delivery_chain: []
-    ac_freeze: {}
-    wip_policy: {}
     experiment_protocol: {}
+    readiness:
+      acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
+      acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      prd: docs/pd/prd/prd016-demo.md
+      prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
+      spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      created_by: apt-testleader
+      approved_by: apt-dir
+      surfaces: []
+      delivery_chain: []
+      ac_freeze: {}
+      wip_policy: {}
+    plan:
+      cases:
+        - {id: "TC-01", seam: s}
+        - {id: "TC-02", seam: s, precondition: p, steps: [s], expected: e, evidence: ev, criterion: c}
     EOF
-  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺"]
+  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
 # A15 六条独立负控（2026-12-08 small_change 独立通道）：每条一个样本，互不依赖。
-# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。
-- file: 34-a15-change-control.sh
+# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。- file: 34-a15-change-control.sh
   ids:
   - A15
   level: block

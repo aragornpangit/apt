@@ -5,7 +5,7 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定验证设计：设备、性能、注入或实验需求先派 `apt-testplanner`
+2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TL 产出）；DM 不派 TL
    过 A14；普通软件改动可只写轻量软件 readiness。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
    2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 `tckBundle`。
    实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。`apt-de` 完工后将同一 PRD/SPEC 的 1–5 票组成 `tckBundle` 交给同一
@@ -13,7 +13,7 @@
    高风险 PRD 再加 PRD 级终审。每个 `tckBundle` 做一次全量集成门、一次合流确认、一次 push 和一份
    集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
    仍归 DIR。
-3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 testplanner READY 计划与 DM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/UNCERTAIN；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
+3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 testleader READY 计划与 TL 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
@@ -65,9 +65,13 @@
 4. 评审开始后 `tckBundle` 的组成冻结；遇到非 PASS 停止当前 reviewer session，
    由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
    任一票仍 FAIL/INCONCLUSIVE 时整捆不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
-   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`；一个 `tckBundle` 完成合流、一次 push
-   和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` / `review_commit` /
-   `merge_commit`，同捆共享推送目标。
+   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 `tckBundle`
+   完成合流、一次 push 和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` /
+   `review_commit` / `merge_commit`，同捆共享推送目标。
+   判 `FAIL` 的票走返工回路（`team/06-workflow.md` 非 PASS 段）：DM 置 `REOPEN` 并写 `reopen_reason`
+   指回判词 → 重派 DE 在原 worktree 修复并更新 `candidate_commit` → 票回 `REVIEW` → DM 派新 reviewer
+   重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为组成变更，按冻结规则处理。
+   判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后直接派新 reviewer。
 5. 验收阶段新增范围默认进入下一个 `tckBundle`；当前单元只关闭已有验证债，除非有 DIR 批准的
    change-order。
 6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。

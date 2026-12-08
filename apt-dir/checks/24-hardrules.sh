@@ -148,6 +148,27 @@ for role in sorted(rp):
             declared = [(v or {}).get("project_settings") for v in (c.get("harness_permission_files") or {}).values()]
             if "harness_permission_files" not in txt or rel not in [d for d in declared if d]:
                 print("FAIL\t%s\tinstall-skills.sh 未按契约渲染项目级权限文件 %s" % (label, rel)); continue
+        elif chk.startswith("path_deny_renders:"):
+            # 路径 deny 的弱强制（2026-12-07）：声明为 cbc_flags 就必须真有渲染路径——
+            # 契约有 role_write_denies、渲染模板有 harness_path_deny_map、安装器真渲染它，
+            # 三者缺一即说明"执行者"只是声明。只在每角色 role-settings 里生效，故核 role_settings_dir。
+            rel = chk.split(":", 1)[1].strip()
+            script = os.path.join(repo, "apt-dir", "scripts", "install-skills.sh")
+            txt = open(script, encoding="utf-8").read() if os.path.isfile(script) else ""
+            declares = (c.get("role_write_denies") or {}).get(role) or []
+            tpls = c.get("harness_path_deny_map") or {}
+            rdirs = [(v or {}).get("role_settings_dir") for v in (c.get("harness_permission_files") or {}).values()]
+            missing = []
+            if not declares:
+                missing.append("契约 role_write_denies.%s 为空" % role)
+            if not [t for t in tpls.values() if t]:
+                missing.append("契约缺 harness_path_deny_map")
+            if rel not in [d for d in rdirs if d]:
+                missing.append("harness_permission_files 无 role_settings_dir=%s" % rel)
+            if "role_write_denies" not in txt or "harness_path_deny_map" not in txt:
+                missing.append("install-skills.sh 未读取 role_write_denies / harness_path_deny_map")
+            if missing:
+                print("FAIL\t%s\t%s" % (label, "；".join(missing))); continue
         elif chk.startswith("behavior_case:"):
             name = chk.split(":", 1)[1].strip()
             if not CI_CAPABLE:

@@ -2,11 +2,10 @@
 # A15 AC 冻结 / 变更控制 / WIP。
 #
 # 判据：
-#   - 任一 ticket 进入实施态时，同 seq 必须有 READY readiness plan 且 ac_freeze=FROZEN；
+#   - 任一 ticket 进入实施态时，同 seq 必须有 READY 的 testplan（第 1 节 readiness）且 ac_freeze=FROZEN；
 #     （2026-12-08 small_change 独立通道：不引用 PRD/SPEC/acceptance_criteria 的小改票
 #      不再「裸豁免」，改走必留独立产物 + 否定式不变量校验；引用了上游却无 plan 仍 FAIL。
-#      证据形状以 artifacts/small-change.schema.yaml 为唯一来源，不是票内自填字段）
-#   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
+#      证据形状以 artifacts/small-change.schema.yaml 为唯一来源，不是票内自填字段）#   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
 #     change-order 的 base 必须等于冻结值、new 必须等于当前值；
 #   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
 #   - 未登记的新票默认下一批，不能在当前轮夹带。
@@ -21,12 +20,12 @@ SCHEMA="$REPO/apt-dir/artifacts/change-order.schema.yaml"
 [ -f "$SCHEMA" ] || { bad "A15 缺 change-order schema：$SCHEMA"; exit 3; }
 
 shopt -s nullglob
-plan_files=("$ROOT"/docs/dev/verification/*.vrg-*.yaml)
+plan_files=("$ROOT"/docs/test/plan/*.tp*.yaml)
 change_files=("$ROOT"/docs/dev/changes/*.chg*.yaml)
 ticket_files=("$ROOT"/docs/dev/tickets/*.md)
 shopt -u nullglob
 if [ "${#plan_files[@]}" = 0 ] && [ "${#change_files[@]}" = 0 ] && [ "${#ticket_files[@]}" = 0 ]; then
-  ok "A15 AC 冻结/变更控制：无 ticket/readiness/change-order，SKIP"
+  ok "A15 AC 冻结/变更控制：无 ticket/testplan/change-order，SKIP"
   exit 0
 fi
 
@@ -233,12 +232,17 @@ for p in plan_paths:
     doc = load_yaml(p, "plan")
     seq = text(doc.get("seq"))
     if seq:
-        file_seq = re.match(r"^([0-9]+)\.vrg-", os.path.basename(p))
+        file_seq = re.match(r"^([0-9]+)\.tp[0-9]{2}-", os.path.basename(p))
         if not file_seq or file_seq.group(1).lstrip("0") != seq.lstrip("0"):
             bad(f"{os.path.basename(p)} 文件名 seq 与内容 seq={seq!r} 不一致")
         if seq in plans:
-            bad(f"同一 seq 有多份 readiness plan：{seq}")
-        plans[seq] = (p, doc)
+            bad(f"同一 seq 有多份 testplan：{seq}")
+        # 2026-12-07 起 readiness 是 testplan 的第 1 节（第 2 节是用例表）。判据只读
+        # 第 1 节的字段，这里把两节拉平成一份视图：readiness 打底、顶层覆盖，下面的
+        # 判据就能直读 plan.get(...)，不必逐处改成 plan["readiness"]["..."]。
+        view = dict(doc.get("readiness") or {})
+        view.update({k: v for k, v in doc.items() if k not in ("readiness", "plan")})
+        plans[seq] = (p, view)
 
 # schema ↔ 契约一致性：两份清单必须逐项同序同值，否则改一处就静默分叉（旧病：schema 无人读）。
 if required_change != contract_fields:

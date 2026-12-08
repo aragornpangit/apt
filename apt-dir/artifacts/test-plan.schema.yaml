@@ -1,0 +1,90 @@
+# 测试计划 schema（2026-12-07 用户裁定：readiness 并入 testplan，一份 YAML 两节）。
+#
+# 为什么合并：readiness（逐 AC 的判定面/命令/证据/owner）与 plan（用例表）同源于
+# 同一批 AC，分成两份文件后「AC 变了只改一份」是必然结果；且 TL 交付物本已四件，
+# 合并后降为两件（testplan + testReport）。
+#
+# 形状：
+#   顶层      seq / status / version / track / readiness / plan
+#   readiness 节：DE 派工前定稿、经 DIR 批准、由 A14 校验（第 1 节）
+#   plan 节：开发线全 DONE 后补写，V1→V2 升版（第 2 节）；用例表只在计划里，
+#            不另建用例文件
+# 单一来源：必填字段与状态口径来自契约 verification_readiness；本文件描述 YAML 形状。
+# software 轨只要求可执行的 AC 判定面；device 轨才要求目标设备矩阵与 ABBA 实验协议。
+type: test-plan
+dir: docs/test/plan
+filename_pattern: '^[0-9]+\.tp[0-9]{2}-.+-[0-9]{6}T[0-9]{4}-V[0-9]+\.yaml$'
+format: yaml
+# 顶层必填。seq 放在顶层而不是 readiness 节里：文件名同名性校验与 A15 的 seq 分组
+# 都要在解出 readiness 之前就能读到它。
+required:
+  - seq
+  - status
+  - version
+  - track
+  - readiness
+  - plan
+track_required:
+  software: []
+  device:
+    - device_matrix
+    - experiment_protocol
+# 第 1 节。原来 verification-readiness.schema.yaml 的 15 项必填，去掉 seq/status/track
+# （这三项升到顶层）后剩 12 项；device 轨的两段由 track_required 追加。
+readiness_required:
+  - acceptance_criteria
+  - acceptance_criteria_sha256
+  - prd
+  - prd_sha256
+  - spec
+  - spec_sha256
+  - created_by
+  - approved_by
+  - surfaces
+  - delivery_chain
+  - ac_freeze
+  - wip_policy
+surface_required:
+  - prd_ac
+  - scenario
+  - spec_acs
+  - user_result
+  - surface
+  - command
+  - evidence
+  - owner
+  - state
+out_of_scope_required:
+  - out_of_scope_evidence
+delivery_stage_required:
+  - type
+  - tickets
+  - exit_criteria
+protocol_required:
+  - same_window
+  - same_apk
+  - same_scene
+  - order
+  - thermal
+  - frequency
+  - parser_version
+  - exclusion_rules
+  - raw_evidence_commit_required
+freeze_required:
+  - state
+  - acceptance_criteria_sha256
+  - prd_sha256
+  - spec_sha256
+  - first_de_ticket
+# 第 2 节：用例表。`cases` 允许为空（readiness 定稿时还没有用例），
+# 一旦有元素就逐条校验下面的键——「写了用例但缺判据」才是要拦的红。
+plan_required:
+  - cases
+case_required:
+  - id
+  - seam
+  - precondition
+  - steps
+  - expected
+  - evidence
+  - criterion

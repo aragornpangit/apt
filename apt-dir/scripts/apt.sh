@@ -12,6 +12,7 @@
 #   bash apt-dir/scripts/apt.sh install <root> [--profile standard|full] [--with ADDON[,ADDON...]]
 #                                                 [--harness H] [--copy] [--user] [--require-artifacts|--no-artifact-check]
 #   bash apt-dir/scripts/apt.sh trace <ticket>     # 尚未实现（BACKLOG D3），明确 rc=2
+#   bash apt-dir/scripts/apt.sh write-scope --role <role> [--root DIR] [--base <ref>] [--extra <path>]...
 #   bash apt-dir/scripts/apt.sh help
 #
 # 退出码：透传被调脚本的退出码；用法错=2；trace 未实现=2（不假装成功）。
@@ -56,11 +57,14 @@ case "$CMD" in
     echo "临时替代：git worktree list + git log --all --grep '<ticket>' + docs/handoff/ 下按票号查找。" >&2
     exit 2
     ;;
+  write-scope)
+    exec bash "$SCRIPTS/write-scope-guard.sh" "$@"
+    ;;
   help|-h|--help)
     if [ "$#" -gt 0 ]; then
       # help <cmd>：只打该子命令的用法行，不淹在总览里（2026-12-04 审计 P2-9）。
       case "$1" in
-        check|init|install|trace|help) usage_cmd "$1" ;;
+        check|init|install|trace|write-scope|help) usage_cmd "$1" ;;
         *) echo "apt help: 未知子命令 '$1'" >&2; usage >&2; exit 2 ;;
       esac
       exit 0

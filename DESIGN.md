@@ -27,18 +27,18 @@
 
 | 形态 | 角色 | 契约字段 | 运行事实 |
 |---|---|---|---|
-| 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；3 个 pane 常驻 |
-| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `testplanner` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
+| 常驻 pane（人开、长期在线） | `dir` / `dm` / `am` / `testleader` | `kind: pane, pane: true, dispatch: pane` | 一个角色一个 pane，pane 标题 = 角色名；4 个 pane 常驻（Standard 可不起 `am`） |
+| 子代理（派发即生、只回报派发者） | `pde` / `de` / `ae` / `reviewer` / `te` | `kind: agent, pane: false, dispatch: subagent`，`run_id: apt-<role>{n}` | 禁 `orca terminal create` / `herdr pane create` / `agent launch`；结束即回收 |
 
-设计判据：**形态由「是否持有跨任务状态」决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排，故常驻；其余验证/实现/评审执行者是单任务子代理。
+设计判据：**形态由「是否持有跨任务状态」决定**——dir 持授权、dm 持 merge/push 权与集成 worktree、am 持调研线编排、testleader 持测试线编排（并需派 TE，子代理不能派子代理），故常驻；其余验证/实现/评审执行者是单任务子代理。
 
-两档模型把默认面收窄为 `standard`（dir/dm/de/reviewer）。`profile_addons` 允许 Standard 按需叠加
-`pde/am/ae/testplanner/te/research/device`，而不是为了单个角色装整套 Full；Full 是完整角色集，内建 testplanner、
+两档模型把默认面收窄为 `standard`（dir/dm/testleader/de/reviewer）。`profile_addons` 允许 Standard 按需叠加
+`pde/am/ae/te/research/device`，而不是为了单个角色装整套 Full；TL（testleader）在 Standard 与 Full 都常驻。Full 是完整角色集，内建
 受限 TE 与 evidence。issue 与 handoff 始终按需，不是 Full 的隐含前置。
 
 执行路径按阶段计数：Standard 是 `定义 → 实施 → 评审交付` 3 阶段；Full 展开为 `定义 → 设计 → 实施 → 评审集成 → 闭环交付` 5 阶段。PRD、调研、SPEC、readiness、TE 都是阶段内的条件动作，不是默认节点；安装档位选择不属于流程。
 
-当前不恢复 TM；testplanner 补验证设计；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 DM 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/UNCERTAIN` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
+当前不恢复 TM；testleader 升为常驻 pane（TL），承接原测试线的编排职责（派 TE、收证据、写报告）；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 TL 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
 
 AC 闭环责任不随角色拆分：用户确认语义，DIR 对每条 `{seq}.ac{NN}` 的最终 PASS/风险接受/延期/返工裁决负责；
 DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE，DM 汇总处置并合流。reviewer PASS 不等于 DIR 已接受范围或风险。
@@ -59,8 +59,8 @@ DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE
 | TICKET | dm | 文件边界 + 判据 + `candidate_commit` / `review_commit` |
 | REVIEW | reviewer（非实现者） | 门读数 + `git show --stat` |
 | DELIVERY(integration) | dm 单写 / reviewer 只读 | `tckBundle` 票列表 + 各票 `merge_commit` + 共享 `push_remote` + `status: READY` |
-| VERIFICATION_READINESS | testplanner → dir 批准 | AC 到判定面映射 + 协议 + 冻结策略 |
-| CHANGE_ORDER | testplanner → dir 批准 | 冻结前 sha + 当前 sha + 重跑范围 |
+| VERIFICATION_READINESS | testleader → dir 批准 | AC 到判定面映射 + 协议 + 冻结策略 |
+| CHANGE_ORDER | testleader → dir 批准 | 冻结前 sha + 当前 sha + 重跑范围 |
 | ACCEPTANCE_DISPOSITION | dm 单写 / dir 裁决 | 逐 AC 状态 + evidence |
 | TEST-REPORT | reviewer（按 ticket 判据实跑） | 实跑 SHA + 命令 + 退出码 + 计数 |
 | RESEARCH | am（ae 供证据） | 来源/复现命令 + `[OBS]/[INF]/[UNK]` 分级 |
@@ -101,8 +101,8 @@ bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 
 
 | 形态 | 角色 | must-read 上限 |
 |---|---|---|
-| 常驻 pane | dir / dm / am | `closure_budgets.pane_max` |
-| 子代理 | pde / de / ae / reviewer / testplanner / te | `closure_budgets.subagent_max` |
+| 常驻 pane | dir / dm / am / testleader | `closure_budgets.pane_max` |
+| 子代理 | pde / de / ae / reviewer / te | `closure_budgets.subagent_max` |
 
 具体数值只读契约，实测读数用 `check-closure.sh --verbose`，不在设计文档复制。
 
@@ -139,7 +139,6 @@ ticket → worktree/branch → commits → review verdict → integration record
 ### 外部方案吸收：已拒绝过的（2026-11-20/21 评审，理由仍然成立）
 
 外部框架的提案原件已于 2026-12-08 清理（`attic/` 删除），结论留在这里——避免同一议题被反复提出：
-
 | 被拒机制 | 理由 |
 |---|---|
 | 调度员自动验收（agy `/swarm`） | 协调者自行判定交付，会把"能跑"当"合格"；本仓的 PASS 必须能追溯到判据与证据，且实现与评审分离。 |
@@ -158,6 +157,6 @@ ticket → worktree/branch → commits → review verdict → integration record
 | P1 | 门拆分 + registry + 负控 | ✅ 已落地 | `checks/` 一门一文件 + `registry.yaml` + `check-all.sh` + `run-negative.sh`；`expect_token` + `inject_must_change` 防假绿 |
 | P2 | 产物 schema 化 + 门校验 | 🚧 进行中 | 已落地 ticket、acceptance_criteria、verification_readiness、change_order、acceptance_disposition 及对应门；PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与证据重放待续，见 BACKLOG D1 |
 | P3 | 闭包预算（must-read / on-demand）+ 条件加载 | ✅ 已落地 | `closure_budgets` 入库、`check-closure.sh` 进门与 CI；现行上限以 `closure_budgets` 为准 |
-| P4 | 运行时边界单一出处 + 常驻闭包瘦身 | ✅ 已落地 | 六个被派发角色只保留一行运行时指针，细节集中在 `team/00-runtime-boundary.md`；dir/dm/am 闭包在预算内 |
+| P4 | 运行时边界单一出处 + 常驻闭包瘦身 | ✅ 已落地 | 五个被派发角色只保留一行运行时指针，细节集中在 `team/00-runtime-boundary.md`；dir/dm/am/testleader 闭包在预算内 |
 | P5 | 确定性分层：硬规则 → 执行者 | ✅ 已落地 | `role_permissions` + A8 记账（无执行者计 debt）；只读面三侧引擎级白名单；debt 明细见 BACKLOG D2 |
 | P7 | §7 `apt trace <ticket>` 生命周期可观测 | 📋 未落地（已登记 BACKLOG） | 无实现；见 BACKLOG D3，判据：`apt trace <ticket>` 可从 git + artifacts 重建 ticket 当前卡点（§7 为设计描述，BACKLOG/CHANGELOG 亦有提及） |

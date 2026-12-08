@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
-#       [--profile standard|full] [--with pde,am,ae,testplanner,te,research,device]
+#       [--profile standard|full] [--with pde,am,ae,testleader,te,research,device]
 #       [--require-artifacts|--no-artifact-check]
 # --with：在基础档位上追加正交能力。重复/空白项会归一化。
 # --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
@@ -111,7 +111,7 @@ done
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/de/reviewer；full = 完整角色集，含 testplanner/TE/evidence。
+#   standard = dir/dm/testleader/de/reviewer（2026-12-07 起 TL 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
@@ -416,11 +416,25 @@ contract, target, harness = sys.argv[1], sys.argv[2], sys.argv[3]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 denied = c.get("role_denied_commands") or {}
 tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
+# 路径 deny（2026-12-07）：te / testleader 的写作用域弱强制。两条规则合成每角色 deny：
+# Bash 规则（命令）∪ Edit 规则（路径）。实测 claudecode 只认 Edit(<path>)，Write(...) 会被
+# 引擎判为不匹配并静默失效（见契约 harness_path_deny_map 注释）。
+wdenied = c.get("role_write_denies") or {}
+path_tpls = c.get("harness_path_deny_map") or {}
 files = c.get("harness_permission_files") or {}
 picked = [h for h in ("codebuddy", "claudecode") if (harness == "all" or h in harness.split(","))]
 
 def deny_for(role):
-    return [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
+    out = [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
+    for h in picked:
+        ptpl = path_tpls.get(h)
+        if not ptpl:
+            continue
+        for p in (wdenied.get(role) or []):
+            r = ptpl.format(path=p)
+            if r not in out:
+                out.append(r)
+    return out
 
 def merge_deny(path, extra):
     cur = {}
@@ -438,9 +452,12 @@ def merge_deny(path, extra):
     open(path, "a", encoding="utf-8").write("\n")
     return added
 
+# 项目级只放**所有角色共同**的 deny：即现有 role_denied_commands 的并集。
+# 绝不能把 te/planner 的路径 deny 塞进项目级 —— 项目级 settings 对所有角色生效，
+# `Edit(docs/pd/**)` 会连带禁掉 DIR/PDE（它们正是 docs/pd 的唯一写者）。
 union = []
 for role in sorted(denied):
-    for x in deny_for(role):
+    for x in (tpl.format(cmd=y) for y in (denied.get(role) or [])) if tpl else []:
         if x not in union:
             union.append(x)
 
@@ -451,19 +468,22 @@ for h in picked:
     added = merge_deny(os.path.join(target, rel), union)
     print("permissions -> %s (%s) +%d deny" % (rel, h, len(added)))
 
-# 每角色一份（派发时 --settings 指它，用于只给该角色带 deny）
+# 每角色一份（派发时 --settings 指它，用于只给该角色带 deny）。
+# 遍历的是「命令 deny ∩ 路径 deny」的**键并集**：只遍历 denied 会让 te/planner
+# （只有路径规则、没有命令规则）拿不到 role-settings 文件。
 rdir = None
 for h in picked:
     rdir = (files.get(h) or {}).get("role_settings_dir") or rdir
 if rdir:
     d = os.path.join(target, rdir)
     os.makedirs(d, exist_ok=True)
-    for role in sorted(denied):
+    roles = sorted(set(denied) | set(wdenied))
+    for role in roles:
         out = {"permissions": {"deny": deny_for(role)}}
         json.dump(out, open(os.path.join(d, role + ".json"), "w", encoding="utf-8"),
                   ensure_ascii=False, indent=2)
         open(os.path.join(d, role + ".json"), "a", encoding="utf-8").write("\n")
-    print("role settings -> %s (%d 角色)" % (rdir, len(denied)))
+    print("role settings -> %s (%d 角色)" % (rdir, len(roles)))
 PYPERM
 }
 if [ "$USER_LAYOUT" = 0 ]; then

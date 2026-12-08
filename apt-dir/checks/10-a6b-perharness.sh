@@ -183,6 +183,14 @@ if [ -f "$SEND" ]; then
   dir_case apt-te       apt-dir            2
   dir_case apt-dir      apt-te             2
   dir_case apt-dm       apt-dm             2
+  # 2026-12-07 用户裁定（最终）：测试线整条归产品侧 —— DIR 派 TL、TL 回报 DIR（双向）；
+  # DM 与 TL 之间不再有消息边（测试结论只经 DIR 中转），AM 也不直连 TL。
+  # 注意 dir_case 的参数序是 (to, from, want)：第一列是收方。
+  dir_case apt-testleader apt-dir          0
+  dir_case apt-dir         apt-testleader 0
+  dir_case apt-dm          apt-testleader 2
+  dir_case apt-testleader apt-dm          2
+  dir_case apt-am          apt-testleader 2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"
 fi

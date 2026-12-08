@@ -4,7 +4,7 @@
 
 ## 共用：角色身份与布局
 
-- 常驻 pane：`apt-dir` / `apt-dm` / `apt-am` 各一个，标题必须精确等于对应角色名（当前角色前缀；带旧前缀视为命名残留，须人工改正）。
+- 常驻 pane：`apt-dir` / `apt-dm` / `apt-am` / `apt-testleader` 各一个，标题必须精确等于对应角色名（当前角色前缀；带旧前缀视为命名残留，须人工改正）。
 - **一个常驻角色一个 pane**：不把两个常驻角色塞进同一个 pane，也不在常驻 pane 内再 split（helper 为临时例外，完成即回收）。
 - tab 只作终端展示分组，**不作为角色身份或布局判据**。
 - 关闭前核实在办任务与工作区状态，避免连带关闭其他角色的 pane。
@@ -20,7 +20,7 @@ herdr pane list | jq
 - **每次发送前重新现查** `label → pane_id`，仅本次有效，**不缓存**；命中不唯一或缺失即停并报告。
 - 脚本侧已内建该解析：`lib-apt.sh` 的 `apt_pane_by_label` / `apt_herdr_*`，`send-msg.sh` / `setup-team.sh` 即调用它；直接调用时不必手写 `jq`。
 
-部署完整团队（显式步骤，不是技能加载步骤）：
+部署完整团队（显式步骤，不是技能加载步骤）。常驻 pane 现有四个：`apt-dir` / `apt-dm` / `apt-am` / `apt-testleader`（2026-12-07 起 TL 常驻；Standard 档可以不建 `apt-am`）：
 
 ```bash
 bash apt-dir/scripts/setup-team.sh --harness <name>
@@ -46,7 +46,7 @@ bash apt-dir/scripts/setup-team.sh --harness <name>
 
 - herdr：`herdr pane close <id>`；helper pane 用 `close-helper.sh`（带收件箱安检）。
 - Orca：`orca-launch.sh` 起终端并登记 `.apt/orca-terminals.tsv`，完成后用 `orca-reap.sh` 回收；手工起的终端用 `orca terminal close --terminal <handle>`。
-- 长期角色 pane（`apt-dir` / `apt-dm` / `apt-am`）是部署设施，不在回收范围。
+- 长期角色 pane（`apt-dir` / `apt-dm` / `apt-am` / `apt-testleader`）是部署设施，不在回收范围。
 
 helper 见 [`helper.md`](helper.md)，文件占用见 [`file-claim.md`](file-claim.md)。
 

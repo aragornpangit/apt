@@ -6,15 +6,17 @@
 
 | 发送方 | 收件方 |
 |---|---|
-| `apt-dir` | `apt-dm` / `apt-am` |
-| `apt-dm` / `apt-am` | `apt-dir` |
+| `apt-dir` | `apt-dm` / `apt-am` / `apt-testleader` |
+| `apt-dm` / `apt-am` / `apt-testleader` | `apt-dir` |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-dir` 安排 `apt-pde` 定稿 SPEC；TM 不恢复。`apt-dm` 先派 `apt-testplanner` 做验证就绪规划，再按纵向交付链派 `apt-de`；Full 或 Standard 的 `device` add-on（已有 READY plan 时也可只加 `te`）另可派 `apt-te` 执行。以上子代理都走 harness 原生返回通道，不进收件箱。`apt-dir → apt-dm` 是允许方向。**DM → AE/testplanner/TE 不走收件箱**：DM 汇总整合并管理其生命周期。
+`apt-dir` 安排 `apt-pde` 定稿 SPEC，也直接派 `apt-testleader`（自 2026-12-07 起是常驻 pane，简称 TL）做验证就绪规划与测试线编排；TL 在开发线 DONE 后自主派 `apt-te` 执行（Full 内置，Standard 用 `device` add-on，已有 READY plan 时也可只加 `te`）。**TL 有收件箱、TE 没有**：收件箱只有 `apt-dir ↔ apt-testleader` 这一条边，TE 走 TL 的原生返回通道。`apt-dir → apt-dm` 是允许方向。**DM → AE 不走收件箱**：DM 汇总整合并管理其生命周期。
+
+**`apt-dir ↔ apt-testleader` 是双向边（2026-12-07 用户裁定：测试线整条归产品侧）**：DIR 派 TL（readiness 何时启动、testReport 何时写、TE 何时开跑都由 DIR 定），TL 向 DIR 递测试报告路径、缺口票号与 AC 闭环证据。理由是 TL 的输入（CONFIRMED AC、批准 PRD/SPEC、批准 readiness）与终态裁决（`{seq}.ac{NN}` 逐条闭环）本来就全在 DIR 手上，中间过一道 DM 只增加延迟。**`apt-dm` 与 `apt-testleader` 之间没有消息边**：测试结论经 DIR 中转，DM 与 TL 不直连——这与历史锚点一致（`fa2dc46^` 的 `test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）。观测通道随之调整：DIR 持有 TL 的 pane 句柄，TL 持有 TE 的句柄。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 
-**句柄与屏幕同受方向约束**：上表管消息，同样管观测 —— 下级 pane / terminal 句柄只归其派发者，不向上转交、不被越级索取。`apt-dir` 要看开发、调研或测试进展，收的是 `apt-dm` / `apt-am` 回报里的产物（commit SHA、diff、测试输出、报告路径），不是 `apt-de` / `apt-ae` 的实时屏幕。DM 派出的 AE 句柄归 DM，AM 派出的归 AM；两者都不得向上转交。
+**句柄与屏幕同受方向约束**：上表管消息，同样管观测 —— 下级 pane / terminal 句柄只归其派发者，不向上转交、不被越级索取。`apt-dir` 要看开发或调研进展，收的是 `apt-dm` / `apt-am` 回报里的产物（commit SHA、diff）；测试进展本来就是 DIR 的直属线，DIR 可直接看 TL 的 pane，但 TE 的句柄仍只归 TL。DM 派出的 AE 句柄归 DM，AM 派出的归 AM；两者都不得向上转交。
 
 ## 写消息
 

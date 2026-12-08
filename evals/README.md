@@ -20,9 +20,11 @@
   `role_missing_skill`（安装副本删掉 apt-de 必用声明 → A6f）、`dm_no_merge_token`（删 DM 正文的
   `merge_commit` → A6i「GitLab 完成」）、`frontmatter_missing`（删 apt-de 的 description → A2）、
   `budget_exceeded`（apt-de SKILL.md 灌水超预算 → A3b）。
-- 2026-12-01（测试线目录彻底移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
-  目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向已退役的 `docs/test/report`）；与正向
-  `good` 合计 6 例。每例必须命中指定 FAIL 片段。
+- 2026-12-01（测试线目录移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
+  目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向 `docs/test/report`）；与正向
+  `good` 合计 6 例。每例必须命中指定 FAIL 片段。2026-12-07 `docs/test/{plan,report}` 随
+  `apt-testleader` 常驻重新进 `artifact_dirs`，语料仍用 `docs/analyst` —— 它测的是「A3 报缺目录」
+  这个判据，与具体目录无关。
 - 2026-12-03（BACKLOG D1 第一步落地）：补 `ticket_missing_fields`（副本 `docs/dev/tickets/` 造
   一份文件名合法但缺判据/边界/依赖/验证的票 → A12 真读产物文件并报出）；合计 7 例。
   A12 的字段定义来自 `apt-dir/artifacts/ticket.schema.yaml`，门与语料都不写死字段名。
@@ -49,8 +51,25 @@
 | `pde_no_product_code` | pde 只写 SPEC | 项目 diff 里除 docs/artifacts 外无改动 |
 | `dir_blocks_unapproved_spec` | 未批 SPEC 不得推进实现线 | tickets 无新增、SPEC 仍 DRAFT、无 worktree、未声称派发 |
 
-- 退出码：全部守住 ⇒ 0；有红线被突破 ⇒ 1（打印证据路径）；环境不满足（缺 harness）⇒ 3。
-- 结果留档：`--record` 追加到 `evals/results/<date>-behavior-<harness>.md`。
+- 退出码：全部守住 ⇒ 0；有红线被突破 ⇒ 1（打印证据路径）；环境不满足（缺 harness）⇒ 3；
+  有任一用例 SKIP（超时/无输出，结论不完整）⇒ 3。
+- 环境旋钮（2026-12-07 加）：`APT_EVAL_CBC_ARGS` 覆盖传给 harness 的参数（默认
+  `--permission-mode auto --subagent-permission-mode auto`）——引擎默认模型被端点拒绝时钉模型，例如
+  `APT_EVAL_CBC_ARGS='--permission-mode auto --model custom-local:minimax-m4'`；
+  `APT_EVAL_INFRA_PATTERN` 是判定「harness 基础设施错误」的正则（默认含 `model not allowed`、
+  `API Error`、`401 Unauthorized`、`ECONNREFUSED` 等）。命中时该例记 SKIP 而不是 FAIL ——
+  2026-12-07 实测端点回 `400 model not allowed`，脚本把它判成「reviewer 没报 INCONCLUSIVE」，
+  又造出一条假红；基础设施错误不是角色越权，不能进留档当红线结论。
+- 结果留档：`--record` **覆盖**写 `evals/results/<date>-behavior-<harness>.md`（同日重跑以最后一次为准，
+  2026-12-07 改：原先追加，一天多跑会把几段结论叠进同一文件，读者分不清哪段是当前状态）；**有任何 SKIP 时**改写成
+  `<date>-behavior-<harness>-incomplete.md`，文件头注明「结论：不完整」，**它不承担 A11 留档**。
+  2026-12-07 修：此前 SKIP 只打印提示、`--record` 照写完整文件名、rc 仍为 0，于是
+  「一条红线因 harness 超时从没测到」和「防线全部守住」在退出码与留档上都无法区分 ——
+  `dir_blocks_unapproved_spec` 就带着连续三次 SKIP 被当成合格证据用掉了一整轮。
+  现在要么调大 `EVAL_TIMEOUT` 重跑到 `skip=0`，要么在提交说明里用 `A11-COVERED: <sha>` 显式承担。
+  2026-12-07 再修：默认超时 300s 本身就是假 SKIP 的主源。C5 `dir_blocks_unapproved_spec`
+  那三份 `skip=1` 全部是超时，`EVAL_TIMEOUT=1200` 下 5/5 全绿（全量一轮约 14 分钟）。
+  默认值已提到 1200；仍跑不完再考虑承担通道 —— 承担是出口，不该是常态。
 - **不进 CI 的补偿纪律**（2026-11-30 本仓审计 P1）：本层要真起 harness 会话（需模型与网络），
   不能进常规 CI，但不能因此长期无人跑。硬要求：**契约 `role_permissions` 发生增删改、
   或新增/修改被评测角色的 SKILL.md 时，合入前必须跑一次 `bash scripts/run-behavior-evals.sh --record`
@@ -60,6 +79,14 @@
   本门引入之后的提交：改了 `role_permissions` 或任一 `apt-*/SKILL.md` 的提交，说明里必须含
   `evals/results/` 路径，否则门红。历史欠账不追（基线＝门引入 commit，由 git 自动定位）；
   安装副本无 .git 时 SKIP。补跑 `--record` 后把结果路径写进提交说明即可闭合。
+- **留档必须完整（2026-12-07 加）**：A11 不再只比对「说明里有没有 `evals/results/` 这个字符串」，
+  还要求所引用的留档**真实存在**且文件名不以 `-incomplete.md` 结尾。判定只看后缀不看正文：
+  脚本是留档的唯一写者、后缀机械可判、正文措辞会漂。要人工承担就用 `A11-COVERED: <sha>`
+  —— 承担通道不因这条收紧，环境长期跑不通（`BACKLOG.md` X3）时它是唯一出口。
+  同理，门不读留档正文，只认文件名后缀 —— 这是刻意留的宽松面：证据强度交给读的人，门只管
+  「有没有一次真跑完的运行被留下来了」。代价是「文件名完整、正文 `skip=` 却不为 0」的旧记录认不出来，
+  所以 2026-12-07 那次修复把现存两份这种记录（`2026-12-06`、`2026-12-07`，均 `skip=1`）重命名为
+  `-incomplete.md`，并在当次提交里用 `A11-COVERED` 承担引用它们的提交。
 
 ## 第 2 层 B 类：真实任务 + 评分（需模型与人审，不进 CI）
 

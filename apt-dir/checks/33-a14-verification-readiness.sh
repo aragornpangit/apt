@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 # A14 验证就绪矩阵（Verification Readiness Gate）。
 #
-# 门读真实产物 docs/dev/verification/{seq}.vrg-*.yaml，要求：
-#   - SPEC AC 与 PRD/确认 AC 双向一致，且每个 AC 都有一条判定面、没有 MISSING；
-#   - software 轨：AC 判定面、纵向交付链、AC 冻结与 WIP 齐全；
-#   - device 轨额外要求目标设备矩阵与 ABBA 实验协议；
-#   - 无 plan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
+# 门读真实产物 docs/test/plan/{seq}.tp{NN}-*.yaml，一个文件两节（2026-12-07 用户裁定：
+# readiness 并入 testplan，TL 产物从 3 件降 2 件）：
+#   第 1 节 readiness（本门主校验）：SPEC AC 与 PRD/确认 AC 双向一致，且每个 AC 都有
+#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
+#     齐全；device 轨额外要求目标设备矩阵与 ABBA 实验协议。DE 派工前定稿、经 DIR 批准。
+#   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
+#     必填键；且 cases 非空时 readiness 节不得为空——补用例不许抹掉已批准的判定面。
+#   - 无 testplan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
 # 边界：READY plan 在首张 DE 开工前可保持 ARMED；首张 DE 开工后 A15 要求 FROZEN。
 #       A14 本身不强制 READY⇒FROZEN；TE 执行时必须同时满足 READY + FROZEN。
 set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 
-SCHEMA="$REPO/apt-dir/artifacts/verification-readiness.schema.yaml"
-[ -f "$SCHEMA" ] || { bad "A14 缺 readiness schema：$SCHEMA"; exit 3; }
+SCHEMA="$REPO/apt-dir/artifacts/test-plan.schema.yaml"
+[ -f "$SCHEMA" ] || { bad "A14 缺 test-plan schema：$SCHEMA"; exit 3; }
 
 shopt -s nullglob
-files=("$ROOT"/docs/dev/verification/*.vrg-*.yaml)
+files=("$ROOT"/docs/test/plan/*.tp*.yaml)
 shopt -u nullglob
 if [ "${#files[@]}" = 0 ]; then
-  ok "A14 验证就绪矩阵：无 readiness 产物，SKIP"
+  ok "A14 验证就绪矩阵：无 testplan 产物，SKIP"
   exit 0
 fi
 
@@ -34,6 +37,9 @@ contract = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
 schema = yaml.safe_load(open(schema_path, encoding="utf-8")) or {}
 policy = contract.get("verification_readiness") or {}
 required = schema.get("required") or []
+readiness_required = schema.get("readiness_required") or []
+plan_required = schema.get("plan_required") or []
+case_required = schema.get("case_required") or []
 track_required = schema.get("track_required") or {}
 surface_required = schema.get("surface_required") or []
 stage_required = schema.get("delivery_stage_required") or []
@@ -70,7 +76,7 @@ def sha_file(path):
 for path in paths:
     name = os.path.basename(path)
     if not filename_re.match(name):
-        bad(f"{name} 文件名不符合 readiness 命名契约")
+        bad(f"{name} 文件名不符合 testplan 命名契约")
         continue
     try:
         doc = yaml.safe_load(open(path, encoding="utf-8")) or {}
@@ -80,6 +86,15 @@ for path in paths:
     if not isinstance(doc, dict):
         bad(f"{name} 顶层必须是 mapping")
         continue
+    # 两节必须先判存在性：缺节比缺字段更常见，先单独报一次，后面的报错才看得懂。
+    rd = doc.get("readiness")
+    plan = doc.get("plan")
+    if not isinstance(rd, dict):
+        bad(f"{name} 缺 readiness 节或不是 mapping（第 1 节：逐 AC 判定面）")
+        rd = {}
+    if not isinstance(plan, dict):
+        bad(f"{name} 缺 plan 节或不是 mapping（第 2 节：用例表，尚无用例时留 `cases: []`）")
+        plan = {}
     track = text(doc.get("track"))
     if track not in track_required:
         bad(f"{name} track 必须是 software|device：{track!r}")
@@ -88,27 +103,42 @@ for path in paths:
     if missing:
         bad(f"{name} 缺顶层字段：{','.join(missing)}")
         continue
+    missing_rd = [k for k in readiness_required if k not in rd]
+    if missing_rd:
+        bad(f"{name} readiness 节缺字段：{','.join(missing_rd)}")
+        continue
+    missing_plan = [k for k in plan_required if k not in plan]
+    if missing_plan:
+        bad(f"{name} plan 节缺字段：{','.join(missing_plan)}")
     seq = text(doc.get("seq"))
-    filename_seq = re.match(r"^([0-9]+)\.vrg-", name)
+    filename_seq = re.match(r"^([0-9]+)\.tp[0-9]{2}-", name)
     if not seq.isdigit():
         bad(f"{name} seq 必须是数字：{seq!r}")
     elif not filename_seq or filename_seq.group(1).lstrip("0") != seq.lstrip("0"):
         bad(f"{name} 文件名 seq 与内容 seq={seq!r} 不一致")
     if seq and seq in seen_seqs:
-        bad(f"{name} 同一 seq 有多份 readiness plan：{seq}")
+        bad(f"{name} 同一 seq 有多份 testplan：{seq}")
     if seq:
         seen_seqs.add(seq)
+    version = text(doc.get("version"))
+    m_ver = re.match(r"^V([0-9]+)$", version)
+    if not m_ver:
+        bad(f"{name} version 必须是 V{{N}}：{version!r}")
+    else:
+        filename_ver = re.search(r"-V([0-9]+)\.yaml$", name)
+        if not filename_ver or filename_ver.group(1) != m_ver.group(1):
+            bad(f"{name} 文件名版本与内容 version={version!r} 不一致")
     status = text(doc.get("status"))
     if status not in statuses:
         bad(f"{name} status 非法：{status!r}")
     elif status != "READY":
         bad(f"{name} status={status}，未就绪计划不得进入实现线")
-    if text(doc.get("created_by")) != "apt-testplanner":
-        bad(f"{name} created_by 必须是 apt-testplanner")
-    if text(doc.get("approved_by")) != "apt-dir":
+    if text(rd.get("created_by")) != "apt-testleader":
+        bad(f"{name} created_by 必须是 apt-testleader")
+    if text(rd.get("approved_by")) != "apt-dir":
         bad(f"{name} approved_by 必须是 apt-dir")
 
-    acc_rel = text(doc.get("acceptance_criteria"))
+    acc_rel = text(rd.get("acceptance_criteria"))
     acc_path = acc_rel if os.path.isabs(acc_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), acc_rel)
     if not os.path.isfile(acc_path):
         bad(f"{name} acceptance_criteria 不存在：{acc_rel}")
@@ -119,32 +149,32 @@ for path in paths:
     if text(acc_doc.get("confirmed_by")) != "user":
         bad(f"{name} acceptance_criteria 未经用户确认")
     current_acc_sha = sha_file(acc_path)
-    declared_acc_sha = text(doc.get("acceptance_criteria_sha256"))
+    declared_acc_sha = text(rd.get("acceptance_criteria_sha256"))
     if not HEX64.match(declared_acc_sha):
         bad(f"{name} acceptance_criteria_sha256 不是 64 位十六进制")
     elif declared_acc_sha.lower() != current_acc_sha:
         bad(f"{name} acceptance_criteria_sha256 与当前确认件不一致（需变更单并由 A15 放行）")
     acc_ids = {text(item.get("id")) for item in (acc_doc.get("items") or []) if isinstance(item, dict)}
 
-    prd_rel = text(doc.get("prd"))
+    prd_rel = text(rd.get("prd"))
     prd_path = prd_rel if os.path.isabs(prd_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), prd_rel)
     if not os.path.isfile(prd_path):
         bad(f"{name} PRD 不存在：{prd_rel}")
         continue
     current_prd_sha = sha_file(prd_path)
-    declared_prd_sha = text(doc.get("prd_sha256"))
+    declared_prd_sha = text(rd.get("prd_sha256"))
     if not HEX64.match(declared_prd_sha):
         bad(f"{name} prd_sha256 不是 64 位十六进制")
     elif declared_prd_sha.lower() != current_prd_sha:
         bad(f"{name} prd_sha256 与当前 PRD 不一致（需变更单并由 A15 放行）")
 
-    spec_rel = text(doc.get("spec"))
+    spec_rel = text(rd.get("spec"))
     spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), spec_rel)
     if not os.path.isfile(spec_path):
         bad(f"{name} SPEC 不存在：{spec_rel}")
         continue
     current_sha = sha_file(spec_path)
-    declared_sha = text(doc.get("spec_sha256"))
+    declared_sha = text(rd.get("spec_sha256"))
     if not HEX64.match(declared_sha):
         bad(f"{name} spec_sha256 不是 64 位十六进制")
     elif declared_sha.lower() != current_sha:
@@ -176,7 +206,7 @@ for path in paths:
         bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
     elif prd_acs and set(spec_acs) != set(prd_acs):
         bad(f"{name} SPEC AC 与 PRD AC 不一致：spec={','.join(spec_acs)} prd={','.join(prd_acs)}")
-    rows = doc.get("surfaces")
+    rows = rd.get("surfaces")
     prd_seen = set()
     spec_seen = set()
     if not isinstance(rows, list) or not rows:
@@ -220,7 +250,7 @@ for path in paths:
     if missing_spec:
         bad(f"{name} 漏 SPEC AC 判定面：{','.join(missing_spec)}")
 
-    chain = doc.get("delivery_chain")
+    chain = rd.get("delivery_chain")
     if not isinstance(chain, list) or not chain:
         bad(f"{name} delivery_chain 不能为空")
     else:
@@ -250,7 +280,7 @@ for path in paths:
         if not planned:
             bad(f"{name} delivery_chain 未登记任何计划票")
 
-    freeze = doc.get("ac_freeze") or {}
+    freeze = rd.get("ac_freeze") or {}
     if not isinstance(freeze, dict):
         bad(f"{name} ac_freeze 必须是 mapping")
     else:
@@ -266,7 +296,7 @@ for path in paths:
         if text(freeze.get("spec_sha256")).lower() != current_sha:
             bad(f"{name} ac_freeze.spec_sha256 与当前 SPEC 不一致")
 
-    wip = doc.get("wip_policy") or {}
+    wip = rd.get("wip_policy") or {}
     if not isinstance(wip, dict):
         bad(f"{name} wip_policy 必须是 mapping")
     else:
@@ -294,6 +324,29 @@ for path in paths:
                 bad(f"{name} 原始证据必须要求随票 commit")
             if expected.get("exclusion_rules_required") and not proto.get("exclusion_rules"):
                 bad(f"{name} experiment_protocol.exclusion_rules 不能为空")
+
+    # ---- 第 2 节：用例表（2026-12-07 用户裁定：用例并入 testplan，不另建用例文件）----
+    cases = plan.get("cases")
+    if cases is None:
+        cases = []
+    if not isinstance(cases, list):
+        bad(f"{name} plan.cases 必须是列表")
+        cases = []
+    for i, case in enumerate(cases, 1):
+        if not isinstance(case, dict):
+            bad(f"{name} plan.cases[{i}] 必须是 mapping")
+            continue
+        miss = [k for k in case_required if not valid(case.get(k))]
+        if miss:
+            bad(f"{name} plan.cases[{i}] 缺：{','.join(miss)}")
+    if cases:
+        # 防回退：补用例那一步只能加第 2 节，不许把已批准的判定面从第 1 节抹掉。
+        # 用「真值判断」而不是 valid()：空列表/空 mapping 经 text() 会变成 "[]"/"{}"，
+        # 落在 PLACEHOLDERS 之外，valid() 会把它当有值——那正是这一步要拦的形状。
+        if not any(rd.get(k) for k in ("surfaces", "delivery_chain", "ac_freeze")):
+            bad(f"{name} plan 节已有 {len(cases)} 条用例，但 readiness 节为空（补用例不得抹掉已批准判定面）")
+        if m_ver and int(m_ver.group(1)) < 2:
+            bad(f"{name} plan 节已有用例但 version={version}（补用例必须升版到 V2 以上）")
 
 if fail == 0:
     print(f"OK A14 验证就绪矩阵：{len(paths)} 份 plan 通过")
