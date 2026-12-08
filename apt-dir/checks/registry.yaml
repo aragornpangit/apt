@@ -498,6 +498,34 @@ checks:
     printf 'ticket: 020.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 020.ac01\n    verdict: INCONCLUSIVE\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/020/diff-review-261208T0800.yaml
     printf 'e\n' > docs/dev/evidence/020/e1.md
   expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+# ⑦⑧ 复核补丁（2026-12-08）：verdicts 空 / 少一条 AC 也必须红（与 A21 集合护栏同口径）。
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 集合护栏 —— diff review verdicts 为空数组 ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/021
+    SHA=cccccccccccccccccccccccccccccccccccccccc
+    printf '状态：DONE\n通道：small_change\n判据：021.ac01 021.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/021.tck01-demo-261208T0804-V1.md
+    printf 'seq: 021\nticket: 021.tck01\n判据：021.ac01 021.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/021/small-change-261208T0800.md
+    printf 'ticket: 021.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts: []\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/021/diff-review-261208T0800.yaml
+  expect_token: "diff review 判词为空"
+- file: 34-a15-change-control.sh
+  ids:
+  - A15
+  level: block
+  desc: A15 集合护栏 —— diff review verdicts 少一条票面判据 AC ⇒ 红
+  negative: |
+    rm -rf docs/dev/tickets docs/dev/evidence
+    mkdir -p docs/dev/tickets docs/dev/evidence/022
+    SHA=dddddddddddddddddddddddddddddddddddddddd
+    printf '状态：DONE\n通道：small_change\n判据：022.ac01 022.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/022.tck01-demo-261208T0805-V1.md
+    printf 'seq: 022\nticket: 022.tck01\n判据：022.ac01 022.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/022/small-change-261208T0800.md
+    printf 'ticket: 022.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 022.ac01\n    verdict: PASS\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/022/diff-review-261208T0800.yaml
+    printf 'e\n' > docs/dev/evidence/022/e1.md
+  expect_token: "diff review 判词缺 AC 覆盖"
 - file: 35-a16-acceptance-criteria.sh
   ids:
   - A16

@@ -206,6 +206,16 @@ def validate_small_ticket(seq, tid, name, status, body):
         if cc and text(doc.get("candidate_commit")).lower() != cc:
             bad(f"{name} diff review candidate_commit 与票面不一致")
         verdicts = [v for v in (doc.get("verdicts") or []) if isinstance(v, dict)]
+        # 集合护栏（2026-12-08 analyst 复核 gap）：只遍历字段不够 —— verdicts: []
+        # 或只判 1/2 AC 都能让小改票转 DONE 绿。正式链 A21 有等价护栏，这里补齐。
+        # 只比 AC 集合，不比 ACK：ACK 的 AC 一致性已在上方独立产物校验，别混成一个真相源。
+        if not verdicts:
+            bad(f"{name} diff review 判词为空（verdicts 不能为空数组）")
+        ticket_acs = {t for t in ac_tokens(field_value(body, "判据")) if re.fullmatch(r"\d+\.ac\d+", t)}
+        verdict_acs = {text(v.get("ac")).lower() for v in verdicts}
+        missing_acs = sorted(ticket_acs - verdict_acs)
+        if missing_acs:
+            bad(f"{name} diff review 判词缺 AC 覆盖（票面判据 {sorted(ticket_acs)}，缺失 {missing_acs}）")
         for v in verdicts:
             for key in DIFF_VERDICT_REQ:
                 if not text(v.get(key)):
