@@ -250,6 +250,15 @@ checks:
   desc: 门目录 registry 与文件一一对应
   negative: rm -f apt-dir/checks/registry.yaml
   expect_token: "registry.yaml 无法解析"
+# 判据⑤按文件集合去重后的反向负控：同文件多样本合法，跨文件同 id 仍必须红。
+# 注入：把 07-a5-harness.sh 的 ids 由 ["A5"] 改成 ["A5","A4"]（A4 属 06-a4-scripts.sh）。
+- file: 21-registry.sh
+  ids:
+  - REG
+  level: block
+  desc: REG 判据⑤跨文件同 id 仍红（同文件多样本不判重复）
+  negative: "sed -i 's/^  - A5$/  - A5\\n  - A4/' apt-dir/checks/registry.yaml"
+  expect_token: "门 id 重复：A4"
 - file: 22-closure.sh
   ids:
   - CLOSURE

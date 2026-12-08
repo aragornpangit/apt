@@ -48,15 +48,17 @@ for e in entries:
         why = str(e.get('why_pending', '')).strip()
         print(f"WARN\t{f} 负控未补（pending）{('：' + why) if why else ''}")
 # ⑤ 门 id 唯一性：id 是 --id / runtime_ids 的寻址键，重名会让选门选到不相干的门，
-# 也会让新门与旧门撞号时静默通过。反向索引按出现顺序保留，报错文案直接列出争用文件。
+# 也会让新门与旧门撞号时静默通过。判据是「id 归属文件唯一」，不是「id 只能有一条条目」——
+# 同一门的多条负控样本合法（如 A15 的 8 条样本），故按文件集合去重后判断。
 owner = {}
 for e in entries:
     f = str(e.get('file', ''))
     for i in (e.get('ids') or []):
         owner.setdefault(str(i), []).append(f)
 for i, fs in owner.items():
-    if len(fs) > 1:
-        print(f"FAIL\t门 id 重复：{i} 同时由 {', '.join(fs)} 声明")
+    files_for_id = sorted(set(fs))
+    if len(files_for_id) > 1:
+        print(f"FAIL\t门 id 重复：{i} 同时由 {', '.join(files_for_id)} 声明")
 print(f'OK\tregistry 条目 {len(entries)} 条 / 检查文件 {len(files)} 个 / 门 id {len(owner)} 个')
 PYREG
 )"

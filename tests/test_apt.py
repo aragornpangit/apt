@@ -1640,6 +1640,8 @@ class AptRegressionTests(unittest.TestCase):
 
         与上一条互为表里：上条证明门会红，这条守「门在仓库里实际是绿的」——
         否则有人为了让自己新门通过，会去关掉断言而不是换 id。
+        判据是归属文件唯一：同一文件的多条负控样本合法（A15/A21/A22），
+        与 21-registry.sh:53-59 一样按文件集合去重。
         """
         reg = REPO / "apt-dir/checks/registry.yaml"
         data = yaml.safe_load(reg.read_text(encoding="utf-8"))
@@ -1647,7 +1649,7 @@ class AptRegressionTests(unittest.TestCase):
         for entry in data["checks"]:
             for gate_id in entry.get("ids") or []:
                 owner.setdefault(gate_id, []).append(entry["file"])
-        dupes = {k: v for k, v in owner.items() if len(v) > 1}
+        dupes = {k: sorted(set(v)) for k, v in owner.items() if len(set(v)) > 1}
         self.assertEqual(dupes, {}, f"门 id 重复：{dupes}")
 
     def test_a2b_rejects_runtime_id_absent_from_registry(self):
