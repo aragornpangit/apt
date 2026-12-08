@@ -36,7 +36,8 @@ default:
   before_script:
     - command -v git >/dev/null || { echo "CI 缺 git"; exit 1; }
     - command -v python3 >/dev/null || { echo "CI 缺 python3"; exit 1; }
-    - python3 -c 'import yaml, pytest' 2>/dev/null || python3 -m pip install --user --quiet -r apt-dir/requirements.txt
+    - python3 -c 'import yaml, pytest' 2>/dev/null && python3 -m pip show types-PyYAML >/dev/null 2>&1 \
+        || python3 -m pip install --user --quiet -r apt-dir/requirements.txt
   timeout: 20m
 
 # 门禁分层（2026-12-03 审计提速）：本实例只有一台 shell runner，7 个 job 串行排队

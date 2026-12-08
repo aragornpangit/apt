@@ -200,14 +200,17 @@ class AptRegressionTests(unittest.TestCase):
         example = re.search(r"`apt-de` → `([^`]+)`", doc)
         self.assertIsNotNone(example, "pi-coding-agent.md 缺 apt-de 白名单示例")
         tpl = (REPO / "apt-dir/harness/pi-coding-agent-agents/apt-de.md").read_text()
-        line = next(l for l in tpl.splitlines() if l.strip().startswith("skills:"))
+        line = next(ln for ln in tpl.splitlines() if ln.strip().startswith("skills:"))
         actual = [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip()]
         self.assertEqual([x.strip() for x in example.group(1).split(",")], actual)
 
     def test_link_install_needs_no_fixed_project_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "generic-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            raw = run(
+                "bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             self.assertFalse((target / "docs/pd").exists())
             skills = target / ".codebuddy/skills"
@@ -224,7 +227,10 @@ class AptRegressionTests(unittest.TestCase):
     def test_copy_install_is_self_contained(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            raw = run(
+                "bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             self.assertFalse((target / "apt-dir/CHANGELOG.md").exists())
@@ -239,7 +245,10 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
             skills = target / ".codebuddy/skills"
-            std = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            std = run(
+                "bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
             for r in ("apt-dir", "apt-dm", "apt-de", "apt-reviewer"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
@@ -247,14 +256,20 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertFalse((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "standard")
 
-            full = run("bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            full = run(
+                "bash", INSTALL, target, "--profile", "full", "--harness", "codebuddy",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
                       "apt-reviewer", "apt-testplanner", "apt-te", "reverse-engineer-anything"):
                 self.assertTrue((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "full")
 
-            back = run("bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            back = run(
+                "bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             for r in ("apt-am", "apt-ae", "apt-pde", "apt-testplanner", "apt-te", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
@@ -546,7 +561,7 @@ class AptRegressionTests(unittest.TestCase):
             text = (src / "SKILL.md").read_text(encoding="utf-8")
             front = re.match(r"\A---\s*\n(.*?)\n---", text, re.S)
             self.assertIsNotNone(front, "%s 缺 frontmatter" % rel)
-            names = [l.strip() for l in front.group(1).splitlines() if l.strip().startswith("name:")]
+            names = [ln.strip() for ln in front.group(1).splitlines() if ln.strip().startswith("name:")]
             self.assertEqual(names, ["name: %s" % name], "目录名与 frontmatter name 不一致")
             self.assertTrue(list((src / "references").glob("*.md")), "%s 缺 references/*.md" % rel)
             self.assertTrue((src / "LICENSE").is_file(), "%s 缺 LICENSE" % rel)
@@ -559,7 +574,10 @@ class AptRegressionTests(unittest.TestCase):
                 )
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "vendored-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            raw = run(
+                "bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             rel = vendored[0].get("path") or vendored[0]["name"]
@@ -613,7 +631,10 @@ class AptRegressionTests(unittest.TestCase):
             # `--harness` 只认单个 harness 名或 all（逗号串不拆），故分两次装到同一目标。
             roots = {"codebuddy": ".codebuddy/agents", "claudecode": ".claude/agents"}
             for h in roots:
-                raw = run("bash", INSTALL, target, "--harness", h, "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+                raw = run(
+                    "bash", INSTALL, target, "--harness", h, "--profile", "full",
+                    env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+                )
                 self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             for role in subs:
                 for h, root in roots.items():
@@ -625,7 +646,10 @@ class AptRegressionTests(unittest.TestCase):
     def test_broken_relative_link_fails_from_source_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "broken-link-project"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            raw = run(
+                "bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
             (target / "docs").mkdir()
@@ -1117,7 +1141,8 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            bindir = root / "bin"; bindir.mkdir()
+            bindir = root / "bin"
+            bindir.mkdir()
             (bindir / "mypy").write_text("#!/bin/sh\nexit 0\n")
             (bindir / "mypy").chmod(0o755)
             env = {"PATH": f"{bindir}:/usr/bin:/bin"}
@@ -1200,9 +1225,11 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "notes").write_text("#!/usr/bin/env python3\n", encoding="utf-8")   # 无 x 位
-            sh = root / "run.sh"; sh.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
+            sh = root / "run.sh"
+            sh.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
             sh.chmod(0o755)                                                           # 有扩展名
-            plain = root / "deploy"; plain.write_text("echo hi\n", encoding="utf-8")
+            plain = root / "deploy"
+            plain.write_text("echo hi\n", encoding="utf-8")
             plain.chmod(0o755)                                                        # 无 #!
             result = run("bash", GATE, "--root", root, env={"PATH": "/usr/bin:/bin"})
             self.assertIn("语言未识别", result.stdout, result.stdout + result.stderr)
@@ -1216,7 +1243,10 @@ class AptRegressionTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "copy-proj"
-            raw = run("bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            raw = run(
+                "bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full",
+                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
+            )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             run("git", "init", "-q", ".", cwd=target)
             run("git", "-c", "user.email=t@t", "-c", "user.name=t",
@@ -1249,8 +1279,8 @@ class AptRegressionTests(unittest.TestCase):
             paths = run("bash", REPO / "apt-dir/scripts/apt-paths.sh", cwd=wt)
             self.assertEqual(paths.returncode, 0, paths.stdout + paths.stderr)
             self.assertIn("APT_SCRIPTS=", paths.stdout)
-            scripts = next(l.split("=", 1)[1] for l in paths.stdout.splitlines()
-                           if l.startswith("APT_SCRIPTS="))
+            scripts = next(ln.split("=", 1)[1] for ln in paths.stdout.splitlines()
+                           if ln.startswith("APT_SCRIPTS="))
             self.assertTrue(Path(scripts).is_dir(), scripts)
             # 从 worktree 里用解析出的绝对路径必须真的能跑起两轴探测。
             for probe in ("harness-detect.sh", "runtime-detect.sh"):
@@ -1313,11 +1343,10 @@ class AptRegressionTests(unittest.TestCase):
         审计发现：原先 `name not in text` 是裸子串匹配 —— 写「本角色不需要
         code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
         """
-        import re
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
-        role_skills = contract["third_party_skills"]["role_skills"]
+        contract["third_party_skills"]["role_skills"]
         source = REPO / "apt-de/SKILL.md"
         backup = source.read_text(encoding="utf-8")
         # 把必用声明里的 tdd 换成一个未声明技能（保留别处提及）。
@@ -1897,8 +1926,10 @@ class AptRegressionTests(unittest.TestCase):
             self.assertFalse((dry_home / ".agents").exists())
 
     def _fake_orca(self, root):
-        bindir = root / "bin"; bindir.mkdir()
-        state = root / "orca-state.json"; log = root / "orca-sent.log"
+        bindir = root / "bin"
+        bindir.mkdir()
+        state = root / "orca-state.json"
+        log = root / "orca-sent.log"
         fake = bindir / "orca"
         fake.write_text("""#!/usr/bin/env python3
 import json, os, sys
@@ -1919,8 +1950,13 @@ elif args[:2] == ['terminal', 'send']:
     print('{}')
 elif args[:2] == ['terminal', 'create']:
     title = args[args.index('--title') + 1]
-    t = {'paneTitle': title, 'handle': 'h-' + title, 'worktreeId': 'wt::' + args[args.index('--worktree') + 1].split('::')[-1].split('/', 1)[-1],
-         'tabId': 't-new', 'leafId': 'l-new'}
+    t = {
+        'paneTitle': title,
+        'handle': 'h-' + title,
+        'worktreeId': 'wt::' + args[args.index('--worktree') + 1].split('::')[-1].split('/', 1)[-1],
+        'tabId': 't-new',
+        'leafId': 'l-new',
+    }
     with open(os.environ['FAKE_ORCA_LOG'], 'a') as f: f.write('create ' + title + '\\n')
     print(json.dumps({'result': {'terminal': t}}))
 elif args[:2] == ['terminal', 'close']:
@@ -1940,7 +1976,8 @@ else:
     def test_orca_resolve_unique_worktree_and_session(self):
         """paneTitle/worktree 是意图；handle 是当次地址；session+places 才验证身份。"""
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); state, log, env = self._fake_orca(root)
+            root = Path(tmp)
+            state, log, env = self._fake_orca(root)
             terms = [{"paneTitle": "apt-am", "handle": "h1", "worktreeId": "wt::proj",
                       "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1", "title": "摘要"}]
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s1": ["t1:l1"]}}))
@@ -1976,9 +2013,12 @@ else:
         不回退 tab title —— 实测同 tab 内两个 pane 共享一个 title，标题根本不能区分 pane。
         """
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); state, log, env = self._fake_orca(root)
-            wt_path = root / "proj"; wt_path.mkdir()
-            reg = root / ".apt/panes.tsv"; reg.parent.mkdir()
+            root = Path(tmp)
+            state, log, env = self._fake_orca(root)
+            wt_path = root / "proj"
+            wt_path.mkdir()
+            reg = root / ".apt/panes.tsv"
+            reg.parent.mkdir()
             terms = [{"paneTitle": None, "handle": "h1", "worktreeId": f"wt::{wt_path}",
                       "tabId": "t1", "leafId": "l1", "orcaSessionId": "s1",
                       "title": "dir&am"},
@@ -2014,7 +2054,8 @@ else:
         close 用 terminal close 并清注册表行。同时守住「裸跑无 helper」。
         """
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); state, log, env = self._fake_orca(root)
+            root = Path(tmp)
+            state, log, env = self._fake_orca(root)
             state.write_text(json.dumps({"terminals": [], "sessions": {}}))
             env = dict(env, APT_PLATFORM="orca")
             spawn = REPO / "apt-dir/scripts/spawn-helper.sh"
@@ -2030,7 +2071,7 @@ else:
             self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
             self.assertIn("apt-dm-helper", got.stdout)
             # 任务随派生一次性下发：create 之后只有两条 send（启动命令 + 技能），外加任务那条
-            actions = [l.split(" ", 1)[0] for l in log.read_text().splitlines()]
+            actions = [ln.split(" ", 1)[0] for ln in log.read_text().splitlines()]
             self.assertEqual(actions.count("create"), 1)
             self.assertEqual(actions.count("h-apt-dm-helper"), 3)
             reg = (root / ".apt/panes.tsv").read_text(encoding="utf-8")
@@ -2048,7 +2089,8 @@ else:
             self.assertEqual(log.read_text().count("create "), 1)
 
             # 分身回报：身份从注册表认，落 inbox/apt-dm，方向 apt-dm-helper2apt-dm
-            body = root / "report.md"; body.write_text("结论：两票已拆\n", encoding="utf-8")
+            body = root / "report.md"
+            body.write_text("结论：两票已拆\n", encoding="utf-8")
             rep = run("bash", confirm, "apt-dm", body, cwd=root, env=env)
             self.assertEqual(rep.returncode, 0, rep.stdout + rep.stderr)
             files = sorted((root / "inbox/apt-dm").glob("*.md"))
@@ -2085,11 +2127,13 @@ else:
     def test_orca_send_re_resolves_handle_and_stops_on_ambiguity(self):
         """连续发送不得复用旧 handle、台账或 APT_ORCA_TERMINAL；撞名不得发送。"""
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp); state, log, env = self._fake_orca(root)
+            root = Path(tmp)
+            state, log, env = self._fake_orca(root)
             terms = [{"paneTitle": "apt-am", "handle": "old", "worktreeId": f"wt::{root}",
                       "tabId": "t", "leafId": "l", "orcaSessionId": "s"}]
             state.write_text(json.dumps({"terminals": terms, "sessions": {"s": ["t:l"]}}))
-            body = root / "body.md"; body.write_text("test\n")
+            body = root / "body.md"
+            body.write_text("test\n")
             # 门铃不猜路径：worktree 必须是真实目录，故用 path: 直给
             args = ("bash", SEND, "apt-am", "apt-dir", "test", body, "--worktree", f"path:{root}")
             first = run(*args, cwd=root, env=env)
@@ -2111,7 +2155,8 @@ else:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             run("git", "init", "-q", ".", cwd=root)
-            body = root / "body.md"; body.write_text("test\n", encoding="utf-8")
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
             env = {"APT_ORCA_TERMINAL": "", "ORCA_CLI_COMMAND": "/nonexistent-orca",
                    "APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")}
 
@@ -2134,7 +2179,8 @@ else:
             # 是软链；不对齐会让断言查一个空目录。
             root = Path(tmp).resolve()
             run("git", "init", "-q", ".", cwd=root)
-            body = root / "body.md"; body.write_text("test\n", encoding="utf-8")
+            body = root / "body.md"
+            body.write_text("test\n", encoding="utf-8")
             env = {"APT_HARNESS": "claudecode", "APT_PLATFORM": "", "ORCA_CLI_COMMAND": "/nonexistent-orca",
                    "APT_HERDR_SOCKET_PATH": str(root / "no-herdr.sock")}
             wt = f"path:{root}"
@@ -2157,9 +2203,13 @@ else:
             self.assertFalse((old_box / name).exists())
             self.assertFalse((old_box / ".doing" / name).exists())
 
-            fresh = root / "fresh"; fresh.mkdir()
+            fresh = root / "fresh"
+            fresh.mkdir()
             run("git", "init", "-q", ".", cwd=fresh)
-            sent = run("bash", SEND, "apt-dm", "apt-dir", "new", body, "--worktree", f"path:{fresh}", env=env, cwd=fresh)
+            sent = run(
+                "bash", SEND, "apt-dm", "apt-dir", "new", body, "--worktree", f"path:{fresh}",
+                env=env, cwd=fresh,
+            )
             # 同上一例：无 herdr pane ⇒ 门铃未送达 rc=5，但消息已落盘。
             self.assertIn(sent.returncode, (0, 5), sent.stdout + sent.stderr)
             self.assertEqual(len(list((fresh / f"inbox/{naming['role_prefix']}dm").glob("*.md"))), 1)
@@ -2178,7 +2228,8 @@ else:
                 wt = root / ".worktrees" / unit
                 self.assertEqual(run("git", "rev-parse", "HEAD", cwd=wt).stdout.strip(), sha)
             evidence = root / "artifacts/test/089.tr01/te01.log"
-            evidence.parent.mkdir(parents=True); evidence.write_text("ok\n")
+            evidence.parent.mkdir(parents=True)
+            evidence.write_text("ok\n")
             for unit in ("it-089-tr01-te01", "it-089-tr01-te02"):
                 removed = run("bash", WORKTREE, "remove", unit, "--root", root, "--delete-branch")
                 self.assertEqual(removed.returncode, 0, removed.stdout + removed.stderr)
@@ -2471,6 +2522,30 @@ else:
             (root / "a.txt").write_text("a3\n", encoding="utf-8")
             result = run("bash", PUBLISH, "-m", "x", "--auto", "--no-push", cwd=root)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+    def test_a15_small_change_exempt_but_spec_ref_needs_plan(self):
+        """P0-4（修订）：不引用上游的小改票豁免 readiness plan；引用 SPEC 却无 plan 仍红。"""
+        gate = REPO / "apt-dir/checks/34-a15-change-control.sh"
+        env = {"APT_CHECK_ROOT": "", "APT_CHECK_VERBOSE": "1"}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tickets = root / "docs/dev/tickets"
+            tickets.mkdir(parents=True)
+            # ① 带「验收判据:」但不引用 PRD/SPEC/acceptance_criteria ⇒ 小改票，A15 必须绿
+            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
+                "状态：IN-PROGRESS\n验收判据：逐条可验证\n判据：小改一行\n", encoding="utf-8")
+            small = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(small.returncode, 0, small.stdout + small.stderr)
+            self.assertIn("小改豁免=1", small.stdout + small.stderr)
+
+            # ② 同一张票加上 SPEC 引用 ⇒ 不再豁免，无 plan 必须红
+            (tickets / "007.tck01-small-251207T1200-V1.md").write_text(
+                "状态：IN-PROGRESS\n验收判据：逐条可验证\n"
+                "输入：docs/pd/spec/007.spc-demo-251201T0000-V1.md\n", encoding="utf-8")
+            spec = run("bash", gate, cwd=root, env=env)
+            self.assertEqual(spec.returncode, 1, spec.stdout + spec.stderr)
+            self.assertIn("没有 readiness plan", spec.stderr)
 
 
 if __name__ == "__main__":
