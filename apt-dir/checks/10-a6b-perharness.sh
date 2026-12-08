@@ -142,6 +142,32 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir   apt-am             0
   dir_case apt-dm       apt-dm-helper      0
   dir_case apt-dir   apt-dir-helper  0
+  # F6-1（2026-12-07）：显示名与规范身份解耦 —— 注册表 role 列=apt-dm-helper、
+  # title 列=dm-bcr-helper 时 helper 回报仍须成功（方向 apt-dm-helper2apt-dm）；
+  # role 列被写成显示名则规范身份丢失，必须 rc=2（方向码会变坏）。
+  REPORT="$SCRIPT_DIR/helper-report.sh"
+  if [ -f "$REPORT" ]; then
+    _hr_dir="$(mktemp -d "${TMPDIR:-/tmp}/apt-hr.XXXXXX")"
+    mkdir -p "$_hr_dir/.apt"; printf 'probe\n' > "$_hr_dir/body.md"
+    printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
+    hr_out="$(cd "$_hr_dir" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
+      bash "$REPORT" apt-dm "$_hr_dir/body.md" --dry-run 2>&1)"; hr_rc=$?
+    if [ "$hr_rc" = 0 ] && case "$hr_out" in *"apt-dm-helper2apt-dm"*) true;; *) false;; esac; then
+      ok "helper 回报方向：title=dm-bcr-helper + role 列=apt-dm-helper ⇒ rc=0"
+    else
+      bad "helper 回报方向：显示名解耦后 rc=$hr_rc（应 0）：$hr_out"
+    fi
+    # 负控：role 列写成显示名（丢掉规范身份）⇒ 拒绝
+    printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
+    hr_bad="$(cd "$_hr_dir" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
+      bash "$REPORT" apt-dm "$_hr_dir/body.md" --dry-run 2>&1)"; hr_bad_rc=$?
+    if [ "$hr_bad_rc" = 2 ]; then
+      ok "helper 回报方向负控：role 列=dm-bcr-helper ⇒ rc=2"
+    else
+      bad "helper 回报方向负控：role 列=dm-bcr-helper 时 rc=$hr_bad_rc（应 2）：$hr_bad"
+    fi
+    rm -rf "$_hr_dir"
+  fi
   # 退役的 apt-dl{n} 不得复活：作为收方或发方都应被拒
   dir_case apt-dl1      apt-dir         2
   dir_case apt-dir   apt-dl1            2

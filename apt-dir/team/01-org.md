@@ -36,4 +36,4 @@
 - 2026-11-26 原测试线整体移出，TM 不恢复；testplanner 只补验证设计，Full 内置 TE，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），且 TE 只由 DM 派发执行。TE 对 testplan 给 PASS/FAIL/UNCERTAIN，逐票证据判词归 reviewer，AC 最终闭环与风险接受归 DIR，按 `tckBundle` 的 merge/push/回滚/发布归 DM。`tests/e2e/` 不设产出义务；跨票集成由每个 `tckBundle` 一次集成门与 SPEC `smoke:` 兼顾。
 - 用户可直接调用任意角色；独立使用时服从任务指定关系，不补建其余角色。
 
-被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。
+被派发角色只走 harness 原生 subagent（不是可选项，没有 pane 备选），不需要多 pane、收件箱或 helper；**常驻角色（`apt-dir` / `apt-dm` / `apt-am`）容量不足时必须派生同角色 helper，不得以同角色额外 subagent 替代**（helper 是扩容器，不是派发通道）。采用运行适配器时才读 [`02-runtime.md`](02-runtime.md) 与 [`../OPS.md`](../OPS.md)。收件箱方向见 [`../ops/comms.md`](../ops/comms.md)，开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。

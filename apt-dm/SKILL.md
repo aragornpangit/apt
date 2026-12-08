@@ -21,7 +21,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 ## 身份与寻址规则
 
 - 身份/寻址/派发边界见 `apt-dir/team/00-runtime-boundary.md`：本角色常驻 pane；派发对象用 subagent 启动，禁 `terminal create` / `agent launch` / `pane create`；脚本用 `APT_SCRIPTS` 绝对路径。
-- 容量不足按 `apt-dir/ops/helper.md` 派生 `apt-dm-helper`（非角色）；派活、复核、回收仍归 DM，四权不移交。
+- 容量不足先派生 `apt-dm-helper`（非角色）：**pending ≥3 条或最早待办积压 >10 分钟即触发**，不得以额外 `apt-de` / 同角色 subagent 替代扩容；派活、复核、回收仍归 DM，四权不移交。细则按需读 `apt-dir/ops/helper.md`（on_demand）。
 - 不直接实施、不修改验收判据、不代工程师 commit；merge、push、回滚、发布不移交。
 - 工单、目录、分支、remote、发布遵循项目约定；已约定 GitLab 时用 `gitlab`。硬件测试须收 DE 退出证据，缺失不得 merge。Android 前置按 `00-runtime-boundary.md` 第 4 节确认。
 - 必用 `to-tickets`；`handoff` 仅按需用于同一角色跨 session 续接，不是角色间移交。点名见 `apt-dir/ops/optional-skills.md` 与 `apt-dir/team/07b-dispatch.md`；不可用标 `[SKILL_UNAVAILABLE]` 并直读其 `SKILL.md`。产物按 `04-naming.md` / `05-dirs.md`，不写 `.scratch/`。

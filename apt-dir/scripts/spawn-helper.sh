@@ -5,10 +5,12 @@
 #   是否派生由本体判断，判据只作参考。
 #   旧口径「忙不过来 / 回报积压 / 仍有待办 三条同时成立」因无可观测判据而废弃（从不触发）。
 #   ⇒ herdr：在派生者自身 pane 所在的 tab 内、从派生者 pane 向下 split 出新 pane 并 rename 为 {角色}-helper（不另建 helper tab）
-#   ⇒ orca ：`orca terminal create` 起一个标题为 {角色}-helper 的终端，handle 与 pane 注册表分别登记，
-#             供 close-helper.sh / helper-report.sh 按 paneTitle 现查（不缓存 handle）
+#   ⇒ orca ：`orca terminal create` 起一个标题为 {派生者 pane 名}-helper 的终端（2026-12-07 F6 用户裁定），
+#             handle 与 pane 注册表分别登记，供 close-helper.sh / helper-report.sh 按 paneTitle 现查；
+#             规范身份仍是 {角色}-helper（方向码、回报 FROM、注册表 role 列不变，apt_role_base 才认）
 #   ⇒ 代启动 harness 并输同角色技能命令（apt-dir→apt-dir、apt-dm→apt-dm、apt-am→apt-am；前缀按 harness 走 `apt_skill_cmd`）
-#   harness：默认 codebuddy；备选 pi-coding-agent / opencode2 / codex / claudecode（--harness 或 $APT_HARNESS；$APT_HARNESS_CMD 可整体覆盖）
+#   harness：继承本体（显式 --harness > Orca agentIdentity > harness-detect > 注册表 > 回落 codebuddy）；
+#             unknown 不判失败、打 stderr 警告；$APT_HARNESS_CMD 可整体覆盖
 # 平台：herdr（在派生者 pane 内执行，需 HERDR_PANE_ID）或 orca（需 orca CLI 可用）；由 runtime-detect.sh 的同一判据选择
 # 生命周期由创建者（本体角色）维护：建立、改名（label 漂移自愈）、任务完成回收（close-helper.sh 关 pane；派生者 pane 与所在 tab 保留）
 # 独占动作不移交：硬件设备写操作归 apt-dm/apt-dir 本体、merge/push 归 apt-dm 本体
@@ -16,8 +18,8 @@
 # 工作成果单向汇报主体（inbox/<主体>/，方向 {seq}-{角色}-helper2{角色}-）；helper 没有自己的 inbox、不收件
 # 用法：bash spawn-helper.sh <apt-dir|apt-dm|apt-am> [任务文本] [--dry-run] [--no-start] [--harness <name>]
 #   任务文本：可选，随启动一次性下发给分身（此后不再发任何输入框内容）
-#   --harness：codebuddy（默认）| pi-coding-agent | opencode2 | codex | claudecode | hermes
-#   幂等：label {角色}-helper 已存在 ⇒ echo 已存在 exit 0
+#   --harness：显式指定并覆盖继承结果；不传时按「Orca agentIdentity ⇒ harness-detect ⇒ 注册表 ⇒ codebuddy」继承本体
+#   幂等：paneTitle {派生者 pane 名}-helper 已存在 ⇒ echo 已存在 exit 0
 #   需要 HERDR_ENV=1、HERDR_PANE_ID（在派生者 pane 内执行）
 set -eu
 ROLE="${1:?usage: spawn-helper.sh <apt-dir|apt-dm|apt-am> [任务文本] [--dry-run] [--no-start]}"
@@ -47,7 +49,68 @@ fi
 [ "$PLATFORM" = "none" ] && { echo "spawn-helper: 无 harness 运行平台（裸跑），helper 只在 herdr / orca 下启用" >&2; exit 2; }
 
 
-HARNESS="$(apt_harness_name "$HARNESS_ARG")" || exit 2
+ORCA="${ORCA_CLI_COMMAND:-orca}"
+
+# ---- F6：派生者事实（pane 名 + harness）从 Orca 会话读取 ----------------------
+# 用户裁定 2026-12-07：helper 的 pane 名 = 派生者 pane 名 + "-helper"；
+# harness = 派生者 harness。两项都按 $ORCA_TERMINAL_HANDLE 在 terminal list --json
+# 里匹配 handle，取 paneTitle / agentIdentity —— 比父进程链更直接、不会因本体 harness
+# 与 CLI 进程名不同而判错。拿不到 handle / 不在 orca 下 ⇒ 回落旧行为（角色名 / detect）。
+orca_fact() { # $1=paneTitle|agentIdentity ；打印该字段值（空则什么都不打印）
+  [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || return 0
+  command -v "$ORCA" >/dev/null 2>&1 || return 0
+  "$ORCA" terminal list --json 2>/dev/null | python3 -c 'import json,sys
+h=sys.argv[1]; k=sys.argv[2]
+try: d=json.load(sys.stdin)
+except Exception: sys.exit(0)
+for t in (d.get("result",d).get("terminals") or []):
+    if t.get("handle")==h:
+        v=t.get(k) or ""
+        if v: print(v)
+        break' "$ORCA_TERMINAL_HANDLE" "$1" 2>/dev/null || true
+}
+SPAWNER_PANE="$(orca_fact paneTitle)"
+[ -n "$SPAWNER_PANE" ] || SPAWNER_PANE="$ROLE"
+# 显示名（paneTitle / 注册表 title 列）；规范身份 $LABEL 仍用于方向码、回报 FROM、注册表 role 列
+PANE_LABEL="${SPAWNER_PANE}-helper"
+AGENT_IDENTITY="$(orca_fact agentIdentity)"
+
+# ---- harness：显式 > Orca agentIdentity > 进程事实 > 注册表 > 默认 -------------
+# 为什么不能只靠 apt_harness_name 的回落（2026-12-07 修 D4）：它的回落链是
+# 「显式参数 ⇒ $APT_HARNESS ⇒ codebuddy」，而全仓没有任何地方设置 APT_HARNESS
+# ⇒ 本体跑 claudecode/codex/pi 时 helper 仍被起成 codebuddy，技能加载方式与权限档全错。
+# 顺序理由：显式=人类意志；agentIdentity=Orca 会话事实（最贴近本体会话）；
+# harness-detect=进程事实；.apt/panes.tsv 只在 orca-launch.sh --role 这条路径才写，
+# 排在进程事实之后；都没有才回落 codebuddy 并响亮告警（unknown 不判失败，兼容旧行为）。
+HARNESS_RAW=""
+if [ -n "$HARNESS_ARG" ]; then
+  HARNESS_RAW="$HARNESS_ARG"; HARNESS_SRC=explicit
+elif [ -n "$AGENT_IDENTITY" ]; then
+  CANON="$(apt_canonical_harness "$AGENT_IDENTITY" 2>/dev/null || true)"
+  if [ -n "$CANON" ]; then
+    HARNESS_RAW="$CANON"; HARNESS_SRC=agentIdentity
+  else
+    echo "spawn-helper: Orca agentIdentity=$AGENT_IDENTITY 无法归一，按下一档继承" >&2
+  fi
+fi
+if [ -z "$HARNESS_RAW" ]; then
+  HARNESS_RAW="$(bash "$APT_SCRIPTS_DIR_REAL/harness-detect.sh" 2>/dev/null || true)"
+  case "$HARNESS_RAW" in ""|unknown) HARNESS_RAW="" ;; esac
+  if [ -n "$HARNESS_RAW" ]; then
+    HARNESS_SRC=detected
+  else
+    # 注册表 8 列制表符分隔：role/worktree_path/handle/harness/title/tabId/leafId/created_ts
+    HARNESS_RAW="$(awk -F'\t' -v r="$ROLE" '$1==r{print $4; exit}' "$(apt_root)/.apt/panes.tsv" 2>/dev/null || true)"
+    if [ -n "$HARNESS_RAW" ]; then
+      HARNESS_SRC=registry
+    else
+      HARNESS_RAW=codebuddy; HARNESS_SRC=default
+      echo "spawn-helper: 未能继承本体 harness（agentIdentity/detect 均空、注册表也无该角色），已回落 codebuddy —— 若本体不是 codebuddy，请显式传 --harness" >&2
+    fi
+  fi
+fi
+HARNESS="$(apt_harness_name "$HARNESS_RAW")" || exit 2
+echo "spawn-helper: harness=$HARNESS（来源=$HARNESS_SRC）" >&2
 HARNESS_CMD="$(apt_harness_cmd "$HARNESS")" || exit 2
 FIRST_PROMPT=0
 if apt_start_has_first_prompt "$HARNESS"; then FIRST_PROMPT=1; fi
@@ -119,7 +182,7 @@ WT_SEL="path:$PWD"
 if [ "$PLATFORM" = herdr ]; then
   existing="$(pane_by_label "$LABEL")"
 else
-  existing="$(EXISTING="$(apt_orca_resolve "$LABEL" "$WT_SEL" 2>/dev/null || true)" \
+  existing="$(EXISTING="$(apt_orca_resolve "$PANE_LABEL" "$WT_SEL" 2>/dev/null || true)" \
     python3 -c 'import os;print("".join(l[7:] for l in os.environ.get("EXISTING","").splitlines() if l.startswith("HANDLE=")))')"
 fi
 if [ -n "$existing" ]; then
@@ -152,24 +215,24 @@ fi
 #   ① 不能指定「派生者 tab 内 split」，只能按 --worktree 建独立终端；不因此改判常驻 pane 规则。
 #   ② 改标题要 `terminal rename`；headless 下 `set-pane-title` 不可靠，故 helper 身份以
 #      寻址注册表 .apt/panes.tsv 为准（orca-resolve.sh 的第 ② 条路径）。
-ORCA="${ORCA_CLI_COMMAND:-orca}"
 command -v "$ORCA" >/dev/null 2>&1 || { echo "spawn-helper: 找不到 $ORCA" >&2; exit 3; }
 orca_send() {  # <handle> <text>：Orca 投递三步，须显式 --enter
   h "$ORCA" terminal send --terminal "$1" --text "$2" --enter --wait-submit 15
 }
 if [ "$DRY" = 1 ]; then
-  echo "+ $ORCA terminal create --worktree $WT_SEL --title $LABEL --command '$HARNESS_CMD' --json"
+  echo "+ $ORCA terminal create --worktree $WT_SEL --title $PANE_LABEL --command '$HARNESS_CMD' --json"
   if [ "$FIRST_PROMPT" = 1 ]; then
     echo "+ [dry] send first prompt（技能+任务合一）→ <new-handle>: APT_PANE_ROLE=$LABEL"
   else
-    echo "+ [dry] send $HARNESS_CMD → <new-handle>"
-    echo "+ [dry] send $(apt_skill_cmd "$HARNESS" "$SKILL_NAME") → <new-handle>"
+    # F6-3：--command 已启动 harness，不再重复发 HARNESS_CMD（只发技能提示词 + 任务）
+    echo "+ [dry] send $(apt_skill_cmd "$HARNESS" "$SKILL_NAME") → <new-handle>（harness 已由 create --command 启动）"
     [ -z "$TASK" ] || echo "+ [dry] task → <new-handle>（一次性下发，此后不接受输入框内容）: $(printf '%s\n' "$TASK" | head -1)"
   fi
+  echo "+ [dry] 规范身份 identity=$LABEL（方向码 ${LABEL}2${ROLE}，注册表 role 列；显示名 $PANE_LABEL 只作 paneTitle）" >&2
   echo "+ 登记 $ROOT/.apt/orca-terminals.tsv（回收）与 .apt/panes.tsv（寻址兜底）"
   exit 0
 fi
-out="$("$ORCA" terminal create --worktree "$WT_SEL" --title "$LABEL" --command "$HARNESS_CMD" --json 2>&1)" || {
+out="$("$ORCA" terminal create --worktree "$WT_SEL" --title "$PANE_LABEL" --command "$HARNESS_CMD" --json 2>&1)" || {
   echo "spawn-helper: orca terminal create 失败：$out" >&2; exit 4; }
 handle="$(printf '%s' "$out" | python3 -c 'import json,sys
 try: d=json.load(sys.stdin)
@@ -185,7 +248,8 @@ else
     # 技能与任务合成首轮 prompt，避免角色先自行开工
     orca_send "$handle" "APT_PANE_ROLE=$LABEL $PROMPT"
   else
-    orca_send "$handle" "$HARNESS_CMD"
+    # F6-3：terminal create --command "$HARNESS_CMD" 已启动 harness；
+    # 旧实现在此再 orca_send 同一 HARNESS_CMD ⇒ 5/6 harness 重复启动。只发技能提示词。
     orca_send "$handle" "$(apt_skill_cmd "$HARNESS" "$SKILL_NAME")"
     # 任务一次性下发：此后不再向该终端发任何输入框内容
     [ -z "$TASK" ] || orca_send "$handle" "$TASK"
@@ -217,8 +281,9 @@ if [ "$pane_key" != "-" ] && [ -n "$_tab" ] && [ -n "$_leaf" ]; then
   if [ -f "$_reg" ]; then
     _tmp="$(mktemp)"; awk -F'\t' -v r="$LABEL" '$1!=r' "$_reg" > "$_tmp" || true; mv "$_tmp" "$_reg"
   fi
+  # role 列用规范身份 $LABEL（apt-dm-helper，apt_role_base 能认）；title 列用显示名 $PANE_LABEL
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-    "$LABEL" "$PWD" "$handle" "$HARNESS" "$LABEL" "$_tab" "$_leaf" "$(date +%s)" >> "$_reg"
+    "$LABEL" "$PWD" "$handle" "$HARNESS" "$PANE_LABEL" "$_tab" "$_leaf" "$(date +%s)" >> "$_reg"
 fi
-echo "spawned $LABEL ($handle) in worktree $PWD（orca）"
+echo "spawned $PANE_LABEL (role=$LABEL, handle=$handle) in worktree $PWD（orca）"
 echo "完成后回收：bash $APT_SCRIPTS_DIR_REAL/close-helper.sh $ROLE" >&2

@@ -25,17 +25,20 @@ apt_inbox_role_ok "$ROLE" || { echo "bad role: $ROLE (want $APT_INBOX_ROLES)" >&
 [ -s "$BODY" ] || { echo "正文文件为空：$BODY" >&2; exit 2; }
 
 
-# 发送方身份：从 herdr pane label 推导，必须是 {主体}-helper
-#   $APT_HELPER_ROLE 是自测逃生舱（无 herdr 环境时模拟 helper 身份）
-# orca 侧：headless 下 set-pane-title 不可靠，身份取寻址注册表 .apt/panes.tsv 的 role 列
-#   （spawn-helper.sh 以 {主体}-helper 登记）；注册表查不到就回落到 paneTitle。
+# 发送方身份（F6-1 修正 2026-12-07）：规范身份必须是 ${ROLE}-helper。
+# 显示名（paneTitle / 注册表 title 列）可能是「派生者 pane 名-helper」（如 dm-bcr-helper），
+# **不能当身份** —— 否则 F6 落地后 helper 回报 rc=2「派得出、收不回」。
+#   $APT_HELPER_ROLE 是自测逃生舱（传规范角色，无 herdr 环境时模拟 helper 身份）。
+# orca 侧：按 handle 命中注册表 ⇒ 认 role 列（规范身份），title 列仅作显示；
+#   注册表完全缺失才回落 paneTitle，并剥掉 "-helper" 后缀还原规范身份；还原不出即拒。
+IDENTITY=""
 if [ -n "${APT_HELPER_ROLE:-}" ]; then
-  LABEL="${APT_HELPER_ROLE}-helper"
+  IDENTITY="${APT_HELPER_ROLE}-helper"
 else
   PLATFORM="$(bash "$APT_SCRIPTS_DIR_REAL/runtime-detect.sh" 2>/dev/null || true)"
   case "$PLATFORM" in
     orca)
-      LABEL="$(REG="$(apt_root)/.apt/panes.tsv" HANDLE="${ORCA_TERMINAL_HANDLE:-}" LABEL="${ROLE}-helper" python3 -c '
+      IDENTITY="$(REG="$(apt_root)/.apt/panes.tsv" HANDLE="${ORCA_TERMINAL_HANDLE:-}" python3 -c '
 import os
 reg, h = os.environ["REG"], os.environ.get("HANDLE", "")
 try:
@@ -43,15 +46,29 @@ try:
 except OSError:
     rows = []
 hit = [r for r in rows if h and len(r) > 2 and r[2] == h]
-if not hit:
-    hit = [r for r in rows if r and r[0] == os.environ.get("LABEL", "")]
+# 只认 role 列（col 0=规范身份）；title 列（col 4）是显示名，绝不当身份。
 print(hit[-1][0] if hit else "")' 2>/dev/null || true)"
-      [ -n "$LABEL" ] || LABEL="${ORCA_PANE_TITLE:-}" ;;
-    *) LABEL="$(apt_role "" 2>/dev/null || true)" ;;   # 空参数 ⇒ 从 $HERDR_PANE_ID 的 label 解析
+      if [ -z "$IDENTITY" ]; then
+        PT="${ORCA_PANE_TITLE:-}"
+        base="${PT%-helper}"          # dm-bcr-helper → dm-bcr；apt-dm-helper → apt-dm
+        case "$base" in
+          apt-dir|apt-dm|apt-am) IDENTITY="${base}-helper" ;;
+          *) IDENTITY="" ;;           # 显示名还原不出规范身份 ⇒ 拒绝（不猜）
+        esac
+      fi
+      ;;
+    *)
+      R="$(apt_role "" 2>/dev/null || true)"   # 空参数 ⇒ 从 $HERDR_PANE_ID / $APT_PANE_ROLE 解析
+      case "$R" in
+        *-helper) IDENTITY="$R" ;;
+        "")       IDENTITY="" ;;
+        *)        IDENTITY="${R}-helper" ;;
+      esac
+      ;;
   esac
 fi
-if [ "$LABEL" != "${ROLE}-helper" ]; then
-  echo "拒绝：本脚本只由 ${ROLE}-helper 分身调用（当前 pane label='${LABEL:-空}'）" >&2
+if [ "$IDENTITY" != "${ROLE}-helper" ]; then
+  echo "拒绝：本脚本只由 ${ROLE}-helper 分身调用（当前规范身份='${IDENTITY:-空}'；显示名不当身份）" >&2
   exit 2
 fi
 

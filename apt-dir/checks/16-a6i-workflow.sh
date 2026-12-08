@@ -265,6 +265,28 @@ try:
     org_doc = open(os.path.join(os.path.dirname(contract_path), "team", "01-org.md"), encoding="utf-8").read()
 except OSError:
     org_doc = ""
+# F2/F3（2026-12-07）：helper 口径的单一真相分散在四份文档 + DM SKILL.md。
+# 机检只管「容量⇒必须派生 helper」这条口径是否还在，不管措辞美感。
+def _read_doc(*parts):
+    try:
+        return open(os.path.join(os.path.dirname(contract_path), *parts), encoding="utf-8").read()
+    except OSError:
+        return ""
+helper_docs = {
+    "team.md": _read_doc("team.md"),
+    "adapter-matrix.md": _read_doc("ops", "adapter-matrix.md"),
+    "02-runtime.md": _read_doc("team", "02-runtime.md"),
+    "01-org.md": org_doc,
+    "apt-dm/SKILL.md": dm,
+}
+def helper_capacity_para(body):
+    """helper 与「容量」同段（空行分隔），且该段不含「不需要…helper」式否定。"""
+    for para in body.split("\n\n"):
+        if "helper" in para and "容量" in para:
+            if "不需要" in para and "helper" in para and "必须" not in para:
+                continue
+            return True
+    return False
 role_docs = (dm, roles["apt-de"], roles["apt-reviewer"])
 checks += [
     ("执行路径 Standard 3 阶段", (execution_paths.get("standard") or {}).get("phases") ==
@@ -338,6 +360,12 @@ checks += [
             "ticket-batch", "tickets-one-go", "onego", "tck-onego",
             "tckbuddle", "tckbundle", "票据批次")
         for body in (wf, dispatch_doc, naming_doc, *role_docs))),
+    # F2/F3：常驻角色容量不足 ⇒ 必须派生 helper（不得以同角色 subagent 替代）。
+    # 反向口径「不需要 helper」正是 DM 从不派 helper 的根因之一，必须机检挡住回潮。
+    ("helper 口径=容量不足必派生", all(
+        helper_capacity_para(body) for body in helper_docs.values())),
+    ("DM 触发判据写入 SKILL", "pending" in dm and "≥3" in dm and "10 分钟" in dm),
+    ("helper 不得以同角色 subagent 替代", "不得以" in dm and "subagent" in dm),
 ]
 
 for name, passed in checks:
