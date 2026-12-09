@@ -89,8 +89,8 @@ adb --version
 
 ## 落点与前缀
 
-- 12 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode2 另含 `dir_project_extra`）推导。`grilling` 既是 `grill-me` / `grill-with-docs` 的转发目标、也是 `apt-dir` 在需要澄清时直接使用的压力访谈技能，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；三者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 也必须铺到矩阵声明的全部用户级落点，由安装脚本 `--check` 复验。
-- 12 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
+- 13 个技能的清单与 explicit-only 标记在 [`../apt_contract.yaml`](../apt_contract.yaml) 的 `third_party_skills:`；用户级落点由 `harness_matrix.yaml` 的 `skills.dir_user`（opencode2 另含 `dir_project_extra`）推导。`grilling` 既是 `grill-me` / `grill-with-docs` 的转发目标、也是 `apt-dir` 在需要澄清时直接使用的压力访谈技能，`domain-modeling` 是 `grill-with-docs` 的第二个转发目标；三者必须与对应技能一起铺齐，否则转发链断。`tdd` 条件引用的 `codebase-design` 也必须铺到矩阵声明的全部用户级落点，由安装脚本 `--check` 复验。
+- 13 个技能的上游来源是契约 `third_party_skills.source_url`：`https://github.com/mattpocock/skills.git`。需要启用适配器时显式运行维护仓 `scripts/install-third-party-skills.sh --bootstrap`，它会 clone 正本、生成 explicit-only 解锁副本、链接全部硬依赖并校验；普通 link / `--check` 不隐式联网。
 - 维护仓的 `scripts/install-third-party-skills.sh` 幂等铺设扁平软链并可用 `--check` 复验；各 harness 的调用语法（`/`、`mattpocock-skills:`、`@`、`/skill:`）以矩阵为准。
 - 6 个 explicit-only 技能（`grill-me`、`grill-with-docs`、`to-spec`、`implement`、`to-tickets`、`handoff`；`grilling` / `domain-modeling` / `tdd` / `codebase-design` / `code-review` / `research` 上游本就带 `disable-model-invocation: false`）必须指向解锁副本 `~/.agents/skills-unlocked/<name>`，因为上游正本带两道不同的隐藏标记：
   - **`SKILL.md` 的 `disable-model-invocation: true`** —— 效力**按 harness 分档**，只有 claudecode 是硬门（见下表）。`install-third-party-skills.sh --check` 逐落点硬校验这条：六个落点一个带锁的正本都不许留。
