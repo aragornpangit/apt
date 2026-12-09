@@ -447,7 +447,9 @@ third_party_skills:
   # 2026-11-22 追加 codebase-design：tdd 正文条件引用它（"call the Skill tool with \"codebase-design\""），
   # 不铺则 tdd 在这条路径上是死引用，且直读兜不住（实测：全落点缺失、只在上游源克隆里）。
   # 2026-11-23 追加 handoff（共 12 个）：同一角色跨 session 续接的按需技能，解锁后全 harness 可加载。
-  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, code-review, to-tickets, research, handoff]
+  # 2026-12-09 追加 implement-spec（共 13 个）：DM 在 to-tickets 之后的可选编排技能——按任务图
+  #   调度整份 SPEC 的派活；上游正文自己调 tdd/implement，不替代任何下位实施技能。
+  names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, implement-spec, code-review, to-tickets, research, handoff]
   explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets, handoff]
 
   # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，
@@ -478,8 +480,11 @@ third_party_skills:
     # `grilling` 保留，因为它是 grill-* 的转发目标，也是 DIR 直接压力访谈的入口。
     apt-dir: [grilling]
     apt-pde: [to-spec]
-    apt-dm: [to-tickets]
-    apt-de: [tdd]
+    apt-dm: [to-tickets, implement-spec]
+    # 2026-12-09：DE 单票闭环主技能改为 implement（上游 implement 自己调 tdd + code-review +
+    # 定期验证 + commit）；tdd 仍保留为必用下位技能 —— implement 的「where possible」不能由
+    # DE 自行放宽成「不可能」，红绿循环是硬纪律。
+    apt-de: [implement, tdd]
     apt-reviewer: [code-review]
     apt-ae: [research, rea]
     apt-am: []

@@ -6,8 +6,8 @@
 |---|---|---|
 | `apt-dir` | `grilling`（需要澄清时必用；`grill-me`、`grill-with-docs`、`handoff` 按需） | 需求问穿、方案与文档交叉拷问、同角色跨 session 续接 |
 | `apt-pde` | `to-spec` | SPEC 落笔 |
-| `apt-dm` | `to-tickets`（`handoff` 按需） | 评估输入并拆成多张 ticket；上下文将满时由同角色在后续 session 续接 |
-| `apt-de` | `tdd`（`implement`/`code-review` 可选） | TDD 实施、按 SPEC 落地、提交前自审 |
+| `apt-dm` | `to-tickets`、`implement-spec`（`handoff` 按需） | 评估输入并拆成多张 ticket；`implement-spec` 在 to-tickets 之后按 task graph / frontier 编排整份 SPEC 的派活（merge/push 仍归 DM）；上下文将满时由同角色在后续 session 续接 |
+| `apt-de` | `implement`、`tdd`（`code-review` 为自审，独立评审归 reviewer） | `implement` 单票完整闭环（内部调 `tdd` 红绿 + 末尾自审 + commit）；`tdd` 下位必用，红绿循环不得跳过 |
 | `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
 | `apt-testleader` | `handoff`（常驻 pane，必用） | readiness matrix、实验协议、纵向交付链、测试计划与报告 |
