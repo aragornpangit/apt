@@ -52,8 +52,8 @@ schema 见 `apt-dir/artifacts/review.schema.yaml`）。摘要、消息、commit 
 
 # 判词输入三件套（IR-1a~1g，已自动化）
 
-**一条命令跑完**：`bash scripts/review-verify.sh --root <项目根>`（输出只列失败项 + 通过计数）。
-门读数配套：`bash scripts/review-gate.sh --root <项目根> --diff-base <ref>`（自动推 `--paths`）。
+**一条命令跑完**：`bash "$APT_SCRIPTS/review-verify.sh" --root <项目根>`（输出只列失败项 + 通过计数）。
+门读数配套：`bash "$APT_SCRIPTS/review-gate.sh" --root <项目根> --diff-base <ref>`（自动推 `--paths`）。
 两者都通过才写 PASS；任一 FAIL 只能写 TRACE-LOST / INCONCLUSIVE。
 
 | 项 | 机检内容（实现见 `apt-dir/scripts/review-verify.sh`） |

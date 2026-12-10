@@ -1448,7 +1448,12 @@ class AptRegressionTests(unittest.TestCase):
         source = REPO / "apt-de/SKILL.md"
         backup = source.read_text(encoding="utf-8")
         # 把必用声明里的 tdd 换成一个未声明技能（保留别处提及）。
+        # 声明行可能是单技能（`- 必用 `tdd`（`）或多技能（`- 必用 `implement`、`tdd`（`），
+        # 只替换声明子句里的 `tdd` token；正文其余提及保留，验证 A6f 只认「必用」声明子句。
         stripped = backup.replace(
+            "- 必用 `implement`、`tdd`（",
+            "- 必用 `implement`、`grilling`（",
+        ).replace(
             "- 必用 `tdd`（",
             "- 必用 `grilling`（",
         )
@@ -2318,14 +2323,19 @@ else:
             # 分身回报：身份从注册表认，落 inbox/apt-dm，方向 apt-dm-helper2apt-dm
             body = root / "report.md"
             body.write_text("结论：两票已拆\n", encoding="utf-8")
-            rep = run("bash", confirm, "apt-dm", body, cwd=root, env=env)
+            # Orca 身份键是 ORCA_TERMINAL_HANDLE（真实 Orca 会话变量）；_fake_orca 的
+            # APT_ORCA_TERMINAL 是给 orca-resolve 的旧键，helper-report 不读。注入真实键
+            # 让注册表按 handle 命中 role 列（apt-dm-helper），验证「该过的过」。
+            rep = run("bash", confirm, "apt-dm", body, cwd=root,
+                      env=dict(env, ORCA_TERMINAL_HANDLE="h-apt-dm-helper"))
             self.assertEqual(rep.returncode, 0, rep.stdout + rep.stderr)
             files = sorted((root / "inbox/apt-dm").glob("*.md"))
             self.assertEqual(len(files), 1)
             self.assertRegex(files[0].name, r"^001-apt-dm-helper2apt-dm-")
             # 非分身身份拒发
             bad = run("bash", confirm, "apt-dm", body, cwd=root,
-                      env=dict(env, APT_HELPER_ROLE="apt-am"))
+                      env=dict(env, ORCA_TERMINAL_HANDLE="h-apt-dm-helper",
+                               APT_HELPER_ROLE="apt-am"))
             self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
 
             # 有未读回报时拒绝回收，--force 才放行
