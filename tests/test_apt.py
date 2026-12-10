@@ -532,7 +532,7 @@ class AptRegressionTests(unittest.TestCase):
             "{seq}.tckBundle{NN}",
         )
         self.assertEqual(bundle["id_format"], "{seq}.tckBundle{NN}")
-        self.assertEqual(bundle["scope"], "same_prd_spec")
+        self.assertEqual(bundle["scope"], "same_seq")
         self.assertFalse(bundle["business_unit"])
         self.assertEqual(bundle["ticket_count"]["min"], 1)
         self.assertEqual(bundle["ticket_count"]["max"], 5)
@@ -1780,7 +1780,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn(tier, am, f"AM 缺可复用分档 {tier}")
         self.assertIn("脱敏", am)
         for role, phrase in (
-            ("apt-dir", "亲自拟制 PRD"),
+            ("apt-dir", "亲自起草 SPEC"),
             ("apt-dir", "acceptance_criteria"),
             ("apt-pde", "用户已确认的 acceptance_criteria"),
             ("apt-dm", "DE 不自建 worktree"),
