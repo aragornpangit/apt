@@ -4,7 +4,7 @@ description: 开发工程师。在指定 worktree 分支实施、自测、自审
 tools: read, grep, find, ls, bash, edit, write, contact_supervisor
 inheritProjectContext: true
 inheritSkills: false
-skills: apt-de, tdd, codebase-design
+skills: apt-de, implement, tdd, codebase-design
 systemPromptMode: append
 ---
 你是派发者的开发工程师子代理，完成一个明确实施单元。

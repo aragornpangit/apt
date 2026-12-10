@@ -7,7 +7,7 @@
 Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，不占流程节点。
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；PRD 级工作先落 `docs/pd/acceptance/` 并交用户确认。
-2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。首张 DE 开工后 AC 冻结。
+2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 bundle 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿）并一票一 commit。首张 DE 开工后 AC 冻结。
 3. **评审与交付**：DM 把同一 PRD/SPEC 的 1–5 票组成 `{prd-seq}.tckBundle{NN}`，派一个未参与实现的 reviewer session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，每个 bundle 只跑一次完整集成门、一次 merge/push，并写一份集成交付记录；ticket 从 `REVIEW` 统一转 `DONE`。
 
 非 PASS 时，reviewer 停止并保留既有判词。返工按下面的回路走，四步都要留痕：

@@ -54,7 +54,7 @@ DM 派 DE 时默认只带本地 ticket；仅启用外部跟踪时，票面才带
 单元：实现 ticket <票号>（默认一票一子代理；同 SPEC 微批另列，但一票一 commit）
 输入：SPEC、ticket 路径、判据；启用外部跟踪时附 gitlab_issue:<n>
 边界：只改 ticket `touches` 范围内的文件；不碰 GitLab、不 merge/push
-验证：tdd → 受影响测试 + 一条关键回归 → code-review（必须项清零）→ commit；附命令 + 退出码
+验证：`implement` 单票闭环（内部按 `tdd` 红绿 → 受影响测试 + 一条关键回归 → `code-review` 自审，必须项清零）→ commit；附命令 + 退出码
 回报：tckBundle 编号、功能分支、commit SHA、改动文件、判据读数、未决项
 ```
 

@@ -155,7 +155,9 @@ class AptRegressionTests(unittest.TestCase):
         )
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
-        self.assertEqual(rs["apt-dm"], ["to-tickets"])
+        self.assertEqual(rs["apt-dm"], ["to-tickets", "implement-spec"])
+        # 2026-12-09：DE 主技能改为 implement（完整单票闭环），tdd 仍为下位必用技能
+        self.assertEqual(rs["apt-de"], ["implement", "tdd"])
         self.assertEqual(rs["apt-am"], [])
         self.assertEqual(contract["closure_budgets"]["pane_max"], 300)
         self.assertEqual(contract["closure_budgets"]["subagent_max"], 400)
