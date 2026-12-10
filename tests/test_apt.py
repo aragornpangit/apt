@@ -1799,7 +1799,7 @@ class AptRegressionTests(unittest.TestCase):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         naming = contract["naming_contract"]
         self.assertEqual(naming["timestamp"], "{YYMMDD}T{HHMM}")
-                self.assertEqual(naming["spec"], "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+        self.assertEqual(naming["spec"], "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         self.assertEqual(naming["acceptance"], "{seq}.ac{NN}")
         self.assertEqual(naming["acceptance_criteria"],
                          "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml")
