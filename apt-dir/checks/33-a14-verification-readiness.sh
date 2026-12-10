@@ -57,6 +57,9 @@ for sp in spec_paths:
         bad(f'{name} verification 块 YAML 无法解析：{exc}'); continue
     if not isinstance(v, dict):
         bad(f'{name} verification 块必须是 mapping'); continue
+    vtrack = str(v.get('track') or '').strip()
+    if vtrack not in ('software', 'device'):
+        bad(f'{name} verification.track 必填且须 software|device：{vtrack!r}')
     # spec/spec_sha256 不再要求（自己引用自己无意义）
     miss = [k for k in sreq if k not in ('spec', 'spec_sha256') and k not in v]
     if miss:
@@ -68,7 +71,9 @@ for sp in spec_paths:
     else:
         try: doc = yaml.safe_load(open(acc, encoding='utf-8')) or {}
         except Exception: doc = {}
-        confirmed = {str(i.get('id')) for i in (doc.get('items') or []) if isinstance(i, dict)} if str(doc.get('status') or '') == 'CONFIRMED' else set()
+        confirmed = {str(i.get('id')) for i in (doc.get('items') or [])
+                     if isinstance(i, dict) and str(i.get('scope')) != 'OUT_OF_SCOPE'} \
+                    if str(doc.get('status') or '') == 'CONFIRMED' else set()
         surfaces = v.get('surfaces') or []
         if not isinstance(surfaces, list): surfaces = []
         seen = set()
@@ -93,8 +98,18 @@ if [ "$SPEC_RC" = 1 ]; then
   bad "A14 SPEC verification 校验失败（见上）"
   exit 1
 fi
-# device 轨需 testplan；software 轨无 testplan 也可（SPEC 块已是验证面来源）
+# D1：device 轨仍要求 testplan 存在；只有 software 轨允许无 testplan。
+SPEC_TRACK=""
+for _sf in "$ROOT"/docs/pd/spec/*.spc-*.md; do
+  [ -f "$_sf" ] || continue
+  SPEC_TRACK="$(sed -n '/^```yaml/,/^```/p' "$_sf" | sed -n 's/^[[:space:]]*track:[[:space:]]*//p' | head -1)"
+  [ -n "$SPEC_TRACK" ] && break
+done
 if [ "${#files[@]}" = 0 ] && [ "$SPEC_RC" = 0 ]; then
+  if [ "$SPEC_TRACK" = "device" ]; then
+    bad "A14 device 轨缺 testplan 产物（docs/test/plan/*.tp*.yaml）"
+    exit 1
+  fi
   ok "A14 验证就绪矩阵：软件轨 SPEC verification 通过；无 testplan，SKIP"
   exit 0
 fi
@@ -176,6 +191,20 @@ for path in paths:
     if track not in track_required:
         bad(f"{name} track 必须是 software|device：{track!r}")
         continue
+    # D2：testplan 的 track 必须与 SPEC verification.track 一致（两处都有时）。
+    spec_track = ''
+    for _sp in glob.glob(os.path.join(os.environ.get('APT_CHECK_ROOT', '.'), 'docs/pd/spec', '*.spc-*.md')):
+        _bn = os.path.basename(_sp)
+        if text(doc.get('seq')) and _bn.startswith(text(doc.get('seq')) + '.'):
+            _body = open(_sp, encoding='utf-8', errors='replace').read()
+            sm = re.search(r'^```yaml\s*$\s*verification\s*:([\s\S]*?)^```\s*$', _body, re.M)
+            if sm:
+                try: spec_track = str((yaml.safe_load('verification:' + sm.group(1)) or {}).get('verification', {}).get('track') or '')
+                except Exception: pass
+            break
+    if spec_track and spec_track != track:
+        bad(f"{name} track 与 SPEC verification.track 不一致：testplan={track!r} spec={spec_track!r}")
+
     missing = [k for k in required + list(track_required.get(track) or []) if k not in doc]
     if missing:
         bad(f"{name} 缺顶层字段：{','.join(missing)}")

@@ -193,7 +193,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "seq": "016",
             "status": "READY",
             "version": "V1",
-            "track": "device",
+            "track": "software",
             "readiness": readiness if readiness is not None else self.readiness(),
             "plan": plan if plan is not None else {"cases": []},
             "device_matrix": [
@@ -309,7 +309,13 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertIn("漏 SPEC AC 判定面：016.ac02", result.stderr)
 
     def test_a14_missing_surface_and_bad_protocol_fail(self):
-        doc = self.plan()
+        self.write_spec_verification(track="device")
+        doc = self.plan(track="device", device_matrix=[
+            {"id": "p", "model": "m", "os": "o", "role": "primary", "capability_evidence": "e"}],
+            experiment_protocol={"same_window": True, "same_apk": True, "same_scene": True,
+                                 "order": "serial", "thermal": "required", "frequency": "required",
+                                 "parser_version": "v1", "exclusion_rules": ["x"],
+                                 "raw_evidence_commit_required": True})
         doc["readiness"]["surfaces"][0]["state"] = "MISSING"
         doc["experiment_protocol"]["order"] = "serial"
         self.write_plan(doc)
@@ -542,6 +548,58 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("OK A15", result.stdout + result.stderr)
 
+
+    # ---- B2a D1–D3（planner 裁决新增）----
+    def test_a14_device_track_without_testplan_fails(self):
+        """D1：device 轨 SPEC 无 testplan ⇒ 红。"""
+        self.write_acc_with_scope()
+        self.write_spec_verification(acs=("016.ac01",), track="device")
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("device 轨缺 testplan", result.stderr)
+
+    def test_a14_spec_verification_requires_track(self):
+        """D2：SPEC verification.track 必填。"""
+        self.write_acc_with_scope()
+        self.write_spec_verification()
+        body = self.spec.read_text(encoding="utf-8").replace("  track: software\n", "")
+        self.spec.write_text(body, encoding="utf-8")
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("verification.track 必填", result.stderr)
+
+    def test_a14_track_mismatch_between_spec_and_testplan_fails(self):
+        """D2：SPEC device / testplan software ⇒ 红。"""
+        self.write_acc_with_scope()
+        self.write_spec_verification(acs=("016.ac01",), track="device")
+        self.write_plan(self.plan(track="software"))
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("track 与 SPEC verification.track 不一致", result.stderr)
+
+    def test_a14_out_of_scope_ac_needs_no_surface(self):
+        """D3：OUT_OF_SCOPE 的 CONFIRMED AC 不给判定面也应绿。"""
+        self.write_acc_with_scope()
+        self.write_spec_verification(acs=("016.ac01",))  # ac02 是 OUT_OF_SCOPE，不写判定面
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def write_acc_with_scope(self):
+        """造 016.ac01 IN_SCOPE + 016.ac02 OUT_OF_SCOPE 的 CONFIRMED 确认件。"""
+        doc = {
+            "seq": "016", "status": "CONFIRMED", "version": "V1",
+            "confirmed_by": "user", "confirmed_at": "2026-12-10T00:00:00+08:00",
+            "source": "user",
+            "items": [
+                {"id": "016.ac01", "scenario": "S01", "user_outcome": "a", "steps": ["a"],
+                 "pass_condition": "a", "fail_condition": "b", "evidence_expectation": "e",
+                 "scope": "IN_SCOPE"},
+                {"id": "016.ac02", "scenario": "S02", "user_outcome": "a", "steps": ["a"],
+                 "pass_condition": "a", "fail_condition": "b", "evidence_expectation": "e",
+                 "scope": "OUT_OF_SCOPE", "out_of_scope_reason": "本期不做"},
+            ],
+        }
+        self.acc.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
 
 if __name__ == "__main__":
     unittest.main()

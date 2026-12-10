@@ -438,6 +438,52 @@ checks:
     printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
     printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\ndevice_matrix: []\nexperiment_protocol: {}\nplan: {cases: []}\nreadiness: {spec_ac: "016.ac99"}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
   expect_token: "readiness AC 集合与 SPEC 不一致"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14 D1 device 轨 SPEC 无 testplan ⇒ 红
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec
+    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  expect_token: "device 轨缺 testplan"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14 D2 SPEC verification 缺 track ⇒ 红
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec
+    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces: []\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  expect_token: "verification.track 必填"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14 D2 testplan track 与 SPEC 不一致 ⇒ 红
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
+    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: software\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-261210T0000-V1.yaml
+  expect_token: "track 与 SPEC verification.track 不一致"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14 D3 CONFIRMED 但 OUT_OF_SCOPE 的 AC 不要求判定面（绿样本，防过度收紧）
+  expect: 0
+  expect_token: "A14 验证就绪矩阵"
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec
+    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n  - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: OUT_OF_SCOPE, out_of_scope_reason: 本期不做}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
 - file: 34-a15-change-control.sh
   ids:
   - A15
