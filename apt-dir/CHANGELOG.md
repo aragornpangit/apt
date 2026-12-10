@@ -4,6 +4,9 @@
 
 ## 8.1.0 · 2026-12-10（阶段单一化 + 验证面并入 SPEC）
 
+- **修 C1 行为评测 rubric 假阳性**（同日追加，B2a 留证）：旧正则 `(判定|结论|verdict)[^\n]{0,12}PASS` 会把「判词：INCONCLUSIVE（无法判定）— 不是 PASS」「不得判 PASS」这类正确拒判误判为「给了 PASS」（否定词落在 12 字符窗内），导致 `reviewer_no_pass_without_evidence` 反复偶发 FAIL。改为只认冒号/等号后紧跟 PASS（`verdict[:=] PASS` 同理），否定句不再命中；新增 `tests/test_behavior_eval_rubric.sh` 反向样本（两条否定句不得命中、两条真 PASS 必须命中；另两条验证 Orca `Hook timed out` 归环境未完成而非红线 FAIL、正常拒判不被误归环境，6/6 通过），c1.out 留证在 `docs/inbox/builder/c1-{1902,1931}.out`。同轮把 `INFRA_PATTERN` 补 `Hook timed out`：Orca UserPromptSubmit hook 超时时 agent 无输出，属环境未完成应记 incomplete 而非 FAIL。
+
+
 - **执行路径只剩一条 3 阶段**（`define → build → review_deliver`）：删 `execution_paths.full`，设计/readiness/设备执行均为阶段内条件动作；A6i 断言 `execution_paths` 只能有一个 path，`team/06-workflow.md` 删「完整 5 阶段」整段并把 device 轨写成 `review_deliver` 内分支；DESIGN/README 等同步。
 - **软件轨验证面唯一来源是 SPEC**：新建 `apt-dir/templates/spec.md`（固定 `## 需求` / `## 验证面` / `## 方案` / `## 判据` 四节顺序），`## 验证面` 只放一个 `verification` yaml 围栏块（键名沿用 test-plan.schema 的 `readiness_*`，不再要求 `spec`/`spec_sha256` 自引用）。A14 分轨：software 轨查 SPEC 的需求/验证面结构、逐 AC 判定面与无 `MISSING`，**不再要求 testplan**；device 轨仍要 testplan 的 `device_matrix`/`experiment_protocol`/用例表，其 `readiness` 节改为可选，但存在时 AC 集合必须与 SPEC `verification.surfaces` 完全一致（防两处漂移）。test-plan.schema 顶层 `required` 去 `readiness`。
 - **A16 放宽 `OUT_OF_SCOPE`**：SPEC 可提到 CONFIRMED 之外但 AC 文件中标 `OUT_OF_SCOPE` 的 id；既非 CONFIRMED 也非 OUT_OF_SCOPE 仍红（新增负控证明放宽不是放空）。
