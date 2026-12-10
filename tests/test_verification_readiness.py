@@ -46,7 +46,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         for rel in (
             "docs/pd/acceptance",
-            "docs/pd/prd",
             "docs/pd/spec",
             "docs/test/plan",
             "docs/dev/changes",
@@ -91,11 +90,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        self.prd = self.root / "docs/pd/prd/prd016-demo.md"
-        self.prd.write_text(
-            f"acceptance_criteria: {self.acc.relative_to(self.root)}\n\n# PRD\n\n016.ac01\n016.ac02\n",
-            encoding="utf-8",
-        )
         self.spec = self.root / f"docs/pd/spec/016.spc-demo-{TIMESTAMP}-V1.md"
         self.spec.write_text("# SPEC\n\n016.ac01\n016.ac02\n", encoding="utf-8")
         self.plan_path = self.root / f"docs/test/plan/016.tp01-demo-{TIMESTAMP}-V1.yaml"
@@ -108,15 +102,13 @@ class VerificationReadinessGateTest(unittest.TestCase):
         return {
             "acceptance_criteria": str(self.acc.relative_to(self.root)),
             "acceptance_criteria_sha256": sha(self.acc),
-            "prd": str(self.prd.relative_to(self.root)),
-            "prd_sha256": sha(self.prd),
             "spec": str(self.spec.relative_to(self.root)),
             "spec_sha256": digest,
             "created_by": "apt-testleader",
             "approved_by": "apt-dir",
             "surfaces": [
                 {
-                    "prd_ac": "016.ac01",
+                    "spec_ac": "016.ac01",
                     "scenario": "S01",
                     "spec_acs": ["016.ac01"],
                     "user_result": "user-visible ac01",
@@ -127,7 +119,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
                     "state": "READY",
                 },
                 {
-                    "prd_ac": "016.ac02",
+                    "spec_ac": "016.ac02",
                     "scenario": "S02",
                     "spec_acs": ["016.ac02"],
                     "user_result": "user-visible ac02",
@@ -153,7 +145,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "ac_freeze": {
                 "state": "FROZEN",
                 "acceptance_criteria_sha256": sha(self.acc),
-                "prd_sha256": sha(self.prd),
                 "spec_sha256": digest,
                 "first_de_ticket": "016.tck01",
             },
@@ -201,7 +192,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def write_ticket(self, ticket="016.tck01", status="IN-PROGRESS"):
         # 这些用例测的是 A15 冻结链（AC 冻结 / change-order / WIP）。A15 按「票面是否引用
-        # PRD/SPEC/acceptance_criteria」路由：不引用即走 small_change 通道（必留 DIR 证据），
+        # SPEC/acceptance_criteria」路由：不引用即走 small_change 通道（必留 DIR 证据），
         # 永远到不了冻结链分支。真实工单本来就引用上游 SPEC，夹具必须写上，否则测的是错误路径。
         (self.root / f"docs/dev/tickets/{ticket}-demo-{TIMESTAMP}-V1.md").write_text(
             f"状态：{status}\n输入：{self.spec.relative_to(self.root)}\n判据：016.ac01\n",
@@ -215,8 +206,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "reason": "clarify ac02",
             "base_acceptance_criteria_sha256": sha(self.acc),
             "new_acceptance_criteria_sha256": sha(self.acc),
-            "base_prd_sha256": sha(self.prd),
-            "new_prd_sha256": sha(self.prd),
             "base_spec_sha256": base_spec_sha or sha(self.spec),
             "new_spec_sha256": sha(self.spec),
             "affected_tickets": ["016.tck01"],
@@ -284,7 +273,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("漏 PRD AC 映射：016.ac02", result.stderr)
+        self.assertIn("漏 SPEC AC 映射：016.ac02", result.stderr)
         self.assertIn("漏 SPEC AC 判定面：016.ac02", result.stderr)
 
     def test_a14_missing_surface_and_bad_protocol_fail(self):
@@ -313,7 +302,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
         doc = self.plan()
         doc["readiness"]["surfaces"].append(
             {
-                "prd_ac": "016.ac01",
+                "spec_ac": "016.ac01",
                 "scenario": "unconfirmed",
                 "spec_acs": ["016.ac03"],
                 "user_result": "unconfirmed ac03",
@@ -327,7 +316,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("SPEC AC 与 PRD AC 不一致", result.stderr)
+        self.assertIn("SPEC AC 与确认件不一致", result.stderr)
         self.assertIn("016.ac03", result.stderr)
 
     def test_a14_cross_mapped_ac_surfaces_fail(self):
@@ -337,7 +326,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("prd_ac 未映射到对应 spec_ac", result.stderr)
+        self.assertIn("spec_ac 未映射到对应 spec_ac", result.stderr)
 
     def test_a14_duplicate_plan_seq_fails(self):
         self.write_plan()
@@ -508,13 +497,20 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("没有 APPROVED change-order", result.stderr)
 
-    def test_a15_prd_change_requires_approved_change_order(self):
+    def test_a15_spec_change_requires_approved_change_order(self):
         self.write_plan()
         self.write_ticket()
-        self.prd.write_text("# PRD changed\n\n016.ac01\n016.ac02\n", encoding="utf-8")
+        self.spec.write_text("# SPEC changed\n\n016.ac01\n016.ac02\n", encoding="utf-8")
         result = run_gate(A15, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("PRD/SPEC 在冻结后变化", result.stderr)
+        self.assertIn("SPEC 在冻结后变化", result.stderr)
+
+        # 用旧 sha 作为 base、当前 sha 作为 new，模拟真实变更单。
+        old_plan = yaml.safe_load(self.plan_path.read_text(encoding="utf-8"))
+        self.write_change(base_spec_sha=old_plan["readiness"]["spec_sha256"])
+        result = run_gate(A15, self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK A15", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

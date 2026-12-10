@@ -1,4 +1,4 @@
-# PRD 前置验收标准 schema（2026-12-05 用户裁定）。
+# 前置验收标准 schema（2026-12-05 用户裁定，2026-12-10 删除 PRD 后修订）。
 # 单一来源：状态与 item 必填项来自契约 acceptance_criteria。
 # confirmed_at 接受 ISO 8601（含时区）或紧凑的 YYMMDDTHHMM。
 type: acceptance-criteria

@@ -16,7 +16,7 @@ APT_SKILLS_DIR="$PWD" bash apt-dir/scripts/check-apt.sh "$PWD"
 检查由契约与矩阵驱动，覆盖版本、脚本、预算、harness、权限和链接。按档或组合安装时，A2 / A6f / A6i / A6m
 只校验实际安装的角色：优先读 `<target>/apt-dir/.apt-roles`（或 `APT_ROLES`），再回退 `.apt-profile`；
 维护仓无安装标记 = 全量。`--with` 的 add-on 因此不会让 Standard 被误判为缺 Full 角色。A6i 校验 AC 用户确认链、
-调研链、DIR 拟制 PRD→用户批准→PDE→DIR 批准 SPEC→DM，以及 DM 的 merge/push/回滚/发布四权和 Android 条件依赖。
+调研链、DIR 起草 SPEC→用户批准→PDE→DIR 批准 SPEC→DM，以及 DM 的 merge/push/回滚/发布四权和 Android 条件依赖。
 原 A6k（测试线计划层级 / 用例闭环 / 报告 SHA）随测试线 2026-11-26 移出而退役；TM-only 历史件已删除。2026-12-07 `apt-testleader` 常驻后**不恢复 A6k**：测试线的命名段（`tp`/`tr`；`tc` 与 `vrg` 同日退役——用例表并入计划正文，readiness 并入 testplan 第 1 节）、产物目录归属与派发边（DIR→TL、TL→TE）由 A6i 的「命名文档 docs/test」「归属 docs/test/*」「TE 由 testleader 派发而非 DM 直派」三项守着，报告内容的实质验收仍靠 TL 收口与 DIR 签收，不设固定中文句子断言。
 格式检查不替代实质验收；AC 最终闭环责任仍由 DIR 裁决，异常或审计需要时再落处置表。
 

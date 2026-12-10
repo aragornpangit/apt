@@ -12,15 +12,13 @@ track: software                  # software | device
 readiness:
   acceptance_criteria: docs/pd/acceptance/016.acc-example.yaml
   acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-  prd: docs/pd/prd/prd016-example.md
-  prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
   spec: docs/pd/spec/016.spc-example.md
   spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
   created_by: apt-testleader
   approved_by: apt-dir
 
   surfaces:
-    - prd_ac: "016.ac01"
+    - spec_ac: "016.ac01"
       scenario: "S01"
       spec_acs: ["016.ac01"]
       user_result: "用户可见结果"
@@ -48,7 +46,6 @@ readiness:
   ac_freeze:
     state: ARMED                   # ARMED | FROZEN
     acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
     spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
     first_de_ticket: "016.tck01"
 

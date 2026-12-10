@@ -8,8 +8,8 @@
 没有既有约定时，可采用以下可选布局：
 
 ```text
-docs/pd/prd/       产品需求（DIR 写入）
-docs/pd/acceptance/ PRD 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
+docs/pd/spec/       产品需求（DIR 写入）
+docs/pd/acceptance/ AC 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
 docs/pd/spec/      技术规格（PDE 写入）
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
 docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；testleader 写入；`{seq}.tp{NN}-…-V{N}.yaml`）

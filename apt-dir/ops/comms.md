@@ -12,7 +12,7 @@
 
 `apt-dir` 安排 `apt-pde` 定稿 SPEC，也直接派 `apt-testleader`（自 2026-12-07 起是常驻 pane，简称 TL）做验证就绪规划与测试线编排；TL 在开发线 DONE 后自主派 `apt-te` 执行（Full 内置，Standard 用 `device` add-on，已有 READY plan 时也可只加 `te`）。**TL 有收件箱、TE 没有**：收件箱只有 `apt-dir ↔ apt-testleader` 这一条边，TE 走 TL 的原生返回通道。`apt-dir → apt-dm` 是允许方向。**DM → AE 不走收件箱**：DM 汇总整合并管理其生命周期。
 
-**`apt-dir ↔ apt-testleader` 是双向边（2026-12-07 用户裁定：测试线整条归产品侧）**：DIR 派 TL（readiness 何时启动、testReport 何时写、TE 何时开跑都由 DIR 定），TL 向 DIR 递测试报告路径、缺口票号与 AC 闭环证据。理由是 TL 的输入（CONFIRMED AC、批准 PRD/SPEC、批准 readiness）与终态裁决（`{seq}.ac{NN}` 逐条闭环）本来就全在 DIR 手上，中间过一道 DM 只增加延迟。**`apt-dm` 与 `apt-testleader` 之间没有消息边**：测试结论经 DIR 中转，DM 与 TL 不直连——这与历史锚点一致（`fa2dc46^` 的 `test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）。观测通道随之调整：DIR 持有 TL 的 pane 句柄，TL 持有 TE 的句柄。
+**`apt-dir ↔ apt-testleader` 是双向边（2026-12-07 用户裁定：测试线整条归产品侧）**：DIR 派 TL（readiness 何时启动、testReport 何时写、TE 何时开跑都由 DIR 定），TL 向 DIR 递测试报告路径、缺口票号与 AC 闭环证据。理由是 TL 的输入（CONFIRMED AC、批准 SPEC（含需求正文）/SPEC、批准 readiness）与终态裁决（`{seq}.ac{NN}` 逐条闭环）本来就全在 DIR 手上，中间过一道 DM 只增加延迟。**`apt-dm` 与 `apt-testleader` 之间没有消息边**：测试结论经 DIR 中转，DM 与 TL 不直连——这与历史锚点一致（`fa2dc46^` 的 `test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）。观测通道随之调整：DIR 持有 TL 的 pane 句柄，TL 持有 TE 的句柄。
 
 `send-msg.sh` 是该可选拓扑的方向白名单实现；非法方向返回 2 且不写消息。独立角色或裁剪后的拓扑由项目消息机制定义，不套用此表；但 `team.md` 原则 7 的互连、越级、跨部门直连禁令始终生效，不因拓扑裁剪而豁免。
 

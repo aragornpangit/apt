@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 7.12.0
-date: "2026-12-06"
+version: 8.0.0
+date: "2026-12-10"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -23,7 +23,7 @@ exit_codes:
 # 短索引（≤60 字符）：给下游「索引型」消费方（如 Hermes 的技能列表按 60 字符截断）用。
 # 正典语义在 SKILL.md 的 description（含「何时使用」触发句），不要为了短索引去削正典。
 hermes_index:
-  apt-dir: 需求入口与总协调者。澄清需求、拟 PRD、批 SPEC、派任务、跨域裁决。
+  apt-dir: 需求入口与总协调者。澄清需求、确认 AC、批 SPEC、派任务、跨域裁决。
   apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
   apt-de: 开发工程师。在指定 worktree 分支实施、自测、自审并 commit。
   apt-reviewer: 独立评审工程师。按 ticket 逐项判 PASS/FAIL/INCONCLUSIVE。
@@ -318,16 +318,18 @@ naming:
     - README.md
     - apt-dir/CHANGELOG.md
     - apt-dir/checks/registry.yaml
+    # 2026-12-10：迁移脚本把历史 PRD 命名迁到新格式，其夹具必须造旧名；非现行产物。
+    - apt-dir/scripts/migrate-naming.sh
+    - tests/test_migrate_naming.sh
 
 # 文档命名单一来源（2026-12-02 用户裁定）。team/04-naming.md 是解释性正文，
 # 机器可读事实在这里；A6i 断言命名文档覆盖这些模式，tests 断言本段与正文一致。
 # 占位符：{seq}=需求/SPEC 序号，{NN}=同空间自增身份，{slug}=短标识，
-# 占位符：{seq}=需求序号（PRD/SPEC/工单/判据/调研/证据共用），{NN}=同空间自增身份，
+# 占位符：{seq}=需求序号（AC/SPEC/工单/判据/调研/证据共用），{NN}=同空间自增身份，
 #        {slug}=短标识，{YYMMDD}T{HHMM}=时间戳（10 位，日期与时刻用 T 分隔），{N}=同一身份版本。
-# 调研挂需求（2026-12-04 用户裁定）：AM 针对 prd{seq} 调研，报告落 docs/analyst/。
+# 调研挂需求（2026-12-04 用户裁定）：AM 针对 {seq}（AC/SPEC）调研，报告落 docs/analyst/。
 naming_contract:
   timestamp: "{YYMMDD}T{HHMM}"
-  prd: "prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   spec: "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   acceptance: "{seq}.ac{NN}"
   ticket: "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
@@ -336,12 +338,11 @@ naming_contract:
   acceptance_criteria: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
-  tck_bundle: "{prd-seq}.tckBundle{NN}"
+  tck_bundle: "{seq}.tckBundle{NN}"
   test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   test_report: "{seq}.tr{NN}"
   reserved: [ev, ac, acc, tck, ana, spc, chg, tp, tr]
   dirs:
-    prd: docs/pd/prd
     acceptance_criteria: docs/pd/acceptance
     spec: docs/pd/spec
     dev_root: docs/dev
@@ -418,7 +419,7 @@ profiles:
     gates: [runtime, review-gate, assert-guard]
   full:
     roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-testleader, apt-te]
-    artifacts: [acceptance_criteria, prd, spec, ticket, review, handoff, issue, research, evidence]
+    artifacts: [acceptance_criteria, spec, ticket, review, handoff, issue, research, evidence]
     issue_tracking: optional
     research: on_demand
     handoff: on_demand
@@ -585,8 +586,6 @@ workflow_contract:
     publisher: apt-dm
     terminus: "发布后再进入下一轮"
 
-  prd_owner: apt-dir
-  prd_approver: user
   acceptance_criteria_owner: apt-dir
   acceptance_criteria_approver: user
   acceptance_criteria_gate: 35-a16-acceptance-criteria.sh
@@ -645,17 +644,17 @@ workflow_contract:
   # reviewer 以 tckBundle 复用会话，却必须逐 ticket 给独立判词。
   role_work_units:
     apt-dir:
-      primary: ["prd{seq}", "{seq}.ac{NN}"]
+      primary: ["{seq}.ac{NN}"]
       approval: ["{seq}.spec"]
     apt-dm:
-      primary: ["{seq}.tck{NN}", "{prd-seq}.tckBundle{NN}"]
+      primary: ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"]
       delivery_unit: tckBundle
     apt-de:
       primary: ["{seq}.tck{NN}"]
       commit_granularity: ticket
     apt-reviewer:
       session_scope: tckBundle
-      container_unit: "{prd-seq}.tckBundle{NN}"
+      container_unit: "{seq}.tckBundle{NN}"
       verdict_unit: "{seq}.tck{NN}"
       verdict_values: [PASS, FAIL, INCONCLUSIVE]
 
@@ -671,8 +670,8 @@ workflow_contract:
   # 业务验收仍以 {seq}.ac{NN} 为原子，最终闭环归 DIR。ticket 判词仍逐票独立。
   tck_bundle:
     name: tckBundle
-    id_format: "{prd-seq}.tckBundle{NN}"
-    scope: same_prd_spec
+    id_format: "{seq}.tckBundle{NN}"
+    scope: same_seq
     business_unit: false
     ticket_count:
       min: 1
@@ -719,7 +718,6 @@ workflow_contract:
   shared_artifact_dirs: [docs/handoff, docs/dev/evidence]
   artifact_owners:
     docs/analyst: apt-am
-    docs/pd/prd: apt-dir
     docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
@@ -791,9 +789,9 @@ acceptance_disposition:
     - "DEFERRED 必须带 owner、due、risk，并进入发布风险清单"
     - "签收只看 blocking 集合；非阻断项不阻塞，但不得删除"
 
-# PRD 前置验收标准（2026-12-05 用户裁定）：
-# DIR 先拟 acceptance_criteria，用户逐条确认后才允许生成 PRD。
-# PRD 只能引用、展开已确认 AC，不能自行发明或放宽。
+# 前置验收标准（2026-12-05 用户裁定，2026-12-10 删除 PRD 后修订）：
+# DIR 先拟 acceptance_criteria，用户逐条确认后才允许定稿 SPEC。
+# SPEC 只能引用、展开已确认 AC，不能自行发明或放宽。
 acceptance_criteria:
   artifact_dir: docs/pd/acceptance
   filename_hint: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
@@ -811,10 +809,10 @@ acceptance_criteria:
     - fail_condition
     - evidence_expectation
     - scope
-  prd_reference_key: acceptance_criteria
+  ac_reference_key: acceptance_criteria
 
 # 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨；2026-12-07 并入 testplan）：
-# PRD 批准后，SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、
+# SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、
 # 命令、证据和纵向交付链；只有 device 轨（设备/性能/注入/实验）才要求设备矩阵和 ABBA 协议。
 # 2026-12-07 用户裁定：readiness 不再独立成文件，改为 testplan 的第 1 节（第 2 节是用例表），
 # TL 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
@@ -836,7 +834,7 @@ verification_readiness:
   surface_states: [READY, MISSING, OUT-OF-SCOPE]
   blocking_surface_states: [MISSING]
   required_surfaces:
-    - prd_ac
+    - spec_ac
     - scenario
     - spec_acs
     - user_result
@@ -877,8 +875,6 @@ change_control:
     - reason
     - base_acceptance_criteria_sha256
     - new_acceptance_criteria_sha256
-    - base_prd_sha256
-    - new_prd_sha256
     - base_spec_sha256
     - new_spec_sha256
     - affected_tickets
@@ -886,22 +882,21 @@ change_control:
     - baseline_changes
     - approved_by
   approved_status: APPROVED
+  # 2026-12-10 幽灵状态词清理：schema 承认 4 态 [REVIEW, REOPEN, BLOCKED, DONE]；
+  # 另保留 IN-PROGRESS（DONE 前实际流转中的「已开工」态，旧清单的 MERGED/CLOSED/HOLD/
+  # SUPERSEDED/NOT-REPRODUCED 均为幽灵词，分别由 DONE / REOPEN / BLOCKED 表达），
+  # 不再把未获 schema 承认的旧词算作实施态。
   started_ticket_states:
     - IN-PROGRESS
     - REVIEW
-    - MERGED
-    - DONE
-    - CLOSED
-    - HOLD
+    - REOPEN
     - BLOCKED
-    - SUPERSEDED
-    - NOT-REPRODUCED
 
 # small_change 独立通道（2026-12-08）：替换 A15「按引用排除小改票」的裸豁免。
 # 不再让小改票「完全无证据」绕过冻结链；必留证据是独立产物，不是票内自填字段
-# （自填无人复核是 P0-5 被撤销的原因）。一旦引用 PRD/SPEC/acceptance_criteria 即回冻结链。
+# （自填无人复核是 P0-5 被撤销的原因）。一旦引用 SPEC/acceptance_criteria 即回冻结链。
 small_change:
-  trigger: "票面及正文不引用 PRD/SPEC/acceptance_criteria；一旦引用即回冻结链"
+  trigger: "票面及正文不引用 SPEC/acceptance_criteria；一旦引用即回冻结链"
   schema: apt-dir/artifacts/small-change.schema.yaml
   evidence_dir: docs/dev/evidence
   required_evidence:
@@ -910,7 +905,7 @@ small_change:
   prohibitions:
     - 小改票不得改判据/门
     - 小改票不得跳过 diff review
-    - 引用 PRD/SPEC 后仍标小改通道 ⇒ 回冻结链并判红
+    - 引用 SPEC 后仍标小改通道 ⇒ 回冻结链并判红
   negative_invariants:
     - no_dir_ack_no_start          # 无 DIR 确认 AC ⇒ 不得进实施态
     - no_diff_review_no_done       # 无 diff review 判词 ⇒ 不得转 DONE

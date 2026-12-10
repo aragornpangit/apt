@@ -507,11 +507,11 @@ class AptRegressionTests(unittest.TestCase):
             },
         )
         self.assertNotIn("review_task", flow)
-        self.assertEqual(units["apt-dir"]["primary"], ["prd{seq}", "{seq}.ac{NN}"])
+        self.assertEqual(units["apt-dir"]["primary"], ["{seq}.ac{NN}"])
         self.assertEqual(units["apt-dir"]["approval"], ["{seq}.spec"])
         self.assertEqual(
             units["apt-dm"]["primary"],
-            ["{seq}.tck{NN}", "{prd-seq}.tckBundle{NN}"],
+            ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"],
         )
         self.assertEqual(units["apt-dm"]["delivery_unit"], "tckBundle")
         self.assertEqual(units["apt-de"]["primary"], ["{seq}.tck{NN}"])
@@ -519,7 +519,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(units["apt-reviewer"]["session_scope"], "tckBundle")
         self.assertEqual(
             units["apt-reviewer"]["container_unit"],
-            "{prd-seq}.tckBundle{NN}",
+            "{seq}.tckBundle{NN}",
         )
         self.assertEqual(units["apt-reviewer"]["verdict_unit"], "{seq}.tck{NN}")
         self.assertEqual(
@@ -529,9 +529,9 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(bundle["name"], "tckBundle")
         self.assertEqual(
             contract["naming_contract"]["tck_bundle"],
-            "{prd-seq}.tckBundle{NN}",
+            "{seq}.tckBundle{NN}",
         )
-        self.assertEqual(bundle["id_format"], "{prd-seq}.tckBundle{NN}")
+        self.assertEqual(bundle["id_format"], "{seq}.tckBundle{NN}")
         self.assertEqual(bundle["scope"], "same_prd_spec")
         self.assertFalse(bundle["business_unit"])
         self.assertEqual(bundle["ticket_count"]["min"], 1)
@@ -1062,7 +1062,7 @@ class AptRegressionTests(unittest.TestCase):
             root = Path(tmp) / "project"
             result = run("bash", INIT, root, "--no-check")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            for rel in ("docs/analyst", "docs/pd/acceptance", "docs/pd/prd", "docs/pd/spec",
+            for rel in ("docs/analyst", "docs/pd/acceptance", "docs/pd/spec",
                         "docs/dev/tickets", "docs/dev/changes",
                         "docs/dev/evidence", "docs/test/plan", "docs/test/report",
                         "docs/handoff"):
@@ -1743,7 +1743,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertFalse(te["default_enabled"])
         self.assertEqual(flow["worktree_creator"], "apt-dm")
         self.assertEqual(flow["te_worktree_creator"], "apt-testleader")
-        self.assertEqual(flow["prd_approver"], "user")
+        self.assertEqual(flow["acceptance_criteria_approver"], "user")
         for op in ("merge", "push", "rollback", "release"):
             self.assertEqual(flow[op + "_owner"], "apt-dm")
         android = contract["third_party_skills"]["conditional_skills"]["android_project"]
@@ -1799,8 +1799,7 @@ class AptRegressionTests(unittest.TestCase):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         naming = contract["naming_contract"]
         self.assertEqual(naming["timestamp"], "{YYMMDD}T{HHMM}")
-        self.assertEqual(naming["prd"], "prd{seq}-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
-        self.assertEqual(naming["spec"], "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
+                self.assertEqual(naming["spec"], "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md")
         self.assertEqual(naming["acceptance"], "{seq}.ac{NN}")
         self.assertEqual(naming["acceptance_criteria"],
                          "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml")
@@ -1820,7 +1819,6 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("test_case", naming)
         self.assertEqual(naming["dirs"], {
             "acceptance_criteria": "docs/pd/acceptance",
-            "prd": "docs/pd/prd",
             "spec": "docs/pd/spec",
             "dev_root": "docs/dev",
             "ticket": "docs/dev/tickets",
@@ -1830,7 +1828,7 @@ class AptRegressionTests(unittest.TestCase):
             "test_report": "docs/test/report",
         })
         doc = (REPO / "apt-dir/team/04-naming.md").read_text()
-        for token in ("prd{seq}", "{seq}.acc", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
+        for token in ("{seq}.acc", "{seq}.spc", "{seq}.tck{NN}", "{seq}.ana{NN}",
                       "{seq}.chg{NN}", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}",
                       "{seq}.tp{NN}", "{seq}.tr{NN}", "docs/test/report"):
             self.assertIn(token, doc, "命名文档缺 %s" % token)
@@ -2547,12 +2545,10 @@ else:
             (root / "docs/dev/evidence").mkdir(parents=True)
             (root / "docs/pd").mkdir(parents=True)
             (root / "docs/dev/evidence/a.log").write_text("x\n", encoding="utf-8")
-            (root / "docs/pd/prd001.md").write_text("y\n", encoding="utf-8")
             run("git", "init", "-q", ".", cwd=root)
             result = run("bash", WRITE_SCOPE, "--role", "apt-te", "--root", root)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("越界：docs/pd/prd001.md", result.stdout)
-            self.assertNotIn("越界：docs/dev/evidence/a.log", result.stdout)
+                        self.assertNotIn("越界：docs/dev/evidence/a.log", result.stdout)
 
     def test_write_scope_guard_accepts_in_scope_and_extra(self):
         """范围内 ⇒ rc=0；--extra 追加的根同样放行（DM 派单指定证据目录的入口）。"""
@@ -2772,10 +2768,9 @@ else:
                 "APT_SKILLS_DIR": "",
                 "APT_CONTRACT_YAML": "",
             }
-            for rel in ("docs/pd/prd", "docs/pd/spec", "docs/dev/tickets",
+            for rel in ("docs/pd/spec", "docs/dev/tickets",
                         "docs/analyst", "docs/handoff"):
                 (root / rel).mkdir(parents=True, exist_ok=True)
-            (root / "docs/pd/prd/prd089-demo-251201T0000-V1.md").touch()
             (root / "docs/pd/spec/089.spc-demo-251201T0000-V1.md").touch()
             (root / "docs/dev/tickets/089.tck01-x-251201T0000-V1.md").touch()
             (root / "docs/analyst/089.ana01-demo-251201T0000-V1.md").touch()
@@ -2809,7 +2804,7 @@ else:
         gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for rel in ("docs/pd/prd", "docs/pd/spec", "docs/dev/tickets",
+            for rel in ("docs/pd/spec", "docs/dev/tickets",
                         "docs/analyst", "docs/handoff"):
                 (root / rel).mkdir(parents=True, exist_ok=True)
             result = run("bash", gate, cwd=root, env={

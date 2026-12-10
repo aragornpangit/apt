@@ -1,13 +1,13 @@
 # apt 两档：Standard 默认 / Full 完整
 
 apt 是多角色交付技能包，但**默认是 Standard 薄路径**：DIR 定需求 → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付。
-PRD、调研、GitLab issue、handoff、公告板都是按需项，不是开工前置。
+SPEC、调研、GitLab issue、handoff、公告板都是按需项，不是开工前置。
 Standard 可以用 `--with pde,research,device` 只补需要的能力，不必为了一个角色装整套 Full（`apt-testleader` 已是 Standard 本体）。
 
 | 档位 | 角色 | 适用 |
 |---|---|---|
 | **Standard**（默认） | `apt-dir` / `apt-dm` / `apt-de` / `apt-reviewer` | 多票、跨模块、需要独立复核 |
-| **Full**（完整） | Standard + AM/PDE/AE/TE，含 evidence | 需要 PRD/SPEC、调研、设备执行或多票验证 |
+| **Full**（完整） | Standard + AM/PDE/AE/TE，含 evidence | 需要 SPEC、调研、设备执行或多票验证 |
 
 ## 1. 装上
 
@@ -32,11 +32,11 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with res
 
 ## 2. Standard 默认 3 阶段
 
-1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；需要 PRD 时先确认 `acceptance_criteria`。PRD、调研、SPEC、readiness 只在复杂度需要时插入，档位与 `--with` 选择在安装时决定，不占执行节点。
+1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；需要 SPEC 时先确认 `acceptance_criteria`。SPEC、调研、SPEC、readiness 只在复杂度需要时插入，档位与 `--with` 选择在安装时决定，不占执行节点。
 2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。device 轨才在 READY testplan 下由 TL 派 TE。
-3. **评审与交付**：DE 跑受影响测试 + 一条关键回归；DM 将同一 PRD/SPEC 的 1–5 票组成 `tckBundle`，由未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE。全票 PASS 后只跑一次完整集成套件，校验 exact 合流树再一次 merge/push，统一标 `DONE` 并写一份集成交付记录。非 PASS 时停审、核环境后派新 reviewer session；DM 不改判。直通 PASS 不强制另写处置表；同一角色跨 session 续接才按需用 `handoff`。
+3. **评审与交付**：DE 跑受影响测试 + 一条关键回归；DM 将同一 SPEC 的 1–5 票组成 `tckBundle`，由未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE。全票 PASS 后只跑一次完整集成套件，校验 exact 合流树再一次 merge/push，统一标 `DONE` 并写一份集成交付记录。非 PASS 时停审、核环境后派新 reviewer session；DM 不改判。直通 PASS 不强制另写处置表；同一角色跨 session 续接才按需用 `handoff`。
 
-每票只产出：**ticket + commit + 独立评审结论**。每个 `tckBundle` 额外产出一份集成交付记录；没有 issue 号、board 序号时无需补造。`tckBundle` 是同一 PRD/SPEC 下 1–5 票的交付单元，不是 AC 验收单位。
+每票只产出：**ticket + commit + 独立评审结论**。每个 `tckBundle` 额外产出一份集成交付记录；没有 issue 号、board 序号时无需补造。`tckBundle` 是同一 SPEC 下 1–5 票的交付单元，不是 AC 验收单位。
 
 ## 3. 角色
 
@@ -78,7 +78,7 @@ bash apt-dir/scripts/apt.sh help                # 其余子命令：init / insta
 ## 6. 什么时候升档
 
 - 多票、跨模块、需要独立复核 → **Standard**（默认）。
-- 需要 PRD/SPEC、调研或多票验证设计 → Standard `--with pde,research`；长期需要完整角色集 → **Full**。
+- 需要 SPEC、调研或多票验证设计 → Standard `--with pde,research`；长期需要完整角色集 → **Full**。
 - 硬件/设备实验、长时采集、多设备或跨测试域 → Standard `--with device` 或 **Full**；TE 对 testplan 给 `PASS/FAIL/INCONCLUSIVE`，ticket/AC 判词边界不变。
 
 ## 7. 读什么

@@ -3,9 +3,9 @@
 #
 # 判据：
 #   - 任一 ticket 进入实施态时，同 seq 必须有 READY 的 testplan（第 1 节 readiness）且 ac_freeze=FROZEN；
-#     （2026-12-08 small_change 独立通道：不引用 PRD/SPEC/acceptance_criteria 的小改票
+#     （2026-12-08 small_change 独立通道：不引用 SPEC/acceptance_criteria 的小改票
 #      不再「裸豁免」，改走必留独立产物 + 否定式不变量校验；引用了上游却无 plan 仍 FAIL。
-#      证据形状以 artifacts/small-change.schema.yaml 为唯一来源，不是票内自填字段）#   - 当前 AC/PRD/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
+#      证据形状以 artifacts/small-change.schema.yaml 为唯一来源，不是票内自填字段）#   - 当前 AC/SPEC sha 必须等于 plan 冻结值；变化时必须有 APPROVED change-order，
 #     change-order 的 base 必须等于冻结值、new 必须等于当前值；
 #   - 已开工 ticket 必须在纵向交付链或 approved change-order affected_tickets 内；
 #   - 未登记的新票默认下一批，不能在当前轮夹带。
@@ -52,10 +52,10 @@ schema = yaml.safe_load(open(schema_path, encoding="utf-8")) or {}
 cc = contract.get("change_control") or {}
 readiness = contract.get("verification_readiness") or {}
 started_states = [str(x).upper() for x in (cc.get("started_ticket_states") or [])]
-# P0-4（修订 2026-12-07）：不引用 PRD/SPEC / acceptance_criteria 的小改票不在冻结链内。
+# P0-4（修订 2026-12-07，2026-12-10 PRD 删除后调整）：不引用 SPEC/acceptance_criteria 的小改票不在冻结链内。
 # 判据只看「 ticket 是否引用上游产物」，**不新增可自填的 AC 字段** —— 自填 AC 无人复核，
 # A15 冻结链会形同虚设。引用了上游却无 READY plan 的票仍按下面逻辑 FAIL。
-SPEC_REF = re.compile(r"docs/pd/(?:prd|spec)/|\bspc[0-9]{3}\b|acceptance_criteria", re.I)
+SPEC_REF = re.compile(r"docs/pd/spec/|\bspc[0-9]{3}\b|acceptance_criteria", re.I)
 freeze_states = set(str(x) for x in (cc.get("freeze_states") or []))
 approved_status = str(cc.get("approved_status") or "APPROVED")
 # 结构判据取自 schema；契约的同名清单只作一致性对照（不一致即判红，防两处真相源再次分叉）。
@@ -277,7 +277,7 @@ for p in change_paths:
     if text(doc.get("status")) != approved_status:
         continue
     for k in ("base_acceptance_criteria_sha256", "new_acceptance_criteria_sha256",
-              "base_prd_sha256", "new_prd_sha256", "base_spec_sha256", "new_spec_sha256"):
+              "base_spec_sha256", "new_spec_sha256"):
         if not HEX64.match(text(doc.get(k))):
             bad(f"{os.path.basename(p)} {k} 不是 64 位十六进制")
     affected = doc.get("affected_tickets") or []
@@ -305,7 +305,7 @@ for p in ticket_paths:
     declared_small = bool(re.search(
         r"^\s*(?:[-*#]+\s*)*(?:通道|类型)\s*[：:]\s*(?:small[_\- ]?change|小改)", body, re.I | re.M))
     if declared_small and has_spec_ref:
-        bad(f"{name} 引用 PRD/SPEC 却标小改通道（须回冻结链）")
+        bad(f"{name} 引用 SPEC 却标小改通道（须回冻结链）")
     # 2026-12-08：小改票不再裸豁免，改走独立产物 + 否定式不变量。
     if not has_spec_ref:
         if validate_small_ticket(seq, ticket_id(name), name, status, body):
@@ -341,13 +341,6 @@ for seq, rows in sorted(started_by_seq.items()):
         continue
     current_acc_sha = sha_file(acc_path)
     frozen_acc_sha = text((plan.get("ac_freeze") or {}).get("acceptance_criteria_sha256")).lower()
-    prd_rel = text(plan.get("prd"))
-    prd_path = prd_rel if os.path.isabs(prd_rel) else os.path.join(root, prd_rel)
-    if not os.path.isfile(prd_path):
-        bad(f"{os.path.basename(plan_path)} 指向的 PRD 不存在：{prd_rel}")
-        continue
-    current_prd_sha = sha_file(prd_path)
-    frozen_prd_sha = text((plan.get("ac_freeze") or {}).get("prd_sha256")).lower()
     spec_rel = text(plan.get("spec"))
     spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(root, spec_rel)
     if not os.path.isfile(spec_path):
@@ -356,28 +349,23 @@ for seq, rows in sorted(started_by_seq.items()):
     current_sha = sha_file(spec_path)
     frozen_sha = text((plan.get("ac_freeze") or {}).get("spec_sha256")).lower()
     spec_changed = frozen_sha != current_sha
-    prd_changed = frozen_prd_sha != current_prd_sha
     acc_changed = frozen_acc_sha != current_acc_sha
-    if spec_changed or prd_changed or acc_changed:
+    if spec_changed or acc_changed:
         matching = []
         for _p, doc in changes:
             if text(doc.get("seq")) != seq:
                 continue
             if text(doc.get("new_acceptance_criteria_sha256")).lower() != current_acc_sha:
                 continue
-            if text(doc.get("new_prd_sha256")).lower() != current_prd_sha:
-                continue
             if text(doc.get("new_spec_sha256")).lower() != current_sha:
                 continue
             if text(doc.get("base_acceptance_criteria_sha256")).lower() != frozen_acc_sha:
-                continue
-            if text(doc.get("base_prd_sha256")).lower() != frozen_prd_sha:
                 continue
             if text(doc.get("base_spec_sha256")).lower() != frozen_sha:
                 continue
             matching.append(doc)
         if not matching:
-            bad(f"seq={seq} PRD/SPEC 在冻结后变化，但没有 APPROVED change-order 指向当前 sha")
+            bad(f"seq={seq} SPEC 在冻结后变化，但没有 APPROVED change-order 指向当前 sha")
 
     freeze = plan.get("ac_freeze") or {}
     state = text(freeze.get("state"))

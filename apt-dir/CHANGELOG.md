@@ -1,6 +1,10 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `7.12.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `8.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 8.0.0 · 2026-12-10（BREAKING：删除 PRD 交付件，需求正文并入 SPEC）
+
+- **删除一种产物类型：`docs/pd/prd/`、`prd{seq}` 命名、`prd_owner` / `prd_approver`、`prd_reference_key`、`prd_ac` 判定面、change-order 的 `base_prd_sha256` / `new_prd_sha256` 全部移除**（用户裁定「删除交付件 PRD，需求文档和技术规格契约落到 SPEC」）。旧 PRD 的迁移办法：把其「目标 / 用户场景 / 范围外 / 开放问题」四节搬进同 seq SPEC 新增的 `## 需求` 节（位于 `## 背景` 之后、`## 方案` 之前），需求修订通过 SPEC 升 `V{N}` 表达；AC（用户逐条 CONFIRMED 的裁决原子）保持独立，不并入 SPEC；change-order 不再记录 prd sha，只记 `base/new` 的 `acceptance_criteria` 与 `spec`。`tckBundle` id 由 `{prd-seq}.tckBundle{NN}` 改 `{seq}.tckBundle{NN}`。契约、schema/模板、A6i/A13/A14/A15/A16/A18/A19、角色 SKILL、团队文档、README/QUICKSTART/DESIGN/evals 全部同步；A16 语义改为「CONFIRMED AC ↔ SPEC 覆盖 + ticket 引用存在性」三断言；A15 顺带清理 `MERGED/CLOSED/HOLD/SUPERSEDED/NOT-REPRODUCED` 等幽灵状态词（对齐 ticket.schema 的 `REVIEW/REOPEN/BLOCKED/DONE` 与实施中的 `IN-PROGRESS`）。版本 7.12.0 → 8.0.0（10 处）。
 
 ## 未发布
 

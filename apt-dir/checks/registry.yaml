@@ -382,7 +382,7 @@ checks:
   desc: A14 验证就绪矩阵 + 用例表（第 1 节 readiness 逐 AC 判定面/software 轻量·device 协议/纵向链/WIP；第 2 节 plan.cases 逐条必填）
   # 注入：造一份缺 AC 判定面、protocol 不完整、且第 2 节有用例缺键的 testplan。
   negative: |
-    mkdir -p docs/pd/acceptance docs/pd/prd docs/pd/spec docs/test/plan
+    mkdir -p docs/pd/acceptance docs/pd/spec docs/pd/spec docs/test/plan
     cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
     seq: "016"
     status: CONFIRMED
@@ -394,7 +394,7 @@ checks:
       - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
       - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
     ACC
-    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# PRD\n\n016.ac01\n016.ac02\n' > docs/pd/prd/prd016-demo.md
+    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/prd016-demo.md
     printf '# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
     cat > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml <<'EOF'
     seq: "016"
@@ -406,7 +406,7 @@ checks:
     readiness:
       acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
       acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      prd: docs/pd/prd/prd016-demo.md
+      prd: docs/pd/spec/prd016-demo.md
       prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
       spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
       spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
@@ -421,7 +421,7 @@ checks:
         - {id: "TC-01", seam: s}
         - {id: "TC-02", seam: s, precondition: p, steps: [s], expected: e, evidence: ev, criterion: c}
     EOF
-  expect_token: ["device_matrix 不能为空", "漏 PRD AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
+  expect_token: ["device_matrix 不能为空", "漏 SPEC AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
 # A15 六条独立负控（2026-12-08 small_change 独立通道）：每条一个样本，互不依赖。
 # ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。
 - file: 34-a15-change-control.sh
@@ -446,7 +446,7 @@ checks:
   ids:
   - A15
   level: block
-  desc: A15 引用 PRD/SPEC 无 readiness plan ⇒ 红（保留原样本，含 schema 分叉）
+  desc: A15 引用 SPEC 无 readiness plan ⇒ 红（保留原样本，含 schema 分叉）
   negative: |
     rm -rf docs/dev/tickets docs/dev/evidence
     mkdir -p docs/dev/tickets
@@ -490,12 +490,12 @@ checks:
   ids:
   - A15
   level: block
-  desc: A15 禁止 —— 引用 PRD/SPEC 后仍标小改通道 ⇒ 红
+  desc: A15 禁止 —— 引用 SPEC 后仍标小改通道 ⇒ 红
   negative: |
     rm -rf docs/dev/tickets docs/dev/evidence
     mkdir -p docs/dev/tickets
     printf '状态：IN-PROGRESS\n通道：small_change\n判据：019.ac01\n输入：docs/pd/spec/019.spc-demo-261208T0000-V1.md\n' > docs/dev/tickets/019.tck01-demo-261208T0802-V1.md
-  expect_token: "引用 PRD/SPEC 却标小改通道"
+  expect_token: "引用 SPEC 却标小改通道"
 # ⑥ 判词 INCONCLUSIVE + conclusion PASS ⇒ 红（与 A21/IR-1g 同口径）。
 - file: 34-a15-change-control.sh
   ids:
@@ -543,12 +543,12 @@ checks:
   ids:
   - A16
   level: block
-  desc: A16 PRD 前置 acceptance_criteria 用户确认与 AC 双向一致
-  # 注入：先生成 PRD，但没有同 seq 的 CONFIRMED acceptance_criteria。
+  desc: A16 CONFIRMED AC 必须被 SPEC 覆盖（删除 PRD 后新语义）
+  # 注入：造 SPEC 引用一条不存在的 AC（SPEC 出现未确认/不存在 AC ⇒ 红）。
   negative: |
-    mkdir -p docs/pd/prd
-    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo.yaml\n\n016.ac01\n' > docs/pd/prd/prd016-demo.md
-  expect_token: "没有 CONFIRMED acceptance_criteria"
+    mkdir -p docs/pd/spec
+    printf '# SPEC\n\n016.ac99\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  expect_token: "出现未确认/不存在 AC"
 - file: 36-a17-billion-context.sh
   ids:
   - A17
