@@ -22,15 +22,15 @@ required:
   - status
   - version
   - track
-  - readiness
   - plan
 track_required:
   software: []
   device:
     - device_matrix
     - experiment_protocol
-# 第 1 节。原来 verification-readiness.schema.yaml 的 15 项必填，去掉 seq/status/track
-# （这三项升到顶层）后剩 12 项；device 轨的两段由 track_required 追加。
+# readiness 节为可选（B2a）：软件轨验证面唯一来源是 SPEC 的 `## 验证面` yaml 块；
+# device 轨 testplan 仍必填，若带 readiness 节则其 AC 集合必须与 SPEC verification.surfaces 一致。
+# 本清单的唯一消费者 = SPEC 的 verification 块 + device 轨可选 readiness 节。
 readiness_required:
   - acceptance_criteria
   - acceptance_criteria_sha256

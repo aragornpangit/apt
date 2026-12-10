@@ -1,6 +1,6 @@
 ---
 name: apt-te
-version: 8.0.0
+version: 8.1.0
 description: 测试执行工程师（Full/device add-on）。何时使用：testleader（TL）已有 READY 测试计划并派单，TL 已分配资源窗口与证据目录，需执行软件或设备测试并判定计划。边界：不设计用例、不改产品代码/断言/计划；不判 ticket/AC。
 ---
 

@@ -1,6 +1,13 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `8.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `8.1.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 8.1.0 · 2026-12-10（阶段单一化 + 验证面并入 SPEC）
+
+- **执行路径只剩一条 3 阶段**（`define → build → review_deliver`）：删 `execution_paths.full`，设计/readiness/设备执行均为阶段内条件动作；A6i 断言 `execution_paths` 只能有一个 path，`team/06-workflow.md` 删「完整 5 阶段」整段并把 device 轨写成 `review_deliver` 内分支；DESIGN/README 等同步。
+- **软件轨验证面唯一来源是 SPEC**：新建 `apt-dir/templates/spec.md`（固定 `## 需求` / `## 验证面` / `## 方案` / `## 判据` 四节顺序），`## 验证面` 只放一个 `verification` yaml 围栏块（键名沿用 test-plan.schema 的 `readiness_*`，不再要求 `spec`/`spec_sha256` 自引用）。A14 分轨：software 轨查 SPEC 的需求/验证面结构、逐 AC 判定面与无 `MISSING`，**不再要求 testplan**；device 轨仍要 testplan 的 `device_matrix`/`experiment_protocol`/用例表，其 `readiness` 节改为可选，但存在时 AC 集合必须与 SPEC `verification.surfaces` 完全一致（防两处漂移）。test-plan.schema 顶层 `required` 去 `readiness`。
+- **A16 放宽 `OUT_OF_SCOPE`**：SPEC 可提到 CONFIRMED 之外但 AC 文件中标 `OUT_OF_SCOPE` 的 id；既非 CONFIRMED 也非 OUT_OF_SCOPE 仍红（新增负控证明放宽不是放空）。
+- 负控从 49 增至 52（A14 三条：software 缺 AC 判定面 / device 缺协议 / readiness 与 SPEC 集合漂移；A16 一条：非 CONFIRMED 非 OUT_OF_SCOPE）；顺带清 registry A14 样本的重复目录与陈旧 `prd:` 键。版本 8.0.0 → 8.1.0（10 处）。
 
 ## 8.0.0 · 2026-12-10（BREAKING：删除 PRD 交付件，需求正文并入 SPEC）
 

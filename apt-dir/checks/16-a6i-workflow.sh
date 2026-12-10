@@ -344,8 +344,10 @@ role_docs = (dm, roles["apt-de"], roles["apt-reviewer"])
 checks += [
     ("执行路径 Standard 3 阶段", (execution_paths.get("standard") or {}).get("phases") ==
      ["define", "build", "review_deliver"]),
-    ("执行路径 Full 5 阶段", (execution_paths.get("full") or {}).get("phases") ==
-     ["define", "design", "build", "review_deliver", "close"]),
+    # 阶段单一化（B2a）：只允许一条 path；full 回流即红。
+    ("执行路径唯一", len(execution_paths) == 1
+     and (execution_paths.get("standard") or {}).get("phases") ==
+     ["define", "build", "review_deliver"]),
     ("tckBundle 命名与 ID", bundle.get("name") == "tckBundle"
      and bundle.get("id_format") == "{seq}.tckBundle{NN}"
      and naming.get("tck_bundle") == "{seq}.tckBundle{NN}"),
@@ -404,7 +406,7 @@ checks += [
     ("reviewer 重派文档", all(
         "派新" in body and "reviewer" in body and "环境" in body
         for body in (wf, dispatch_doc, dm, roles["apt-reviewer"]))),
-    ("流程阶段文档", "默认路径（3 阶段）" in wf and "完整模式（5 阶段）" in wf),
+    ("流程阶段文档", "3 阶段" in wf and "完整模式" not in wf and "5 阶段" not in wf),
     ("tckBundle 工作流文档", "tckBundle" in wf and "1–5" in wf),
     ("tckBundle 派发文档", "tckBundle" in dispatch_doc and "1–5" in dispatch_doc),
     ("tckBundle 命名文档", "tckBundle" in naming_doc),

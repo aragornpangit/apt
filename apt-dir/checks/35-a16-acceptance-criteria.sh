@@ -75,6 +75,7 @@ def id_set(ids, seq):
 
 # 索引 AC：seq → {confirmed_ids, all_ids, doc}
 by_seq = {}
+out_of_scope_by_seq = {}
 for path in acc_paths:
     name = os.path.basename(path)
     if not file_re.match(name):
@@ -119,8 +120,10 @@ for path in acc_paths:
         scope = text(item.get("scope"))
         if scope not in scope_values:
             bad(f"{name} {ac} scope 非法：{scope!r}")
-        if scope == "OUT_OF_SCOPE" and not valid(item.get("out_of_scope_reason")):
-            bad(f"{name} {ac} OUT_OF_SCOPE 缺理由")
+        if scope == "OUT_OF_SCOPE":
+            out_of_scope_by_seq.setdefault(seq, set()).add(ac)
+            if not valid(item.get("out_of_scope_reason")):
+                bad(f"{name} {ac} OUT_OF_SCOPE 缺理由")
     slot = by_seq.setdefault(seq, {"confirmed": set(), "all": set(), "docs": [], "meta": []})
     slot["all"] |= ids
     slot["docs"].append(path)
@@ -167,7 +170,9 @@ for spec_path in spec_paths:
     spec_ids = id_set(set(ac_re.findall(text_body)), seq)
     slot = by_seq.get(seq, {"confirmed": set(), "all": set()})
     missing = sorted(slot["confirmed"] - spec_ids)
-    extra = sorted(spec_ids - slot["confirmed"])
+    # B2a：SPEC 可提到本期不做（OUT_OF_SCOPE）的 AC；既非 CONFIRMED 也非 OUT_OF_SCOPE 仍红。
+    allowed = slot["confirmed"] | out_of_scope_by_seq.get(seq, set())
+    extra = sorted(spec_ids - allowed)
     if missing:
         bad(f"{name} 漏已确认 AC：{','.join(missing)}")
     if extra:

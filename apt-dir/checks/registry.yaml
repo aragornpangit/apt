@@ -379,10 +379,10 @@ checks:
   ids:
   - A14
   level: block
-  desc: A14 验证就绪矩阵 + 用例表（第 1 节 readiness 逐 AC 判定面/software 轻量·device 协议/纵向链/WIP；第 2 节 plan.cases 逐条必填）
-  # 注入：造一份缺 AC 判定面、protocol 不完整、且第 2 节有用例缺键的 testplan。
+  desc: A14(1) software 轨 SPEC verification 缺某 AC 判定面 ⇒ 红
   negative: |
-    mkdir -p docs/pd/acceptance docs/pd/spec docs/pd/spec docs/test/plan
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec
     cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
     seq: "016"
     status: CONFIRMED
@@ -394,36 +394,50 @@ checks:
       - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
       - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
     ACC
-    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/prd016-demo.md
-    printf '# SPEC\n\n016.ac01\n016.ac02\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    cat > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml <<'EOF'
+    printf '\n## 需求\n目标\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
+  expect_token: "漏已确认 AC 判定面：016.ac02"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14(2) device 轨 testplan 缺 experiment_protocol ⇒ 红
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
+    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
     seq: "016"
-    status: READY
+    status: CONFIRMED
     version: V1
-    track: device
-    device_matrix: []
-    experiment_protocol: {}
-    readiness:
-      acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml
-      acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      prd: docs/pd/spec/prd016-demo.md
-      prd_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      spec: docs/pd/spec/016.spc-demo-251205T1700-V1.md
-      spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      created_by: apt-testleader
-      approved_by: apt-dir
-      surfaces: []
-      delivery_chain: []
-      ac_freeze: {}
-      wip_policy: {}
-    plan:
-      cases:
-        - {id: "TC-01", seam: s}
-        - {id: "TC-02", seam: s, precondition: p, steps: [s], expected: e, evidence: ev, criterion: c}
-    EOF
-  expect_token: ["device_matrix 不能为空", "漏 SPEC AC 映射", "experiment_protocol 缺", "plan.cases[1] 缺"]
-# A15 六条独立负控（2026-12-08 small_change 独立通道）：每条一个样本，互不依赖。
-# ① 绿样本用 expect: 0 —— 完整通道的小改票必须 A15 绿（防「门只会红」退化成拦路虎）。
+    confirmed_by: user
+    confirmed_at: "2026-12-05T17:00:00+08:00"
+    source: user
+    items:
+      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
+    ACC
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
+    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
+  expect_token: "缺顶层字段：device_matrix,experiment_protocol"
+- file: 33-a14-verification-readiness.sh
+  ids:
+  - A14
+  level: block
+  desc: A14(3) device 轨 testplan readiness AC 集合与 SPEC 不一致 ⇒ 红（防两处漂移）
+  negative: |
+    rm -rf docs/pd docs/test
+    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
+    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
+    seq: "016"
+    status: CONFIRMED
+    version: V1
+    confirmed_by: user
+    confirmed_at: "2026-12-05T17:00:00+08:00"
+    source: user
+    items:
+      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
+    ACC
+    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
+    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\ndevice_matrix: []\nexperiment_protocol: {}\nplan: {cases: []}\nreadiness: {spec_ac: "016.ac99"}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
+  expect_token: "readiness AC 集合与 SPEC 不一致"
 - file: 34-a15-change-control.sh
   ids:
   - A15
@@ -549,6 +563,27 @@ checks:
     mkdir -p docs/pd/spec
     printf '# SPEC\n\n016.ac99\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
   expect_token: "出现未确认/不存在 AC"
+- file: 35-a16-acceptance-criteria.sh
+  ids:
+  - A16
+  level: block
+  desc: A16 放宽 OUT_OF_SCOPE 后仍拒「既非 CONFIRMED 也非 OUT_OF_SCOPE」的 AC
+  negative: |
+    rm -rf docs/pd docs/dev
+    mkdir -p docs/pd/acceptance docs/pd/spec
+    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
+    seq: "016"
+    status: CONFIRMED
+    version: V1
+    confirmed_by: user
+    confirmed_at: "2026-12-05T17:00:00+08:00"
+    source: user
+    items:
+      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
+      - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: OUT_OF_SCOPE, out_of_scope_reason: 本期不做}
+    ACC
+    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# SPEC\n\n016.ac01\n016.ac02\n016.ac99\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
+  expect_token: "出现未确认/不存在 AC：016.ac99"
 - file: 36-a17-billion-context.sh
   ids:
   - A17

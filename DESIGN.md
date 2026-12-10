@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 5 · 2026-12-06（两档 + 3/5 阶段执行路径；软件/设备分轨；`tckBundle` 交付颗粒）· 依据：契约、门 registry、角色技能。
+> 版本 6 · 2026-12-10（单一 3 阶段执行路径；软件/设备分轨；`tckBundle` 交付颗粒）· 依据：契约、门 registry、角色技能。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
@@ -36,7 +36,7 @@
 `pde/am/ae/te/research/device`，而不是为了单个角色装整套 Full；TL（testleader）在 Standard 与 Full 都常驻。Full 是完整角色集，内建
 受限 TE 与 evidence。issue 与 handoff 始终按需，不是 Full 的隐含前置。
 
-执行路径按阶段计数：Standard 是 `定义 → 实施 → 评审交付` 3 阶段；Full 展开为 `定义 → 设计 → 实施 → 评审集成 → 闭环交付` 5 阶段。SPEC、调研、SPEC、readiness、TE 都是阶段内的条件动作，不是默认节点；安装档位选择不属于流程。
+执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段。设计、调研、readiness、TE 设备执行都是阶段内的条件动作，不是默认节点；安装档位选择不属于流程。
 
 当前不恢复 TM；testleader 升为常驻 pane（TL），承接原测试线的编排职责（派 TE、收证据、写报告）；TE 内建于 Full，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`），按 READY 计划在 TL 分配的资源与证据目录执行，不设计、不改计划/产品代码/断言，给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词；ticket/AC 判词边界不变，也不存在 TE 再派发层级。
 

@@ -19,21 +19,15 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 **reviewer 判词不得被 DM 改判；返工也不得由 DM 代 DE 提交**——DM 只有提交权，没有写权。改 bundle 票集即进入新的交付状态。
 
-## 完整模式（5 阶段）
+## device 轨（review_deliver 内的条件分支，不是阶段）
 
-复杂度确实需要时，在三个阶段内展开为五个阶段；条件产物仍按需生成，不另立默认节点。
-
-1. **定义**：分配需求 `{seq}`，确认目标、范围外、约束和验收口径；需要取证时 DIR 派 AM/AE。`acceptance_criteria` 经用户 `CONFIRMED` 后才进入 SPEC。
-2. **设计**：DIR 起草 AC / SPEC 并取得用户对该版本的显式批准；PDE 用 `to-spec` 起草 SPEC，`apt-testleader`（TL）从已确认 AC 起草 readiness。DIR 一次批准 SPEC 与 readiness，A14/A16 按产物触发。
-3. **实施**：DM 按纵向交付链拆票并派 DE。软件轨直接实施；device 轨在 READY testplan、资源锁和证据目录明确后，由 TL 派 TE（TL 由 DIR 派，DM 不参与）。TE 只执行计划并给 testplan `PASS/FAIL/INCONCLUSIVE`，不判 ticket/AC。
-4. **评审与集成**：一个 `tckBundle` 对应一个 reviewer session，逐票判词；遇到非 PASS 按默认路径里的返工回路处理——`FAIL` 置 `REOPEN` 并重派 DE 修复、`INCONCLUSIVE` 补齐条件后直接重派 reviewer。低风险 SPEC 不追加终审；跨票架构、共享契约或高风险 SPEC 才追加一次未参与本 SPEC 的终审。
-5. **闭环交付**：exact 合流树通过后一次 push，bundle 内票统一 `DONE`；DIR 按 reviewer 证据逐条闭环 `{seq}.ac{NN}`。直通 PASS 以集成交付记录为准；只有非 PASS、风险接受、范围变化、延期或需要审计轨迹时才落验收处置表。
+需要设备/性能/注入实验时，在 `review_deliver` 阶段内按 READY testplan、资源锁与证据目录执行：TL（由 DIR 派）按资源占用给 TE 设备窗口并派 TE，TE 只执行计划并给 testplan `PASS/FAIL/INCONCLUSIVE`，不判 ticket/AC。软件轨不需要 testplan，验证面唯一来源是 SPEC 的 `## 验证面` yaml 块（A14 分轨校验）。
 
 ## 交付颗粒
 
-工作颗粒固定为 **SPEC、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`**。前四者分别承载产品目标、验收原子、技术契约和实现判词；`tckBundle` 只承载集成、测试、合流与 push，同 SPEC 下 1–5 票。
+工作颗粒固定为 **`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`**。四者分别承载验收原子、产品目标与技术契约、实现判词和集成交付；`tckBundle` 只承载集成、测试、合流与 push，同 SPEC 下 1–5 票。
 
-角色主责颗粒：DIR 管 `{seq}.ac{NN}` 与 `{seq}.ac{NN}`；DM 管 `{seq}.tck{NN}` 与 `{seq}.tckBundle{NN}`；DE 管单张 `{seq}.tck{NN}`；reviewer session 以 `tckBundle` 为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
+角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并批准 SPEC；DM 管 `{seq}.tck{NN}` 与 `{seq}.tckBundle{NN}`；DE 管单张 `{seq}.tck{NN}`；reviewer session 以 `tckBundle` 为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
 
 evidence、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 bundle 组成冻结，变更即产生新的交付状态。
 

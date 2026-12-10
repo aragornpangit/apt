@@ -18,14 +18,89 @@ SCHEMA="$REPO/apt-dir/artifacts/test-plan.schema.yaml"
 [ -f "$SCHEMA" ] || { bad "A14 缺 test-plan schema：$SCHEMA"; exit 3; }
 
 shopt -s nullglob
+specs=("$ROOT"/docs/pd/spec/*.spc-*.md)
 files=("$ROOT"/docs/test/plan/*.tp*.yaml)
 shopt -u nullglob
-if [ "${#files[@]}" = 0 ]; then
-  ok "A14 验证就绪矩阵：无 testplan 产物，SKIP"
+
+# ---- B2a：软件轨验证面唯一来源 = SPEC 的 ## 验证面 yaml 块 -----------------
+# device 轨仍要求 testplan；software 轨不再需要 testplan 文件。
+SPEC_CHECK="$(python3 - "$CONTRACT_YAML" "$SCHEMA" "$ROOT" "${specs[@]}" <<'PYSPEC'
+import os, re, sys, yaml
+contract_path, schema_path, root, *spec_paths = sys.argv[1:]
+contract = yaml.safe_load(open(contract_path, encoding='utf-8')) or {}
+schema = yaml.safe_load(open(schema_path, encoding='utf-8')) or {}
+sreq = schema.get('readiness_required') or []
+creq = schema.get('surface_required') or []
+policy = contract.get('verification_readiness') or {}
+placeholders = {'', '-', 'TBD', '待填', 'N/A', 'n/a'}
+def valid(v): return isinstance(v, list) and bool(v) or (not isinstance(v, list) and str(v or '').strip() not in placeholders)
+fail = 0
+def bad(m):
+    global fail
+    print('FAIL\t' + m); fail = 1
+for sp in spec_paths:
+    name = os.path.basename(sp)
+    m = re.match(r'^([0-9]+)\.spc-', name)
+    if not m: continue
+    seq = m.group(1)
+    body = open(sp, encoding='utf-8', errors='replace').read()
+    for h in ('## 需求', '## 验证面'):
+        if not re.search(r'^' + re.escape(h) + r'\s*$', body, re.M):
+            bad(f'{name} 缺 {h} 节')
+    fm = re.search(r'^```yaml\s*$\s*verification\s*:([\s\S]*?)^```\s*$', body, re.M)
+    if not fm:
+        bad(f'{name} 缺 verification yaml 围栏块'); continue
+    try:
+        v = yaml.safe_load('verification:' + fm.group(1)) or {}
+        v = v.get('verification') or {}
+    except Exception as exc:
+        bad(f'{name} verification 块 YAML 无法解析：{exc}'); continue
+    if not isinstance(v, dict):
+        bad(f'{name} verification 块必须是 mapping'); continue
+    # spec/spec_sha256 不再要求（自己引用自己无意义）
+    miss = [k for k in sreq if k not in ('spec', 'spec_sha256') and k not in v]
+    if miss:
+        bad(f'{name} verification 缺字段：' + ','.join(miss))
+    acc_rel = str(v.get('acceptance_criteria') or '')
+    acc = os.path.join(root, acc_rel) if not os.path.isabs(acc_rel) else acc_rel
+    if not os.path.isfile(acc):
+        bad(f'{name} verification.acceptance_criteria 不存在：{acc_rel}')
+    else:
+        try: doc = yaml.safe_load(open(acc, encoding='utf-8')) or {}
+        except Exception: doc = {}
+        confirmed = {str(i.get('id')) for i in (doc.get('items') or []) if isinstance(i, dict)} if str(doc.get('status') or '') == 'CONFIRMED' else set()
+        surfaces = v.get('surfaces') or []
+        if not isinstance(surfaces, list): surfaces = []
+        seen = set()
+        for i, row in enumerate(surfaces, 1):
+            if not isinstance(row, dict):
+                bad(f'{name} verification.surfaces[{i}] 必须是 mapping'); continue
+            mk = [k for k in creq if not valid(row.get(k))]
+            if mk:
+                bad(f'{name} verification.surfaces[{i}] 缺：' + ','.join(mk))
+            sc = str(row.get('spec_ac') or ''); seen.add(sc)
+            if str(row.get('state') or '') in set(policy.get('blocking_surface_states') or ['MISSING']):
+                bad(f'{name} verification.surfaces[{i}] state 仍缺失：{sc}')
+        for ac in sorted(confirmed - seen):
+            bad(f'{name} verification 漏已确认 AC 判定面：{ac}')
+print('SPEC_VERIFY_DONE' if fail == 0 else 'SPEC_VERIFY_FAIL')
+sys.exit(fail)
+PYSPEC
+)"
+echo "$SPEC_CHECK" | grep -v '^SPEC_VERIFY_DONE$' | sed 's/^FAIL\t/FAIL A14 /' >&2
+SPEC_RC=0; echo "$SPEC_CHECK" | grep -q '^SPEC_VERIFY_FAIL$' && SPEC_RC=1
+if [ "$SPEC_RC" = 1 ]; then
+  bad "A14 SPEC verification 校验失败（见上）"
+  exit 1
+fi
+# device 轨需 testplan；software 轨无 testplan 也可（SPEC 块已是验证面来源）
+if [ "${#files[@]}" = 0 ] && [ "$SPEC_RC" = 0 ]; then
+  ok "A14 验证就绪矩阵：软件轨 SPEC verification 通过；无 testplan，SKIP"
   exit 0
 fi
 
 python3 - "$CONTRACT_YAML" "$SCHEMA" "${files[@]}" <<'PY'
+import glob
 import hashlib
 import os
 import re
@@ -89,8 +164,10 @@ for path in paths:
     # 两节必须先判存在性：缺节比缺字段更常见，先单独报一次，后面的报错才看得懂。
     rd = doc.get("readiness")
     plan = doc.get("plan")
-    if not isinstance(rd, dict):
-        bad(f"{name} 缺 readiness 节或不是 mapping（第 1 节：逐 AC 判定面）")
+    if rd is None:
+        rd = {}   # B2a：readiness 节可选，验证面唯一来源是 SPEC 的 verification 块
+    elif not isinstance(rd, dict):
+        bad(f"{name} readiness 节不是 mapping")
         rd = {}
     if not isinstance(plan, dict):
         bad(f"{name} 缺 plan 节或不是 mapping（第 2 节：用例表，尚无用例时留 `cases: []`）")
@@ -103,10 +180,30 @@ for path in paths:
     if missing:
         bad(f"{name} 缺顶层字段：{','.join(missing)}")
         continue
-    missing_rd = [k for k in readiness_required if k not in rd]
-    if missing_rd:
-        bad(f"{name} readiness 节缺字段：{','.join(missing_rd)}")
-        continue
+    # B2a：device 轨可选 readiness 节的 AC 集合必须与 SPEC verification.surfaces 完全一致。
+    if rd:
+        _spec_for_consistency = ''
+        for _sp in glob.glob(os.path.join(os.environ.get('APT_CHECK_ROOT', '.'), 'docs/pd/spec', '*.spc-*.md')):
+            _bn = os.path.basename(_sp)
+            if _bn.startswith(text(doc.get('seq')) + '.'):
+                _spec_for_consistency = open(_sp, encoding='utf-8', errors='replace').read()
+                break
+        sm = re.search(r'^```yaml\s*$\s*verification\s*:([\s\S]*?)^```\s*$', _spec_for_consistency, re.M)
+        if sm:
+            try:
+                vd = (yaml.safe_load('verification:' + sm.group(1)) or {}).get('verification') or {}
+                spec_surface_acs = {str(r.get('spec_ac')) for r in (vd.get('surfaces') or []) if isinstance(r, dict)}
+            except Exception:
+                spec_surface_acs = set()
+            r_acs = {str(r.get('spec_ac')) for r in (rd.get('surfaces') or []) if isinstance(r, dict)}
+            if r_acs != spec_surface_acs:
+                bad(f"{name} readiness AC 集合与 SPEC 不一致：rd={sorted(r_acs)} spec={sorted(spec_surface_acs)}")
+
+    if rd:
+        missing_rd = [k for k in readiness_required if k not in rd]
+        if missing_rd:
+            bad(f"{name} readiness 节缺字段：{','.join(missing_rd)}")
+            continue
     missing_plan = [k for k in plan_required if k not in plan]
     if missing_plan:
         bad(f"{name} plan 节缺字段：{','.join(missing_plan)}")
@@ -133,157 +230,156 @@ for path in paths:
         bad(f"{name} status 非法：{status!r}")
     elif status != "READY":
         bad(f"{name} status={status}，未就绪计划不得进入实现线")
-    if text(rd.get("created_by")) != "apt-testleader":
-        bad(f"{name} created_by 必须是 apt-testleader")
-    if text(rd.get("approved_by")) != "apt-dir":
-        bad(f"{name} approved_by 必须是 apt-dir")
+    if rd:
+        if text(rd.get("created_by")) != "apt-testleader":
+            bad(f"{name} created_by 必须是 apt-testleader")
+        if text(rd.get("approved_by")) != "apt-dir":
+            bad(f"{name} approved_by 必须是 apt-dir")
 
-    acc_rel = text(rd.get("acceptance_criteria"))
-    acc_path = acc_rel if os.path.isabs(acc_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), acc_rel)
-    if not os.path.isfile(acc_path):
-        bad(f"{name} acceptance_criteria 不存在：{acc_rel}")
-        continue
-    acc_doc = yaml.safe_load(open(acc_path, encoding="utf-8")) or {}
-    if text(acc_doc.get("status")) != "CONFIRMED":
-        bad(f"{name} acceptance_criteria 不是 CONFIRMED")
-    if text(acc_doc.get("confirmed_by")) != "user":
-        bad(f"{name} acceptance_criteria 未经用户确认")
-    current_acc_sha = sha_file(acc_path)
-    declared_acc_sha = text(rd.get("acceptance_criteria_sha256"))
-    if not HEX64.match(declared_acc_sha):
-        bad(f"{name} acceptance_criteria_sha256 不是 64 位十六进制")
-    elif declared_acc_sha.lower() != current_acc_sha:
-        bad(f"{name} acceptance_criteria_sha256 与当前确认件不一致（需变更单并由 A15 放行）")
-    acc_ids = {text(item.get("id")) for item in (acc_doc.get("items") or []) if isinstance(item, dict)}
+    if rd:
+        acc_rel = text(rd.get("acceptance_criteria"))
+        acc_path = acc_rel if os.path.isabs(acc_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), acc_rel)
+        if not os.path.isfile(acc_path):
+            bad(f"{name} acceptance_criteria 不存在：{acc_rel}")
+            continue
+        acc_doc = yaml.safe_load(open(acc_path, encoding="utf-8")) or {}
+        if text(acc_doc.get("status")) != "CONFIRMED":
+            bad(f"{name} acceptance_criteria 不是 CONFIRMED")
+        if text(acc_doc.get("confirmed_by")) != "user":
+            bad(f"{name} acceptance_criteria 未经用户确认")
+        current_acc_sha = sha_file(acc_path)
+        declared_acc_sha = text(rd.get("acceptance_criteria_sha256"))
+        if not HEX64.match(declared_acc_sha):
+            bad(f"{name} acceptance_criteria_sha256 不是 64 位十六进制")
+        elif declared_acc_sha.lower() != current_acc_sha:
+            bad(f"{name} acceptance_criteria_sha256 与当前确认件不一致（需变更单并由 A15 放行）")
+        acc_ids = {text(item.get("id")) for item in (acc_doc.get("items") or []) if isinstance(item, dict)}
 
-    spec_rel = text(rd.get("spec"))
-    spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), spec_rel)
-    if not os.path.isfile(spec_path):
-        bad(f"{name} SPEC 不存在：{spec_rel}")
-        continue
-    current_sha = sha_file(spec_path)
-    declared_sha = text(rd.get("spec_sha256"))
-    if not HEX64.match(declared_sha):
-        bad(f"{name} spec_sha256 不是 64 位十六进制")
-    elif declared_sha.lower() != current_sha:
-        bad(f"{name} spec_sha256 与当前 SPEC 不一致（需变更单并由 A15 放行）")
+        spec_rel = text(rd.get("spec"))
+        spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), spec_rel)
+        if not os.path.isfile(spec_path):
+            bad(f"{name} SPEC 不存在：{spec_rel}")
+            continue
+        current_sha = sha_file(spec_path)
+        declared_sha = text(rd.get("spec_sha256"))
+        if not HEX64.match(declared_sha):
+            bad(f"{name} spec_sha256 不是 64 位十六进制")
+        elif declared_sha.lower() != current_sha:
+            bad(f"{name} spec_sha256 与当前 SPEC 不一致（需变更单并由 A15 放行）")
 
-    if track == "device":
-        devices = doc.get("device_matrix")
-        if not isinstance(devices, list) or not devices:
-            bad(f"{name} device_matrix 不能为空")
+        if track == "device":
+            devices = doc.get("device_matrix")
+            if not isinstance(devices, list) or not devices:
+                bad(f"{name} device_matrix 不能为空")
+            else:
+                for i, dev in enumerate(devices, 1):
+                    if not isinstance(dev, dict):
+                        bad(f"{name} device_matrix[{i}] 必须是 mapping")
+                        continue
+                    for key in ("id", "model", "os", "role", "capability_evidence"):
+                        if not valid(dev.get(key)):
+                            bad(f"{name} device_matrix[{i}] 缺 {key}")
+
+        spec_text = open(spec_path, encoding="utf-8", errors="replace").read()
+        ac_re = re.compile(r"(?<![A-Za-z0-9_.])0*" + re.escape(seq) + r"\.ac[0-9]{2}[a-z]?(?![A-Za-z0-9_.])")
+        spec_acs = sorted(set(ac_re.findall(spec_text)))
+        if not spec_acs:
+            bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
+        elif spec_acs and acc_ids and set(spec_acs) != acc_ids:
+            bad(f"{name} SPEC AC 与确认件不一致：spec={','.join(sorted(spec_acs))} acc={','.join(sorted(acc_ids))}")
+        rows = rd.get("surfaces")
+        spec_ac_seen = set()
+        spec_seen = set()
+        if not isinstance(rows, list) or not rows:
+            bad(f"{name} surfaces 不能为空")
         else:
-            for i, dev in enumerate(devices, 1):
-                if not isinstance(dev, dict):
-                    bad(f"{name} device_matrix[{i}] 必须是 mapping")
+            for i, row in enumerate(rows, 1):
+                if not isinstance(row, dict):
+                    bad(f"{name} surfaces[{i}] 必须是 mapping")
                     continue
-                for key in ("id", "model", "os", "role", "capability_evidence"):
-                    if not valid(dev.get(key)):
-                        bad(f"{name} device_matrix[{i}] 缺 {key}")
-
-    spec_text = open(spec_path, encoding="utf-8", errors="replace").read()
-    ac_re = re.compile(r"(?<![A-Za-z0-9_.])0*" + re.escape(seq) + r"\.ac[0-9]{2}[a-z]?(?![A-Za-z0-9_.])")
-    spec_acs = sorted(set(ac_re.findall(spec_text)))
-    if not spec_acs:
-        bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
-    elif spec_acs and acc_ids and set(spec_acs) != acc_ids:
-        bad(f"{name} SPEC AC 与确认件不一致：spec={','.join(sorted(spec_acs))} acc={','.join(sorted(acc_ids))}")
-    rows = rd.get("surfaces")
-    spec_ac_seen = set()
-    spec_seen = set()
-    if not isinstance(rows, list) or not rows:
-        bad(f"{name} surfaces 不能为空")
-    else:
-        for i, row in enumerate(rows, 1):
-            if not isinstance(row, dict):
-                bad(f"{name} surfaces[{i}] 必须是 mapping")
-                continue
-            miss = [k for k in surface_required if not valid(row.get(k))]
-            if miss:
-                bad(f"{name} surfaces[{i}] 缺：{','.join(miss)}")
-            spec_ac = text(row.get("spec_ac"))
-            if spec_ac not in spec_acs:
-                bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
-            spec_ac_seen.add(spec_ac)
-            mapped = row.get("spec_acs")
-            if not isinstance(mapped, list) or not mapped:
-                bad(f"{name} surfaces[{i}] spec_acs 不能为空")
-                mapped = []
-            mapped_text = [text(spec_ac) for spec_ac in mapped]
-            if spec_ac not in mapped_text:
-                bad(f"{name} surfaces[{i}] spec_ac 未映射到对应 spec_ac：{spec_ac}")
-            for spec_ac in mapped_text:
+                miss = [k for k in surface_required if not valid(row.get(k))]
+                if miss:
+                    bad(f"{name} surfaces[{i}] 缺：{','.join(miss)}")
+                spec_ac = text(row.get("spec_ac"))
                 if spec_ac not in spec_acs:
                     bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
-                spec_seen.add(spec_ac)
-            state = text(row.get("state"))
-            if state not in surface_states:
-                bad(f"{name} {spec_ac} state 非法：{state!r}")
-            if state in blocking_states:
-                bad(f"{name} {spec_ac} 判定面仍缺失：{state}")
-            if state == "OUT-OF-SCOPE":
-                miss_scope = [k for k in out_of_scope_required if not valid(row.get(k))]
-                if miss_scope:
-                    bad(f"{name} {spec_ac} OUT-OF-SCOPE 缺：{','.join(miss_scope)}")
-    missing_spec = [ac for ac in spec_acs if ac not in spec_ac_seen]
-    missing_spec = [ac for ac in spec_acs if ac not in spec_seen]
-    if missing_spec:
-        bad(f"{name} 漏 SPEC AC 映射：{','.join(missing_spec)}")
-    if missing_spec:
-        bad(f"{name} 漏 SPEC AC 判定面：{','.join(missing_spec)}")
+                spec_ac_seen.add(spec_ac)
+                mapped = row.get("spec_acs")
+                if not isinstance(mapped, list) or not mapped:
+                    bad(f"{name} surfaces[{i}] spec_acs 不能为空")
+                    mapped = []
+                mapped_text = [text(spec_ac) for spec_ac in mapped]
+                if spec_ac not in mapped_text:
+                    bad(f"{name} surfaces[{i}] spec_ac 未映射到对应 spec_ac：{spec_ac}")
+                for spec_ac in mapped_text:
+                    if spec_ac not in spec_acs:
+                        bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
+                    spec_seen.add(spec_ac)
+                state = text(row.get("state"))
+                if state not in surface_states:
+                    bad(f"{name} {spec_ac} state 非法：{state!r}")
+                if state in blocking_states:
+                    bad(f"{name} {spec_ac} 判定面仍缺失：{state}")
+                if state == "OUT-OF-SCOPE":
+                    miss_scope = [k for k in out_of_scope_required if not valid(row.get(k))]
+                    if miss_scope:
+                        bad(f"{name} {spec_ac} OUT-OF-SCOPE 缺：{','.join(miss_scope)}")
+        missing_spec = [ac for ac in spec_acs if ac not in spec_seen]
+        if missing_spec:
+            bad(f"{name} 漏 SPEC AC 判定面：{','.join(missing_spec)}")
 
-    chain = rd.get("delivery_chain")
-    if not isinstance(chain, list) or not chain:
-        bad(f"{name} delivery_chain 不能为空")
-    else:
-        first = chain[0] if isinstance(chain[0], dict) else {}
-        if text(first.get("type")) != "walking-skeleton":
-            bad(f"{name} delivery_chain 第一阶段必须是 walking-skeleton")
-        planned = set()
-        for i, stage in enumerate(chain, 1):
-            if not isinstance(stage, dict):
-                bad(f"{name} delivery_chain[{i}] 必须是 mapping")
-                continue
-            miss = [k for k in stage_required if not valid(stage.get(k))]
-            if miss:
-                bad(f"{name} delivery_chain[{i}] 缺：{','.join(miss)}")
-            tickets = stage.get("tickets") or []
-            if not isinstance(tickets, list):
-                bad(f"{name} delivery_chain[{i}].tickets 必须是列表")
-                continue
-            for t in tickets:
-                ts = text(t)
-                if not re.match(r"^0*" + re.escape(seq) + r"\.tck[0-9]{2}$", ts):
-                    bad(f"{name} 非法计划票号：{ts}")
+        chain = rd.get("delivery_chain")
+        if not isinstance(chain, list) or not chain:
+            bad(f"{name} delivery_chain 不能为空")
+        else:
+            first = chain[0] if isinstance(chain[0], dict) else {}
+            if text(first.get("type")) != "walking-skeleton":
+                bad(f"{name} delivery_chain 第一阶段必须是 walking-skeleton")
+            planned = set()
+            for i, stage in enumerate(chain, 1):
+                if not isinstance(stage, dict):
+                    bad(f"{name} delivery_chain[{i}] 必须是 mapping")
                     continue
-                if ts in planned:
-                    bad(f"{name} 计划票号重复：{ts}")
-                planned.add(ts)
-        if not planned:
-            bad(f"{name} delivery_chain 未登记任何计划票")
+                miss = [k for k in stage_required if not valid(stage.get(k))]
+                if miss:
+                    bad(f"{name} delivery_chain[{i}] 缺：{','.join(miss)}")
+                tickets = stage.get("tickets") or []
+                if not isinstance(tickets, list):
+                    bad(f"{name} delivery_chain[{i}].tickets 必须是列表")
+                    continue
+                for t in tickets:
+                    ts = text(t)
+                    if not re.match(r"^0*" + re.escape(seq) + r"\.tck[0-9]{2}$", ts):
+                        bad(f"{name} 非法计划票号：{ts}")
+                        continue
+                    if ts in planned:
+                        bad(f"{name} 计划票号重复：{ts}")
+                    planned.add(ts)
+            if not planned:
+                bad(f"{name} delivery_chain 未登记任何计划票")
 
-    freeze = rd.get("ac_freeze") or {}
-    if not isinstance(freeze, dict):
-        bad(f"{name} ac_freeze 必须是 mapping")
-    else:
-        miss = [k for k in freeze_required if not valid(freeze.get(k))]
-        if miss:
-            bad(f"{name} ac_freeze 缺：{','.join(miss)}")
-        if text(freeze.get("state")) not in set(contract.get("change_control", {}).get("freeze_states") or []):
-            bad(f"{name} ac_freeze.state 非法：{freeze.get('state')!r}")
-        if text(freeze.get("acceptance_criteria_sha256")).lower() != current_acc_sha:
-            bad(f"{name} ac_freeze.acceptance_criteria_sha256 与当前确认件不一致")
-        if text(freeze.get("spec_sha256")).lower() != current_sha:
-            bad(f"{name} ac_freeze.spec_sha256 与当前 SPEC 不一致")
+        freeze = rd.get("ac_freeze") or {}
+        if not isinstance(freeze, dict):
+            bad(f"{name} ac_freeze 必须是 mapping")
+        else:
+            miss = [k for k in freeze_required if not valid(freeze.get(k))]
+            if miss:
+                bad(f"{name} ac_freeze 缺：{','.join(miss)}")
+            if text(freeze.get("state")) not in set(contract.get("change_control", {}).get("freeze_states") or []):
+                bad(f"{name} ac_freeze.state 非法：{freeze.get('state')!r}")
+            if text(freeze.get("acceptance_criteria_sha256")).lower() != current_acc_sha:
+                bad(f"{name} ac_freeze.acceptance_criteria_sha256 与当前确认件不一致")
+            if text(freeze.get("spec_sha256")).lower() != current_sha:
+                bad(f"{name} ac_freeze.spec_sha256 与当前 SPEC 不一致")
 
-    wip = rd.get("wip_policy") or {}
-    if not isinstance(wip, dict):
-        bad(f"{name} wip_policy 必须是 mapping")
-    else:
-        if text(wip.get("new_scope")) != "next_batch":
-            bad(f"{name} wip_policy.new_scope 必须是 next_batch")
-        if wip.get("verification_debt_only") is not True:
-            bad(f"{name} wip_policy.verification_debt_only 必须为 true")
+        wip = rd.get("wip_policy") or {}
+        if not isinstance(wip, dict):
+            bad(f"{name} wip_policy 必须是 mapping")
+        else:
+            if text(wip.get("new_scope")) != "next_batch":
+                bad(f"{name} wip_policy.new_scope 必须是 next_batch")
+            if wip.get("verification_debt_only") is not True:
+                bad(f"{name} wip_policy.verification_debt_only 必须为 true")
 
     if track == "device":
         proto = doc.get("experiment_protocol") or {}

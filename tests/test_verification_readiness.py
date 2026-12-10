@@ -91,11 +91,44 @@ class VerificationReadinessGateTest(unittest.TestCase):
             encoding="utf-8",
         )
         self.spec = self.root / f"docs/pd/spec/016.spc-demo-{TIMESTAMP}-V1.md"
-        self.spec.write_text("# SPEC\n\n016.ac01\n016.ac02\n", encoding="utf-8")
+        self.write_spec_verification()
         self.plan_path = self.root / f"docs/test/plan/016.tp01-demo-{TIMESTAMP}-V1.yaml"
 
     def tearDown(self):
         self.tmp.cleanup()
+
+    def write_spec_verification(self, acs=("016.ac01", "016.ac02"), track="software"):
+        """B2a：A14 软件轨验证面唯一来源是 SPEC 的 ## 验证面 yaml 块。"""
+        rows = []
+        for i, ac in enumerate(acs, 1):
+            rows.append(
+                '    - spec_ac: "%s"\n'
+                '      scenario: S%02d\n'
+                '      spec_acs: ["%s"]\n'
+                '      user_result: %s result\n'
+                '      surface: host\n'
+                '      command: run %s\n'
+                '      evidence: docs/dev/evidence/016/%s/\n'
+                '      owner: apt-de\n'
+                '      state: READY' % (ac, i, ac, ac, ac, ac)
+            )
+        surfaces = "\n".join(rows)
+        body = (
+            "# SPEC\n\n## 需求\n\n目标：demo\n\n用户场景：demo\n\n范围外：none\n\n开放问题：none\n\n"
+            "## 验证面\n\n```yaml\nverification:\n"
+            "  track: %s\n"
+            "  acceptance_criteria: %s\n"
+            '  acceptance_criteria_sha256: "%s"\n'
+            "  created_by: apt-pde\n  approved_by: apt-dir\n"
+            "  surfaces:\n%s\n"
+            "  delivery_chain:\n    - type: walking-skeleton\n      tickets: [\"016.tck01\"]\n      exit_criteria: skeleton\n"
+            '  ac_freeze:\n    state: FROZEN\n    acceptance_criteria_sha256: "%s"\n'
+            '    spec_sha256: "%s"\n    first_de_ticket: "016.tck01"\n'
+            "  wip_policy:\n    new_scope: next_batch\n    verification_debt_only: true\n"
+            "```\n\n## 方案\n\ndemo\n\n## 判据\n\n%s\n"
+        ) % (track, self.acc.relative_to(self.root), sha(self.acc), surfaces,
+             sha(self.acc), "0" * 64, "\n".join(acs))
+        self.spec.write_text(body, encoding="utf-8")
 
     def readiness(self):
         digest = sha(self.spec)
@@ -273,7 +306,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("漏 SPEC AC 映射：016.ac02", result.stderr)
         self.assertIn("漏 SPEC AC 判定面：016.ac02", result.stderr)
 
     def test_a14_missing_surface_and_bad_protocol_fail(self):
@@ -295,10 +327,8 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertIn("文件名 seq 与内容 seq", result.stderr)
 
     def test_a14_spec_extra_ac_cannot_piggyback_on_confirmed_prd_ac(self):
-        self.spec.write_text(
-            "# SPEC\n\n016.ac01\n016.ac02\n016.ac03\n",
-            encoding="utf-8",
-        )
+        # B2a：SPEC verification 的判定面也带上未确认的 ac03，A14 新门报集合不一致。
+        self.write_spec_verification(acs=("016.ac01", "016.ac02", "016.ac03"))
         doc = self.plan()
         doc["readiness"]["surfaces"].append(
             {
@@ -316,7 +346,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("SPEC AC 与确认件不一致", result.stderr)
         self.assertIn("016.ac03", result.stderr)
 
     def test_a14_cross_mapped_ac_surfaces_fail(self):
@@ -345,13 +374,14 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertIn("OUT-OF-SCOPE 缺：out_of_scope_evidence", result.stderr)
 
     # ---- 第 2 节 plan.cases（2026-12-07 新增）----
-    def test_a14_missing_readiness_section_fails(self):
+    def test_a14_readiness_section_is_optional(self):
+        """B2a：软件轨验证面唯一来源是 SPEC；testplan 的 readiness 节可缺省。"""
         doc = self.plan()
         doc.pop("readiness")
         self.write_plan(doc)
         result = run_gate(A14, self.root)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("缺 readiness 节", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK A14", result.stdout + result.stderr)
 
     def test_a14_missing_plan_section_fails(self):
         doc = self.plan()

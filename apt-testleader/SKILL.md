@@ -1,6 +1,6 @@
 ---
 name: apt-testleader
-version: 8.0.0
+version: 8.1.0
 description: 测试计划工程师（TL，常驻）。何时使用：首张 DE 派工前把 AC 转成可执行验证面；开发线 DONE 后编排 TE 执行并收口证据与报告。
 ---
 
