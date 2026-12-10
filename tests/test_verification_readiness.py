@@ -200,8 +200,12 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.plan_path.write_text(yaml.safe_dump(doc or self.plan(), sort_keys=False), encoding="utf-8")
 
     def write_ticket(self, ticket="016.tck01", status="IN-PROGRESS"):
+        # 这些用例测的是 A15 冻结链（AC 冻结 / change-order / WIP）。A15 按「票面是否引用
+        # PRD/SPEC/acceptance_criteria」路由：不引用即走 small_change 通道（必留 DIR 证据），
+        # 永远到不了冻结链分支。真实工单本来就引用上游 SPEC，夹具必须写上，否则测的是错误路径。
         (self.root / f"docs/dev/tickets/{ticket}-demo-{TIMESTAMP}-V1.md").write_text(
-            f"状态：{status}\n", encoding="utf-8"
+            f"状态：{status}\n输入：{self.spec.relative_to(self.root)}\n判据：016.ac01\n",
+            encoding="utf-8",
         )
 
     def write_change(self, base_spec_sha=None):
