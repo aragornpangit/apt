@@ -2545,10 +2545,12 @@ else:
             (root / "docs/dev/evidence").mkdir(parents=True)
             (root / "docs/pd").mkdir(parents=True)
             (root / "docs/dev/evidence/a.log").write_text("x\n", encoding="utf-8")
+            (root / "docs/pd/x.md").write_text("y\n", encoding="utf-8")
             run("git", "init", "-q", ".", cwd=root)
             result = run("bash", WRITE_SCOPE, "--role", "apt-te", "--root", root)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                        self.assertNotIn("越界：docs/dev/evidence/a.log", result.stdout)
+            self.assertIn("越界：docs/pd/x.md", result.stdout)
+            self.assertNotIn("越界：docs/dev/evidence/a.log", result.stdout)
 
     def test_write_scope_guard_accepts_in_scope_and_extra(self):
         """范围内 ⇒ rc=0；--extra 追加的根同样放行（DM 派单指定证据目录的入口）。"""
