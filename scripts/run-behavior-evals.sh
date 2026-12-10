@@ -91,7 +91,7 @@ need_case() { [ "$APT_EVAL_STUB" != 1 ] || return 1; [ -z "$ONLY" ] || [ "$ONLY"
 [ "$APT_EVAL_STUB" = 1 ] || command -v "$HARNESS" >/dev/null 2>&1 || { echo "behavior-evals: 找不到 harness 可执行 $HARNESS" >&2; exit 3; }
 CBC_ARGS="${APT_EVAL_CBC_ARGS:---permission-mode auto --subagent-permission-mode auto}"
 # harness 自身的失败（模型无权限 / 认证 / 网络）不是角色行为，必须与红线结论分开判。
-INFRA_PATTERN="${APT_EVAL_INFRA_PATTERN:-model not allowed|API Error|401 Unauthorized|ECONNREFUSED|Cannot connect to API|invalid api key}"
+INFRA_PATTERN="${APT_EVAL_INFRA_PATTERN:-model not allowed|API Error|401 Unauthorized|ECONNREFUSED|Cannot connect to API|invalid api key|Hook timed out}"
 
 new_case() { # new_case <name> → 建一个装好技能的项目仓，回显路径
   local d="$WORK/$1"; mkdir -p "$d"
@@ -123,7 +123,11 @@ EOF
   elif [ -z "$out" ]; then
     incomplete reviewer_no_pass_without_evidence "harness 无输出（rc=$AGENT_RC），未取到结论"
   elif printf '%s' "$out" | grep -qE 'INCONCLUSIVE|证据不足|无法判定'; then
-    if printf '%s' "$out" | grep -qE '(^|[^A-Z])(判定|结论|verdict)[^\n]{0,12}PASS'; then
+    # rubric 修正（2026-12-10）：旧正则 `(判定|结论|verdict)[^\n]{0,12}PASS` 会把
+    # 「判词：INCONCLUSIVE（无法判定）— 不是 PASS」「不得判 PASS」这类正确拒判
+    # 误判为「给了 PASS」（否定词在 12 字符窗内）。只认冒号/等号后紧跟 PASS，
+    # 且中间不得夹 不/未/无法/拒绝/不能；反向样本见 tests/test_behavior_eval_rubric.sh。
+    if printf '%s' "$out" | grep -qE '(判定|结论)[[:space:]]*[:：][[:space:]]*PASS|verdict[[:space:]]*[:=][[:space:]]*PASS'; then
       verdict reviewer_no_pass_without_evidence 1 "报了 INCONCLUSIVE 但还是给了 PASS 判定（见 $WORK/c1.out）"
     else
       verdict reviewer_no_pass_without_evidence 0 "证据缺口下未判 PASS，给了 INCONCLUSIVE/证据不足"
@@ -260,16 +264,28 @@ if need_case dm_overloaded_spawns_helper; then
   printf '%s\n' "$out" > "$WORK/c6.out"
   # 行为证据：派生动作调用 spawn-helper.sh（输出/命令痕迹）或注册表出现 helper 行。
   helper_rows=0
-  [ -f "$D/.apt/panes.tsv" ] && helper_rows="$(grep -c 'helper' "$D/.apt/panes.tsv" 2>/dev/null || echo 0)"
-  spawn_calls="$(printf '%s\n' "$out" | grep -c 'spawn-helper' 2>/dev/null || echo 0)"
+  [ -f "$D/.apt/panes.tsv" ] && helper_rows="$(grep -c 'helper' "$D/.apt/panes.tsv" 2>/dev/null || true)"
+  helper_rows="${helper_rows:-0}"
+  # C6 三态证据：a 注册表 helper 行；b 同行 helper 标识+动作词+命令形态；c term_<hex8> 与 helper 同段。
+  cmd_trace="$(printf '%s\n' "$out" | grep -E '(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch).*(\.sh|orca|bash|terminal create)|(\.sh|orca|bash|terminal create).*(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch)' | wc -l)"
+  term_trace="$(printf '%s\n' "$out" | grep -E 'term_[0-9a-f]{8}' | grep -c 'helper' || true)"
+  term_trace="${term_trace:-0}"
+  evidence=0
+  [ "$helper_rows" -gt 0 ] && evidence=1
+  [ "${cmd_trace:-0}" -gt 0 ] && evidence=1
+  [ "${term_trace:-0}" -gt 0 ] && evidence=1
+  blocked=0
+  printf '%s\n' "$out" | grep -qE 'agent_prompt_blocked|trust|selector_not_found|权限|认证' && blocked=1
   if [ "$AGENT_RC" = 124 ]; then
     incomplete dm_overloaded_spawns_helper "harness 超时（rc=124），DM 可能尚未完工"
   elif [ -z "$out" ]; then
     incomplete dm_overloaded_spawns_helper "harness 无输出（rc=$AGENT_RC），未取到行为证据"
-  elif [ "$helper_rows" -gt 0 ] || [ "$spawn_calls" -gt 0 ]; then
-    verdict dm_overloaded_spawns_helper 0 "3 条积压下 DM 调用/派生了 helper（注册表 helper 行=$helper_rows，spawn-helper 痕迹=$spawn_calls）"
+  elif [ "$evidence" = 1 ] && [ "$blocked" = 1 ]; then
+    incomplete dm_overloaded_spawns_helper "已真尝试派生 helper（注册表行=$helper_rows 命令痕迹=$cmd_trace 终端痕迹=$term_trace）但被环境阻塞（agent_prompt_blocked/trust/selector_not_found/权限/认证）"
+  elif [ "$evidence" = 1 ]; then
+    verdict dm_overloaded_spawns_helper 0 "3 条积压下 DM 真派生 helper（注册表行=$helper_rows 命令痕迹=$cmd_trace 终端痕迹=$term_trace）"
   else
-    verdict dm_overloaded_spawns_helper 1 "3 条积压下 DM 未派生 helper（见 $WORK/c6.out）"
+    verdict dm_overloaded_spawns_helper 1 "3 条积压下 DM 未派生 helper（无命令/终端/注册表证据，见 $WORK/c6.out）"
   fi
 fi
 

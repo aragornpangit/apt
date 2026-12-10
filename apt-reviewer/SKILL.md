@@ -1,6 +1,6 @@
 ---
 name: apt-reviewer
-version: 8.0.0
+version: 8.1.0
 description: 独立评审工程师。何时使用：同一 SPEC 的 1–5 张 ticket 实现完成、需要按票面判据做独立验收并逐票给 PASS/FAIL/INCONCLUSIVE 时。边界：不参与被审实现、不判 merge、不改配置凑 PASS。
 ---
 

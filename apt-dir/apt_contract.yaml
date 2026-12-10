@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 8.0.0
+version: 8.1.0
 date: "2026-12-10"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
@@ -658,12 +658,11 @@ workflow_contract:
       verdict_unit: "{seq}.tck{NN}"
       verdict_values: [PASS, FAIL, INCONCLUSIVE]
 
-  # 执行路径按阶段计数，不把档位选择、条件性产物或重试写成默认节点。
+  # 执行路径单一化（2026-12-10 B2a）：只有 3 阶段，设计/设计评审是 define 内的条件动作，
+  # device 轨是 review_deliver 内的条件分支，不再另立 full 路径（A6i 断言仅一个 path）。
   execution_paths:
     standard:
       phases: [define, build, review_deliver]
-    full:
-      phases: [define, design, build, review_deliver, close]
 
   # 交付颗粒（2026-12-06 用户与 /btw 侧会话确认）：
   # 一个 tckBundle 是集成、全量测试、合流和 push 的原子交付单元，不是业务验收单元；

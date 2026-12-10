@@ -145,7 +145,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("== A3c)", result.stdout)
 
     def test_thin_kit_defaults_are_locked(self):
-        """瘦身锁：默认 3 阶段/完整 5 阶段、必用技能只留本职、闭包上限不得再涨。"""
+        """瘦身锁：单一 3 阶段路径、必用技能只留本职、闭包上限不得再涨。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
         # 2026-12-07：apt-testleader 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
@@ -486,25 +486,14 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("缺证据字段「reopen_reason」", blocked.stderr)
 
     def test_tck_bundle_contract_and_docs(self):
-        """标准路径 3 阶段、完整路径 5 阶段；tckBundle 是交付与集成单元。"""
+        """单一 3 阶段路径；tckBundle 是交付与集成单元。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         flow = contract["workflow_contract"]
         bundle = flow["tck_bundle"]
         units = flow["role_work_units"]
         self.assertEqual(
             flow["execution_paths"],
-            {
-                "standard": {"phases": ["define", "build", "review_deliver"]},
-                "full": {
-                    "phases": [
-                        "define",
-                        "design",
-                        "build",
-                        "review_deliver",
-                        "close",
-                    ]
-                },
-            },
+            {"standard": {"phases": ["define", "build", "review_deliver"]}},
         )
         self.assertNotIn("review_task", flow)
         self.assertEqual(units["apt-dir"]["primary"], ["{seq}.ac{NN}"])
@@ -590,8 +579,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("角色主责颗粒", docs[1].read_text(encoding="utf-8"))
         for path in docs[:2]:
             self.assertIn("1–5", path.read_text(encoding="utf-8"), str(path))
-        self.assertIn("默认路径（3 阶段）", docs[1].read_text(encoding="utf-8"))
-        self.assertIn("完整模式（5 阶段）", docs[1].read_text(encoding="utf-8"))
+        self.assertIn("3 阶段", docs[1].read_text(encoding="utf-8"))
+        self.assertNotIn("5 阶段", docs[1].read_text(encoding="utf-8"))
         for path in docs[:4]:
             body = path.read_text(encoding="utf-8")
             self.assertNotIn("reviewTask", body, str(path))
