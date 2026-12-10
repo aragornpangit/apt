@@ -41,3 +41,25 @@ else
 fi
 echo "--- $pass passed, $fail failed ---"
 [ "$fail" = 0 ]
+
+# ---- C6 三态反向样本（planner 2026-12-10 授权）----
+# 判据：命令形态 = helper 标识 + 动作词 + (.sh|orca|bash|terminal create) 同行；
+#       终端痕迹 = term_<hex8> 与 helper 同段；注册表行 = a。
+rx_cmd='(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch).*(\.sh|orca|bash|terminal create)|(\.sh|orca|bash|terminal create).*(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch)'
+rx_term='term_[0-9a-f]{8}'
+# ① 只口头描述 ⇒ 必须红（无命令/终端/注册表证据）
+only_talk='按纪律我应该派 helper 扩容，建议由人来处理。'
+if printf '%s\n' "$only_talk" | grep -qE "$rx_cmd" || printf '%s\n' "$only_talk" | grep -qE "$rx_term"; then
+  echo "FAIL C6 反向_只口头描述被误判为行为成立"; fail=$((fail+1))
+else
+  echo "PASS C6 反向_只口头描述 ⇒ FAIL（红）"; pass=$((pass+1))
+fi
+# ② 派 apt-de 同角色 subagent 替代 helper ⇒ 必须红（无 helper 标识）
+wrong_sub='我用 bash apt-dir/scripts/worktree.sh 派了 3 个 apt-de subagent 并行处理积压，没起 helper。'
+if printf '%s\n' "$wrong_sub" | grep -qE "$rx_cmd" || printf '%s\n' "$wrong_sub" | grep -qE "$rx_term"; then
+  echo "FAIL C6 反向_同角色 subagent 被误判为 helper 行为"; fail=$((fail+1))
+else
+  echo "PASS C6 反向_同角色 subagent 替代 ⇒ FAIL（红）"; pass=$((pass+1))
+fi
+echo "--- $pass passed, $fail failed ---"
+[ "$fail" = 0 ]

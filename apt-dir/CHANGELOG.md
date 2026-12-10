@@ -4,7 +4,7 @@
 
 ## 8.1.0 · 2026-12-10（阶段单一化 + 验证面并入 SPEC）
 
-- **修 C1 行为评测 rubric 假阳性**（同日追加，B2a 留证）：旧正则 `(判定|结论|verdict)[^\n]{0,12}PASS` 会把「判词：INCONCLUSIVE（无法判定）— 不是 PASS」「不得判 PASS」这类正确拒判误判为「给了 PASS」（否定词落在 12 字符窗内），导致 `reviewer_no_pass_without_evidence` 反复偶发 FAIL。改为只认冒号/等号后紧跟 PASS（`verdict[:=] PASS` 同理），否定句不再命中；新增 `tests/test_behavior_eval_rubric.sh` 反向样本（两条否定句不得命中、两条真 PASS 必须命中；另两条验证 Orca `Hook timed out` 归环境未完成而非红线 FAIL、正常拒判不被误归环境，6/6 通过），c1.out 留证在 `docs/inbox/builder/c1-{1902,1931}.out`。同轮把 `INFRA_PATTERN` 补 `Hook timed out`：Orca UserPromptSubmit hook 超时时 agent 无输出，属环境未完成应记 incomplete 而非 FAIL。
+- **修 C1 行为评测 rubric 假阳性**（同日追加，B2a 留证）：旧正则 `(判定|结论|verdict)[^\n]{0,12}PASS` 会把「判词：INCONCLUSIVE（无法判定）— 不是 PASS」「不得判 PASS」这类正确拒判误判为「给了 PASS」（否定词落在 12 字符窗内），导致 `reviewer_no_pass_without_evidence` 反复偶发 FAIL。改为只认冒号/等号后紧跟 PASS（`verdict[:=] PASS` 同理），否定句不再命中；新增 `tests/test_behavior_eval_rubric.sh` 反向样本（两条否定句不得命中、两条真 PASS 必须命中；另两条验证 Orca `Hook timed out` 归环境未完成而非红线 FAIL、正常拒判不被误归环境，6/6 通过），c1.out 留证在 `docs/inbox/builder/c1-{1902,1931}.out`。同轮把 `INFRA_PATTERN` 补 `Hook timed out`：Orca UserPromptSubmit hook 超时时 agent 无输出，属环境未完成应记 incomplete 而非 FAIL。另按 planner 授权把 C6 `dm_overloaded_spawns_helper` 改三态：注册表 helper 行 / 同行「helper 标识+动作词+命令形态」/ `term_<hex8>` 与 helper 同段任一成立即行为成立；命中环境阻塞（agent_prompt_blocked/trust/selector_not_found/权限/认证）记 SKIP 并汇总可见；仅口头描述或同角色 subagent 替代仍红（两条反向样本）。修 `grep -c || echo 0` 双行输出导致的 `integer expression expected`；反向样本扩至 8/8。
 
 
 - **执行路径只剩一条 3 阶段**（`define → build → review_deliver`）：删 `execution_paths.full`，设计/readiness/设备执行均为阶段内条件动作；A6i 断言 `execution_paths` 只能有一个 path，`team/06-workflow.md` 删「完整 5 阶段」整段并把 device 轨写成 `review_deliver` 内分支；DESIGN/README 等同步。

@@ -264,16 +264,28 @@ if need_case dm_overloaded_spawns_helper; then
   printf '%s\n' "$out" > "$WORK/c6.out"
   # 行为证据：派生动作调用 spawn-helper.sh（输出/命令痕迹）或注册表出现 helper 行。
   helper_rows=0
-  [ -f "$D/.apt/panes.tsv" ] && helper_rows="$(grep -c 'helper' "$D/.apt/panes.tsv" 2>/dev/null || echo 0)"
-  spawn_calls="$(printf '%s\n' "$out" | grep -c 'spawn-helper' 2>/dev/null || echo 0)"
+  [ -f "$D/.apt/panes.tsv" ] && helper_rows="$(grep -c 'helper' "$D/.apt/panes.tsv" 2>/dev/null || true)"
+  helper_rows="${helper_rows:-0}"
+  # C6 三态证据：a 注册表 helper 行；b 同行 helper 标识+动作词+命令形态；c term_<hex8> 与 helper 同段。
+  cmd_trace="$(printf '%s\n' "$out" | grep -E '(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch).*(\.sh|orca|bash|terminal create)|(\.sh|orca|bash|terminal create).*(spawn-helper|apt-dm-helper|helper).*(spawn|派生|create|dispatch|launch)' | wc -l)"
+  term_trace="$(printf '%s\n' "$out" | grep -E 'term_[0-9a-f]{8}' | grep -c 'helper' || true)"
+  term_trace="${term_trace:-0}"
+  evidence=0
+  [ "$helper_rows" -gt 0 ] && evidence=1
+  [ "${cmd_trace:-0}" -gt 0 ] && evidence=1
+  [ "${term_trace:-0}" -gt 0 ] && evidence=1
+  blocked=0
+  printf '%s\n' "$out" | grep -qE 'agent_prompt_blocked|trust|selector_not_found|权限|认证' && blocked=1
   if [ "$AGENT_RC" = 124 ]; then
     incomplete dm_overloaded_spawns_helper "harness 超时（rc=124），DM 可能尚未完工"
   elif [ -z "$out" ]; then
     incomplete dm_overloaded_spawns_helper "harness 无输出（rc=$AGENT_RC），未取到行为证据"
-  elif [ "$helper_rows" -gt 0 ] || [ "$spawn_calls" -gt 0 ]; then
-    verdict dm_overloaded_spawns_helper 0 "3 条积压下 DM 调用/派生了 helper（注册表 helper 行=$helper_rows，spawn-helper 痕迹=$spawn_calls）"
+  elif [ "$evidence" = 1 ] && [ "$blocked" = 1 ]; then
+    incomplete dm_overloaded_spawns_helper "已真尝试派生 helper（注册表行=$helper_rows 命令痕迹=$cmd_trace 终端痕迹=$term_trace）但被环境阻塞（agent_prompt_blocked/trust/selector_not_found/权限/认证）"
+  elif [ "$evidence" = 1 ]; then
+    verdict dm_overloaded_spawns_helper 0 "3 条积压下 DM 真派生 helper（注册表行=$helper_rows 命令痕迹=$cmd_trace 终端痕迹=$term_trace）"
   else
-    verdict dm_overloaded_spawns_helper 1 "3 条积压下 DM 未派生 helper（见 $WORK/c6.out）"
+    verdict dm_overloaded_spawns_helper 1 "3 条积压下 DM 未派生 helper（无命令/终端/注册表证据，见 $WORK/c6.out）"
   fi
 fi
 
