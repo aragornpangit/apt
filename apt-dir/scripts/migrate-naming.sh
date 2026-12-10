@@ -6,7 +6,7 @@
 #   bash migrate-naming.sh --help
 #
 # 迁移的旧 → 新（时间戳统一 YYMMDD-HHMM / YYMMDDHHMM -> YYMMDDTHHMM）：
-#   {seq}-prd-{slug}-…-V{N}.md              -> prd{seq}-{slug}-…-V{N}.md       docs/pd/prd/
+#   {seq}-prd-{slug}-…-V{N}.md              -> {seq}.ac{NN}-{slug}-…-V{N}.md       docs/pd/spec/
 #   {seq}-spec-{slug}-…-V{N}.md             -> {seq}.spc-{slug}-…-V{N}.md      docs/pd/spec/
 #   {seq}.{NN}-ticket-{slug}-…-V{N}.md      -> {seq}.tck{NN}-{slug}-…         docs/dev/tickets/
 #   {seq}-ticket-{slug}-…-V{N}.md           -> {seq}.tck{NN}-{slug}-…         （无父 SPEC，NN 自动分配）
@@ -58,7 +58,7 @@ apply = apply_s == "1"
 do_refs = refs_s == "1"
 
 DOCS = os.path.join(root, "docs")
-DIR_PRD = os.path.join(DOCS, "pd", "prd")
+DIR_SPEC = os.path.join(DOCS, "pd", "prd")
 DIR_SPEC = os.path.join(DOCS, "pd", "spec")
 DIR_TICKET = os.path.join(DOCS, "dev", "tickets")
 DIR_ANALYST = os.path.join(DOCS, "analyst")
@@ -101,7 +101,7 @@ def add(kind, src, dst_name, dst_dir):
     })
 
 
-# ---- 产品文档：PRD / SPEC -------------------------------------------------
+# ---- 产品文档：SPEC / SPEC -------------------------------------------------
 def prd_name(g):
     return "prd%s-%s-%s-V%s.md" % (g["seq"], g["slug"], norm(g["ts"], g["hm"]), g["v"])
 
@@ -111,7 +111,7 @@ def spec_name(g):
 
 
 for kind, d, old_prefix, pre_re, mk, canon_re in (
-    ("prd", DIR_PRD, "prd", r"^prd(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
+    ("prd", DIR_SPEC, "prd", r"^prd(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
      prd_name, r"^prd\d+-.+-%s-V\d+\.md$"),
     ("spec", DIR_SPEC, "spec", r"^(?P<seq>\d+)\.spc-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
      spec_name, r"^\d+\.spc-.+-%s-V\d+\.md$"),

@@ -4,7 +4,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A6i) 产品 / 调研链与工作区职责 =="
-# 断言口径（2026-11-17 改）：原先用固定中文句子（如「不撰写最终调研报告」「起草 PRD」）
+# 断言口径（2026-11-17 改）：原先用固定中文句子（如「不撰写最终调研报告」「起草需求正文」）
 # 判定职责是否覆盖 —— 与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾：
 # 换个说法就假 FAIL，措辞对了也证明不了职责真的落到位。现改为两类结构断言：
 #   ① 归属断言：契约 workflow_contract.artifact_owners 声明每个产物目录的唯一权威写者；
@@ -72,7 +72,7 @@ for artifact, owner in owners.items():
 
 # ---- ② 覆盖断言：职责关键词 ----
 checks += [
-    ("PRD 责任", flow.get("prd_owner") == "apt-dir" and "PRD" in director),
+    ("AC 责任", flow.get("acceptance_criteria_owner") == "apt-dir" and "{seq}.ac" in director),
     ("AC 前置确认", flow.get("acceptance_criteria_owner") == "apt-dir"
      and flow.get("acceptance_criteria_approver") == "user"
      and "docs/pd/acceptance" in director),
@@ -109,15 +109,15 @@ if chain:
         ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
         # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
         ("AE 不代写报告", research_dir not in ae and ("AM" in ae or "DM" in ae)),
-        ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "PRD" in pde
+        ("SPEC 输入", flow.get("spec_owner") == "apt-pde" and "AC" in pde
          and "acceptance_criteria" in pde and "to-spec" in pde and proposal in pde),
     ]
 else:
     checks.append(("调研/SPEC 链按档裁剪", True))
-approve_ok = flow.get("prd_approver") == "user" and covered(director, "user_approval")
+approve_ok = flow.get("acceptance_criteria_approver") == "user" and covered(director, "user_approval")
 if "apt-pde" in installed:
     approve_ok = approve_ok and covered(pde, "user_approval")
-checks.append(("PRD 用户批准", approve_ok))
+checks.append(("AC 用户批准", approve_ok))
 for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
 android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
@@ -133,7 +133,7 @@ for role in android.get("roles") or []:
 artifact_dirs = matrix.get("artifact_dirs") or []
 checks.append(("默认产物目录", all(
     path in artifact_dirs
-    for path in (research_dir, "docs/pd/acceptance", "docs/pd/prd", "docs/pd/spec",
+    for path in (research_dir, "docs/pd/acceptance", "docs/pd/spec",
                  "docs/dev/tickets", "docs/dev/changes", "docs/dev/evidence",
                  "docs/test/plan", "docs/test/report")
 )))
@@ -142,7 +142,7 @@ checks.append(("默认产物目录", all(
 naming = contract.get("naming_contract") or {}
 _naming_path = os.path.join(os.path.dirname(contract_path), "team", "04-naming.md")
 naming_doc = open(_naming_path, encoding="utf-8").read() if os.path.isfile(_naming_path) else ""
-for key in ("prd{seq}-", "{seq}.acc-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
+for key in ("{seq}.acc-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
             "{seq}.tp{NN}", "{seq}.chg{NN}-", "{seq}.ac{NN}", "{YYMMDD}T{HHMM}"):
     checks.append(("命名文档 %s" % key, key in naming_doc))
 checks.append(("命名契约 需求级调研", (
@@ -347,9 +347,9 @@ checks += [
     ("执行路径 Full 5 阶段", (execution_paths.get("full") or {}).get("phases") ==
      ["define", "design", "build", "review_deliver", "close"]),
     ("tckBundle 命名与 ID", bundle.get("name") == "tckBundle"
-     and bundle.get("id_format") == "{prd-seq}.tckBundle{NN}"
-     and naming.get("tck_bundle") == "{prd-seq}.tckBundle{NN}"),
-    ("tckBundle 同 PRD/SPEC 且非业务单元", bundle.get("scope") == "same_prd_spec"
+     and bundle.get("id_format") == "{seq}.tckBundle{NN}"
+     and naming.get("tck_bundle") == "{seq}.tckBundle{NN}"),
+    ("tckBundle 同 seq 且非业务单元", bundle.get("scope") == "same_seq"
      and bundle.get("business_unit") is False),
     ("tckBundle 1–5 票并冻结组成", count.get("min") == 1 and count.get("max") == 5
      and composition.get("freeze") == "after_review_start"
@@ -384,10 +384,10 @@ checks += [
          "any_ticket_not_pass", "accepted_risk_or_scope_change",
          "deferred_or_must_now", "audit_trail_requested"}),
     ("角色主责颗粒 DIR", (work_units.get("apt-dir") or {}).get("primary") ==
-     ["prd{seq}", "{seq}.ac{NN}"]
+     ["{seq}.ac{NN}"]
      and (work_units.get("apt-dir") or {}).get("approval") == ["{seq}.spec"]),
     ("角色主责颗粒 DM", (work_units.get("apt-dm") or {}).get("primary") ==
-     ["{seq}.tck{NN}", "{prd-seq}.tckBundle{NN}"]
+     ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"]
      and (work_units.get("apt-dm") or {}).get("delivery_unit") == "tckBundle"),
     ("角色主责颗粒 DE", (work_units.get("apt-de") or {}).get("primary") ==
      ["{seq}.tck{NN}"]
@@ -395,7 +395,7 @@ checks += [
     ("角色主责颗粒 reviewer", (work_units.get("apt-reviewer") or {}).get("session_scope") ==
      "tckBundle"
      and (work_units.get("apt-reviewer") or {}).get("container_unit") ==
-     "{prd-seq}.tckBundle{NN}"
+     "{seq}.tckBundle{NN}"
      and (work_units.get("apt-reviewer") or {}).get("verdict_unit") == "{seq}.tck{NN}"
      and set((work_units.get("apt-reviewer") or {}).get("verdict_values") or []) ==
      {"PASS", "FAIL", "INCONCLUSIVE"}),

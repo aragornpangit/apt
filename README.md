@@ -2,9 +2,9 @@
 
 **APT（A Product-team Toolkit，原名 APDT）—— 多角色软件交付技能包（multi-role software delivery skill pack）。**
 
-先看 **[QUICKSTART.md](QUICKSTART.md)**：默认只走 3 个阶段，PRD/调研/issue/handoff/board 按需启用。
+先看 **[QUICKSTART.md](QUICKSTART.md)**：默认只走 3 个阶段，SPEC/调研/issue/handoff/board 按需启用。
 
-agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师。默认链是 DIR 定义 AC → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付；复杂需求才插入 PRD、SPEC、调研、readiness 与 TE。
+agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师。默认链是 DIR 定义 AC → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付；复杂需求才插入 SPEC、SPEC、调研、readiness 与 TE。
 
 两档：`standard`（默认，DIR + DM + TL + DE + reviewer）/ `full`（完整角色集，含 TE 与 evidence）。Standard 可用 `--with pde,am,ae,te,research,device` 组合能力，不必为一个角色升整套 Full；选档判据见 [QUICKSTART.md](QUICKSTART.md)。
 
@@ -12,19 +12,19 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 
 ## 角色
 
-- `apt-dir`：需求入口、PRD 起草、任务协调与跨域裁决，并负责逐条 `{seq}.ac{NN}` 的最终闭环。
+- `apt-dir`：需求入口、SPEC 起草、任务协调与跨域裁决，并负责逐条 `{seq}.ac{NN}` 的最终闭环。
 - `apt-dm`：评估输入、工单拆分、开发安排与授权整合。
 - `apt-de`：指定 worktree 功能分支内的实现、测试与 commit（不 merge / push）。
-- `apt-reviewer`：同一 PRD/SPEC 的 1–5 张 ticket 可由一个未参与实现的 reviewer session 审核，但每票必须有独立 PASS/FAIL/INCONCLUSIVE（子代理）；静态门为 `apt-dir/scripts/review-gate.sh`，规范基线在 `apt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
+- `apt-reviewer`：同一 SPEC 的 1–5 张 ticket 可由一个未参与实现的 reviewer session 审核，但每票必须有独立 PASS/FAIL/INCONCLUSIVE（子代理）；静态门为 `apt-dir/scripts/review-gate.sh`，规范基线在 `apt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
 - `apt-am`：接调研需求后拆分任务（含渠道扫描：契约 `research_channels` 共 12 个，通用 10 个、视觉项目另加 2 个）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
-- `apt-pde`：根据**用户已批准 PRD** 与调研报告使用 `to-spec` 起草 SPEC。
+- `apt-pde`：根据**用户已批准 SPEC（含需求正文）** 与调研报告使用 `to-spec` 起草 SPEC。
 - `apt-testleader`：测试计划工程师（TL，常驻 pane）。DE 派工前把 AC 转成可执行判定面与纵向交付链（软件轨写轻量验证计划，设备/性能/注入/实验轨才写设备矩阵和实验协议）；开发线 DONE 后自主派 TE 并收口证据、写测试报告。不执行测试、不判 testplan 结果、不闭环 AC。
 - `apt-te`：受限测试执行子代理（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），由 TL 派发。只按 testleader READY 计划，在派发者分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC，只给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词。
 
 角色数量和组合由任务决定。Full 的额外步骤只按需插入；TL 在 Standard 与 Full 都常驻，TE 属 Full 或 Standard add-on，设备执行由 TL 按 READY 计划与 DM 分配的窗口派发。
 
-`tckBundle` 是集成与 push 单元，不是 AC 或业务验收颗粒；正式 ID 为 `{prd-seq}.tckBundle{NN}`，同 PRD/SPEC 下 1–5 票。一个未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE；非 PASS 时停审、核环境后派新 session，DM 不改判。全票 PASS 后只跑一次完整集成套件、一次 merge/push 和一份集成交付记录；ticket 在整捆成功前保持 `REVIEW`，push 后统一 `DONE`。
+`tckBundle` 是集成与 push 单元，不是 AC 或业务验收颗粒；正式 ID 为 `{seq}.tckBundle{NN}`，同 SPEC 下 1–5 票。一个未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE；非 PASS 时停审、核环境后派新 session，DM 不改判。全票 PASS 后只跑一次完整集成套件、一次 merge/push 和一份集成交付记录；ticket 在整捆成功前保持 `REVIEW`，push 后统一 `DONE`。
 
 ## 脚本分层
 
@@ -118,7 +118,7 @@ Codex 默认经 billion-context 使用 yolo：`bili codex -- codex --dangerously
 - 变更写进 `apt-dir/CHANGELOG.md`，并说明判据是否变化；被吸收的方案放 `attic/`。
 
 - 角色正文只写职责与完成条件；共享原则以 `team.md` 为唯一来源。
-- 文档命名以 `apt-dir/team/04-naming.md` 为正文、契约 `naming_contract` 为机器可读事实源（PRD `prd{seq}-…`、SPEC `{seq}.spc-…`、判据 `{seq}.ac{NN}`、工单 `{seq}.tck{NN}-…`、调研 `{seq}.ana{NN}-…`、证据 `{seq}.ev{NN}-…`，时间戳 `{YYMMDD}T{HHMM}`）。
+- 文档命名以 `apt-dir/team/04-naming.md` 为正文、契约 `naming_contract` 为机器可读事实源（SPEC `{seq}.ac{NN}-…`、SPEC `{seq}.spc-…`、判据 `{seq}.ac{NN}`、工单 `{seq}.tck{NN}-…`、调研 `{seq}.ana{NN}-…`、证据 `{seq}.ev{NN}-…`，时间戳 `{YYMMDD}T{HHMM}`）。
 - 平台机器事实只改 `harness_matrix.yaml`；操作适配器只在对应任务中加载。
 - 修改公开技能、脚本接口、契约、矩阵或链接后运行结构检查和相关测试。
 - 回归测试：`python3 -m unittest discover -s tests -v`。

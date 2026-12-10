@@ -3,32 +3,32 @@
 默认开发线为**两级**：DM 拆 ticket、直接派 DE，完工后另派未参与实现的 reviewer；通过才 merge/push。项目可裁剪角色与数量。
 
 ```text
-产品线：DIR 分配需求 seq（PRD 名用 prd{seq}）→ 拟 acceptance_criteria → 用户逐条确认
-        →（按需 AM 调研）→ AC 稳定：DIR 拟 PRD（与 testleader 起草 readiness 并行）→ A16/用户批准 PRD
-        → PDE 定稿 SPEC（与 testleader 定稿 readiness 并行）→ DIR 一次批准 → A14 → DM
+产品线：DIR 分配需求 seq（AC 名用 {seq}.ac{NN}）→ 拟 acceptance_criteria → 用户逐条确认
+        →（按需 AM 调研）→ AC 稳定：DIR 确认 AC 并起草含 `## 需求` 的 SPEC（与 testleader 起草 readiness 并行）→ 用户确认 AC / A16 校验覆盖
+        → PDE 定稿 SPEC（含 `## 需求`，与 testleader 定稿 readiness 并行）→ DIR 一次批准 → A14 → DM
 开发线：DM → DE（默认一票一子代理，微票可 2–3 张同批）→ reviewer session（一个 tckBundle 1–5 票，逐票判 PASS/FAIL/INCONCLUSIVE）→ DM 按 tckBundle merge/push
 执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），TL 按资源占用编排 TE 并给设备窗口，执行 READY 计划；TE 对 testplan 给 PASS/FAIL/INCONCLUSIVE 判词，不改计划/代码/断言
 验收闭环：DIR 对 `{seq}.ac{NN}` 最终状态负责；DM 记录处置，reviewer 只供证据判词
 ```
 
-图中的「并行」是**同时进行、无先后依赖**，不是「二者择一」。两个产物各有独立的上游：PRD 等 AC 稳定，readiness 只要 AC 已确认即可起草；SPEC 与 readiness 的定稿也互不等待，最终由 DIR 一次批准同时收口（A16 校验 AC↔PRD，A14 校验 readiness 的每条 surface 都能映射到 AC）。
+图中的「并行」是**同时进行、无先后依赖**，不是「二者择一」。两个产物各有独立的上游：SPEC 等 AC 稳定，readiness 只要 AC 已确认即可起草；SPEC 与 readiness 的定稿也互不等待，最终由 DIR 一次批准同时收口（A16 校验 AC↔SPEC，A14 校验 readiness 的每条 surface 都能映射到 AC）。
 
 ## 角色主责颗粒
 
 | 角色 | 主责颗粒 | 执行 / 判词颗粒 |
 |---|---|---|
-| DIR | `prd{seq}`、`{seq}.ac{NN}` | 逐条 AC 裁决；批准 `{seq}.spec`，但不拥有 SPEC 正文 |
-| DM | `{seq}.tck{NN}`、`{prd-seq}.tckBundle{NN}` | 拆票、组捆、按 bundle 集成、合流与 push |
+| DIR | `{seq}.ac{NN}`、`{seq}.ac{NN}` | 逐条 AC 裁决；批准 `{seq}.spec`，但不拥有 SPEC 正文 |
+| DM | `{seq}.tck{NN}`、`{seq}.tckBundle{NN}` | 拆票、组捆、按 bundle 集成、合流与 push |
 | DE | `{seq}.tck{NN}` | 每票独立 commit 与证据 |
-| reviewer | `{prd-seq}.tckBundle{NN}` | 每票独立 PASS/FAIL/INCONCLUSIVE |
+| reviewer | `{seq}.tckBundle{NN}` | 每票独立 PASS/FAIL/INCONCLUSIVE |
 
 一个 reviewer session 对应一张 `tckBundle`，判词颗粒是 ticket；遇到非 PASS 时停止 session，DM 核环境/条件、保留既有判词，再派新 session。`tckBundle` 组成在评审开始时冻结，不能借重派偷换 ticket 集合。SPEC 由 PDE 起草、DIR 批准，是跨角色的技术契约，不归入上述任一角色的主责颗粒。
 
 - DIR 负责需求与跨域裁决；不确定性存在时派 AM，常规明确需求可跳过外部调研并记录原因。
-- AM 把渠道扫描（契约 12 个：通用 10 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告 `{seq}.ana{NN}-…-V{N}.md` 到 `docs/analyst/`，必含 Proposal。**调研维度是需求级（2026-12-04 用户裁定）**：一个 `prd{seq}` 可有多份 `.ana{NN}`，不再按工单拆调研。
+- AM 把渠道扫描（契约 12 个：通用 10 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告 `{seq}.ana{NN}-…-V{N}.md` 到 `docs/analyst/`，必含 Proposal。**调研维度是需求级（2026-12-04 用户裁定）**：一个 `{seq}.ac{NN}` 可有多份 `.ana{NN}`，不再按工单拆调研。
 - **DM 可派 AE 做一次性取证（2026-11-26 用户裁定）**：实施期遇技术选型、竞品、方案逆向时，DM 可直接派 `apt-ae`（按问题拆成互不依赖单元并行派）并管理其生命周期；成果以证据件 `{seq}.ev{NN}` 进票，**调研报告仍归 AM 唯一书写**（需要成篇报告时上报 DIR 派 AM）。
-- DIR 拟制 PRD，**用户显式批准该版本**后才交 PDE；DIR 批准 SPEC 后把 SPEC 与预分配的集成交付记录绝对路径交 DM，记录本身由 DM 在交付后创建。
-- DM 从已批准 SPEC 启动；没有独立 SPEC 的单票小改，以 DIR 确认的需求/AC 启动。readiness 由 DIR 直接派 testleader 产出并通过 A14（DM 不代派），之后 DM 再按纵向交付链拆票。首张 DE 开工后 AC 冻结，后续 SPEC 语义变化必须走 APPROVED change-order。同一 PRD/SPEC 的 1–5 票组成一个 `{prd-seq}.tckBundle{NN}`，由未参与实现的 reviewer session 逐票判词；整捆一次集成全量门、一次 merge/push、一份集成交付记录。失败恢复和 exact-tree 缓存规则见 `06-workflow.md`；每票仍有独立 `candidate_commit` / `review_commit` / `merge_commit`。
+- DIR 起草 SPEC，**用户显式批准该版本**后才交 PDE；DIR 批准 SPEC 后把 SPEC 与预分配的集成交付记录绝对路径交 DM，记录本身由 DM 在交付后创建。
+- DM 从已批准 SPEC 启动；没有独立 SPEC 的单票小改，以 DIR 确认的需求/AC 启动。readiness 由 DIR 直接派 testleader 产出并通过 A14（DM 不代派），之后 DM 再按纵向交付链拆票。首张 DE 开工后 AC 冻结，后续 SPEC 语义变化必须走 APPROVED change-order。同一 SPEC 的 1–5 票组成一个 `{seq}.tckBundle{NN}`，由未参与实现的 reviewer session 逐票判词；整捆一次集成全量门、一次 merge/push、一份集成交付记录。失败恢复和 exact-tree 缓存规则见 `06-workflow.md`；每票仍有独立 `candidate_commit` / `review_commit` / `merge_commit`。
 - merge、push、回滚、发布是四项不同操作，执行权都仅归 DM，不能移交 DE、reviewer、helper、DIR 或其他角色。DM 容量不足时可派生 `apt-dm-helper`（本体分身，非角色）：派活、汇总审核、回收归 DM，四权不移交（[`../ops/helper.md`](../ops/helper.md)）。
 - AM 是其 AE 线调研报告的唯一写者（DM 派出的 AE 由 DM 收口，不并入 AM 报告）；DE 是所分配功能分支唯一实现写者与 committer，但不自建 worktree。
 - 开发线内部自行闭环；只有需求/SPEC/验收变化及跨域冲突交 DIR。
@@ -49,10 +49,10 @@
 ```text
 用户
 │
-├─ apt-dir                 [常驻 pane]  需求、AC、PRD、SPEC 裁决
+├─ apt-dir                 [常驻 pane]  需求、AC、SPEC、SPEC 裁决
 │  ├─ apt-am              [常驻 pane]  按需调研；唯一写调研报告
 │  │  └─ apt-ae{1..N}     [subagent]   一单元一 AE，只交证据
-│  ├─ apt-pde             [subagent]   仅凭用户已批准 PRD 起草 SPEC
+│  ├─ apt-pde             [subagent]   仅凭用户已批准 SPEC（含需求正文） 起草 SPEC
 │  ├─ apt-testleader      [常驻 pane]  验证就绪设计 + 派 TE + 证据收口 + 测试报告
 │  │  └─ apt-te{1..N}     [subagent]   Full/device（或已有 READY plan 的 te）；按计划执行并判 testplan 三态
 │  └─ apt-dm              [常驻 pane]  拆票、worktree、验收编排、merge/push/回滚/发布
@@ -70,23 +70,23 @@
   → DIR 拟 acceptance_criteria
   → 用户逐条确认 AC
   →（按需 AM 调研）
-  → DIR 拟引用确认件的 PRD → A16 → 用户批准 PRD
+  → DIR 拟引用确认件的 SPEC → A16 → 用户批准 SPEC（含需求正文）
   → PDE 起草 SPEC → DIR 批准 SPEC
   → DIR 派 testleader（常驻 TL）产出 readiness matrix → DIR 批准 → A14
   → DM 按纵向交付链拆票
-  → DE 实现 → reviewer 逐票验收 → PRD 级终审
+  → DE 实现 → reviewer 逐票验收 → SPEC 级终审
   →（device 轨）TL 派 TE 按 READY 计划执行
   → DM merge/push
 ```
 
-首张 DE 开工后 AC 冻结；后续 AC、PRD 或 SPEC 语义变化必须经 APPROVED change-order 并由 A15 放行。TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan 给 `PASS/FAIL/INCONCLUSIVE`，ticket/AC 判词仍归 reviewer 与 DIR。
+首张 DE 开工后 AC 冻结；后续 AC、SPEC 或 SPEC 语义变化必须经 APPROVED change-order 并由 A15 放行。TE 只执行，不设计、不改计划/产品代码/断言；它对 testplan 给 `PASS/FAIL/INCONCLUSIVE`，ticket/AC 判词仍归 reviewer 与 DIR。
 
 ### 唯一权威写者
 
 | 产物 | 写者 |
 |---|---|
 | `docs/pd/acceptance/` 验收标准 | DIR 起草，用户确认 |
-| `docs/pd/prd/` PRD | DIR |
+| `docs/pd/spec/` SPEC | DIR |
 | `docs/pd/spec/` SPEC | PDE |
 | `docs/test/plan/` 测试计划（一份 YAML 两节：readiness 判定面 + plan 用例表） | testleader |
 | `docs/test/report/` 测试报告 | testleader |
@@ -103,7 +103,7 @@
 
 | 权限 | 持有者 |
 |---|---|
-| AC、PRD、SPEC 裁决 | DIR；PRD 与 AC 的最终确认/批准归用户 |
+| AC、SPEC、SPEC 裁决 | DIR；SPEC 与 AC 的最终确认/批准归用户 |
 | merge、push、回滚、发布 | DM，且需项目授权 |
 | 代码评审 | reviewer，且不得评审自己参与的票 |
 | 设备窗口与资源锁 | TL 按资源占用编排（TL 归 DIR，DM 不参与测试线） |

@@ -1,5 +1,5 @@
-# PRD 前置：复制到 docs/pd/acceptance/{seq}.acc-<slug>-{YYMMDD}T{HHMM}-V1.yaml
-# DIR 起草后逐条交用户确认；status=CONFIRMED 前不得生成 PRD。
+# AC 前置：复制到 docs/pd/acceptance/{seq}.acc-<slug>-{YYMMDD}T{HHMM}-V1.yaml
+# DIR 起草后逐条交用户确认；status=CONFIRMED 前不得定稿 SPEC。
 seq: "016"
 status: DRAFT                    # DRAFT | CONFIRMED | SUPERSEDED
 version: V1

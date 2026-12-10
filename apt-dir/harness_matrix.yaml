@@ -192,7 +192,7 @@ install_all_dirs:
 # 被服务项目默认创建的产物目录。收件箱与 locks 属可选运行适配器，不在此强制。
 artifact_dirs:
   - docs/pd/acceptance
-  - docs/pd/prd
+  - docs/pd/spec
   - docs/pd/spec
   - docs/dev/tickets
   - docs/dev/changes

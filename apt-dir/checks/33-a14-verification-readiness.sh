@@ -3,7 +3,7 @@
 #
 # 门读真实产物 docs/test/plan/{seq}.tp{NN}-*.yaml，一个文件两节（2026-12-07 用户裁定：
 # readiness 并入 testplan，TL 产物从 3 件降 2 件）：
-#   第 1 节 readiness（本门主校验）：SPEC AC 与 PRD/确认 AC 双向一致，且每个 AC 都有
+#   第 1 节 readiness（本门主校验）：SPEC AC 与确认 AC 双向一致，且每个 AC 都有
 #     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
 #     齐全；device 轨额外要求目标设备矩阵与 ABBA 实验协议。DE 派工前定稿、经 DIR 批准。
 #   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
@@ -156,18 +156,6 @@ for path in paths:
         bad(f"{name} acceptance_criteria_sha256 与当前确认件不一致（需变更单并由 A15 放行）")
     acc_ids = {text(item.get("id")) for item in (acc_doc.get("items") or []) if isinstance(item, dict)}
 
-    prd_rel = text(rd.get("prd"))
-    prd_path = prd_rel if os.path.isabs(prd_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), prd_rel)
-    if not os.path.isfile(prd_path):
-        bad(f"{name} PRD 不存在：{prd_rel}")
-        continue
-    current_prd_sha = sha_file(prd_path)
-    declared_prd_sha = text(rd.get("prd_sha256"))
-    if not HEX64.match(declared_prd_sha):
-        bad(f"{name} prd_sha256 不是 64 位十六进制")
-    elif declared_prd_sha.lower() != current_prd_sha:
-        bad(f"{name} prd_sha256 与当前 PRD 不一致（需变更单并由 A15 放行）")
-
     spec_rel = text(rd.get("spec"))
     spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), spec_rel)
     if not os.path.isfile(spec_path):
@@ -193,21 +181,15 @@ for path in paths:
                     if not valid(dev.get(key)):
                         bad(f"{name} device_matrix[{i}] 缺 {key}")
 
-    prd_text = open(prd_path, encoding="utf-8", errors="replace").read()
     spec_text = open(spec_path, encoding="utf-8", errors="replace").read()
     ac_re = re.compile(r"(?<![A-Za-z0-9_.])0*" + re.escape(seq) + r"\.ac[0-9]{2}[a-z]?(?![A-Za-z0-9_.])")
-    prd_acs = sorted(set(ac_re.findall(prd_text)))
     spec_acs = sorted(set(ac_re.findall(spec_text)))
-    if not prd_acs:
-        bad(f"{name} PRD 未识别到任何 {seq}.acNN 判据")
-    if prd_acs and acc_ids and set(prd_acs) != acc_ids:
-        bad(f"{name} PRD AC 与确认件不一致：prd={','.join(sorted(prd_acs))} acc={','.join(sorted(acc_ids))}")
     if not spec_acs:
         bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
-    elif prd_acs and set(spec_acs) != set(prd_acs):
-        bad(f"{name} SPEC AC 与 PRD AC 不一致：spec={','.join(spec_acs)} prd={','.join(prd_acs)}")
+    elif spec_acs and acc_ids and set(spec_acs) != acc_ids:
+        bad(f"{name} SPEC AC 与确认件不一致：spec={','.join(sorted(spec_acs))} acc={','.join(sorted(acc_ids))}")
     rows = rd.get("surfaces")
-    prd_seen = set()
+    spec_ac_seen = set()
     spec_seen = set()
     if not isinstance(rows, list) or not rows:
         bad(f"{name} surfaces 不能为空")
@@ -219,34 +201,34 @@ for path in paths:
             miss = [k for k in surface_required if not valid(row.get(k))]
             if miss:
                 bad(f"{name} surfaces[{i}] 缺：{','.join(miss)}")
-            prd_ac = text(row.get("prd_ac"))
-            if prd_ac not in prd_acs:
-                bad(f"{name} surfaces[{i}] prd_ac 不在 PRD：{prd_ac}")
-            prd_seen.add(prd_ac)
+            spec_ac = text(row.get("spec_ac"))
+            if spec_ac not in spec_acs:
+                bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
+            spec_ac_seen.add(spec_ac)
             mapped = row.get("spec_acs")
             if not isinstance(mapped, list) or not mapped:
                 bad(f"{name} surfaces[{i}] spec_acs 不能为空")
                 mapped = []
             mapped_text = [text(spec_ac) for spec_ac in mapped]
-            if prd_ac not in mapped_text:
-                bad(f"{name} surfaces[{i}] prd_ac 未映射到对应 spec_ac：{prd_ac}")
+            if spec_ac not in mapped_text:
+                bad(f"{name} surfaces[{i}] spec_ac 未映射到对应 spec_ac：{spec_ac}")
             for spec_ac in mapped_text:
                 if spec_ac not in spec_acs:
                     bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
                 spec_seen.add(spec_ac)
             state = text(row.get("state"))
             if state not in surface_states:
-                bad(f"{name} {prd_ac} state 非法：{state!r}")
+                bad(f"{name} {spec_ac} state 非法：{state!r}")
             if state in blocking_states:
-                bad(f"{name} {prd_ac} 判定面仍缺失：{state}")
+                bad(f"{name} {spec_ac} 判定面仍缺失：{state}")
             if state == "OUT-OF-SCOPE":
                 miss_scope = [k for k in out_of_scope_required if not valid(row.get(k))]
                 if miss_scope:
-                    bad(f"{name} {prd_ac} OUT-OF-SCOPE 缺：{','.join(miss_scope)}")
-    missing_prd = [ac for ac in prd_acs if ac not in prd_seen]
+                    bad(f"{name} {spec_ac} OUT-OF-SCOPE 缺：{','.join(miss_scope)}")
+    missing_spec = [ac for ac in spec_acs if ac not in spec_ac_seen]
     missing_spec = [ac for ac in spec_acs if ac not in spec_seen]
-    if missing_prd:
-        bad(f"{name} 漏 PRD AC 映射：{','.join(missing_prd)}")
+    if missing_spec:
+        bad(f"{name} 漏 SPEC AC 映射：{','.join(missing_spec)}")
     if missing_spec:
         bad(f"{name} 漏 SPEC AC 判定面：{','.join(missing_spec)}")
 
@@ -291,8 +273,6 @@ for path in paths:
             bad(f"{name} ac_freeze.state 非法：{freeze.get('state')!r}")
         if text(freeze.get("acceptance_criteria_sha256")).lower() != current_acc_sha:
             bad(f"{name} ac_freeze.acceptance_criteria_sha256 与当前确认件不一致")
-        if text(freeze.get("prd_sha256")).lower() != current_prd_sha:
-            bad(f"{name} ac_freeze.prd_sha256 与当前 PRD 不一致")
         if text(freeze.get("spec_sha256")).lower() != current_sha:
             bad(f"{name} ac_freeze.spec_sha256 与当前 SPEC 不一致")
 

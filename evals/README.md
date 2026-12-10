@@ -1,7 +1,7 @@
 # APT 能力评测（capability evals）
 
 本目录回答一个与「结构门」不同的问题：**这套流程的判据，能不能真的抓住坏产物？**
-结构门（`check-apt.sh`）只保证「契约与磁盘不漂移」；它不能证明 PRD/SPEC/报告写得好，
+结构门（`check-apt.sh`）只保证「契约与磁盘不漂移」；它不能证明 SPEC/报告写得好，
 也不能证明产物门的漏报率低。这里补这一层。
 
 ## 第 1 层：带标签语料 + 漏报/误报率（可机检，进 CI）
@@ -30,7 +30,7 @@
   A12 的字段定义来自 `apt-dir/artifacts/ticket.schema.yaml`，门与语料都不写死字段名。
 - **刻意不注入 A1 版本 / A6 两轴探测类缺陷**：A1 优先读 `$REPO` 源树（安装副本的注入看不见）；
   A6 有「指向边界文档」的回退支路（只删 SKILL.md 的探测行不会红）。两者都不适合做副本注入语料。
-- **仍未覆盖**：PRD/SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 尚无 schema 门，不造对应语料（不测量不存在的门）。acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有产物门，但其能力评测语料仍需补齐。见 `BACKLOG.md` D1 的剩余项。
+- **仍未覆盖**：SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 尚无 schema 门，不造对应语料（不测量不存在的门）。acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有产物门，但其能力评测语料仍需补齐。见 `BACKLOG.md` D1 的剩余项。
 
 已知边界：这一层测的是判据覆盖率，不测产物质量（写得好不好）；注入的是「结构缺陷」而非语义缺陷。
 
@@ -92,13 +92,13 @@
 
 目的：度量「好产物」的产出能力，而不是「坏产物能不能被抓」。
 
-1. 准备任务：从 `docs/pd/prd/` 取一个真实 PRD（或造 1 页需求），标注**期望缺陷**
+1. 准备任务：从 `docs/pd/spec/` 取一个真实 SPEC（或造 1 页需求），标注**期望缺陷**
    （例如：需求里有 3 处未定义的边界、1 处与既有 SPEC 冲突）。
 2. 跑流程：按 `team.md` 派 DIR → PDE → DM → DE → reviewer，允许 agent 使用
    `apt-dir/` 全套技能；保留所有产物与回报。
 3. 评分（二选一，任选其一并记录方法）：
    - 人审：按 `apt-dir/team/04-naming.md` / `05-dirs.md` 的产物要求逐条打分；
-   - 模型审：把 PRD + 全部产物 + 期望缺陷交给一个**独立**模型（不与生成者同会话），
+   - 模型审：把 SPEC + 全部产物 + 期望缺陷交给一个**独立**模型（不与生成者同会话），
      要求逐项给出「命中 / 未命中 / 误报」。
 4. 指标：`缺陷召回率 = 命中 / 期望缺陷`、`误报率 = 误报 / 总报告项`、`产物完整率`。
    记录到本目录 `results/<date>-<task>.md`，包含：任务、参与角色、产物路径、评分人、
