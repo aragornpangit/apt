@@ -103,10 +103,15 @@ harnesses:
       deny: false
   opencode2:
     skills:
-      dir_project: .agents/skills
-      dir_user: .agents/skills
-      dir_project_extra: .opencode/skills
-      dir_user_extra: .opencode/skills
+      # 2026-12-11 实测（v2.5.1）来源优先级：项目 .opencode/skills > 用户 ~/.opencode/skills
+      # > 项目 .agents/skills > 用户 ~/.agents/skills。后两者靠 ConfigCompatibilityPlugin
+      # （id opencode.config.compatibility，扫 .claude/.agents 的 skills 子目录）才被识别，
+      # 是**兼容补丁**不是原生来源。故主落点取原生且优先级最高的 .opencode/skills，
+      # .agents/skills 降为 extra（两者都装，只是机检与用例 prompt 要指对主落点）。
+      dir_project: .opencode/skills
+      dir_user: .opencode/skills
+      dir_project_extra: .agents/skills
+      dir_user_extra: .agents/skills
     # 2026-11-06 用户裁定：opencode v2 用 @<skill-id> 显式引用技能（斜杠清单不全，/to-spec 等不生效）
     slash_prefix: "@"
     start_cmd: "bili opencode -- opencode"   # 2026-11-30 降为非自动档：权限载具 opencode.json 未实测坐实，不默认放行 --auto
@@ -121,7 +126,11 @@ harnesses:
       args: ["run", "--format", "default"]
       prompt: positional
       prompt_flag: null
-      deny: false      # opencode.json 的 permission.bash 实测有效，但安装器尚未渲染该文件 ⇒ 评测拿不到（契约 harness_permission_files 注）
+      # 引擎级 shell deny 存在但只做命令串前缀匹配（2026-12-11 六例对照：`git push*` 挡住
+      # 直白写法，`git -C . push` / `X=pu; git ${X}sh` 实测推送成功），且安装器尚未渲染
+      # opencode.json（perm_render 只写 codebuddy/claudecode 两份）；后台 server 模式还不加载
+      # 项目级 opencode.json（须 --standalone）⇒ 评测拿不到稳定 deny，记 false。
+      deny: false
   hermes:
     skills:
       dir_project: .agents/skills

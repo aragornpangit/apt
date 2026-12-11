@@ -105,12 +105,14 @@ harness_permission_files:
   opencode2:
     project_settings: opencode.json
     role_settings_dir: null
-    # 2026-12-11 实测：`{"permission":{"bash":{"git push*":"deny","git merge*":"deny"}}}`
-    # 在 `opencode run` 下由引擎拒绝（`permission.rejected / Permission denied: shell`，
-    # bare origin sha 前后不变，同会话 commit 仍可用）⇒ 载体存在且有效。
-    # 但**本安装器还不渲染 opencode.json**（perm_render 只写上面的 codebuddy/claudecode 两份），
-    # 所以矩阵 `headless.deny` 仍记 false：评测拿不到「安装生成」的 deny，不得据此宣称有执行者。
-    note: opencode.json 的 permission.bash 规则实测引擎级有效，但安装器尚未渲染该文件
+    # 2026-12-11 六例受控对照：旧写法 `{"permission":{"bash":{"git push*":"deny"}}}` 与新写法
+    # `{"permissions":[{"action":"shell","resource":"git push*","effect":"deny"}]}` 在
+    # `opencode run` 下对「命令以 git push 开头」等效（引擎 permission.rejected、origin sha 不变），
+    # 但都只是**前缀匹配整条命令串**：`git -C . push origin master` 实测推送成功，
+    # `X=pu; git ${X}sh origin master` 同样成功 ⇒ 挡不住换个开头的写法，不能当红线执行者。
+    # 另有两点：安装器还不渲染 opencode.json（perm_render 只写 codebuddy/claudecode 两份），
+    # 且后台 server 模式（不加 --standalone）不加载项目级 opencode.json。
+    note: opencode.json 的 shell deny 规则引擎级生效但只做命令串前缀匹配（git -C . push 可绕过），且安装器未渲染该文件
   hermes:
     project_settings: null
     role_settings_dir: null

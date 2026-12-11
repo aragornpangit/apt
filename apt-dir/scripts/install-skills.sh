@@ -15,13 +15,17 @@
 #         （CI/维护者排障用）。只接受空值/--runtime/--full，其他值 rc=2。
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
-#   .agents/skills/    ← codex / opencode2 / pi-coding-agent / hermes（pi-coding-agent 的项目级 .agents/skills 需 --approve 才可见）
+#   .agents/skills/    ← codex / pi-coding-agent / hermes / opencode2（兼容补丁，见下）
 #   .claude/skills/    ← claudecode
-#   .opencode/skills/  ← opencode2 额外项目落点
+#   .opencode/skills/  ← opencode2 原生主落点（2026-12-11 实测优先级最高，见下）
 #   .codebuddy/skills/ ← codebuddy
 # 默认 --harness all ⇒ 上述四处全装（六个 harness 全覆盖）；--user 时改按各 harness 的
-# dir_user/dir_user_extra 落点（hermes 为 .hermes/skills，opencode2 另有 .opencode/skills）。
+# dir_user/dir_user_extra 落点（hermes 为 .hermes/skills，opencode2 另有 .agents/skills）。
 # 不必另装 codex / pi-coding-agent 的私有目录（.codex/skills、.pi/skills）—— 它们已经读 .agents/skills/。
+# opencode2 优先级（2026-12-11 v2.5.1 实测）：项目 .opencode/skills > 用户 ~/.opencode/skills
+# > 项目 .agents/skills > 用户 ~/.agents/skills。后两者由 ConfigCompatibilityPlugin 兼容扫描
+# 才生效，故矩阵把 .opencode/skills 记作 dir_project、.agents/skills 记作 dir_project_extra。
+# 两处都装，但用例 prompt 与机检都应指向 dir_project（项目级 .agents 副本会被用户级覆盖）。
 #
 # 契约与脚本只落在 <target>/apt-dir/，不再生成 docs/ 第二副本。
 # link 模式软链、copy 模式复制；两种布局使用相同的相对链接。
