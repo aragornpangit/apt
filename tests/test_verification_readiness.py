@@ -100,17 +100,14 @@ class VerificationReadinessGateTest(unittest.TestCase):
     def write_spec_verification(self, acs=("016.ac01", "016.ac02"), track="software"):
         """B2a：A14 软件轨验证面唯一来源是 SPEC 的 ## 验证面 yaml 块。"""
         rows = []
-        for i, ac in enumerate(acs, 1):
+        for ac in acs:
             rows.append(
                 '    - spec_ac: "%s"\n'
-                '      scenario: S%02d\n'
-                '      spec_acs: ["%s"]\n'
-                '      user_result: %s result\n'
                 '      surface: host\n'
                 '      command: run %s\n'
                 '      evidence: docs/dev/evidence/016/%s/\n'
                 '      owner: apt-de\n'
-                '      state: READY' % (ac, i, ac, ac, ac, ac)
+                '      state: READY' % (ac, ac, ac)
             )
         surfaces = "\n".join(rows)
         body = (
@@ -142,9 +139,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "surfaces": [
                 {
                     "spec_ac": "016.ac01",
-                    "scenario": "S01",
-                    "spec_acs": ["016.ac01"],
-                    "user_result": "user-visible ac01",
                     "surface": "device",
                     "command": "run ac01",
                     "evidence": "docs/dev/evidence/016.ev02-ac01/",
@@ -153,9 +147,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
                 },
                 {
                     "spec_ac": "016.ac02",
-                    "scenario": "S02",
-                    "spec_acs": ["016.ac02"],
-                    "user_result": "user-visible ac02",
                     "surface": "host",
                     "command": "run ac02",
                     "evidence": "docs/dev/evidence/016.ev03-ac02/",
@@ -339,9 +330,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
         doc["readiness"]["surfaces"].append(
             {
                 "spec_ac": "016.ac01",
-                "scenario": "unconfirmed",
-                "spec_acs": ["016.ac03"],
-                "user_result": "unconfirmed ac03",
                 "surface": "device",
                 "command": "run ac03",
                 "evidence": "docs/dev/evidence/016.ev04-ac03/",
@@ -354,14 +342,15 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("016.ac03", result.stderr)
 
-    def test_a14_cross_mapped_ac_surfaces_fail(self):
+    def test_a14_spec_ac_duplicate_or_missing_fails(self):
+        """两条 surface 都指向 ac01、漏掉 ac02 时，A14 的漏 AC 断言必须仍然拦住。"""
         doc = self.plan()
-        doc["readiness"]["surfaces"][0]["spec_acs"] = ["016.ac02"]
-        doc["readiness"]["surfaces"][1]["spec_acs"] = ["016.ac01"]
+        doc["readiness"]["surfaces"][1]["spec_ac"] = "016.ac01"
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("spec_ac 未映射到对应 spec_ac", result.stderr)
+        self.assertIn("漏 SPEC AC 判定面", result.stderr)
+        self.assertIn("016.ac02", result.stderr)
 
     def test_a14_duplicate_plan_seq_fails(self):
         self.write_plan()

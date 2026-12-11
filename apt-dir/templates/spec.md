@@ -3,6 +3,7 @@
 > 二级标题固定四处、顺序固定：`## 需求` → `## 验证面` → `## 方案` → `## 判据`。
 > `## 验证面` 只放一个 ` ```yaml verification ` 围栏块，键名沿用 test-plan.schema 的 `readiness_*`。
 > `spec` / `spec_sha256` 不在块内（自己引用自己无意义）；device 轨仍另写 testplan。
+> 本表不复述 AC 文案，只引用 `spec_ac`；场景、用户结果与判定条件以 acceptance_criteria 指向的 AC 文件为准。
 
 # {seq} · {slug}（SPEC V1）
 
@@ -29,9 +30,6 @@ verification:
   approved_by: apt-dir
   surfaces:
     - spec_ac: "{seq}.ac01"
-      scenario: S01
-      spec_acs: ["{seq}.ac01"]
-      user_result: 用户可见结果
       surface: host
       command: 运行命令
       evidence: docs/dev/evidence/{seq}/ac01/

@@ -317,7 +317,6 @@ for path in paths:
         elif spec_acs and acc_ids and set(spec_acs) != acc_ids:
             bad(f"{name} SPEC AC 与确认件不一致：spec={','.join(sorted(spec_acs))} acc={','.join(sorted(acc_ids))}")
         rows = rd.get("surfaces")
-        spec_ac_seen = set()
         spec_seen = set()
         if not isinstance(rows, list) or not rows:
             bad(f"{name} surfaces 不能为空")
@@ -332,18 +331,7 @@ for path in paths:
                 spec_ac = text(row.get("spec_ac"))
                 if spec_ac not in spec_acs:
                     bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
-                spec_ac_seen.add(spec_ac)
-                mapped = row.get("spec_acs")
-                if not isinstance(mapped, list) or not mapped:
-                    bad(f"{name} surfaces[{i}] spec_acs 不能为空")
-                    mapped = []
-                mapped_text = [text(spec_ac) for spec_ac in mapped]
-                if spec_ac not in mapped_text:
-                    bad(f"{name} surfaces[{i}] spec_ac 未映射到对应 spec_ac：{spec_ac}")
-                for spec_ac in mapped_text:
-                    if spec_ac not in spec_acs:
-                        bad(f"{name} surfaces[{i}] spec_ac 不在 SPEC：{spec_ac}")
-                    spec_seen.add(spec_ac)
+                spec_seen.add(spec_ac)
                 state = text(row.get("state"))
                 if state not in surface_states:
                     bad(f"{name} {spec_ac} state 非法：{state!r}")
