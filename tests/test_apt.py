@@ -605,6 +605,10 @@ class AptRegressionTests(unittest.TestCase):
                 continue
             if path in allowed or "attic" in path.parts or ".worktrees" in path.parts or ".git" in path.parts:
                 continue
+            # Claude Code 自建 worktree 落在 `.claude/` 下，不是项目发布内容；
+            # 否则另一会话的 worktree 里保留的历史术语会让本树单测假红。
+            if ".claude" in path.parts:
+                continue
             body = path.read_text(encoding="utf-8", errors="ignore")
             for old in deprecated:
                 self.assertNotIn(old, body, f"{path}: deprecated term {old}")
