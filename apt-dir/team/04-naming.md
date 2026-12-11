@@ -24,7 +24,7 @@
 
 | 产物 | 形式 | 目录 |
 |---|---|---|
-| 调研报告（含 Proposal） | `{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/analyst/` |
+| 调研报告（含 Proposal） | `{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/analysisDpt/` |
 
 - 调研维度是**需求级**（2026-12-04 用户裁定）：AM 针对 `{seq}.ac{NN}` 调研，`{seq}` 取自该 SPEC，`.ana{NN}` 在同一 `{seq}` 内自增；AE 证据件作为报告输入，不另建工单级调研目录。
 

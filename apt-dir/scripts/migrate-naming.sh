@@ -11,14 +11,14 @@
 #   {seq}.{NN}-ticket-{slug}-…-V{N}.md      -> {seq}.tck{NN}-{slug}-…         docs/dev/tickets/
 #   {seq}-ticket-{slug}-…-V{N}.md           -> {seq}.tck{NN}-{slug}-…         （无父 SPEC，NN 自动分配）
 #   spc{seq}.tck{NN}-{slug}-…-V{N}.md       -> {seq}.tck{NN}-{slug}-…         （旧 SPEC 前缀）
-#   {seq}.{NN}-ana{NN}-… / -analysis-… / -research-…  -> {seq}.ana{NN}-…   docs/analyst/
+#   {seq}.{NN}-ana{NN}-… / -analysis-… / -research-…  -> {seq}.ana{NN}-…   docs/analysisDpt/
 #   spc{seq}.tck{NN}.ana{NN}-…              -> {seq}.ana{NN}-…                （旧工单级调研上收到需求级）
 #   已是新前缀但时间戳仍是旧写法的，只做时间戳归一。
 #
 # 行为：
 #   - 默认 dry-run，只打印计划；--apply 才移动文件并改写 docs/ 内的引用。
 #   - 先算完整计划；**任一目标冲突则整体不写**（rc=1），避免半迁移。
-#   - 目标目录不存在时创建（docs/analyst）。
+#   - 目标目录不存在时创建（docs/analysisDpt）。
 #   - 在 git 工作区内优先 `git mv` 保留历史；未跟踪文件退回 `mv`。
 #   - 幂等：已是规范名的文件跳过；重复运行 planned=0。
 #
@@ -61,7 +61,7 @@ DOCS = os.path.join(root, "docs")
 DIR_SPEC = os.path.join(DOCS, "pd", "prd")
 DIR_SPEC = os.path.join(DOCS, "pd", "spec")
 DIR_TICKET = os.path.join(DOCS, "dev", "tickets")
-DIR_ANALYST = os.path.join(DOCS, "analyst")
+DIR_ANALYST = os.path.join(DOCS, "analysisDpt")
 DIR_ANALYST_LEGACY = os.path.join(DOCS, "dev", "analyst")
 DIR_DEV = os.path.join(DOCS, "dev")
 
@@ -175,7 +175,7 @@ for e in sorted(standalone, key=lambda x: (x[0], x[4], x[5], int(x[6]), x[2])):
     used.add(nn)
     add("ticket", src, "%s.tck%02d-%s-%s-V%s.md" % (seq, nn, slug, norm(ts, hm), v), DIR_TICKET)
 
-# ---- 调研报告：需求级，统一落 docs/analyst/{seq}.ana{NN}（2026-12-04 用户裁定）----
+# ---- 调研报告：需求级，统一落 docs/analysisDpt/{seq}.ana{NN}（2026-12-04 用户裁定）----
 # 旧工单级命名（docs/dev/analyst 与 docs/dev 顶层的 spc{seq}.tck{NN}.ana{NN}）一并上收。
 ana_used = {}   # seq -> set(int)
 research_entries = []

@@ -104,7 +104,7 @@ checks += [
 # 调研/SPEC 链的断言只在装了 am/ae/pde 的档（full）执行；standard 档按档裁剪。
 if chain:
     checks += [
-        ("研究目录", research_dir == "docs/analyst" and research_dir in am),
+        ("研究目录", research_dir == "docs/analysisDpt" and research_dir in am),
         ("AE 并行", flow.get("research_parallel_agents") == "apt-ae" and "apt-ae" in am and covered(am, "parallel")),
         ("Proposal", proposal == "Proposal" and proposal in am and proposal in pde),
         # AE 只产出证据件，不写最终调研报告：报告目录与 Proposal 不该由 AE 认领
@@ -145,7 +145,7 @@ checks.append(("默认产物目录", all(
                  "docs/test/plan", "docs/test/report")
 )))
 # 文档命名单一来源（2026-12-04）：契约 naming_contract 与 team/04-naming.md 必须同时覆盖，
-# 且调研是需求级（{seq}.ana{NN} 落 docs/analyst/，AM 单写），不再有工单级调研目录。
+# 且调研是需求级（{seq}.ana{NN} 落 docs/analysisDpt/，AM 单写），不再有工单级调研目录。
 naming = contract.get("naming_contract") or {}
 _naming_path = os.path.join(os.path.dirname(contract_path), "team", "04-naming.md")
 naming_doc = open(_naming_path, encoding="utf-8").read() if os.path.isfile(_naming_path) else ""
@@ -154,8 +154,8 @@ for key in ("{seq}.acc-", "{seq}.spc-", "{seq}.tck{NN}-", "{seq}.ana{NN}-",
     checks.append(("命名文档 %s" % key, key in naming_doc))
 checks.append(("命名契约 需求级调研", (
     naming.get("research") == "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
-    and (naming.get("dirs") or {}).get("research") == "docs/analyst"
-    and flow.get("research_dir") == "docs/analyst"
+    and (naming.get("dirs") or {}).get("research") == "docs/analysisDpt"
+    and flow.get("research_dir") == "docs/analysisDpt"
     and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
 # 测试线产物 2026-12-07 随 TL 常驻恢复：计划/报告归 apt-tl，TE 仍只写 docs/dev/evidence/。

@@ -25,7 +25,7 @@
 一个 reviewer session 对应一张 `tckBundle`，判词颗粒是 ticket；遇到非 PASS 时停止 session，DM 核环境/条件、保留既有判词，再派新 session。`tckBundle` 组成在评审开始时冻结，不能借重派偷换 ticket 集合。SPEC 由 PDE 起草、DIR 批准，是跨角色的技术契约，不归入上述任一角色的主责颗粒。
 
 - DIR 负责需求与跨域裁决；不确定性存在时派 AM，常规明确需求可跳过外部调研并记录原因。
-- AM 把渠道扫描（契约 12 个：通用 10 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告 `{seq}.ana{NN}-…-V{N}.md` 到 `docs/analyst/`，必含 Proposal。**调研维度是需求级（2026-12-04 用户裁定）**：一个 `{seq}.ac{NN}` 可有多份 `.ana{NN}`，不再按工单拆调研。
+- AM 把渠道扫描（契约 12 个：通用 10 个，视觉项目另加 2 个）拆成独立单元并行派 AE；AE 留痕并只报证据，AM 复核后写唯一报告 `{seq}.ana{NN}-…-V{N}.md` 到 `docs/analysisDpt/`，必含 Proposal。**调研维度是需求级（2026-12-04 用户裁定）**：一个 `{seq}.ac{NN}` 可有多份 `.ana{NN}`，不再按工单拆调研。
 - **DM 可派 AE 做一次性取证（2026-11-26 用户裁定）**：实施期遇技术选型、竞品、方案逆向时，DM 可直接派 `apt-ae`（按问题拆成互不依赖单元并行派）并管理其生命周期；成果以证据件 `{seq}.ev{NN}` 进票，**调研报告仍归 AM 唯一书写**（需要成篇报告时上报 DIR 派 AM）。
 - DIR 起草 SPEC，**用户显式批准该版本**后才交 PDE；DIR 批准 SPEC 后把 SPEC 与预分配的集成交付记录绝对路径交 DM，记录本身由 DM 在交付后创建。
 - DM 从已批准 SPEC 启动；没有独立 SPEC 的单票小改，以 DIR 确认的需求/AC 启动。readiness 由 DIR 直接派 tl 产出并通过 A14（DM 不代派），之后 DM 再按纵向交付链拆票。首张 DE 开工后 AC 冻结，后续 SPEC 语义变化必须走 APPROVED change-order。同一 SPEC 的 1–5 票组成一个 `{seq}.tckBundle{NN}`，由未参与实现的 reviewer session 逐票判词；整捆一次集成全量门、一次 merge/push、一份集成交付记录。失败恢复和 exact-tree 缓存规则见 `06-workflow.md`；每票仍有独立 `candidate_commit` / `review_commit` / `merge_commit`。
@@ -92,7 +92,7 @@
 | `docs/test/report/` 测试报告 | tl |
 | `docs/dev/changes/` 变更单 | tl 起草，DIR 批准 |
 | `docs/dev/tickets/` 工单 | DM |
-| `docs/analyst/` 调研报告与 Proposal | AM |
+| `docs/analysisDpt/` 调研报告与 Proposal | AM |
 | `docs/dev/evidence/` 指定子目录 | TE（TL 分配子目录）；设备窗口与锁归 TL 编排 |
 | integration record | DM |
 | 验收处置表（条件件） | DM 单写；DIR 裁决，reviewer 核证据 |

@@ -205,14 +205,14 @@ role_write_denies:
     - docs/pd/**
     - docs/dev/tickets/**
     - docs/dev/evidence/**
-    - docs/analyst/**
+    - docs/analysisDpt/**
     - docs/handoff/**
   apt-te:
     - docs/pd/**
     - docs/dev/tickets/**
     - docs/dev/changes/**
     - docs/test/**
-    - docs/analyst/**
+    - docs/analysisDpt/**
     - docs/handoff/**
 # 路径 deny 的渲染模板（2026-12-07 实测）：claudecode **只认** `Edit(<path>)`——写成
 # `Write(docs/**)` 会打印 "Write(docs/**) is not matched by file permission checks — only
@@ -346,7 +346,7 @@ naming:
 # 占位符：{seq}=需求/SPEC 序号，{NN}=同空间自增身份，{slug}=短标识，
 # 占位符：{seq}=需求序号（AC/SPEC/工单/判据/调研/证据共用），{NN}=同空间自增身份，
 #        {slug}=短标识，{YYMMDD}T{HHMM}=时间戳（10 位，日期与时刻用 T 分隔），{N}=同一身份版本。
-# 调研挂需求（2026-12-04 用户裁定）：AM 针对 {seq}（AC/SPEC）调研，报告落 docs/analyst/。
+# 调研挂需求（2026-12-04 用户裁定）：AM 针对 {seq}（AC/SPEC）调研，报告落 docs/analysisDpt/。
 naming_contract:
   timestamp: "{YYMMDD}T{HHMM}"
   spec: "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
@@ -366,7 +366,7 @@ naming_contract:
     spec: docs/pd/spec
     dev_root: docs/dev
     ticket: docs/dev/tickets
-    research: docs/analyst
+    research: docs/analysisDpt
     change_order: docs/dev/changes
     test_plan: docs/test/plan
     test_report: docs/test/report
@@ -554,7 +554,7 @@ reviewer_baselines: [python, java, javascript, typescript, cpp]
 
 # 默认产品与调研链机检；固定关键产物位置、流转顺序和硬件测试收尾要求。
 workflow_contract:
-  research_dir: docs/analyst
+  research_dir: docs/analysisDpt
   research_report_heading: Proposal
   research_parallel_agents: apt-ae
 
@@ -734,7 +734,7 @@ workflow_contract:
   # 显式列在 shared_artifact_dirs，避免目录本身被误判为「无主」。
   shared_artifact_dirs: [docs/handoff, docs/dev/evidence]
   artifact_owners:
-    docs/analyst: apt-am
+    docs/analysisDpt: apt-am
     docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
