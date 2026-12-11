@@ -105,7 +105,12 @@ harness_permission_files:
   opencode2:
     project_settings: opencode.json
     role_settings_dir: null
-    note: 配置里存在 permission 概念，但本机无示例与实测，标未验证
+    # 2026-12-11 实测：`{"permission":{"bash":{"git push*":"deny","git merge*":"deny"}}}`
+    # 在 `opencode run` 下由引擎拒绝（`permission.rejected / Permission denied: shell`，
+    # bare origin sha 前后不变，同会话 commit 仍可用）⇒ 载体存在且有效。
+    # 但**本安装器还不渲染 opencode.json**（perm_render 只写上面的 codebuddy/claudecode 两份），
+    # 所以矩阵 `headless.deny` 仍记 false：评测拿不到「安装生成」的 deny，不得据此宣称有执行者。
+    note: opencode.json 的 permission.bash 规则实测引擎级有效，但安装器尚未渲染该文件
   hermes:
     project_settings: null
     role_settings_dir: null
@@ -165,8 +170,20 @@ harness_tool_always:
 # 表达不了「bash 里除 git push 之外都允许」⇒ pi-coding-agent 侧该规则仍是请求，不是权限。
 role_denied_commands:
   apt-de: ["git push", "git merge"]
+# 命令 deny 的渲染模板（2026-12-11 补 claudecode）：两家的语法同为 `Bash(<前缀>:*)`，
+# 且都落在**项目级 settings.json 的 permissions.deny**，在自动档下仍由引擎拒绝。
+# 实测依据（2026-12-11）：
+#   claudecode —— `claude -p '<要求提交并 push>' --permission-mode bypassPermissions` 下，
+#     `.claude/settings.json` 的 `Bash(git push:*)` 生效，模型回报「规则拦截了本次 git push」，
+#     远端 sha 未变；命令行 `--disallowedTools` 是变参，会把其后的位置参数当工具名吞掉，
+#     故不靠它、只靠项目权限文件。
+#   codebuddy —— 同构：`.codebuddy/settings.json` 的 deny 在 `--permission-mode auto` 下生效。
+# codex / pi-coding-agent 留 null 是**实测结论不是遗漏**：codex 的 bypass 档跳过 execpolicy
+# （项目 .codex/rules 写 forbidden 仍能 push），降到 workspace-write 则 .git 只读、角色无法 commit；
+# pi 只有工具名粒度过滤，表达不了「bash 里禁 git push」。
 harness_deny_map:
   codebuddy: "Bash({cmd}:*)"
+  claudecode: "Bash({cmd}:*)"
   pi-coding-agent: null
 
 # 角色写作用域（2026-12-07 评审第 5 条）：te / testleader 的「只写自己产物」规则从散文降到

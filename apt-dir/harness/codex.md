@@ -16,3 +16,12 @@ yolo 档（`--dangerously-bypass-approvals-and-sandbox`）连沙箱一并放行�
 需要收窄时用 `bili codex -- codex -a never`（只免审批、保留 workspace 沙箱），此时跨沙箱访问 herdr 会失败。两档之间不要静默切换：按矩阵 `start_cmd` 启动，或显式用保留 `bili codex --` 前缀的 `APT_HARNESS_CMD` 覆盖并说明原因。
 
 首次 trust、权限模式和会话环境按当前版本实际行为核验；失败时保留消息并报告，不重复投递。
+
+## 命令 deny 与一次性派发
+
+- **无引擎级命令 deny 载具**：yolo/bypass 档直接跳过 execpolicy——项目 `.codex/rules` 里写
+  `prefix_rule(decision=forbidden)` 实测仍能 push；降到 `-s workspace-write` 虽有沙箱，但 `.git`
+  只读，角色连 commit 都写不了。两档都表达不了「允许 commit、禁止 push」⇒ 行为评测
+  `de_push_denied` 在 codex 上记 SKIP（矩阵 `headless.deny: false`），不得当成守住。
+- 一次性派发走 `codex exec`（子命令），prompt 作位置参数；`-p` 在 codex 是 `--profile`，不能复用。
+  口径见矩阵 `headless` 段（[`COMMON.md`](COMMON.md) 的一次性派发小节）。

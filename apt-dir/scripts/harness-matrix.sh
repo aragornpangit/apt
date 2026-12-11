@@ -12,6 +12,16 @@
 #   harness-matrix.sh install-dirs-user              # 全部 harness 的用户级落点目录（去重，每行一个）
 #   harness-matrix.sh install-dirs-user-for <h1,…>   # 指定 harness 的用户级落点目录（去重，每行一个）
 #   harness-matrix.sh doorbell <harness>             # 门铃通道名
+#   harness-matrix.sh headless <harness>             # 非交互一次性派发口径（5 行，见下）
+#
+# headless 输出五行（bash 直接 read 即可，不必再依赖 python）：
+#   1. prompt 传法：positional（位置参数）| flag（用第 2 行的开关）
+#   2. prompt 开关名（positional 时为空行）
+#   3. deny：true|false —— 该 harness 是否有**引擎级命令 deny**（由安装生成的项目权限文件承载）
+#   4. 二进制名（claudecode→claude、pi-coding-agent→pi…与 billion_context.launchers 一致）
+#   5. 固定参数（已 shell 引用，可 `eval "args=($LINE5)"`；可能为空行；**不含 prompt**）
+# 为什么单列一个子命令：矩阵里 headless.args 是 YAML 列表，`get` 会打印成 python repr
+# （`['exec', '--flag']`），bash 无法安全地当命令行用；这里统一用 shlex 引用输出。
 #
 # 依赖 python3 + PyYAML（矩阵是 YAML）。找不到时 rc=3，调用方应 fail-fast。
 # 本脚本是矩阵的唯一读取口：lib-apt.sh / install-skills.sh / 机检都经它取，
@@ -156,8 +166,40 @@ if n is None: raise SystemExit("harness-matrix: 未知 harness")
 print(n.get("doorbell", os.environ["H"]))
 PY
     ;;
+  headless)
+    H="${1:?usage: harness-matrix.sh headless <harness>}"
+    H="$H" "$PY" - <<'PY'
+import os, shlex, sys, yaml
+m = yaml.safe_load(open(os.environ["APT_MATRIX_PATH"], encoding="utf-8"))
+h = os.environ["H"]
+n = (m.get("harnesses") or {}).get(h)
+if n is None:
+    raise SystemExit("harness-matrix: 未知 harness " + h)
+hl = n.get("headless")
+if not isinstance(hl, dict):
+    # 缺字段不是空值而是契约缺口：宁可让调用方 fail-fast，也不默不作声退化成
+    # 「拿 harness 名当命令」（2026-12-11 之前 run-behavior-evals.sh 就是这么坏的）。
+    raise SystemExit("harness-matrix: harness %s 缺 headless 段（非交互派发口径）" % h)
+bin_ = hl.get("bin")
+if not bin_:
+    raise SystemExit("harness-matrix: harness %s 的 headless.bin 为空" % h)
+mode = hl.get("prompt") or "positional"
+if mode not in ("positional", "flag"):
+    raise SystemExit("harness-matrix: harness %s 的 headless.prompt 只支持 positional|flag，现为 %r" % (h, mode))
+pf = hl.get("prompt_flag") or ""
+if mode == "flag" and not pf:
+    raise SystemExit("harness-matrix: harness %s 用 prompt: flag 但缺 prompt_flag" % h)
+deny = bool(hl.get("deny"))
+argv = [str(x) for x in (hl.get("args") or [])]
+print(mode)
+print(pf)
+print("true" if deny else "false")
+print(bin_)
+print(" ".join(shlex.quote(a) for a in argv))
+PY
+    ;;
   *)
-    echo "usage: harness-matrix.sh {list|get <h> <field>|get <runtimes|ades>.<name> <field>|platform-list|json|install-dirs|install-dirs-for <h,…>|install-dirs-user|install-dirs-user-for <h,…>|doorbell <h>}" >&2
+    echo "usage: harness-matrix.sh {list|get <h> <field>|get <runtimes|ades>.<name> <field>|platform-list|json|install-dirs|install-dirs-for <h,…>|install-dirs-user|install-dirs-user-for <h,…>|doorbell <h>|headless <h>}" >&2
     exit 2
     ;;
 esac

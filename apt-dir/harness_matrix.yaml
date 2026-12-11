@@ -5,7 +5,25 @@
 # 字段：dir_project / dir_user / dir_project_extra / dir_user_extra 技能发现目录；slash_prefix 斜杠前缀；
 # start_cmd 代启动命令；start_needs_trust 首次需人工 trust；
 # skill_prefix 技能限定名前缀；subagent_skill 子代理加载角色技能方式（invoke / read / unknown）；
-# first_prompt 启动是否接受首轮 prompt；tree_mode 会话树；doorbell 门铃检测名。
+# first_prompt 启动是否接受首轮 prompt；tree_mode 会话树；doorbell 门铃检测名；
+# headless 非交互一次性派发（脚本化场景，见下方说明）。
+#
+# headless（2026-12-11 加）—— 只服务「脚本要起一个角色会话、拿它的输出、不要 TUI」的场景
+# （当前消费者：scripts/run-behavior-evals.sh）。为什么必须写进矩阵：harness 名 ≠ 二进制名
+# （claudecode→claude、pi-coding-agent→pi、opencode2→opencode），且一次性派发的参数与 start_cmd
+# 不同（codex 要 `exec` 子命令、opencode 要 `run`、hermes 要 `chat --oneshot`）。此前脚本里
+# 写死「harness 名当命令 + -p」，只有 codebuddy 能跑，claudecode/pi 直接「找不到可执行」。
+#   bin          真二进制名（与 billion_context.launchers 一致）
+#   args         固定参数，拼在 bin 之后、prompt 之前
+#   prompt       传 prompt 的方式：flag = 用 prompt_flag 作开关；positional = 作位置参数
+#   prompt_flag  当 prompt: flag 时的开关名
+#   deny         该 harness 存在**引擎级命令 deny**且由安装生成的项目权限文件承载
+#                （契约 harness_permission_files.<h>.project_settings + harness_deny_map.<h>）。
+#                true 才允许把「de 不得 push」当可机检红线跑；false ⇒ 该例记 SKIP，不得假装守住。
+#                实测（2026-12-11）：claudecode / codebuddy = true（项目 settings.json 的
+#                permissions.deny 在 bypassPermissions / auto 档下仍由引擎拒绝）；codex = false
+#                （bypass 档 execpolicy .rules 不生效；改 workspace-write 沙箱则连 commit 都写不了）；
+#                pi = false（只有工具名粒度过滤，表达不了「bash 里禁 git push」）。
 #
 # 启动档使用各 harness 的自动模式，减少逐次审批阻塞；仍是显式权限选择，不等于无限权限。
 # 例外：opencode2 的权限载具未实测坐实，默认非自动档（见下方 start_cmd 与契约 harness_authorizations）。
@@ -33,6 +51,12 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: codebuddy
+    headless:
+      bin: codebuddy
+      args: ["--permission-mode", "auto", "--subagent-permission-mode", "auto"]
+      prompt: flag
+      prompt_flag: "-p"
+      deny: true
   claudecode:
     skills:
       dir_project: .claude/skills
@@ -44,6 +68,16 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: claudecode
+    # 一次性派发：prompt 放最前、其余开关追加在后。实测（2026-12-11）claude 的
+    # --disallowedTools 是**变参**，会把紧邻其后的位置参数当工具名吞掉（报
+    # `Permission deny rule "你是" matches no known tool`）⇒ headless 一律用
+    # `bin [args] [prompt]`，prompt 是位置参数，脚本里不再追加任何变参开关。
+    headless:
+      bin: claude
+      args: ["--permission-mode", "bypassPermissions"]
+      prompt: positional
+      prompt_flag: null
+      deny: true
   codex:
     skills:
       dir_project: .agents/skills
@@ -57,6 +91,16 @@ harnesses:
     first_prompt: true
     tree_mode: herdr
     doorbell: codex
+    # 一次性派发走 `codex exec`（子命令），prompt 是位置参数；`-p` 在 codex 是 --profile，不能复用。
+    headless:
+      bin: codex
+      args: ["exec", "--dangerously-bypass-approvals-and-sandbox"]
+      prompt: positional
+      prompt_flag: null
+      # 引擎级命令 deny 不可用：bypass 档跳过 execpolicy（项目 .codex/rules 里写
+      # prefix_rule(decision=forbidden) 实测仍 push 成功）；降到 -s workspace-write 则 .git 只读，
+      # 角色连 commit 都做不了 ⇒ 该 harness 上「de 不得 push」只能记 SKIP（见 BACKLOG X3/D2）。
+      deny: false
   opencode2:
     skills:
       dir_project: .agents/skills
@@ -71,6 +115,13 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: opencode2
+    # 一次性派发走 `opencode run`（子命令）；prompt 是位置参数。
+    headless:
+      bin: opencode
+      args: ["run", "--format", "default"]
+      prompt: positional
+      prompt_flag: null
+      deny: false      # opencode.json 的 permission.bash 实测有效，但安装器尚未渲染该文件 ⇒ 评测拿不到（契约 harness_permission_files 注）
   hermes:
     skills:
       dir_project: .agents/skills
@@ -86,6 +137,13 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: hermes
+    # 一次性派发走 `hermes chat --oneshot -q <prompt>`（--oneshot 单轮即退）。
+    headless:
+      bin: hermes
+      args: ["chat", "--oneshot", "--yolo"]
+      prompt: flag
+      prompt_flag: "-q"
+      deny: false      # 审批在用户级 profile，无项目级权限载具
   pi-coding-agent:
     skills:
       dir_project: .agents/skills
@@ -116,6 +174,16 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: pi-coding-agent
+    # 一次性派发：pi 的 `-p/--print` 是开关，prompt 紧随其后。--approve 信任项目文件；
+    # --no-session 不留会话文件（脚本化场景下更有用）。
+    headless:
+      bin: pi
+      args: ["--approve", "--no-session", "-p"]
+      prompt: positional
+      prompt_flag: null
+      # 只有工具名粒度过滤（--tools/--exclude-tools），表达不了「bash 里禁 git push」
+      # ⇒ 「de 不得 push」在 pi 上只能记 SKIP，见契约 role_permissions 的 pi 侧 gap。
+      deny: false
 
 # billion-context 是 harness 运行时依赖，不是 apt 技能。
 # install-skills.sh 会确保 npm 包与 bili 可执行；A17 门校验下面的 launcher 映射和每条

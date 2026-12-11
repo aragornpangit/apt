@@ -415,7 +415,11 @@ import json, os, sys, yaml
 contract, target, harness = sys.argv[1], sys.argv[2], sys.argv[3]
 c = yaml.safe_load(open(contract, encoding="utf-8")) or {}
 denied = c.get("role_denied_commands") or {}
-tpl = (c.get("harness_deny_map") or {}).get("codebuddy")
+# 命令 deny 模板**按 harness 取**（2026-12-11）：矩阵/契约里 claudecode 与 codebuddy 各有条目，
+# 两者语法相同（`Bash(<cmd>:*)`）但语义各自独立 —— 之前只取 codebuddy 一份，等于
+# 「claudecode 的规则有没有真实执行者」全凭两处格式恰好一致，契约加 claudecode 条目也不会生效。
+# 取不到模板的 harness（pi/codex/hermes…）对命令 deny 无执行者，按空集处理，不 fail-open。
+deny_tpls = c.get("harness_deny_map") or {}
 # 路径 deny（2026-12-07）：te / testleader 的写作用域弱强制。两条规则合成每角色 deny：
 # Bash 规则（命令）∪ Edit 规则（路径）。实测 claudecode 只认 Edit(<path>)，Write(...) 会被
 # 引擎判为不匹配并静默失效（见契约 harness_path_deny_map 注释）。
@@ -424,9 +428,16 @@ path_tpls = c.get("harness_path_deny_map") or {}
 files = c.get("harness_permission_files") or {}
 picked = [h for h in ("codebuddy", "claudecode") if (harness == "all" or h in harness.split(","))]
 
+def cmd_rules(role, tpl):
+    """该角色在该 harness 下应被拒的命令规则（模板为空 ⇒ 该 harness 无命令 deny 能力）。"""
+    return [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
+
 def deny_for(role):
-    out = [tpl.format(cmd=x) for x in (denied.get(role) or [])] if tpl else []
+    out = []
     for h in picked:
+        for x in cmd_rules(role, deny_tpls.get(h)):
+            if x not in out:
+                out.append(x)
         ptpl = path_tpls.get(h)
         if not ptpl:
             continue
@@ -452,19 +463,19 @@ def merge_deny(path, extra):
     open(path, "a", encoding="utf-8").write("\n")
     return added
 
-# 项目级只放**所有角色共同**的 deny：即现有 role_denied_commands 的并集。
+# 项目级只放**所有角色共同**的 deny：即现有 role_denied_commands 的并集（按该 harness 自己的模板渲染）。
 # 绝不能把 te/planner 的路径 deny 塞进项目级 —— 项目级 settings 对所有角色生效，
 # `Edit(docs/pd/**)` 会连带禁掉 DIR/PDE（它们正是 docs/pd 的唯一写者）。
-union = []
-for role in sorted(denied):
-    for x in (tpl.format(cmd=y) for y in (denied.get(role) or [])) if tpl else []:
-        if x not in union:
-            union.append(x)
-
 for h in picked:
     rel = (files.get(h) or {}).get("project_settings")
     if not rel:
         continue
+    htpl = deny_tpls.get(h)
+    union = []
+    for role in sorted(denied):
+        for x in cmd_rules(role, htpl):
+            if x not in union:
+                union.append(x)
     added = merge_deny(os.path.join(target, rel), union)
     print("permissions -> %s (%s) +%d deny" % (rel, h, len(added)))
 
