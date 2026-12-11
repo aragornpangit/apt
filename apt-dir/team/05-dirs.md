@@ -12,9 +12,9 @@ docs/pd/spec/       产品需求（DIR 写入）
 docs/pd/acceptance/ AC 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
 docs/pd/spec/      技术规格（PDE 写入）
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
-docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；testleader 写入；`{seq}.tp{NN}-…-V{N}.yaml`）
-docs/test/report/ 测试报告（testleader 写入；`{seq}.tr{NN}`）
-docs/dev/changes/  AC/SPEC 变更单（testleader 起草、DIR 批准；`{seq}.chg{NN}-…`）
+docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；tl 写入；`{seq}.tp{NN}-…-V{N}.yaml`）
+docs/test/report/ 测试报告（tl 写入；`{seq}.tr{NN}`）
+docs/dev/changes/  AC/SPEC 变更单（tl 起草、DIR 批准；`{seq}.chg{NN}-…`）
 docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（TL 分配、TE 写入指定子目录）
 docs/analyst/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明

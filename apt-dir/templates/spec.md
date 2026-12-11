@@ -1,4 +1,4 @@
-# SPEC 模板（8.1.0：单一路径 + 验证面唯一来源）
+# SPEC 模板（9.0.0：单一路径 + 验证面唯一来源；TL 只在 device 轨产 testplan）
 
 > 二级标题固定四处、顺序固定：`## 需求` → `## 验证面` → `## 方案` → `## 判据`。
 > `## 验证面` 只放一个 ` ```yaml verification ` 围栏块，键名沿用 test-plan.schema 的 `readiness_*`。

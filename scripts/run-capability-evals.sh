@@ -61,7 +61,7 @@ BASE = {
 # 产物/技能缺陷注入语料。2026-11-26 测试线移出后原测试用例产物语料退役；
 # 2026-11-30 按「现存门真实判据」补回有区分度的负向用例，2026-12-01 随测试线目录
 # 从 artifact_dirs 移除，把缺目录语料从 docs/test/report 改指 docs/analyst。
-# 2026-12-07：docs/test/{plan,report} 随 apt-testleader 常驻重新进 artifact_dirs，
+# 2026-12-07：docs/test/{plan,report} 随 apt-tl 常驻重新进 artifact_dirs，
 # 但缺目录语料仍用 docs/analyst —— 语料要测的是「A3 会报缺目录」，与具体目录无关，
 # 换一个目录等于无意义地改一次基线；要测 docs/test 再加一条独立用例。
 #

@@ -38,7 +38,7 @@ say "② 每角色一份（派发时 --settings 指定）"
 chk $? ".apt/role-settings/apt-de.json 存在且含 deny"
 
 say "②b 路径 deny 只进每角色文件，不污染项目级（2026-12-07）"
-for r in apt-te apt-testleader; do
+for r in apt-te apt-tl; do
   if [ -f "$T/.apt/role-settings/$r.json" ] && grep -q '"Edit(' "$T/.apt/role-settings/$r.json"; then
     chk 0 ".apt/role-settings/$r.json 含 Edit( 路径 deny"
   else

@@ -23,7 +23,7 @@
 - 2026-12-01（测试线目录移出 `artifact_dirs`）：回归保留的 `missing_analyst_dir`（删 A3 产物
   目录 `docs/analyst`）替代原 `missing_report_dir`（曾指向 `docs/test/report`）；与正向
   `good` 合计 6 例。每例必须命中指定 FAIL 片段。2026-12-07 `docs/test/{plan,report}` 随
-  `apt-testleader` 常驻重新进 `artifact_dirs`，语料仍用 `docs/analyst` —— 它测的是「A3 报缺目录」
+  `apt-tl` 常驻重新进 `artifact_dirs`，语料仍用 `docs/analyst` —— 它测的是「A3 报缺目录」
   这个判据，与具体目录无关。
 - 2026-12-03（BACKLOG D1 第一步落地）：补 `ticket_missing_fields`（副本 `docs/dev/tickets/` 造
   一份文件名合法但缺判据/边界/依赖/验证的票 → A12 真读产物文件并报出）；合计 7 例。

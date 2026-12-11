@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 8.1.0
+version: 9.0.0
 date: "2026-12-10"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、review-gate.sh、
@@ -30,7 +30,7 @@ hermes_index:
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
-  apt-testleader: 测试计划工程师。DE 派工前定 readiness，开发线 DONE 后编排 TE、收口证据并写测试报告。
+  apt-tl: 设备轨测试组长。拆票前定 readiness，DONE 后编排 TE、收口证据与报告。
   apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/INCONCLUSIVE。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
@@ -50,7 +50,7 @@ pi_coding_agent_invariants:
   apt-pde:
     - 用户已批准
     - 不替
-  apt-testleader:
+  apt-tl:
     - 不执行设备采集
     - 不判 testplan 结果
   apt-te:
@@ -69,7 +69,7 @@ skills:
   apt-de:  { run_id: "apt-de{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
-  apt-testleader: { run_id: apt-testleader, kind: pane, pane: true, dispatch: pane }
+  apt-tl: { run_id: apt-tl, kind: pane, pane: true, dispatch: pane }
   apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
@@ -169,7 +169,7 @@ harness_deny_map:
   codebuddy: "Bash({cmd}:*)"
   pi-coding-agent: null
 
-# 角色写作用域（2026-12-07 评审第 5 条）：te / testleader 的「只写自己产物」规则从散文降到
+# 角色写作用域（2026-12-07 评审第 5 条）：te / tl 的「只写自己产物」规则从散文降到
 # **弱强制**。两层执行者：
 #   ① 启动期：`.apt/role-settings/<role>.json` 的 `permissions.deny` 路径规则（引擎级拒绝，
 #      只在以 `--settings` 指该文件的会话里生效）；
@@ -177,12 +177,12 @@ harness_deny_map:
 # 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TL 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-testleader: [docs/dev/changes, docs/test/plan, docs/test/report]
+  apt-tl: [docs/dev/changes, docs/test/plan, docs/test/report]
   apt-te: [docs/dev/evidence]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
 role_write_denies:
-  apt-testleader:
+  apt-tl:
     - docs/pd/**
     - docs/dev/tickets/**
     - docs/dev/evidence/**
@@ -264,11 +264,11 @@ role_permissions:
   apt-am:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
-  apt-testleader:
+  apt-tl:
     - rule: 只做验证规划与执行编排，不执行设备采集、不判 testplan 结果
       enforced_by: cbc_flags
       check: "path_deny_renders: .apt/role-settings"
-      gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-testleader.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
+      gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-tl.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
   apt-te:
     - rule: 只执行已批准的验证计划，不得改产品代码或断言
       enforced_by: cbc_flags
@@ -297,7 +297,7 @@ version_sources:
   - apt-de/SKILL.md
   - apt-ae/SKILL.md
   - apt-reviewer/SKILL.md
-  - apt-testleader/SKILL.md
+  - apt-tl/SKILL.md
   - apt-te/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
@@ -309,10 +309,10 @@ naming:
   role_prefix: apt-               # 角色目录/技能/run_id 前缀
   role_prefix_previous: apdt-     # 旧前缀；改名后不得残留
   # 角色短名：角色目录 = role_prefix + 短名，必须与上面 skills: 的 key 集合一致
-  roles: [dir, dm, am, pde, de, ae, reviewer, testleader, te]
+  roles: [dir, dm, am, pde, de, ae, reviewer, tl, te]
   # 历史短名（改名前的角色名与更早的旧名）：安装时按「当前前缀×短名 + 旧前缀×全部短名」清理，
   # 名单不写死在 install-skills.sh 里，改项目名只需改这一段。
-  legacy_role_names: [rve, pm, dtl, atl, director, devl, dl, testplanner]
+  legacy_role_names: [rve, pm, dtl, atl, director, devl, dl, testplanner, testleader]
   # 允许出现旧名的历史载体（变更记录与说明「原名」的行；门 NAME 会跳过这些路径）
   legacy_allowlist:
     - README.md
@@ -402,23 +402,23 @@ skill_budgets:
   apt-de: 3100
   apt-ae: 3400
   apt-reviewer: 3100
-  apt-testleader: 4600
+  apt-tl: 4600
   apt-te: 2600
 
-# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 testleader、TE 与 evidence。
+# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 tl、TE 与 evidence。
 # install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
 # Standard 可用 --with 追加正交能力；issue/handoff 始终按需，不是 Full 的隐含前置。
 profiles:
   default: standard
   standard:
-    roles: [apt-dir, apt-dm, apt-testleader, apt-de, apt-reviewer]
+    roles: [apt-dir, apt-dm, apt-tl, apt-de, apt-reviewer]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
     handoff: on_demand
     gates: [runtime, review-gate, assert-guard]
   full:
-    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-testleader, apt-te]
+    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-tl, apt-te]
     artifacts: [acceptance_criteria, spec, ticket, review, handoff, issue, research, evidence]
     issue_tracking: optional
     research: on_demand
@@ -432,10 +432,9 @@ profile_addons:
   pde: [apt-pde]
   am: [apt-am]
   ae: [apt-ae]
-  testleader: [apt-testleader]
   te: [apt-te]
   research: [apt-am, apt-ae]
-  device: [apt-testleader, apt-te]
+  device: [apt-tl, apt-te]
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -489,7 +488,7 @@ third_party_skills:
     apt-reviewer: [code-review]
     apt-ae: [research, rea]
     apt-am: []
-    apt-testleader: [handoff]
+    apt-tl: [handoff]
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -513,7 +512,7 @@ third_party_skills:
         apt-dm: [using-git-worktrees, dispatching-parallel-agents]
         apt-de: [systematic-debugging, test-driven-development]
         apt-reviewer: [verification-before-completion, requesting-code-review]
-        apt-testleader: []
+        apt-tl: []
         apt-te: [verification-before-completion]
       excluded: [using-superpowers, executing-plans, subagent-driven-development, finishing-a-development-branch]
       note: "仅 claudecode plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
@@ -591,17 +590,17 @@ workflow_contract:
   acceptance_criteria_gate: 35-a16-acceptance-criteria.sh
   spec_owner: apt-pde
   spec_approver: apt-dir
-  testleader: apt-testleader
-  testleader_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
+  tl: apt-tl
+  tl_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
   verification_readiness_approver: apt-dir
   verification_readiness_gate: 33-a14-verification-readiness.sh
   change_control_gate: 34-a15-change-control.sh
   test_execution:
     role: apt-te
-    dispatcher: apt-testleader
+    dispatcher: apt-tl
     dispatcher_owner: apt-dir
-    included_in_profile: full
-    plan_owner: apt-testleader
+    included_in_profile: device
+    plan_owner: apt-tl
     testplan_verdict_owner: apt-te
     # 判词词表统一（2026-12-07 用户裁定）：testplan 层与 ticket 层共用 PASS/FAIL/INCONCLUSIVE。
     # 此前 testplan 层用 UNCERTAIN，与 reviewer 的 INCONCLUSIVE 是同义两词，读报告的人会把
@@ -611,9 +610,9 @@ workflow_contract:
     testplan_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     ticket_verdict_owner: apt-reviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
-    resource_owner: apt-testleader
-    report_writer: apt-testleader
-    recycle_owner: apt-testleader
+    resource_owner: apt-tl
+    report_writer: apt-tl
+    recycle_owner: apt-tl
     default_enabled: false
     artifact_dir: docs/dev/evidence
     rules:
@@ -623,7 +622,7 @@ workflow_contract:
       - "TL 由 DIR 派发、对 DIR 回报；DM 不派 TL、不直连 TL（2026-12-07 用户裁定：测试线归产品侧）"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
-  te_worktree_creator: apt-testleader   # 集成验证 worktree（2026-12-07 用户裁定：TL 自主派 TE，TL 归 DIR）
+  te_worktree_creator: apt-tl   # 集成验证 worktree（2026-12-07 用户裁定：TL 自主派 TE，TL 归 DIR）
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
   # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
   # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
@@ -720,9 +719,9 @@ workflow_contract:
     docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    docs/dev/changes: apt-testleader
-    docs/test/plan: apt-testleader
-    docs/test/report: apt-testleader
+    docs/dev/changes: apt-tl
+    docs/test/plan: apt-tl
+    docs/test/report: apt-tl
 
   # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
   # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
@@ -811,8 +810,9 @@ acceptance_criteria:
   ac_reference_key: acceptance_criteria
 
 # 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨；2026-12-07 并入 testplan）：
-# SPEC 批准后、首张 DE 派工前必须通过 A14。software 轨只要求逐 AC 判定面、
-# 命令、证据和纵向交付链；只有 device 轨（设备/性能/注入/实验）才要求设备矩阵和 ABBA 协议。
+# SPEC 批准后、首张 DE 派工前必须通过 A14。软件轨的验证面唯一来源是 SPEC 的 `## 验证面`
+# yaml 块（逐 AC 判定面），不产 testplan；device 轨（设备/性能/注入/实验）才产 testplan，
+# 并额外要求设备矩阵和 ABBA 协议。分轨校验由 A14 承担。
 # 2026-12-07 用户裁定：readiness 不再独立成文件，改为 testplan 的第 1 节（第 2 节是用例表），
 # TL 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
 # 它描述的是 testplan 里那节的判据，键名不变以免 A2b/A14/A15 的引用漂移。
@@ -821,14 +821,16 @@ verification_readiness:
   filename_hint: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   section: readiness
   plan_section: plan
-  designer: apt-testleader
+  designer: apt-tl
   dispatcher: apt-dir
   approver: apt-dir
   statuses: [READY, BLOCKED]
-  tracks: [software, device]
-  default_track: software
+  # 2026-12-10 B2b：本段描述的是 **testplan** 的判据，而 testplan 只在 device 轨产出
+  # （软件轨验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，由 A14 分轨校验）。
+  # 故轨集合只剩 device，原先的 `default_track: software` 一并删除 —— 留着它会让人
+  # 以为 TL 能默认出软件轨计划。A14 的分轨校验逻辑不受影响。
+  tracks: [device]
   track_required:
-    software: []
     device: [device_matrix, experiment_protocol]
   surface_states: [READY, MISSING, OUT-OF-SCOPE]
   blocking_surface_states: [MISSING]
@@ -1014,7 +1016,7 @@ core_scripts:
 
 optional_scripts:
   # 写入范围后置守卫（2026-12-07）：路径 deny 只在 `--settings` 会话生效、bash 重定向完全绕过；
-  # 本脚本在收尾时按契约 `role_write_scopes` 复核 diff 路径，是 te/testleader 弱强制的第二层。
+  # 本脚本在收尾时按契约 `role_write_scopes` 复核 diff 路径，是 te/tl 弱强制的第二层。
   - write-scope-guard.sh
   # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）
   - assert-guard.sh

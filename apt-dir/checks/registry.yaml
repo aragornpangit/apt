@@ -228,6 +228,32 @@ checks:
     # 关键词集合里的三个同义词一个都不命中）⇒「流程 DIR 批准 readiness」必须变红。
     # 起因：DIR 曾全文无 readiness 字样而机检无断言，文档补了也没人守。
     sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i profile_addons.tl 复活 ⇒ 红（B2b 新增，TL 只随 device 轨）
+  negative: |
+    python3 - <<'PY'
+    import yaml
+    p='apt-dir/apt_contract.yaml'; d=yaml.safe_load(open(p,encoding='utf-8'))
+    d.setdefault('profile_addons',{})['tl']=['apt-tl']
+    open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+    PY
+  expect_token: "档位单一"
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i profile_addons.testleader 复活 ⇒ 红（B2b 第二条负控：旧键名不得回流）
+  negative: |
+    python3 - <<'PY'
+    import yaml
+    p='apt-dir/apt_contract.yaml'; d=yaml.safe_load(open(p,encoding='utf-8'))
+    d.setdefault('profile_addons',{})['testleader']=['apt-tl']
+    open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+    PY
+  expect_token: "档位单一"
 - file: 18-a6m-vendored.sh
   ids:
   - A6m
@@ -276,6 +302,13 @@ checks:
   negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
   expect_token: "旧名残留："
 
+- file: 23-naming.sh
+  ids:
+  - NAME
+  level: block
+  desc: NAME 旧角色短名残留（apt-testleader）⇒ 红（B2b 新增）
+  negative: 'printf ''apt-testleader 残留\n'' >> apt-dm/SKILL.md'
+  expect_token: "旧角色短名残留"
 - file: 24-hardrules.sh
   ids:
   - A8

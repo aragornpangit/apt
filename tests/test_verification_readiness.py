@@ -137,7 +137,7 @@ class VerificationReadinessGateTest(unittest.TestCase):
             "acceptance_criteria_sha256": sha(self.acc),
             "spec": str(self.spec.relative_to(self.root)),
             "spec_sha256": digest,
-            "created_by": "apt-testleader",
+            "created_by": "apt-tl",
             "approved_by": "apt-dir",
             "surfaces": [
                 {

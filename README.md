@@ -19,8 +19,8 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 - `apt-am`：接调研需求后拆分任务（含渠道扫描：契约 `research_channels` 共 12 个，通用 10 个、视觉项目另加 2 个）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analyst/`。
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 SPEC（含需求正文）** 与调研报告使用 `to-spec` 起草 SPEC。
-- `apt-testleader`：测试计划工程师（TL，常驻 pane）。DE 派工前把 AC 转成可执行判定面与纵向交付链（软件轨写轻量验证计划，设备/性能/注入/实验轨才写设备矩阵和实验协议）；开发线 DONE 后自主派 TE 并收口证据、写测试报告。不执行测试、不判 testplan 结果、不闭环 AC。
-- `apt-te`：受限测试执行子代理（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），由 TL 派发。只按 testleader READY 计划，在派发者分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC，只给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词。
+- `apt-tl`：测试计划工程师（TL，常驻 pane）。**仅 device 轨**产出 testplan：DE 派工前把 AC 转成可执行判定面与纵向交付链，并补设备矩阵和实验协议（软件轨的验证面唯一来源是 SPEC 的 `## 验证面`，不由 TL 起草）；开发线 DONE 后自主派 TE 并收口证据、写测试报告。不执行测试、不判 testplan 结果、不闭环 AC。
+- `apt-te`：受限测试执行子代理（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），由 TL 派发。只按 tl READY 计划，在派发者分配的资源与证据目录内执行；不改计划/产品代码/断言，不判 ticket/AC，只给测试计划 `PASS/FAIL/INCONCLUSIVE` 判词。
 
 角色数量和组合由任务决定。Full 的额外步骤只按需插入；TL 在 Standard 与 Full 都常驻，TE 属 Full 或 Standard add-on，设备执行由 TL 按 READY 计划与 DM 分配的窗口派发。
 
@@ -37,7 +37,7 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/install-skills.sh <项目根>                 # 默认 standard：dir/dm/testleader/de/reviewer
+bash apt-dir/scripts/install-skills.sh <项目根>                 # 默认 standard：dir/dm/tl/de/reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --copy
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full  # 完整角色集 + TE + evidence + REA
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
@@ -48,7 +48,7 @@ bash apt-dir/scripts/install-skills.sh --user --harness all       # 可选：用
 
 安装先检查 Node.js >=20 与 `bili --version`；缺 `bili` 时会自动执行上面的 npm 安装，并校验六条 harness `start_cmd` 都经 `bili <launcher> -- <client>` 进入本机 endpoint 代理。`APT_BILLION_CONTEXT_INSTALL=check` 只检查、不联网安装。
 
-默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--user` 把技能链到各 harness 的用户发现根（`.agents/skills`、`.claude/skills`、`.codebuddy/skills`、`.opencode/skills`、`.hermes/skills`），不写用户级权限配置。`--profile standard` 装 5 个默认角色技能（含常驻 TL），`--with` 再叠加正交能力；`device` 同时装 testleader 与 TE（TL 已在 standard 内，故主要补 TE），`te` 只用于已有 READY plan 的项目。`--profile full` 装完整角色集（含 TE 与 evidence）及 `reverse-engineer-anything`。安装器写 `.apt-profile`、`.apt-roles`、`.apt-addons` 作为实际安装面，换档或换组合重跑会清掉未选角色目录。
+默认使用软链，`--copy` 创建独立副本；`--harness` 只安装指定平台需要的落点。`--user` 把技能链到各 harness 的用户发现根（`.agents/skills`、`.claude/skills`、`.codebuddy/skills`、`.opencode/skills`、`.hermes/skills`），不写用户级权限配置。`--profile standard` 装 5 个默认角色技能（含常驻 TL），`--with` 再叠加正交能力；`device` 同时装 tl 与 TE（TL 已在 standard 内，故主要补 TE），`te` 只用于已有 READY plan 的项目。`--profile full` 装完整角色集（含 TE 与 evidence）及 `reverse-engineer-anything`。安装器写 `.apt-profile`、`.apt-roles`、`.apt-addons` 作为实际安装面，换档或换组合重跑会清掉未选角色目录。
 
 安装末尾默认只跑 **runtime 面的开工门**（契约 `check_registry.runtime_ids`，秒级）；需要全量门时用 `APT_INSTALL_CHECK_ARGS=--full bash apt-dir/scripts/install-skills.sh <项目根>`（等同旧默认）。`--require-artifacts` 依赖不在 runtime 面的 A3 产物目录门，会自动强制全量。日常开发与验收只需 runtime 面，全量门/负控/单测属于技能仓 CI（见「检查」节）。哪道门属于哪一面由 `runtime_ids` 上方的注释定判据，不由本文的秒数决定。
 

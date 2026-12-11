@@ -1,20 +1,21 @@
 # 复制到 docs/test/plan/{seq}.tp{NN}-<slug>-{YYMMDD}T{HHMM}-V1.yaml
-# BLOCKED 安全骨架，不可直接当 READY 产物；testleader 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
+# BLOCKED 安全骨架，不可直接当 READY 产物；tl 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
 # READY 可在首张 DE 开工前保持 ARMED；开工后必须 FROZEN，TE 只能执行 READY + FROZEN 计划。
 # 一个文件两节（2026-12-07 用户裁定）：第 1 节 `readiness`（DE 派工前定稿，A14 主校验），
 # 第 2 节 `plan`（用例表，开发线全 DONE 后补写，把 version 升到 V2 并在文件名同步）。
-# 默认 software 轨；只有设备/性能/注入/实验才改为 device 并补设备矩阵与 experiment_protocol。
+# 本模板只在 device 轨使用（B2b）：software 轨的验证面唯一来源是 SPEC 的 `## 验证面`，
+# 不产 testplan。故 track 固定 device，并须补设备矩阵与 experiment_protocol。
 seq: "016"
 status: BLOCKED                  # READY | BLOCKED
 version: V1                      # 补第 2 节用例表时升 V2，文件名同步
-track: software                  # software | device
+track: device                    # device（software 轨不产 testplan）
 
 readiness:
   acceptance_criteria: docs/pd/acceptance/016.acc-example.yaml
   acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
   spec: docs/pd/spec/016.spc-example.md
   spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-  created_by: apt-testleader
+  created_by: apt-tl
   approved_by: apt-dir
 
   surfaces:
@@ -58,7 +59,7 @@ readiness:
 plan:
   cases: []
 
-# device 轨才取消下面两段的注释，并把 track 改为 device。
+# 本模板 track 固定 device，下面两段必须取消注释补齐（A14 对 device 轨硬要求这两项）。
 # device_matrix:
 #   - id: device-a
 #     model: replace-me
