@@ -40,6 +40,38 @@ print((a.get("scope") or "").strip().replace("\n"," "))
     else
       ok "harness $h 启动命令为非自动档（无需登记授权）"
     fi
+    # headless（一次性派发）段：2026-12-11 加。此前矩阵新增的 headless 段**零机检**，
+    # 写错（args 写成字符串、deny 写成 "false"、bin 填成别的名字）门照样 ALL_PASS，
+    # 而它直接决定 scripts/run-behavior-evals.sh 能不能起会话。这里只做结构断言：
+    # 恰好 5 行、prompt 传法合法、deny 是 true/false、bin 必须等于
+    # billion_context.launchers.<h>（harness 名 ≠ 二进制名正是 0123f88 修的那个 bug：
+    # claudecode→claude、pi-coding-agent→pi、opencode2→opencode；只拿「不等于 harness 名」
+    # 断言会误伤 codex/hermes 这类恰好同名的）。
+    hl="$(bash "$MATRIX" headless "$h" 2>&1)" && hrc=0 || hrc=$?
+    hlines="$(printf '%s\n' "$hl" | wc -l | tr -d ' ')"
+    if [ "$hrc" != 0 ]; then
+      bad "harness $h headless 段不可解析：$(printf '%s' "$hl" | head -n1)"
+    elif [ "$hlines" != 5 ]; then
+      bad "harness $h headless 输出应为 5 行，实为 $hlines 行"
+    else
+      hmode="$(printf '%s\n' "$hl" | sed -n 1p)"
+      hdeny="$(printf '%s\n' "$hl" | sed -n 3p)"
+      hbin="$(printf '%s\n' "$hl" | sed -n 4p)"
+      launcher="$(M="$REPO/apt-dir/harness_matrix.yaml" H="$h" python3 -c '
+import os,yaml
+m=yaml.safe_load(open(os.environ["M"],encoding="utf-8"))
+print(((m.get("billion_context") or {}).get("launchers") or {}).get(os.environ["H"]) or "")
+' 2>/dev/null || true)"
+      case "$hmode" in positional|flag) ;;
+        *) bad "harness $h headless.prompt 只认 positional|flag，实为 '$hmode'" ;; esac
+      case "$hdeny" in true|false) ;;
+        *) bad "harness $h headless.deny 只认 true|false，实为 '$hdeny'" ;; esac
+      if [ -z "$hbin" ]; then
+        bad "harness $h headless.bin 为空"
+      elif [ -n "$launcher" ] && [ "$hbin" != "$launcher" ]; then
+        bad "harness $h headless.bin='$hbin' 与 billion_context.launchers.$h='$launcher' 不一致"
+      fi
+    fi
   done < <(python3 -c 'import sys,yaml; print("\n".join((yaml.safe_load(open(sys.argv[1],encoding="utf-8")).get("harnesses") or {}).keys()))' "$REPO/apt-dir/harness_matrix.yaml")
 fi
 

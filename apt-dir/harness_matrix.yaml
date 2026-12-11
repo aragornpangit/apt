@@ -68,13 +68,15 @@ harnesses:
     first_prompt: false
     tree_mode: full
     doorbell: claudecode
-    # 一次性派发：prompt 放最前、其余开关追加在后。实测（2026-12-11）claude 的
-    # --disallowedTools 是**变参**，会把紧邻其后的位置参数当工具名吞掉（报
-    # `Permission deny rule "你是" matches no known tool`）⇒ headless 一律用
-    # `bin [args] [prompt]`，prompt 是位置参数，脚本里不再追加任何变参开关。
+    # 一次性派发一律 `bin [args] [prompt]`：prompt 是最后一个位置参数/开关值，脚本里
+    # 不追加任何变参开关。实测（2026-12-11）claude 的 --disallowedTools 是**变参**，会把
+    # 紧邻其后的位置参数当工具名吞掉（报 `Permission deny rule "你是" matches no known tool`）。
+    # args 必须带 -p/--print：不带时 stdin 是 tty（人肉在终端跑评测）会起交互 TUI 并卡在
+    # 「Is this project you created or one you trust?」，6 例全 124 静默 SKIP；CI/`</dev/null`
+    # 下又能跑通，故极易被误当环境抖动。
     headless:
       bin: claude
-      args: ["--permission-mode", "bypassPermissions"]
+      args: ["--permission-mode", "bypassPermissions", "-p"]
       prompt: positional
       prompt_flag: null
       deny: true

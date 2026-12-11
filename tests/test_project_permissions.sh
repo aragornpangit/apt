@@ -69,5 +69,33 @@ say "⑤ pi-coding-agent 的角色白名单在项目级（.pi/agents/*.md）"
 [ -f "$T/.pi/agents/apt-de.md" ] && grep -q '^skills:' "$T/.pi/agents/apt-de.md"
 chk $? ".pi/agents/apt-de.md 存在且带 skills 白名单"
 
+# ⑥ 单装与逗号名单（2026-12-11 加）：此前只测 `--harness all`，于是
+# `--harness codebuddy,claudecode`（无空格，case 门不匹配）一条 deny 都不写、
+# `--harness "codebuddy, claudecode"`（带空格，split 后带前导空格）只写 codebuddy 侧 ——
+# 两种都是 rc=0 的静默 fail-open，本条把它们锁住。
+say "⑥ --harness 名单归一化：单装与逗号名单都要写 deny"
+T6="$(mktemp -d "${TMPDIR:-/tmp}/apt-perm6.XXXXXX")"
+bash "$REPO/apt-dir/scripts/init-project.sh" "$T6" --skip-skills >/dev/null 2>&1
+bash "$REPO/apt-dir/scripts/install-skills.sh" "$T6" --harness claudecode --copy >/dev/null 2>&1
+if [ -f "$T6/.claude/settings.json" ] && grep -q 'Bash(git push:\*)' "$T6/.claude/settings.json"; then
+  chk 0 "单装 claudecode 写了 .claude/settings.json 的 deny"
+else
+  chk 1 "单装 claudecode 未写 .claude/settings.json 的 deny"
+fi
+[ -f "$T6/.codebuddy/settings.json" ] && chk 1 "单装 claudecode 不应写 .codebuddy/settings.json" \
+  || chk 0 "单装 claudecode 未触碰 .codebuddy/settings.json"
+for spec in "codebuddy,claudecode" "codebuddy, claudecode"; do
+  T6b="$(mktemp -d "${TMPDIR:-/tmp}/apt-perm6b.XXXXXX")"
+  bash "$REPO/apt-dir/scripts/init-project.sh" "$T6b" --skip-skills >/dev/null 2>&1
+  bash "$REPO/apt-dir/scripts/install-skills.sh" "$T6b" --harness "$spec" --copy >/dev/null 2>&1
+  both=0
+  for f in ".codebuddy/settings.json" ".claude/settings.json"; do
+    [ -f "$T6b/$f" ] && grep -q 'Bash(git push:\*)' "$T6b/$f" || both=1
+  done
+  chk "$both" "--harness '$spec' 两份 settings 都写了 deny"
+  rm -rf "$T6b"
+done
+rm -rf "$T6"
+
 [ "$fail" = 0 ] && say "项目级权限面自证：全部通过" || say "项目级权限面自证：有失败"
 exit "$fail"

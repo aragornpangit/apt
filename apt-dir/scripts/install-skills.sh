@@ -58,6 +58,23 @@ case "$PROFILE" in
   *) echo "bad profile: $PROFILE（want standard|full）" >&2; exit 2 ;;
 esac
 ADDONS="$(printf '%s' "$ADDONS" | tr ',' ' ' | tr -s '[:space:]' ' ' | sed 's/^ *//;s/ *$//')"
+# --harness 名单的**唯一**判定口（2026-12-11 修 P1-1）：此前四处 `case " $HARNESS " in
+# *" codebuddy "*)` 要求名单前后各有空格，于是 `--harness codebuddy,claudecode`（无空格）
+# 一条 deny 都不写、`--harness "codebuddy, claudecode"`（带空格）只写 codebuddy 侧 ——
+# 全是静默 fail-open，安装照样 rc=0 报成功。改成去空白后按逗号成员判定，与
+# harness-matrix.sh 的 install-dirs-for（`.replace(" ","").split(",")`）同口径。
+harness_in() { # harness_in <name> [<name>…] → 名单里命中任一即为真；`all` 命中一切
+  case ",$(printf '%s' "$HARNESS" | tr -d '[:space:]')," in
+    *,all,*) return 0 ;;
+  esac
+  local n
+  for n in "$@"; do
+    case ",$(printf '%s' "$HARNESS" | tr -d '[:space:]')," in
+      *",$n,"*) return 0 ;;
+    esac
+  done
+  return 1
+}
 if [ "$USER_MODE" = 1 ]; then
   if [ -n "$TARGET" ] && [ "$TARGET" != "$HOME" ]; then
     echo "拒绝：--user 的目标固定是 $HOME（收到 $TARGET）" >&2; exit 2
@@ -296,8 +313,7 @@ done
 # pi-coding-agent 子代理 agent 定义（.pi/agents/）：只装给 pi-coding-agent（或 all）。
 # 为什么单列：pi-coding-agent 的 delegate 默认 inheritSkills: false ⇒ 子代理无技能清单；
 # 这些定义用 inheritSkills: false + skills: 精确白名单把角色技能注入子代理（见 harness/pi-coding-agent.md「子代理」）。
-case " $HARNESS " in
-  *" all "*|*" pi-coding-agent "*)
+if harness_in pi-coding-agent; then
     # pi-subagents 的两级 agent 目录（2026-11-30 实测 pi-subagents 1.x）：
     #   项目级 <target>/.pi/agents/        —— 官方项目 agent 目录（test_project_permissions.sh 仍断言此处）
     #   用户级 $HOME/.pi/agent/agents/     —— 官方 user agent 目录
@@ -326,15 +342,13 @@ case " $HARNESS " in
       if [ "$MODE" = "copy" ]; then cp "$f" "$PI_AGENTS_DIR/$b"; else ln -sfn "$f" "$PI_AGENTS_DIR/$b"; fi
     done
     echo "pi-coding-agent agents -> $PI_AGENTS_DIR ($MODE)"
-    ;;
-esac
+fi
 
 # claudecode 命名子代理定义（.claude/agents/）：只装给 claudecode（或 all）。
 # 为什么单列：`.claude/agents/<role>.md` 注册后 `subagent_type: <role>` 可直接寻址（2.1.332 实测），
 # 且 frontmatter 的 tools 是**引擎级**白名单（没列的 Write 子代理真调不出来）。
 # 源模板由 scripts/gen-role-agents.sh 从契约 role_tools 生成，正文与 pi 副本共用。
-case " $HARNESS " in
-  *" all "*|*" claudecode "*)
+if harness_in claudecode; then
     mkdir -p "$TARGET/.claude/agents"
     for f in "$TARGET/.claude/agents/"*.md; do
       [ -e "$f" ] || [ -L "$f" ] || continue
@@ -349,14 +363,12 @@ case " $HARNESS " in
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.claude/agents/$b"; else ln -sfn "$f" "$TARGET/.claude/agents/$b"; fi
     done
     echo "claudecode agents -> $TARGET/.claude/agents ($MODE)"
-    ;;
-esac
+fi
 
 # codebuddy 命名子代理定义（.codebuddy/agents/）：只装给 codebuddy（或 all），与 claudecode 同构。
 # 为什么单列（2026-11-26 用户裁定）：`type: <role>` 注册后可直接寻址，frontmatter 的 tools
 # 由契约 role_tools × codebuddy 别名生成（scripts/gen-role-agents.sh 第 ④ 阶段），A6o 硬校验。
-case " $HARNESS " in
-  *" all "*|*" codebuddy "*)
+if harness_in codebuddy; then
     mkdir -p "$TARGET/.codebuddy/agents"
     for f in "$TARGET/.codebuddy/agents/"*.md; do
       [ -e "$f" ] || [ -L "$f" ] || continue
@@ -371,8 +383,7 @@ case " $HARNESS " in
       if [ "$MODE" = "copy" ]; then cp "$f" "$TARGET/.codebuddy/agents/$b"; else ln -sfn "$f" "$TARGET/.codebuddy/agents/$b"; fi
     done
     echo "codebuddy agents -> $TARGET/.codebuddy/agents ($MODE)"
-    ;;
-esac
+fi
 
 # 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
 # APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
@@ -430,7 +441,10 @@ deny_tpls = c.get("harness_deny_map") or {}
 wdenied = c.get("role_write_denies") or {}
 path_tpls = c.get("harness_path_deny_map") or {}
 files = c.get("harness_permission_files") or {}
-picked = [h for h in ("codebuddy", "claudecode") if (harness == "all" or h in harness.split(","))]
+# 名单归一化与 harness-matrix.sh 的 install-dirs-for 同口径（去空白再按逗号切）：
+# `--harness "codebuddy, claudecode"` 这类带空格写法曾让 " claudecode" 匹配失败、静默漏写 deny。
+_want = [x for x in harness.replace(" ", "").split(",") if x]
+picked = [h for h in ("codebuddy", "claudecode") if ("all" in _want or h in _want)]
 
 def cmd_rules(role, tpl):
     """该角色在该 harness 下应被拒的命令规则（模板为空 ⇒ 该 harness 无命令 deny 能力）。"""
@@ -502,9 +516,8 @@ if rdir:
 PYPERM
 }
 if [ "$USER_LAYOUT" = 0 ]; then
-  case " $HARNESS " in
-    *" all "*|*" codebuddy "*|*" claudecode "*) perm_render ;;
-  esac
+  # 门与 perm_render 内部的 picked 现在用同一个 harness_in 判据（P1-1），不再各写一套。
+  harness_in codebuddy claudecode && perm_render
 fi
 
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"

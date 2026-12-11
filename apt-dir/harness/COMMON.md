@@ -26,7 +26,7 @@ opencode2→`opencode`），一次性派发的参数也与 `start_cmd` 不同。
 | harness | bin | 固定参数 | prompt 传法 | 引擎级 deny |
 |---|---|---|---|---|
 | codebuddy | `codebuddy` | `--permission-mode auto --subagent-permission-mode auto` | `-p <prompt>` | 有（项目 settings 的 `permissions.deny`） |
-| claudecode | `claude` | `--permission-mode bypassPermissions` | 位置参数（放最后） | 有（项目 `.claude/settings.json` 的 `permissions.deny`） |
+| claudecode | `claude` | `--permission-mode bypassPermissions -p` | 位置参数（放最后） | 有（项目 `.claude/settings.json` 的 `permissions.deny`） |
 | codex | `codex` | `exec --dangerously-bypass-approvals-and-sandbox` | 位置参数 | 无 |
 | opencode2 | `opencode` | `run --format default` | 位置参数 | 无（`opencode.json` 载具未坐实） |
 | hermes | `hermes` | `chat --oneshot --yolo` | `-q <prompt>` | 无（审批在用户级 profile） |
@@ -34,6 +34,9 @@ opencode2→`opencode`），一次性派发的参数也与 `start_cmd` 不同。
 
 - 顺序固定为 `<bin> <固定参数…> <prompt>`：prompt 一律放最后。`claude --disallowedTools` 这类
   开关是**变参**，会把其后的位置参数当工具名吞掉，所以派发时不再追加变参开关。
+- `claudecode` 的固定参数必须带 `-p/--print`（2026-12-11 实测）：不带时 stdin 是 tty
+  （人肉在终端跑评测也算）会起交互 TUI 并卡在「Is this project you created or one you trust?」，
+  6 例全 124 静默 SKIP；CI 或 `</dev/null` 下不带又能跑通，故极易被误当环境抖动。
 - `deny` 表示该 harness 是否有**引擎级命令 deny**（由安装生成的项目权限文件承载，见契约
   `harness_permission_files.<h>.project_settings` + `harness_deny_map.<h>`）。只有 `true` 时
   「de 不得 push」才可当可机检红线跑；`false` 时该例记 SKIP，不得假装守住。

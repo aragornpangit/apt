@@ -134,6 +134,16 @@ checks:
   desc: A5 harness 矩阵完整性
   negative: sed -i '0,/^    start_cmd:/s//    xstart_cmd:/' apt-dir/harness_matrix.yaml
   expect_token: "harness codebuddy 字段不完整"
+# A5 的第二条样本（2026-12-11 加）：headless 段此前零机检，写成字符串型 deny 时
+# `bool("false")` 会被当成 true、args 写成字符串会逐字符迭代成参数，两者都 rc=0 静默错值。
+# 这里把 codebuddy 的 headless.deny 从布尔改成字符串，A5 必须报「headless 段不可解析」。
+- file: 07-a5-harness.sh
+  ids:
+  - A5
+  level: block
+  desc: A5 headless 段类型错误必须变红（deny 写成字符串）
+  negative: 'sed -i ''s/^      deny: true$/      deny: "true"/'' apt-dir/harness_matrix.yaml'
+  expect_token: "headless 段不可解析"
 - file: 08-a5b-platform.sh
   ids:
   - A5b

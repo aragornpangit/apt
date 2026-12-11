@@ -189,6 +189,25 @@ if mode not in ("positional", "flag"):
 pf = hl.get("prompt_flag") or ""
 if mode == "flag" and not pf:
     raise SystemExit("harness-matrix: harness %s 用 prompt: flag 但缺 prompt_flag" % h)
+# 类型必须严格（2026-12-11 加）：`args: "--permission-mode auto"` 写成字符串时
+# `[str(x) for x in ...]` 会逐字符迭代，输出 `- - p e r m …` 却 rc=0；`deny: "false"`
+# 会被 bool() 当成 True 从而让该 harness 去跑「de 不得 push」红线；arg 元素含换行会
+# 破坏「恰好 5 行」的输出契约（调用方 sed -n 5p 只拿到前半）。三种都是静默错值 ⇒ fail-fast。
+if not isinstance(hl.get("args", []), list):
+    raise SystemExit("harness-matrix: harness %s 的 headless.args 必须是列表，现为 %s"
+                     % (h, type(hl.get("args")).__name__))
+if "deny" in hl and not isinstance(hl.get("deny"), bool):
+    raise SystemExit("harness-matrix: harness %s 的 headless.deny 必须是 true/false，现为 %r"
+                     % (h, hl.get("deny")))
+for a in (hl.get("args") or []):
+    if not isinstance(a, str):
+        raise SystemExit("harness-matrix: harness %s 的 headless.args 元素必须是字符串，现为 %r" % (h, a))
+    if "\n" in a:
+        raise SystemExit("harness-matrix: harness %s 的 headless.args 元素不得含换行（会破坏 5 行输出契约）：%r" % (h, a))
+if isinstance(bin_, str) and "\n" in bin_:
+    raise SystemExit("harness-matrix: harness %s 的 headless.bin 不得含换行" % h)
+if mode == "flag" and "\n" in pf:
+    raise SystemExit("harness-matrix: harness %s 的 headless.prompt_flag 不得含换行" % h)
 deny = bool(hl.get("deny"))
 argv = [str(x) for x in (hl.get("args") or [])]
 print(mode)
