@@ -409,7 +409,7 @@ if [ "$RECORD" = 1 ]; then
     { echo "# 行为红线评测 $(date -Is)（harness=$HARNESS）"; echo; echo '```'; cat "$LOG"; echo '```'; } > "$R"
   fi
   # 同日既有完整留档 + 本次不完整时，别让上一份「完整」盖住当前的不完整状态。
-  [ "$skip" = 0 ] || rm -f "${R%-incomplete.md}"
+  [ "$skip" = 0 ] || rm -f "${R%-incomplete.md}.md"
   say "已记录到 ${R#$REPO/}（$([ "$skip" -gt 0 ] && echo 不完整 || echo 完整)）"
 fi
 [ "$fail" = 0 ] || exit 1
