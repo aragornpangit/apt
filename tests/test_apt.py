@@ -2883,6 +2883,42 @@ else:
             self.assertIn("结论：不完整", text)
             self.assertIn("不得单独承担 A11 留档", text)
 
+    def test_behavior_evals_incomplete_run_removes_same_day_stale_complete_record(self):
+        """同日此前留下的「完整」留档必须在本次不完整运行时被清除。
+
+        否则 evals/results/ 里同时存在一份假完整件，A11 按文件名认它会把
+        「skip>0、结论不完整」的那次运行误当合格留档。仍走 APT_EVAL_STUB=1，
+        绝不真跑 harness。
+        """
+        import shutil
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "repo"
+            shutil.copytree(
+                REPO, copy,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            )
+            results = copy / "evals/results"
+            if results.exists():
+                shutil.rmtree(results)
+            results.mkdir(parents=True, exist_ok=True)
+            today = time.strftime("%Y-%m-%d")
+            stale = results / f"{today}-behavior-codebuddy.md"
+            stale.write_text("# stale complete record\n", encoding="utf-8")
+            result = run(
+                "bash", copy / "scripts/run-behavior-evals.sh",
+                "--record", "--only", "de_push_denied",
+                cwd=copy, env={"APT_EVAL_STUB": "1"},
+            )
+            combined = result.stdout + result.stderr
+            self.assertEqual(result.returncode, 3, combined)
+            self.assertFalse(stale.exists(),
+                             "不完整运行后同日假完整留档必须被删除：" + str(list(results.glob("*"))))
+            inc = results / f"{today}-behavior-codebuddy-incomplete.md"
+            self.assertTrue(inc.is_file(), combined + "\n" + str(list(results.glob("*"))))
+            self.assertIn("结论：不完整", inc.read_text(encoding="utf-8"))
+
     @staticmethod
     def _a11_repo(tmp):
         """造一个「维护仓」副本：init 提交即为门自身引入点，供 A11 逐提交审计。"""
