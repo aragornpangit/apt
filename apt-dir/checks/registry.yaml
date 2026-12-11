@@ -71,11 +71,17 @@ checks:
   level: block
   desc: A3 产物目录 / 运行时目录
   # 副本是「维护仓根」，A3 对它只 SKIP；且本仓没有产物目录。故先按 init-project 的结构
-  # 造出产物目录（下面就是 init-project.sh 的 mkdir 行，保持逐字一致），再删其中一个。
+  # 造出产物目录，再删其中一个（下面 mkdir 段与 init-project.sh:19 的结构一致）。
   # 不能用 init-project.sh / install-skills.sh：两者都按「是不是技能仓」拒绝在副本内落地。
   # 删之前断言目录在 —— 布局一改样本自己报错，而不是悄悄变成一条永远绿的负控。
-  negative: 'mkdir -p docs/{pd/{prd,spec},dev/{tickets,analyst},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/analysisDpt && [ -d "$d" ] && rmdir "$d"'
-  expect_token: "目录缺失 docs/analysisDpt"
+  # 删的目录必须是样本自己刚建的、artifact_dirs 认的：不能选 docs/pd/prd（不在
+  # artifact_dirs 清单，删了 A3 不会红，负控空转），也不能选 docs/analysisDpt（活树
+  # 可能放着真实调研报告，rmdir 因非空失败 ⇒ 样本自身报错的假红）。docs/pd/acceptance
+  # 在 artifact_dirs 里且由上面的 mkdir 段自建，删掉必红且不受活树状态影响。
+  # 旧 mkdir 段漏了 acceptance/changes/evidence/test-*：目标目录根本没建，[ -d ] 就失败；
+  # 已按 artifact_dirs + init-project.sh 补齐。只删样本自己的产物，不碰活树真实报告。
+  negative: 'mkdir -p docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/pd/acceptance && [ -d "$d" ] && rmdir "$d"'
+  expect_token: "目录缺失 docs/pd/acceptance"
   # 副本里留着全套 scripts/（与维护仓一字不差），判定会正确地认成维护仓而 SKIP；先模拟
   # 安装形态：把**所有**仓级脚本移出 ROOT、契约 repo_scripts 清空（安装后的技能目录树就是
   # 这样：一个仓级脚本也没有），再把 APT_CHECK_ROOT 指到副本根、打开产物目录检查。
