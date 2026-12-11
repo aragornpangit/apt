@@ -66,7 +66,7 @@ if missing:
 scan = {
     'spec': (dirs.get('spec') or 'docs/pd/spec', 'spec'),
     'ticket': (dirs.get('ticket') or 'docs/dev/tickets', 'ticket'),
-    'ana': (dirs.get('research') or 'docs/analyst', 'ana'),
+    'ana': (dirs.get('research') or 'docs/analysisDpt', 'ana'),
     'handoff': ('docs/handoff', 'handoff'),
 }
 rows = {k: [] for k in P}

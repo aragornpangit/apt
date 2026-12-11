@@ -39,7 +39,7 @@ if [ "$rc" = 0 ] \
    && printf '%s' "$out" | grep -q '089.spc-checkout-260118T1100-V1.md' \
    && printf '%s' "$out" | grep -q '089.tck02-api-260118T1100-V1.md' \
    && printf '%s' "$out" | grep -q '090.tck01-standalone-260119T1200-V1.md' \
-   && printf '%s' "$out" | grep -q 'docs/analyst/089.ana01-bench-260118T1100-V1.md' \
+   && printf '%s' "$out" | grep -q 'docs/analysisDpt/089.ana01-bench-260118T1100-V1.md' \
    && printf '%s' "$out" | grep -q 'prd091-legacy-202612T021200-V1.md' \
    && [ -f "$R/docs/pd/prd/089-prd-checkout-260118-1100-V1.md" ]; then
   ok "dry-run 输出完整计划（含旧 12 位时间戳插 T）且不动盘"
@@ -56,14 +56,14 @@ ok_apply=1
 [ -f "$R/docs/pd/spec/089.spc-checkout-260118T1100-V1.md" ] || ok_apply=0
 [ -f "$R/docs/dev/tickets/089.tck02-api-260118T1100-V1.md" ] || ok_apply=0
 [ -f "$R/docs/dev/tickets/090.tck01-standalone-260119T1200-V1.md" ] || ok_apply=0
-[ -f "$R/docs/analyst/089.ana01-bench-260118T1100-V1.md" ] || ok_apply=0
+[ -f "$R/docs/analysisDpt/089.ana01-bench-260118T1100-V1.md" ] || ok_apply=0
 [ -f "$R/docs/pd/prd/prd091-legacy-202612T021200-V1.md" ] || ok_apply=0
 [ ! -e "$R/docs/pd/prd/089-prd-checkout-260118-1100-V1.md" ] || ok_apply=0
 [ ! -e "$R/docs/dev/tickets/089.02-ticket-api-260118-1100-V1.md" ] || ok_apply=0
 [ ! -e "$R/docs/dev/analyst/089.02-ana01-bench-260118-1100-V1.md" ] || ok_apply=0
 [ -f "$R/docs/dev/tickets/notes.md" ] || ok_apply=0
 if [ "$rc" = 0 ] && [ "$ok_apply" = 1 ]; then
-  ok "--apply 重命名 / 调研上收 docs/analyst / 保留未知件"
+  ok "--apply 重命名 / 调研上收 docs/analysisDpt / 保留未知件"
 else
   bad "--apply rc=$rc 状态不符 out=$(printf '%s' "$out" | tail -3 | tr '\n' ' ')"
 fi

@@ -278,7 +278,7 @@ artifact_dirs:
   - docs/dev/evidence
   - docs/test/plan
   - docs/test/report
-  - docs/analyst
+  - docs/analysisDpt
   - docs/handoff
   # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）
   - docs/human/human-arch

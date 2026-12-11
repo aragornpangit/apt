@@ -16,7 +16,7 @@ docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `p
 docs/test/report/ 测试报告（tl 写入；`{seq}.tr{NN}`）
 docs/dev/changes/  AC/SPEC 变更单（tl 起草、DIR 批准；`{seq}.chg{NN}-…`）
 docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（TL 分配、TE 写入指定子目录）
-docs/analyst/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
+docs/analysisDpt/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
 docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）

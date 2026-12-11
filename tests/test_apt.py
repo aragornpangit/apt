@@ -1057,7 +1057,7 @@ class AptRegressionTests(unittest.TestCase):
             root = Path(tmp) / "project"
             result = run("bash", INIT, root, "--no-check")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            for rel in ("docs/analyst", "docs/pd/acceptance", "docs/pd/spec",
+            for rel in ("docs/analysisDpt", "docs/pd/acceptance", "docs/pd/spec",
                         "docs/dev/tickets", "docs/dev/changes",
                         "docs/dev/evidence", "docs/test/plan", "docs/test/report",
                         "docs/handoff"):
@@ -1713,7 +1713,7 @@ class AptRegressionTests(unittest.TestCase):
             (REPO / "apt-dir/apt_contract.yaml").read_text()
         )
         flow = contract["workflow_contract"]
-        self.assertEqual(flow["research_dir"], "docs/analyst")
+        self.assertEqual(flow["research_dir"], "docs/analysisDpt")
         self.assertEqual(flow["research_report_heading"], "Proposal")
         self.assertEqual(flow["acceptance_criteria_owner"], "apt-dir")
         self.assertEqual(flow["acceptance_criteria_approver"], "user")
@@ -1757,7 +1757,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertTrue(flow["hardware_exit_required_after_test"])
 
         am = (REPO / "apt-am/SKILL.md").read_text()
-        self.assertIn("docs/analyst/", am)
+        self.assertIn("docs/analysisDpt/", am)
         self.assertIn("Proposal", am)
         self.assertIn("apt-ae", am)
         # 调研渠道（2026-11-18）：渠道清单是契约数据，AM 正文必须逐 channel 覆盖（分配职责）。
@@ -1818,7 +1818,7 @@ class AptRegressionTests(unittest.TestCase):
             "spec": "docs/pd/spec",
             "dev_root": "docs/dev",
             "ticket": "docs/dev/tickets",
-            "research": "docs/analyst",
+            "research": "docs/analysisDpt",
             "change_order": "docs/dev/changes",
             "test_plan": "docs/test/plan",
             "test_report": "docs/test/report",
@@ -1832,11 +1832,11 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("{seq}.vrg-{slug}", doc)
         self.assertNotIn("docs/dev/analyst", doc)
         flow = contract["workflow_contract"]
-        self.assertEqual(flow["research_dir"], "docs/analyst")
-        self.assertEqual(flow["artifact_owners"]["docs/analyst"], "apt-am")
+        self.assertEqual(flow["research_dir"], "docs/analysisDpt")
+        self.assertEqual(flow["artifact_owners"]["docs/analysisDpt"], "apt-am")
         self.assertNotIn("docs/dev/analyst", flow["artifact_owners"])
         matrix = yaml.safe_load((REPO / "apt-dir/harness_matrix.yaml").read_text())
-        self.assertIn("docs/analyst", matrix["artifact_dirs"])
+        self.assertIn("docs/analysisDpt", matrix["artifact_dirs"])
         self.assertIn("docs/pd/acceptance", matrix["artifact_dirs"])
         self.assertNotIn("docs/dev/analyst", matrix["artifact_dirs"])
         self.assertIn("{seq}.ana{NN}", (REPO / "apt-am/SKILL.md").read_text())
@@ -2755,7 +2755,7 @@ else:
         """A19：五种产物共用 {seq} 是硬约束——下游挂错 SPEC 号必须红。
 
         2026-12-07 合流修：本用例原按命名契约 v1 造样本（`spc089-*`、`docs/dev/analyst`、
-        `spc089.tck01.ana01-*`），v2 起改为 `{seq}.spc-*`、`docs/analyst`、`{seq}.ana{NN}-*`；
+        `spc089.tck01.ana01-*`），v2 起改为 `{seq}.spc-*`、`docs/analysisDpt`、`{seq}.ana{NN}-*`；
         ana 也不再携带父票号，故删掉「ana 票号必须有对应 ticket」那条断链样本。
         """
         gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
@@ -2767,11 +2767,11 @@ else:
                 "APT_CONTRACT_YAML": "",
             }
             for rel in ("docs/pd/spec", "docs/dev/tickets",
-                        "docs/analyst", "docs/handoff"):
+                        "docs/analysisDpt", "docs/handoff"):
                 (root / rel).mkdir(parents=True, exist_ok=True)
             (root / "docs/pd/spec/089.spc-demo-251201T0000-V1.md").touch()
             (root / "docs/dev/tickets/089.tck01-x-251201T0000-V1.md").touch()
-            (root / "docs/analyst/089.ana01-demo-251201T0000-V1.md").touch()
+            (root / "docs/analysisDpt/089.ana01-demo-251201T0000-V1.md").touch()
             (root / "docs/handoff/089-integration-251201T0000-V1.md").touch()
             result = run("bash", gate, cwd=root, env=env)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -2803,7 +2803,7 @@ else:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel in ("docs/pd/spec", "docs/dev/tickets",
-                        "docs/analyst", "docs/handoff"):
+                        "docs/analysisDpt", "docs/handoff"):
                 (root / rel).mkdir(parents=True, exist_ok=True)
             result = run("bash", gate, cwd=root, env={
                 "APT_CHECK_ROOT": str(root),
