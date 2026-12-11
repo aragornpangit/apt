@@ -260,8 +260,8 @@ for path in paths:
     elif status != "READY":
         bad(f"{name} status={status}，未就绪计划不得进入实现线")
     if rd:
-        if text(rd.get("created_by")) != "apt-testleader":
-            bad(f"{name} created_by 必须是 apt-testleader")
+        if text(rd.get("created_by")) != "apt-tl":
+            bad(f"{name} created_by 必须是 apt-tl")
         if text(rd.get("approved_by")) != "apt-dir":
             bad(f"{name} approved_by 必须是 apt-dir")
 

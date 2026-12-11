@@ -1,6 +1,6 @@
 # 通用工作流
 
-主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**；测试线旁挂 **DIR → TL（testleader）→ TE**，DIR 拿到 TL 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
+主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**；测试线旁挂 **DIR → TL（tl）→ TE**，DIR 拿到 TL 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
 
 ## 默认路径（3 阶段）
 

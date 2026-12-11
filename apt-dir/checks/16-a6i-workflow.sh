@@ -36,7 +36,7 @@ def text(role):
 
 # 2026-11-26：TM 移出；2026-12-05：TE 恢复为 testplan 执行者；Full 内置，Standard 可经 te/device add-on 获得。
 roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm",
-                              "apt-de", "apt-reviewer", "apt-testleader", "apt-te")}
+                              "apt-de", "apt-reviewer", "apt-tl", "apt-te")}
 am, ae, director, pde, dm = (roles[k] for k in ("apt-am", "apt-ae", "apt-dir", "apt-pde", "apt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
@@ -81,7 +81,7 @@ checks += [
     # `approved_by 必须是 apt-dir` 都把批准权给了 DIR，而 DIR 的 SKILL.md 一度全文没有
     # readiness 字样 —— 文档补了、机检没补，改回去也没人发现。两条断言：
     # ① 契约两处对批准者的说法一致（workflow_contract 的摘要字段不得与正典段漂移）；
-    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），派发侧另由下面的「DIR 派 testleader」守。
+    # ② DIR 正文覆盖该职责（关键词集合，不锁整句），派发侧另由下面的「DIR 派 tl」守。
     ("readiness 批准者一致",
      (contract.get("verification_readiness") or {}).get("approver") == "apt-dir"
      and flow.get("verification_readiness_approver")
@@ -118,6 +118,13 @@ approve_ok = flow.get("acceptance_criteria_approver") == "user" and covered(dire
 if "apt-pde" in installed:
     approve_ok = approve_ok and covered(pde, "user_approval")
 checks.append(("AC 用户批准", approve_ok))
+# 档位单一（B2b）：TL 不单独成档，只随 device 轨。
+# 第二半必须同时查旧键：只查 `tl` 会漏掉 `profile_addons.testleader` 复活这条
+# （B2b 要求的第二条负控），而 TL 的软轨装法恰是从旧键名回来的。
+_addons = contract.get("profile_addons") or {}
+checks.append(("档位单一_TL仅随device",
+               not any(k in _addons for k in ("tl", "testleader"))
+               and any("apt-tl" in str(x) for x in (_addons.get("device") or []))))
 for op in ("merge", "push", "rollback", "release"):
     checks.append(("%s 仅归 DM" % op, flow.get(op + "_owner") == "apt-dm"))
 android = ((contract.get("third_party_skills") or {}).get("conditional_skills") or {}).get("android_project") or {}
@@ -151,7 +158,7 @@ checks.append(("命名契约 需求级调研", (
     and flow.get("research_dir") == "docs/analyst"
     and ("apt-am" not in installed or "{seq}.ana{NN}" in am)
 )))
-# 测试线产物 2026-12-07 随 TL 常驻恢复：计划/报告归 apt-testleader，TE 仍只写 docs/dev/evidence/。
+# 测试线产物 2026-12-07 随 TL 常驻恢复：计划/报告归 apt-tl，TE 仍只写 docs/dev/evidence/。
 # 用例不再是独立产物（用户同日裁定）——用例表并入计划正文，`tc` 保留段退役，
 # 故这里同时断言 `test_case` 已从 dirs 消失，防止旧命名悄悄回流。
 checks.append(("命名文档 docs/test", (
@@ -159,7 +166,7 @@ checks.append(("命名文档 docs/test", (
     and (naming.get("dirs") or {}).get("test_plan") == "docs/test/plan"
     and (naming.get("dirs") or {}).get("test_report") == "docs/test/report"
     and "test_case" not in (naming.get("dirs") or {})
-    and (owners.get("docs/test/report") or "") == "apt-testleader"
+    and (owners.get("docs/test/report") or "") == "apt-tl"
 )))
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
@@ -187,35 +194,35 @@ except OSError:
     team_md = ""
 # 2026-12-07 用户裁定（最终）「测试线整条归产品侧」：DIR 派 TL、TL 派 TE；
 # DM 只派 {de, reviewer}。这与历史锚点一致（fa2dc46^ 的 test_contract.line_dispatcher: apt-dir）。
-# DIR 的禁令因此不能再把 apt-testleader 列进去 —— 它现在正是 DIR 的合法派发对象。
+# DIR 的禁令因此不能再把 apt-tl 列进去 —— 它现在正是 DIR 的合法派发对象。
 dir_forbidden = ["apt-de", "apt-reviewer", "apt-dm", "apt-te"]
 dir_ban = covered(director, "no_direct_dispatch") and all(t in director for t in dir_forbidden)
 team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in dir_forbidden)
 dm_dispatch_roles = ["apt-de", "apt-reviewer"]
 dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
-# DIR 必须认 TL 为派发对象：断言 DIR 正文与团队规范都点名 apt-testleader 属 DIR 侧。
-dir_owns_tl = "apt-testleader" in director
+# DIR 必须认 TL 为派发对象：断言 DIR 正文与团队规范都点名 apt-tl 属 DIR 侧。
+dir_owns_tl = "apt-tl" in director
 # DM 正文提到 TL 是必要的（要写清「不派 Tl」），所以不能断言「不出现」，只能断言禁令句在。
-dm_not_tl = "apt-testleader" in dm and "DM 不派" in dm
+dm_not_tl = "apt-tl" in dm and "DM 不派" in dm
 checks += [
     ("DIR 不得直派开发线", dir_ban),
     ("团队规范写明开发线派发权", team_ban),
     ("DM 承接开发线派发", dm_owns_dev),
-    ("DIR 派 testleader", dir_owns_tl),
-    ("DM 不派 testleader", dm_not_tl),
+    ("DIR 派 tl", dir_owns_tl),
+    ("DM 不派 tl", dm_not_tl),
 ]
-if "apt-testleader" in installed:
-    testleader = roles["apt-testleader"]
+if "apt-tl" in installed:
+    tl = roles["apt-tl"]
     checks += [
-        ("testleader DE 派工前规划", covered(testleader, "verification_before_dispatch") and "DE" in testleader),
-        ("testleader 不判 testplan 结果", "不判 testplan 结果" in testleader),
-        ("testleader 由 DIR 指派", "apt-dir" in testleader and "由 `apt-dm`" not in testleader),
-        ("testleader 自主派 TE", "apt-te" in testleader),
+        ("tl DE 派工前规划", covered(tl, "verification_before_dispatch") and "DE" in tl),
+        ("tl 不判 testplan 结果", "不判 testplan 结果" in tl),
+        ("tl 由 DIR 指派", "apt-dir" in tl and "由 `apt-dm`" not in tl),
+        ("tl 自主派 TE", "apt-te" in tl),
     ]
 
 # ---- ②c 回报对象（2026-12-07 用户裁定 B）：TL 常驻后汇报线变了，但角色正文是从历史 apt-tm
 # 整段照搬的，改形态时没跟着改 —— TL 写「回报 DIR」而 send-msg 拒收、TE 写「仅由 DM 派发」而
-# 契约写 dispatcher=apt-testleader。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
+# 契约写 dispatcher=apt-tl。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
 # 这里只断言**方向**，不锁整句：正文必须点名其真实派发者与回报对象。
 # 单线原则：TL 的派发者是 DIR（2026-12-07 用户裁定「测试线整条归产品侧」）；
 # DM 与 TL 之间不再有消息边，DM 只经 DIR 拿到测试结论。
@@ -225,12 +232,12 @@ try:
 except OSError:
     comms_doc = ""
 _tp_row = next((ln for ln in comms_doc.splitlines()
-                if ln.lstrip().startswith("|") and "`apt-testleader`" in ln.split("|")[1]), "")
-if "apt-testleader" in installed:
-    testleader = roles["apt-testleader"]
+                if ln.lstrip().startswith("|") and "`apt-tl`" in ln.split("|")[1]), "")
+if "apt-tl" in installed:
+    tl = roles["apt-tl"]
     checks += [
         # TL 的派发者与回报对象都是 DIR
-        ("testleader 派发者是 DIR", "apt-dir" in testleader),
+        ("tl 派发者是 DIR", "apt-dir" in tl),
         # 收件箱方向表：DIR ↔ TL 双向（派发与回报同一条线）
         ("comms 方向表含 DIR↔TL 边",
          bool(_tp_row) and "apt-dir" in _tp_row),
@@ -240,7 +247,7 @@ if "apt-te" in installed:
     checks += [
         # TE 的派发者只能是 TL；写「仅由 apt-dm 派发」即与 test_execution.dispatcher 冲突
         ("TE 派发者是 TL 而非 DM",
-         "apt-testleader" in te and "仅由 `apt-dm` 派发" not in te),
+         "apt-tl" in te and "仅由 `apt-dm` 派发" not in te),
     ]
 if "apt-te" in installed:
     te = roles["apt-te"]
@@ -260,8 +267,8 @@ if "apt-te" in installed:
         # 所以要求判词**人**必须分属不同角色，且各自正典正文里都出现自己的判词人。
         ("testplan 与 ticket 判词人分离",
          execution.get("testplan_verdict_owner") != execution.get("ticket_verdict_owner")),
-        ("TE 由 testleader 派发而非 DM 直派",
-         execution.get("dispatcher") == "apt-testleader"
+        ("TE 由 tl 派发而非 DM 直派",
+         execution.get("dispatcher") == "apt-tl"
          and execution.get("dispatcher_owner") == "apt-dir"),
     ]
 

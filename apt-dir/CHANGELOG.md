@@ -1,6 +1,14 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `8.1.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 9.0.0 · 2026-12-10（BREAKING：TL 改名 + TL/TE 收窄到 device 轨）
+
+- **角色 id `apt-testleader` → `apt-tl`**：目录以 `git mv` 改名，`skills:` / `naming.roles` / `version_sources` / `role_write_scopes` / `role_write_denies` / `role_permissions` / `skill_budgets` / `third_party_skills.role_skills` / `workflow_contract`（`tl`、`tl_dispatcher`、`test_execution.{dispatcher,dispatcher_owner,plan_owner,resource_owner,report_writer,recycle_owner}`、`te_worktree_creator`、`artifact_owners`）/ `verification_readiness.designer` 全部改指 `apt-tl`；`naming.legacy_role_names` 追加 `testleader`，安装器据此清掉旧目录（**不留别名、不留软链、不建兼容目录**，角色 id 只有 `apt-tl` 一个来源）。同步 `send-msg.sh` 方向白名单与 `apt_role_base`、`lib-apt.sh` 的 `APT_INBOX_ROLES`、`setup-team.sh` 第四个 pane、`init-project.sh` 收件箱、A6i/A6b 断言与 `ops/comms.md`、`team/*`、`apt-*/SKILL.md`、README/QUICKSTART/DESIGN。
+- **`profile_addons.testleader` 删除，只保留 `device: [apt-tl, apt-te]`**：软轨不该有「只要 TL」装法（TL 自 2026-12-07 起已在 Standard 本体）。A6i 新增 `档位单一_TL仅随device` 断言；registry 新增负控「TL 重新单独成档 ⇒ 红」。
+- **`test_execution.included_in_profile: full → device`**：TE 的装法由 Full 改为 device 轨，与 `profile_addons.device` 对齐。
+- **TL 计划收窄到 device 轨**：`verification_readiness.tracks` 由 `[software, device]` 收敛为 `[device]`，删除 `default_track: software`；`apt-tl/SKILL.md` 第 1–2 步改为「本角色只在 device 轨产出 testplan，software 轨验证面由 SPEC 承担」。A14 分轨校验逻辑不动。
+- 版本 8.1.0 → 9.0.0（10 处）。负控 56 → 59（新增三条：NAME 旧角色短名残留、A6i `profile_addons.tl` 复活、A6i `profile_addons.testleader` 复活）。
 
 ## 8.1.0 · 2026-12-10（阶段单一化 + 验证面并入 SPEC）
 

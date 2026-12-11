@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
-#       [--profile standard|full] [--with pde,am,ae,testleader,te,research,device]
+#       [--profile standard|full] [--with pde,am,ae,tl,te,research,device]
 #       [--require-artifacts|--no-artifact-check]
 # --with：在基础档位上追加正交能力。重复/空白项会归一化。
 # --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
@@ -132,7 +132,7 @@ done
 
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/testleader/de/reviewer（2026-12-07 起 TL 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
+#   standard = dir/dm/tl/de/reviewer（2026-12-07 起 TL 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
@@ -435,7 +435,7 @@ denied = c.get("role_denied_commands") or {}
 # 「claudecode 的规则有没有真实执行者」全凭两处格式恰好一致，契约加 claudecode 条目也不会生效。
 # 取不到模板的 harness（pi/codex/hermes…）对命令 deny 无执行者，按空集处理，不 fail-open。
 deny_tpls = c.get("harness_deny_map") or {}
-# 路径 deny（2026-12-07）：te / testleader 的写作用域弱强制。两条规则合成每角色 deny：
+# 路径 deny（2026-12-07）：te / tl 的写作用域弱强制。两条规则合成每角色 deny：
 # Bash 规则（命令）∪ Edit 规则（路径）。实测 claudecode 只认 Edit(<path>)，Write(...) 会被
 # 引擎判为不匹配并静默失效（见契约 harness_path_deny_map 注释）。
 wdenied = c.get("role_write_denies") or {}

@@ -170,6 +170,21 @@ else:
         where = '整仓' if maintenance else f'技能落点 {os.path.relpath(skills_dir, repo)}'
         print(f'OK\t{where}无旧名残留（旧前缀 {old_prefix or "-"} / 旧项目名 {old_project or "-"}；白名单 {len(allow)} 条）')
 PYNAME
+# ⑤ 旧角色 tl 短名残留（B2b）：apt-testleader 不得在非豁免处出现。
+# 豁免：legacy_allowlist、CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）。
+_hits=0
+while IFS= read -r _f; do
+  case "$_f" in
+    */.git/*) continue ;;
+    */CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/23-naming.sh|*/docs/*) continue ;;
+  esac
+  if grep -qF 'apt-testleader' "$_f" 2>/dev/null; then
+    printf "FAIL\t旧角色短名残留：%s（含 apt-testleader）\n" "$_f"; _hits=$((_hits+1))
+  fi
+done < <(git -C "$REPO" ls-files 2>/dev/null || find "$REPO" -maxdepth 3 -type f)
+if [ "$_hits" = 0 ]; then
+  printf "OK\t旧角色短名无残留（apt-testleader 已收敛）\n"
+fi
 )"
 # here-string 而非管道：管道里的 while 跑在子 shell，bad 设的 fail 传不回本进程。
 while IFS=$'\t' read -r tag msg; do
