@@ -17,11 +17,9 @@ readiness:
   created_by: apt-testleader
   approved_by: apt-dir
 
+  # surfaces 不复述 AC 文案：按 spec_ac 引用 AC，场景/用户结果/判定条件以 acceptance_criteria 指向的 AC 文件为准。
   surfaces:
     - spec_ac: "016.ac01"
-      scenario: "S01"
-      spec_acs: ["016.ac01"]
-      user_result: "用户可见结果"
       surface: software
       command: "replace-me"
       evidence: docs/dev/evidence/016.ev02-ac01/
