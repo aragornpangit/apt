@@ -22,7 +22,7 @@
 
 产品线保持：DIR 先拟 acceptance_criteria → **用户逐条确认 AC** → DIR 拟制引用确认件的 SPEC → A16 → **用户批准 SPEC（含需求正文）** → PDE 起草 SPEC → DIR 批准 SPEC → DM。
 
-验证线保持：DIR 派 `apt-tl` 以用户确认 AC 为主键产出 readiness matrix → DIR 批准 → A14 → DM 按纵向交付链拆票。TL 由 DIR 派、向 DIR 回报，DM 不派 TL。readiness 可在 SPEC 批准前从已确认 AC 起草，但只能在已批准 SPEC（含需求正文）/SPEC 上定稿。
+验证线保持：DIR 派 `apt-tl` 以用户确认 AC 为主键产出 readiness matrix → DIR 批准 → A14 → DM 按纵向交付链拆票。TL 由 DIR 派、向 DIR 回报，DM 不派 TL。readiness 在 SPEC 批准之后开工，以已批准 SPEC 的 `## 验证面` yaml 块为来源派生，不从 AC 直接起草。
 首张 DE 开工后 AC 冻结；SPEC 语义变化必须走 APPROVED change-order 并由 A15 放行。
 
 ## 测试计划与 TE 执行

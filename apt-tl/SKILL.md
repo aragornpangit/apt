@@ -10,9 +10,9 @@ description: 测试计划工程师（TL，常驻）。何时使用：首张 DE �
 
 ## 工作流（两阶段，同一角色不同时点）
 
-**阶段一 · DE 派工前（前 4 步）**
+**阶段一 · SPEC 批准后、DE 派工前（前 4 步）**
 
-1. 逐 AC 写 `docs/test/plan/{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V1.yaml` 的 `readiness` 节：`spec_acs`、命令、证据路径、owner 逐条映射，双向覆盖，顶层 `track: device`。**本角色只在 device 轨产出 testplan**；software 轨的验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，不由本角色起草。缺用户 CONFIRMED 的 AC 即回报 `apt-dir` 并等确认，不猜测。
+1. 逐 AC 写 `docs/test/plan/{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V1.yaml` 的 `readiness` 节：`spec_acs`、命令、证据路径、owner 逐条映射，双向覆盖，顶层 `track: device`。**本角色只在 device 轨产出 testplan**；software 轨的验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，不由本角色起草。缺已批准 SPEC 或其 `## 验证面` 即回报 `apt-dir` 并等确认，不猜测。
 2. `device` 轨补设备矩阵与采集协议（同窗口/APK/场景、ABBA、温控、频率、排除规则）。本角色不执行设备采集；硬需已在 SPEC 声明的软件行为验证面不转成 testplan。
 3. 写纵向交付链（首段必须 `walking-skeleton`）与 AC 冻结/WIP 策略：首张 DE 开工后 `ac_freeze.state` 转 `FROZEN`，新增范围进下一批。
 4. 判 `READY`|`BLOCKED`（任一 AC `MISSING` 即 `BLOCKED`，`OUT-OF-SCOPE` 须用户裁定证据）。判定面变化起草 `docs/dev/changes/{seq}.chgNN-…yaml` 交 DIR 批准，无变更单不得改 AC 语义。

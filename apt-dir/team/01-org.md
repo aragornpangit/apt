@@ -4,14 +4,14 @@
 
 ```text
 产品线：DIR 分配需求 seq（AC 名用 {seq}.ac{NN}）→ 拟 acceptance_criteria → 用户逐条确认
-        →（按需 AM 调研）→ AC 稳定：DIR 确认 AC 并起草含 `## 需求` 的 SPEC（与 tl 起草 readiness 并行）→ 用户确认 AC / A16 校验覆盖
-        → PDE 定稿 SPEC（含 `## 需求`，与 tl 定稿 readiness 并行）→ DIR 一次批准 → A14 → DM
+        →（按需 AM 调研）→ AC 稳定：DIR 确认 AC 并起草含 `## 需求` 的 SPEC → 用户确认 AC / A16 校验覆盖
+        → PDE 定稿 SPEC（含 `## 需求`）→ DIR 批准 SPEC → device 轨：tl 从已批准 SPEC 的 `## 验证面` 起草 readiness → DIR 批准 readiness → A14 → DM
 开发线：DM → DE（默认一票一子代理，微票可 2–3 张同批）→ reviewer session（一个 tckBundle 1–5 票，逐票判 PASS/FAIL/INCONCLUSIVE）→ DM 按 tckBundle merge/push
 执行线：device 轨（Full 内置；Standard 用 `--with device`，已有 READY plan 时也可只加 `te`），TL 按资源占用编排 TE 并给设备窗口，执行 READY 计划；TE 对 testplan 给 PASS/FAIL/INCONCLUSIVE 判词，不改计划/代码/断言
 验收闭环：DIR 对 `{seq}.ac{NN}` 最终状态负责；DM 记录处置，reviewer 只供证据判词
 ```
 
-图中的「并行」是**同时进行、无先后依赖**，不是「二者择一」。两个产物各有独立的上游：SPEC 等 AC 稳定，readiness 只要 AC 已确认即可起草；SPEC 与 readiness 的定稿也互不等待，最终由 DIR 一次批准同时收口（A16 校验 AC↔SPEC，A14 校验 readiness 的每条 surface 都能映射到 AC）。
+两条线是**串行的两道闸**，不是并行：SPEC 等 AC 稳定后起草，由 DIR 批准；readiness 只能在 SPEC 批准之后、从已批准 SPEC 的 `## 验证面` yaml 块派生，再由 DIR 批准；A14 在 readiness 批准后、首张 DE 派工前跑（A16 校验 AC↔SPEC 覆盖，A14 校验 `## 验证面` 的每条 surface 都能映射到已确认 AC 且无 MISSING）。
 
 ## 角色主责颗粒
 
