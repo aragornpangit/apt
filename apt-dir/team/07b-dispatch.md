@@ -22,7 +22,7 @@
 
 **reviewer 模板（节选）**：单元 `一个 reviewer session，范围同一 SPEC 下全部票`（`review_set` 冻结并写进集成交付记录，逐票独立判词）；输入 SPEC、各票 commit/diff/判据、候选树与测试证据；边界只审不实现、不 merge/push、不改判据，且未参与本 SPEC 任一票实现；验证逐票 strict `review-gate` + 关键/低成本影响面，全量套件每个 SPEC 的 integration 分支至多一次；回报每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项、是否建议停 session。DM 只决定停 session、补条件或重派，不代改判词。重派口径（非 PASS 保留原判词、核环境后派新 session）见 [`06-workflow.md`](06-workflow.md)。
 
-**TE 模板（节选）**：输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 的 READY `readiness` 节与 `plan.cases` 用例表、TL 分配的设备窗口与证据目录；边界只执行计划内命令、只写分配的证据目录，不改产品代码/测试/断言或 testplan；写入范围须对上契约 `role_write_scopes`，收尾前跑 `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住）；回报计划 ID、用例 ID、命令、退出码、证据路径、未执行项与 testplan 三态判词。派 TE 者写 `--settings .apt/role-settings/apt-te.json` 时引擎按 `Edit(...)` 规则拒绝越界写入，但 bash 重定向不过 Edit 权限面，故 guard 必跑。TL 与 DM 派单同样写明写入范围并按角色跑 guard。
+**TE 模板（节选）**：输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 的 READY `readiness` 节与 `plan.cases` 用例表、TL 分配的设备窗口与证据目录；边界按票面判据执行采集：只跑计划内命令、只写分配的证据目录，不改产品代码/测试/断言或 testplan；写入范围须对上契约 `role_write_scopes`，收尾前跑 `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住）；回报计划 ID、用例 ID、命令、退出码、证据路径、未执行项与 testplan 三态判词。派 TE 者写 `--settings .apt/role-settings/apt-te.json` 时引擎按 `Edit(...)` 规则拒绝越界写入，但 bash 重定向不过 Edit 权限面，故 guard 必跑。TL 与 DM 派单同样写明写入范围并按角色跑 guard。
 
 Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 检查 `android-cli`、Android skills 与 platform-tools；缺失提醒并协调安装，不静默省略。
 

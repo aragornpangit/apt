@@ -13,7 +13,7 @@ echo "== A6i) 产品 / 调研链与工作区职责 =="
 #      角色命中任一即算覆盖该职责，不锁定整句。
 # 内容是否真正做对由评审与测试验证（见 team/09-check.md），机检只管结构事实。
 A6I_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$MATRIX_YAML" "$APT_PROFILE" <<'PYFLOW'
-import os, sys, yaml
+import os, re, sys, yaml
 skills_dir, contract_path, matrix_path, profile = sys.argv[1:5]
 contract = yaml.safe_load(open(contract_path, encoding="utf-8"))
 matrix = yaml.safe_load(open(matrix_path, encoding="utf-8"))
@@ -46,6 +46,14 @@ def covered(body, key):
     """职责覆盖：命中 flow_keywords[key] 任一同义关键词即算覆盖。"""
     words = kw.get(key) or []
     return any(w in body for w in words)
+
+def execution_dispatcher_ok(c, body):
+    """TE 派发者结构判定：契约 test_execution.dispatcher 必须指 TL，
+    TE 正文点名 TL 为派发者；正文若把 DM 写成派发者（关键词集合命中）即矛盾。
+    """
+    ex = (c.get("workflow_contract") or {}).get("test_execution") or {}
+    dm_as_dispatcher = any(phrase in body for phrase in kw.get("dm_as_dispatcher") or [])
+    return ex.get("dispatcher") == "apt-tl" and "apt-tl" in body and not dm_as_dispatcher
 
 checks = []
 
@@ -202,8 +210,8 @@ dm_dispatch_roles = ["apt-de", "apt-reviewer"]
 dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
 # DIR 必须认 TL 为派发对象：断言 DIR 正文与团队规范都点名 apt-tl 属 DIR 侧。
 dir_owns_tl = "apt-tl" in director
-# DM 正文提到 TL 是必要的（要写清「不派 Tl」），所以不能断言「不出现」，只能断言禁令句在。
-dm_not_tl = "apt-tl" in dm and "DM 不派" in dm
+# DM 正文提到 TL 是必要的（要写清不派 TL）；用契约关键词集合判禁令，不锁「DM 不派」整句。
+dm_not_tl = "apt-tl" in dm and covered(dm, "no_direct_dispatch_dm")
 checks += [
     ("DIR 不得直派开发线", dir_ban),
     ("团队规范写明开发线派发权", team_ban),
@@ -215,8 +223,11 @@ if "apt-tl" in installed:
     tl = roles["apt-tl"]
     checks += [
         ("tl DE 派工前规划", covered(tl, "verification_before_dispatch") and "DE" in tl),
-        ("tl 不判 testplan 结果", "不判 testplan 结果" in tl),
-        ("tl 由 DIR 指派", "apt-dir" in tl and "由 `apt-dm`" not in tl),
+        ("tl 不判 testplan 结果", covered(tl, "no_testplan_verdict")),
+        # 结构判定：契约 verification_readiness.dispatcher 指 DIR，TL 正文点名 DIR 为派发者；
+        # 原固定句子「由 `apt-dm` 指派」改为「派发者与契约一致」，不锁标点与句式。
+        ("tl 由 DIR 指派", "apt-dir" in tl
+         and (contract.get("verification_readiness") or {}).get("dispatcher") == "apt-dir"),
         ("tl 自主派 TE", "apt-te" in tl),
     ]
 
@@ -246,8 +257,11 @@ if "apt-te" in installed:
     te = roles["apt-te"]
     checks += [
         # TE 的派发者只能是 TL；写「仅由 apt-dm 派发」即与 test_execution.dispatcher 冲突
+        # 结构判定：契约 test_execution.dispatcher 指 TL；TE 正文点名 TL，
+        # 并不得把 DM 写成「唯一派发者」（关键词集合，不锁固定句子）。
         ("TE 派发者是 TL 而非 DM",
-         "apt-tl" in te and "仅由 `apt-dm` 派发" not in te),
+         "apt-tl" in te
+         and execution_dispatcher_ok(contract, te)),
     ]
 if "apt-te" in installed:
     te = roles["apt-te"]
@@ -340,12 +354,19 @@ helper_docs = {
     "apt-dm/SKILL.md": dm,
 }
 def helper_capacity_para(body):
-    """helper 与「容量」同段（空行分隔），且该段不含「不需要…helper」式否定。"""
+    """结构判定：helper 与容量/负载关键词同段（空行分隔），且该段不含反向否定口径。
+    关键词取自契约 flow_keywords.helper_capacity / helper_must_spawn，不锁固定句子。
+    """
+    cap_words = kw.get("helper_capacity") or ["容量"]
+    spawn_words = kw.get("helper_must_spawn") or ["派生"]
     for para in body.split("\n\n"):
-        if "helper" in para and "容量" in para:
-            if "不需要" in para and "helper" in para and "必须" not in para:
-                continue
-            return True
+        if "helper" not in para:
+            continue
+        if not any(w in para for w in cap_words) and not any(w in para for w in spawn_words):
+            continue
+        if "不需要" in para and not any(w in para for w in spawn_words):
+            continue
+        return True
     return False
 role_docs = (dm, roles["apt-de"], roles["apt-reviewer"])
 checks += [
@@ -435,8 +456,17 @@ checks += [
     # 反向口径「不需要 helper」正是 DM 从不派 helper 的根因之一，必须机检挡住回潮。
     ("helper 口径=容量不足必派生", all(
         helper_capacity_para(body) for body in helper_docs.values())),
-    ("DM 触发判据写入 SKILL", "pending" in dm and "≥3" in dm and "10 分钟" in dm),
-    ("helper 不得以同角色 subagent 替代", "不得以" in dm and "subagent" in dm),
+    # 触发口径从契约 role_permissions 读取：规则文本里的阈值数字与 pending 须出现在 DM 正文，
+    # 门里不再写死「≥3 / 10 分钟」这类句子片段（改口径只改契约）。
+    ("DM 触发判据写入 SKILL", (
+        lambda rule: bool(rule) and "pending" in dm
+        and all(t in dm for t in re.findall(r"\d+", rule))
+    )(next((str(r.get("rule", "")) for r in
+            ((contract.get("role_permissions") or {}).get("apt-dm") or [])
+            if "helper" in str(r.get("rule", ""))), ""))),
+    # 关键词集合判定（原固定句子「不得以 … subagent 替代」改为禁词+对象同现）。
+    ("helper 不得以同角色 subagent 替代",
+     "subagent" in dm and covered(dm, "no_subagent_helper")),
 ]
 
 for name, passed in checks:

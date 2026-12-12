@@ -86,7 +86,10 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   work="$TMPROOT/$file"
   mkdir -p "$work"
   # 仓库副本（排除 .git 与 node_modules 之外的重量目录，保持检查可跑）
-  ( cd "$REPO" && tar --exclude=.git -cf - . ) | ( cd "$work" && tar -xf - )
+  # E7 hermetic：副本只信受版本控制内容，显式排除会话/对话产物与缓存，防止活树里的
+  # 临时报告改变负控读数（历史坑：runner 把 builds/ 落进仓内导致门假红）。
+  ( cd "$REPO" && tar --exclude=.git --exclude=.worktrees --exclude=__pycache__ \
+      --exclude=.scratch --exclude='*.pyc' -cf - . ) | ( cd "$work" && tar -xf - )
   # 制造违规（样本里可能直接写 `python3 -c`，用 shim 把 python3 钉到带 PyYAML 的解释器）
   # 副本根一律用 `cd -P` 取真实路径再进：普通 `cd "$work"` 读的是 PWD 缓存里的旧值，
   # 在刚 mkdir 出来的 XXXX 目录上会拼出「前一个临时目录 + 新名」的混合路径（实测：门的

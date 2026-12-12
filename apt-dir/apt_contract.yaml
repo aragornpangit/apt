@@ -776,6 +776,17 @@ workflow_contract:
     # 票号发号（2026-12-06 用户裁定：票号归 DM）。只取「发号」语义的词，不取泛化的「编号」——
     # 后者会把 AM 正文里「编号空间自检」这类无关表述误判成认领发号。
     ticket_numbering: ["票号", "工单号", ".tck{NN}", "发号"]
+    # A6i 结构/关键词判定（2026-12-12）：下列集合取代原先与 SKILL.md 逐字绑定的固定句子。
+    # 判定仍是「禁令词 + 角色/对象名同现」，或「职责关键词命中」，不锁整句、不锁标点。
+    no_testplan_verdict: [不判 testplan, 不裁 testplan, 不对 testplan 给判词, 只产出 testplan]
+    no_direct_dispatch_dm: [DM 不派, DM 不直接派, 不由 DM 派, DM 无派发权]
+    dm_as_dispatcher: [DM 派发, 由 apt-dm 派, 由 `apt-dm` 派, 仅 DM 可派]
+    no_subagent_helper: [不得以, 不得用, 不能由, 不替代]
+    helper_capacity: [容量不足, 容量不够, 负载过高, 工作量大]
+    helper_must_spawn: [派生 helper, 派生同角色 helper, 扩容器, 扩容]
+    role_owner_marker: [角色主责颗粒, 主责颗粒, 责任颗粒]
+    rerun_condition: [派新, 重派, 重新派, 新 session]
+    environment_cause: [环境, 证据不足, 依赖缺失]
 
 # 验收处置（2026-12-06 瘦身）：直通 PASS 用集成交付记录闭环，不强制另写处置表。
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。
@@ -832,7 +843,8 @@ acceptance_criteria:
 # 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨；2026-12-07 并入 testplan）：
 # SPEC 批准后、首张 DE 派工前必须通过 A14。软件轨的验证面唯一来源是 SPEC 的 `## 验证面`
 # yaml 块（逐 AC 判定面），不产 testplan；device 轨（设备/性能/注入/实验）才产 testplan，
-# 并额外要求设备矩阵和 ABBA 协议。分轨校验由 A14 承担。
+# 并额外要求设备矩阵。采集顺序（含 ABBA）何时值得用属策略，写在 apt-dir/policy.md，
+# 不作为 yaml 必填键 —— 实验设计随场景变化，锁死顺序会逼出形式一致的假证据。分轨校验由 A14 承担。
 # 2026-12-07 用户裁定：readiness 不再独立成文件，改为 testplan 的第 1 节（第 2 节是用例表），
 # TL 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
 # 它描述的是 testplan 里那节的判据，键名不变以免 A2b/A14/A15 的引用漂移。
@@ -851,7 +863,7 @@ verification_readiness:
   # 以为 TL 能默认出软件轨计划。A14 的分轨校验逻辑不受影响。
   tracks: [device]
   track_required:
-    device: [device_matrix, experiment_protocol]
+    device: [device_matrix]
   surface_states: [READY, MISSING, OUT-OF-SCOPE]
   blocking_surface_states: [MISSING]
   required_surfaces:
@@ -864,16 +876,6 @@ verification_readiness:
     - evidence
     - owner
     - state
-  required_protocol:
-    same_window: true
-    same_apk: true
-    same_scene: true
-    order: ABBA
-    thermal: required
-    frequency: required
-    parser_version_required: true
-    exclusion_rules_required: true
-    raw_evidence_commit_required: true
   required_chain:
     first_stage: walking-skeleton
     planned_ticket_required: true
@@ -991,6 +993,8 @@ harness_authorizations:
     scope: "仅在用户已授权的工作仓内；--approve 是 pi-coding-agent 最宽松档（pi-coding-agent 无 yolo 开关）"
 
 core_scripts:
+  # W3 门聚合：apt verify 薄入口（快档默认 / --full 全量）转发壳。
+  - apt-verify.sh
   # APT 薄 CLI（2026-12-03）：check/init/install/trace 的路由入口，只透传不复制逻辑。
   - apt.sh
   - lib-apt.sh

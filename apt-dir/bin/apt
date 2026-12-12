@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# apt —— 统一薄入口（W3 门聚合）。
+#
+# 用法：
+#   apt verify [--full] [--id A1[,A2...]] [--verbose] [root]
+#   apt check  ...                 # 兼容旧 check-apt.sh 的 --runtime/--id/--verbose
+#   apt help
+#
+# 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖；4=INCONCLUSIVE。
+# 语义与 check-all.sh 一致：definite FAIL(1) 优先于 INCONCLUSIVE(4)；0 门一律 4。
+# 默认 verify 为快档（仅 registry.yaml 中 fast=true 的门，目标 ≤60s）。
+# --full 跑全部门 + 单测 + A11 + 负控；任一段没真跑 = 4。
+set -u
+HERE="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd -P "$HERE/../.." && pwd -P)"
+CHECKS="$REPO/apt-dir/checks"
+PY="${APT_PYTHON:-python3}"
+if ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+if ! command -v "$PY" >/dev/null 2>&1 || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  echo "apt: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2
+  exit 3
+fi
+
+usage() {
+  echo "用法：apt verify [--full] [--id ID[,ID...]] [--verbose] [root]"
+  echo "      apt check [--runtime] [--verbose] [--id ID[,ID...]] [root]"
+  echo "      apt help"
+}
+
+CMD="${1:-help}"
+[ "$#" -gt 0 ] && shift
+
+case "$CMD" in
+  help|-h|--help) usage; exit 0 ;;
+  check)
+    # 兼容旧入口：全部参数原样转给 check-apt.sh（薄壳），退出码透传。
+    exec bash "$REPO/apt-dir/scripts/check-apt.sh" "$@" ;;
+  verify)
+    ;;
+  *) echo "apt: 未知子命令 $CMD" >&2; usage >&2; exit 2 ;;
+esac
+
+FULL=0
+V="${APT_CHECK_VERBOSE:-0}"
+ID_SEL=""
+ROOT_ARG="$PWD"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --full) FULL=1 ;;
+    --verbose) V=1 ;;
+    --id) ID_SEL="${2:?missing id}"; shift ;;
+    --id=*) ID_SEL="${1#--id=}" ;;
+    -*) echo "apt verify: 未知选项 $1" >&2; usage >&2; exit 2 ;;
+    *) ROOT_ARG="$1" ;;
+  esac
+  shift
+done
+export APT_CHECK_VERBOSE="$V"
+ROOT="$(cd -P "$ROOT_ARG" && pwd -P)" || exit 2
+
+# 门清单从 registry.yaml 读（单一来源）；每个条目必须有 file/id，否则表坏即 INCONCLUSIVE。
+MAP="$("$PY" - "$CHECKS/registry.yaml" "$FULL" "$ID_SEL" <<'PYMAP'
+import sys, yaml
+reg_path, full, id_sel = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    reg = yaml.safe_load(open(reg_path, encoding='utf-8')) or {}
+except Exception as exc:
+    print('MAPERR\t' + str(exc)); sys.exit(0)
+entries = reg.get('checks') or []
+want = set(x for x in (id_sel or '').split(',') if x)
+for e in entries:
+    f = e.get('file', '')
+    ids = set(e.get('ids') or [])
+    if not f or not ids:
+        print('MAPERR\t条目缺 file/ids：' + str(e)); continue
+    if want and not (ids & want):
+        continue
+    if not want and not (int(full) or e.get('fast') is True):
+        continue
+    print(f)
+PYMAP
+)"
+case "$MAP" in
+  MAPERR*) echo "apt verify: registry 表异常：${MAP#MAPERR$'\t'}" >&2; exit 4 ;;
+esac
+[ -n "$MAP" ] || { echo "INCONCLUSIVE：筛选后 0 门（不许空门给绿）" >&3 2>/dev/null || echo "INCONCLUSIVE：筛选后 0 门"; exit 4; }
+
+fail=0
+inconclusive=0
+ran=0
+exec 3>&1
+[ "$V" = 1 ] || exec 1>/dev/null
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  [ -f "$CHECKS/$f" ] || { echo "门文件缺失 $f" >&3; fail=1; continue; }
+  ran=$((ran + 1))
+  rc=0
+  ( APT_CHECK_ROOT="$ROOT" bash "$CHECKS/$f" ) || rc=$?
+  case "$rc" in
+    0) : ;;
+    1|2) fail=1 ;;
+    3|4) inconclusive=1 ;;
+    *) echo "门异常退出 rc=$rc：$f" >&3; fail=1 ;;
+  esac
+done <<< "$MAP"
+if [ "$ran" -eq 0 ]; then
+  echo "INCONCLUSIVE：0 门执行" >&3; exit 4
+fi
+if [ "$FULL" = 1 ]; then
+  # 全量附加段：单测 + 负控，真跑才计入结论；任一段未跑 = INCONCLUSIVE。
+  for seg in unit negative; do
+    seg_rc=0
+    case "$seg" in
+      unit) ( cd "$REPO" && "$PY" -m unittest discover -s tests ) >&3 || seg_rc=$? ;;
+      negative) ( cd "$REPO" && bash "$CHECKS/run-negative.sh" ) >&3 || seg_rc=$? ;;
+    esac
+    case "$seg_rc" in
+      0) : ;;
+      1|2) fail=1 ;;
+      *) inconclusive=1 ;;
+    esac
+  done
+fi
+if [ "$fail" != 0 ]; then
+  echo "HAS_FAIL" >&3; exit 1
+elif [ "$inconclusive" = 1 ]; then
+  echo "INCONCLUSIVE" >&3; exit 4
+else
+  echo "ALL_PASS" >&3; exit 0
+fi

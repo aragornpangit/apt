@@ -5,7 +5,8 @@
 # readiness 并入 testplan，TL 产物从 3 件降 2 件）：
 #   第 1 节 readiness（本门主校验）：SPEC AC 与确认 AC 双向一致，且每个 AC 都有
 #     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
-#     齐全；device 轨额外要求目标设备矩阵与 ABBA 实验协议。DE 派工前定稿、经 DIR 批准。
+#     齐全；device 轨额外要求目标设备矩阵。采集顺序（含 ABBA）属策略，见 apt-dir/policy.md，
+#     不作为 yaml 必填键。DE 派工前定稿、经 DIR 批准。
 #   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
 #     必填键；且 cases 非空时 readiness 节不得为空——补用例不许抹掉已批准的判定面。
 #   - 无 testplan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
@@ -165,7 +166,6 @@ case_required = schema.get("case_required") or []
 track_required = schema.get("track_required") or {}
 surface_required = schema.get("surface_required") or []
 stage_required = schema.get("delivery_stage_required") or []
-protocol_required = schema.get("protocol_required") or []
 freeze_required = schema.get("freeze_required") or []
 out_of_scope_required = schema.get("out_of_scope_required") or []
 statuses = set(policy.get("statuses") or [])
@@ -430,25 +430,8 @@ for path in paths:
             if wip.get("verification_debt_only") is not True:
                 bad(f"{name} wip_policy.verification_debt_only 必须为 true")
 
-    if track == "device":
-        proto = doc.get("experiment_protocol") or {}
-        if not isinstance(proto, dict):
-            bad(f"{name} experiment_protocol 必须是 mapping")
-        else:
-            miss = [k for k in protocol_required if not valid(proto.get(k))]
-            if miss:
-                bad(f"{name} experiment_protocol 缺：{','.join(miss)}")
-            expected = policy.get("required_protocol") or {}
-            for key in ("same_window", "same_apk", "same_scene"):
-                if expected.get(key) is True and proto.get(key) is not True:
-                    bad(f"{name} experiment_protocol.{key} 必须为 true")
-            for key in ("order", "thermal", "frequency"):
-                if expected.get(key) and text(proto.get(key)) != text(expected.get(key)):
-                    bad(f"{name} experiment_protocol.{key} 必须是 {expected.get(key)}")
-            if expected.get("raw_evidence_commit_required") is True and proto.get("raw_evidence_commit_required") is not True:
-                bad(f"{name} 原始证据必须要求随票 commit")
-            if expected.get("exclusion_rules_required") and not proto.get("exclusion_rules"):
-                bad(f"{name} experiment_protocol.exclusion_rules 不能为空")
+    # 采集协议不是 yaml 判据：同窗口/APK/场景与 ABBA 等顺序是场景相关的策略选择，
+    # 写在 apt-dir/policy.md；A14 只守设备矩阵与逐 AC 判定面这些结构事实。
 
     # ---- 第 2 节：用例表（2026-12-07 用户裁定：用例并入 testplan，不另建用例文件）----
     cases = plan.get("cases")

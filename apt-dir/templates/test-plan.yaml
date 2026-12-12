@@ -4,7 +4,7 @@
 # 一个文件两节（2026-12-07 用户裁定）：第 1 节 `readiness`（DE 派工前定稿，A14 主校验），
 # 第 2 节 `plan`（用例表，开发线全 DONE 后补写，把 version 升到 V2 并在文件名同步）。
 # 本模板只在 device 轨使用（B2b）：software 轨的验证面唯一来源是 SPEC 的 `## 验证面`，
-# 不产 testplan。故 track 固定 device，并须补设备矩阵与 experiment_protocol。
+# 不产 testplan。故 track 固定 device，并须补设备矩阵。
 seq: "016"
 status: BLOCKED                  # READY | BLOCKED
 version: V1                      # 补第 2 节用例表时升 V2，文件名同步
@@ -64,13 +64,3 @@ plan:
 #     os: replace-me
 #     role: primary
 #     capability_evidence: docs/dev/evidence/016.ev01-capability/
-# experiment_protocol:
-#   same_window: true
-#   same_apk: true
-#   same_scene: true
-#   order: ABBA
-#   thermal: required
-#   frequency: required
-#   parser_version: replace-me
-#   exclusion_rules: [replace-me]
-#   raw_evidence_commit_required: true

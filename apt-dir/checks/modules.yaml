@@ -1,0 +1,29 @@
+# W3 门聚合的 8 个逻辑模块（2026-12-12）。
+# 门实现仍在 checks/ 下的独立文件；本表是它们在 apt verify 里的归属与调度口径，
+# id → file 的单一来源仍是 registry.yaml，本表不复制规则断言。
+version: 1
+modules:
+  structure:
+    desc: 版本同号 / frontmatter / 契约字段 / 目录与预算 / 脚本齐备 / CI 结构
+    ids: [A1, A2, A2b, A3, A3b, A3c, A4, A5, A5b, A8, NAME, HARD]
+  naming:
+    desc: 命名、旧名残留、序列血缘
+    ids: [NAME, A19, A18]
+  skills-matrix:
+    desc: harness / runtime / 技能加载 / 角色技能 / 第三方 / 白名单 / 基线 / 工作流职责 / 行为评测
+    ids: [A6, A6b, A6c, A6d, A6e, A6f, A6g, A6h, A6i, A6m, A6n, A6o, A10, A11, A12]
+  artifact-shape:
+    desc: 产物 schema 与引用闭包
+    ids: [A13, A7, CLOSURE]
+  spec-ac:
+    desc: SPEC 验证面 / AC ↔ SPEC / 验收处置
+    ids: [A14, A16, A13]
+  ticket-state:
+    desc: AC 冻结 / 变更控制 / WIP / 评审判词
+    ids: [A15, A20, A21, A22]
+  gate-run:
+    desc: 门目录自身完整性 / 负控 token / 行为留档 / 监控调度
+    ids: [REG, A9, A10, A17]
+  records:
+    desc: 集成交付记录与收口闭环
+    ids: [CLOSURE, A19, A20]

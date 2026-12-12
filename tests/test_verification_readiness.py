@@ -204,17 +204,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
                     "capability_evidence": "docs/dev/evidence/016.ev01-capability/",
                 }
             ],
-            "experiment_protocol": {
-                "same_window": True,
-                "same_apk": True,
-                "same_scene": True,
-                "order": "ABBA",
-                "thermal": "required",
-                "frequency": "required",
-                "parser_version": "analyze-v1",
-                "exclusion_rules": ["invalid-keyguard", "foreign-session"],
-                "raw_evidence_commit_required": True,
-            },
         }
         doc.update(overrides)
         return doc
@@ -262,7 +251,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
     def test_a14_software_track_does_not_require_device_artifacts(self):
         doc = self.plan(track="software")
         doc.pop("device_matrix")
-        doc.pop("experiment_protocol")
         for row in doc["readiness"]["surfaces"]:
             row["surface"] = "software"
             row["owner"] = "apt-de"
@@ -274,7 +262,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
     def test_a14_software_track_still_requires_per_ac_command(self):
         doc = self.plan(track="software")
         doc.pop("device_matrix")
-        doc.pop("experiment_protocol")
         for row in doc["readiness"]["surfaces"]:
             row["surface"] = "software"
             row["owner"] = "apt-de"
@@ -307,21 +294,31 @@ class VerificationReadinessGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("漏 SPEC AC 判定面：016.ac02", result.stderr)
 
-    def test_a14_missing_surface_and_bad_protocol_fail(self):
+    def test_a14_legacy_experiment_protocol_key_is_not_validated(self):
+        # 旧计划带 experiment_protocol 不再被校验：保留键不应让门红，也不应因其中
+        # ABBA 被改成 serial 而红 —— 采集顺序属策略，写在 apt-dir/policy.md。
+        # 本用例同时守住 device 轨仍校验逐 AC 判定面（state=MISSING 必红）。
         self.write_spec_verification(track="device")
         doc = self.plan(track="device", device_matrix=[
-            {"id": "p", "model": "m", "os": "o", "role": "primary", "capability_evidence": "e"}],
-            experiment_protocol={"same_window": True, "same_apk": True, "same_scene": True,
-                                 "order": "serial", "thermal": "required", "frequency": "required",
-                                 "parser_version": "v1", "exclusion_rules": ["x"],
-                                 "raw_evidence_commit_required": True})
+            {"id": "p", "model": "m", "os": "o", "role": "primary", "capability_evidence": "e"}])
+        doc["experiment_protocol"] = {"order": "serial", "raw_evidence_commit_required": False}
         doc["readiness"]["surfaces"][0]["state"] = "MISSING"
-        doc["experiment_protocol"]["order"] = "serial"
         self.write_plan(doc)
         result = run_gate(A14, self.root)
         self.assertEqual(result.returncode, 1)
         self.assertIn("016.ac01 判定面仍缺失", result.stderr)
-        self.assertIn("experiment_protocol.order 必须是 ABBA", result.stderr)
+        self.assertNotIn("experiment_protocol", result.stderr)
+
+    def test_a14_legacy_experiment_protocol_key_does_not_block_valid_plan(self):
+        # 同一旧键在合格计划上不得造成假红。
+        self.write_spec_verification(track="device")
+        doc = self.plan(track="device", device_matrix=[
+            {"id": "p", "model": "m", "os": "o", "role": "primary", "capability_evidence": "e"}])
+        doc["experiment_protocol"] = {"order": "serial"}
+        self.write_plan(doc)
+        result = run_gate(A14, self.root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK A14", result.stdout + result.stderr)
 
     def test_a14_filename_seq_mismatch_fails(self):
         self.write_plan()

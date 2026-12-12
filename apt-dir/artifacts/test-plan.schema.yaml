@@ -10,7 +10,8 @@
 #   plan 节：开发线全 DONE 后补写，V1→V2 升版（第 2 节）；用例表只在计划里，
 #            不另建用例文件
 # 单一来源：必填字段与状态口径来自契约 verification_readiness；本文件描述 YAML 形状。
-# software 轨只要求可执行的 AC 判定面；device 轨才要求目标设备矩阵与 ABBA 实验协议。
+# software 轨只要求可执行的 AC 判定面；device 轨才要求目标设备矩阵。
+# 采集顺序（含 ABBA）是策略选择，写在 apt-dir/policy.md，不是 YAML 必填键。
 type: test-plan
 dir: docs/test/plan
 filename_pattern: '^[0-9]+\.tp[0-9]{2}-.+-[0-9]{6}T[0-9]{4}-V[0-9]+\.yaml$'
@@ -27,7 +28,6 @@ track_required:
   software: []
   device:
     - device_matrix
-    - experiment_protocol
 # readiness 节为可选（B2a）：软件轨验证面唯一来源是 SPEC 的 `## 验证面` yaml 块；
 # device 轨 testplan 仍必填，若带 readiness 节则其 AC 集合必须与 SPEC verification.surfaces 一致。
 # 本清单的唯一消费者 = SPEC 的 verification 块 + device 轨可选 readiness 节。
@@ -57,16 +57,6 @@ delivery_stage_required:
   - type
   - tickets
   - exit_criteria
-protocol_required:
-  - same_window
-  - same_apk
-  - same_scene
-  - order
-  - thermal
-  - frequency
-  - parser_version
-  - exclusion_rules
-  - raw_evidence_commit_required
 freeze_required:
   - state
   - acceptance_criteria_sha256
