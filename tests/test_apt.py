@@ -85,11 +85,9 @@ class AptRegressionTests(unittest.TestCase):
     def test_install_defaults_to_full_check(self):
         """2026-12-12 取消双速：安装末尾默认跑全部门；--runtime 才降面；非法旋钮 rc=2。
 
-        判别门要选「整门只在全量面」的那道（W3 物理合并后 A3c 与全量门共享
-        90-structure.sh，不能在文件级 runtime 筛选中被排除；改看 95-ticket-state.sh
-        的 A21 判词门）。不能用产物类门当判别门 —— 2026-12-07 起 A6m/A10/A12/
-        A13/A18/A19 已收进 runtime 面（它们无产物时 SKIP、有产物必查，进全量面
-        等于日常循环里不跑）。
+        判别门要选「只在全量面」的那道（A3c 预算棘轮、A3/A3b 产物目录都是维护仓专属），
+        不能用产物类门当判别门 —— 2026-12-07 起 A6m/A10/A12/A13/A18/A19 已收进 runtime 面
+        （它们无产物时 SKIP、有产物必查，进全量面等于日常循环里不跑）。
         """
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "project"
@@ -100,14 +98,14 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
             self.assertIn("ALL_PASS", default.stdout)
             self.assertIn("A12 产物 schema", default.stdout)   # 2026-12-07 起在 runtime 面
-            self.assertIn("A3c", default.stdout)                # 默认档跑全量面
+            self.assertIn("A3c", default.stdout)                # 全量专属门，默认档也跑
             # 显式 --runtime：降回开工门面（安装提速的显式选择）。
             target2 = Path(tmp) / "project-runtime"
             run("bash", INIT, target2, "--no-check")
             rt = run("bash", INSTALL, target2, "--harness", "codebuddy", "--profile", "full",
                      env={"APT_INSTALL_CHECK_ARGS": "--runtime", "APT_CHECK_VERBOSE": "1"})
             self.assertEqual(rt.returncode, 0, rt.stdout + rt.stderr)
-            self.assertNotIn("== A21)", rt.stdout)  # 95-ticket-state 整门不在 runtime 面
+            self.assertNotIn("A3c", rt.stdout)  # 维护仓专属，不在 runtime 面
             # 非法值必须 rc=2，不能静默降级。
             bad = run("bash", INSTALL, Path(tmp) / "bad", "--harness", "codebuddy",
                       env={"APT_INSTALL_CHECK_ARGS": "--bogus"})
@@ -135,7 +133,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertGreater(len(result.stdout.splitlines()), 10)
 
     def test_runtime_profile_runs_subset_and_stays_green(self):
-        """默认运行面只跑开工门；整门全量的判据门（如 A21/A22）不在 --runtime 里。"""
+        """默认运行面只跑开工门；全量门（如 A3b/A3c）不在 --runtime 里。"""
         result = run(
             "bash", CHECK, "--runtime", "--verbose", REPO,
             env={"APT_SKILLS_DIR": str(REPO)},
@@ -143,8 +141,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assert_pass(result)
         self.assertIn("== A1)", result.stdout)
         self.assertIn("== A6i)", result.stdout)
-        self.assertNotIn("== A21)", result.stdout)
-        self.assertNotIn("== A22)", result.stdout)
+        self.assertNotIn("== A3b)", result.stdout)
+        self.assertNotIn("== A3c)", result.stdout)
 
     def test_thin_kit_defaults_are_locked(self):
         """瘦身锁：单一 3 阶段路径、必用技能只留本职、闭包上限不得再涨。"""
@@ -386,7 +384,7 @@ class AptRegressionTests(unittest.TestCase):
             "判定面：A12\n"
             "文件边界：docs/dev/tickets/\n"
             "依赖：无\n"
-            "验证：apt-dir/checks/93-workflow.sh\n"
+            "验证：apt-dir/checks/31-a11-artifact-schema.sh\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -402,7 +400,7 @@ class AptRegressionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             review = run(
-                "bash", self._a12_only_gate(root),
+                "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
                 env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
             )
             self.assertEqual(review.returncode, 0, review.stdout + review.stderr)
@@ -418,7 +416,7 @@ class AptRegressionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             done = run(
-                "bash", self._a12_only_gate(root),
+                "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
                 env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
             )
             self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
@@ -440,7 +438,7 @@ class AptRegressionTests(unittest.TestCase):
             "判定面：A12\n"
             "文件边界：docs/dev/tickets/\n"
             "依赖：无\n"
-            "验证：apt-dir/checks/93-workflow.sh\n"
+            "验证：apt-dir/checks/31-a11-artifact-schema.sh\n"
         )
         ticket_name = "002.tck01-reopen-251207T1000-V1.md"
 
@@ -451,7 +449,7 @@ class AptRegressionTests(unittest.TestCase):
                 tickets.mkdir(parents=True)
                 (tickets / ticket_name).write_text(base + status_line, encoding="utf-8")
                 return run(
-                    "bash", self._a12_only_gate(root),
+                    "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
                     env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
                 )
 
@@ -601,7 +599,7 @@ class AptRegressionTests(unittest.TestCase):
         )
         allowed = {
             REPO / "tests/test_apt.py",
-            REPO / "apt-dir/checks/93-workflow.sh",
+            REPO / "apt-dir/checks/16-a6i-workflow.sh",
             REPO / "apt-dir/CHANGELOG.md",
         }
         suffixes = {".md", ".yaml", ".yml", ".sh", ".py", ".json"}
@@ -1496,7 +1494,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertTrue(flow["artifact_owners"], "artifact_owners 不得为空")
         # 剥掉注释行与行内注释后再查「是否仍在断言这些整句」。
         # P1 门拆分后：A6i 的实现在 checks/ 的切片里，scripts/check-apt.sh 已退化为薄壳。
-        a6i_path = REPO / "apt-dir/checks/93-workflow.sh"
+        a6i_path = REPO / "apt-dir/checks/16-a6i-workflow.sh"
         self.assertTrue(a6i_path.exists(), "A6i 检查文件缺失：%s" % a6i_path)
         code_lines = []
         for line in a6i_path.read_text(
@@ -1584,7 +1582,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_registry_check_fails_when_entry_is_malformed(self):
         """REG 门的 FAIL 必须真的让退出码非 0。
 
-        回归：96-gate-runtime.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
+        回归：21-registry.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
         传不回来 —— 屏幕打印「缺键」但 rc=0，check-all 照样 ALL_PASS。
         """
         import shutil
@@ -1602,7 +1600,7 @@ class AptRegressionTests(unittest.TestCase):
                 text.replace("  desc: A2 技能 frontmatter 与声明清单\n", "", 1),
                 encoding="utf-8",
             )
-            result = run("bash", copy / "apt-dir/checks/96-gate-runtime.sh", cwd=copy)
+            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("缺键：desc", combined)
@@ -1610,11 +1608,11 @@ class AptRegressionTests(unittest.TestCase):
     def test_registry_check_rejects_duplicate_id(self):
         """REG 门断言「一个门 id 只属于一个文件」，重复即红。
 
-        为什么要这条：ids 是 `--id` 与契约 runtime_ids 的唯一寻址键，可 96-gate-runtime.sh
+        为什么要这条：ids 是 `--id` 与契约 runtime_ids 的唯一寻址键，可 21-registry.sh
         从 P1 门拆分起只校验文件↔条目一一对应，从不查 id 唯一性。后果有两层：
         ① 一个 id 被 2–3 个文件共享（A2 / A5 / A6e 各是），`--id A5` 会跑三门不相干的门；
         ② 更严重的是新门与旧门撞号时静默通过 —— 2026-12-07 合流时 32-a13-seq-lineage.sh
-        与已合并的 94-spec-ac.sh 号段与 id 双撞，两门共存了整轮，最后是人肉发现才改成 A19。
+        与已合并的 32-a13-disposition.sh 号段与 id 双撞，两门共存了整轮，最后是人肉发现才改成 A19。
         有了这条断言，撞号在第一次跑门时就红，不依赖谁记得去比对 registry。
         """
         import shutil
@@ -1628,20 +1626,19 @@ class AptRegressionTests(unittest.TestCase):
             reg = copy / "apt-dir/checks/registry.yaml"
             data = yaml.safe_load(reg.read_text(encoding="utf-8"))
             for entry in data["checks"]:
-                # 物理合并后一个门文件含多条样本：只挑 A5 那条制造重复，
-                # 原先「同文件只有一条样本」的前提已不成立。
-                if entry["file"] == "92-skills-matrix.sh" and entry["ids"] == ["A5"]:
+                if entry["file"] == "07-a5-harness.sh":
+                    self.assertEqual(entry["ids"], ["A5"])  # 归纳后应为单元素
                     entry["ids"] = ["A5", "A4"]  # A4 属 90-structure.sh → 制造重复
             reg.write_text(
                 yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
             )
-            result = run("bash", copy / "apt-dir/checks/96-gate-runtime.sh", cwd=copy)
+            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("门 id 重复：A4", combined)
             self.assertIn("90-structure.sh", combined)
-            self.assertIn("92-skills-matrix.sh", combined)
+            self.assertIn("07-a5-harness.sh", combined)
 
     def test_registry_ids_are_unique_in_repo(self):
         """现网 registry 必须自身为绿：任何 id 都不许被两个文件声明。
@@ -1649,7 +1646,7 @@ class AptRegressionTests(unittest.TestCase):
         与上一条互为表里：上条证明门会红，这条守「门在仓库里实际是绿的」——
         否则有人为了让自己新门通过，会去关掉断言而不是换 id。
         判据是归属文件唯一：同一文件的多条负控样本合法（A15/A21/A22），
-        与 96-gate-runtime.sh:53-59 一样按文件集合去重。
+        与 21-registry.sh:53-59 一样按文件集合去重。
         """
         reg = REPO / "apt-dir/checks/registry.yaml"
         data = yaml.safe_load(reg.read_text(encoding="utf-8"))
@@ -1727,7 +1724,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["spec_owner"], "apt-pde")
         self.assertEqual(flow["spec_approver"], "apt-dir")
         self.assertEqual(flow["tl"], "apt-tl")
-        self.assertEqual(flow["verification_readiness_gate"], "94-spec-ac.sh")
+        self.assertEqual(flow["verification_readiness_gate"], "33-a14-verification-readiness.sh")
         self.assertEqual(flow["change_control_gate"], "34-a15-change-control.sh")
         te = flow["test_execution"]
         self.assertEqual(te["role"], "apt-te")
@@ -1917,43 +1914,11 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn('--label "$role"', setup)
         self.assertNotIn("pane split", setup)
 
-    def _a12_only_gate(self, root):
-        """W3 物理合并后 A12 与 A6i/A11 同住 93-workflow.sh；票面单测只该跑 A12。
-
-        CLI 的 --id 只能按门文件筛选，无法只跑文件内一段，因此在临时目录里
-        抽出 a12_check() 函数体并配一份 schema 与 _lib.sh，保证测的还是门本体
-        的那段判据，而不是重写一份假门。"""
-        import shutil
-
-        gate_root = root / "gate"
-        checks = gate_root / "apt-dir/checks"
-        artifacts = gate_root / "apt-dir/artifacts"
-        checks.mkdir(parents=True, exist_ok=True)
-        artifacts.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(REPO / "apt-dir/checks/_lib.sh", checks / "_lib.sh")
-        shutil.copy2(REPO / "apt-dir/artifacts/ticket.schema.yaml", artifacts / "ticket.schema.yaml")
-        shutil.copy2(REPO / "apt-dir/apt_contract.yaml", gate_root / "apt-dir/apt_contract.yaml")
-        src = (REPO / "apt-dir/checks/93-workflow.sh").read_text(encoding="utf-8")
-        start = src.index("a12_check() {")
-        end = src.index("\n}\n", start) + len("\n}\n")
-        gate = checks / "93-workflow.sh"
-        gate.write_text(
-            "#!/usr/bin/env bash\n"
-            + 'source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"\n'
-            + src[start:end]
-            + "\nif ! a12_check; then exit 1; fi\n"
-            + 'exit "$fail"\n',
-            encoding="utf-8",
-        )
-        return gate
-
     def _ratchet_repo(self, root, budgets):
         """搭一个只有契约的临时 git 仓库，把门本体复制进去跑。
 
-        W3 物理合并后 A3c 判据住在 90-structure.sh（同模块还含 A3/A3b 等段），
-        复制到 `<root>/apt-dir/checks/` 后，REPO 正好是这个临时仓库，契约也落在
-        REPO 的默认位置。只提取 A3c 判据段而不是复制整门，避免同模块其他段依赖
-        完整技能树而产生与 A3c 无关的噪声。
+        门从 `_lib.sh` 推出 REPO = 门所在目录的上两级，所以复制到 `<root>/apt-dir/checks/`
+        后，REPO 正好是这个临时仓库，契约也落在 REPO 的默认位置。
 
         提交必须用 `git commit -a` 真把契约写进历史：初始化时契约就存在，`--allow-empty`
         的提交索引里没有它 ⇒ 基线提交「无契约文件」⇒ 门走跳过分支、注入的涨价看不见。
@@ -1962,19 +1927,8 @@ class AptRegressionTests(unittest.TestCase):
         import shutil
 
         (root / "apt-dir/checks").mkdir(parents=True)
-        shutil.copy2(REPO / "apt-dir/checks/_lib.sh", root / "apt-dir/checks/_lib.sh")
-        module = (REPO / "apt-dir/checks/90-structure.sh").read_text(encoding="utf-8")
-        start = module.index("a3c_check() {")
-        end = module.index("\n}\n", start) + len("\n}\n")
-        excerpt = module[start:end]
-        (root / "apt-dir/checks/90-structure.sh").write_text(
-            "#!/usr/bin/env bash\n"
-            + 'source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"\n'
-            + excerpt
-            + "\nif ! a3c_check; then exit 1; fi\n"
-            + "exit \"$fail\"\n",
-            encoding="utf-8",
-        )
+        for name in ("_lib.sh", "26-a3c-budget-ratchet.sh"):
+            shutil.copy2(REPO / "apt-dir/checks" / name, root / "apt-dir/checks" / name)
         lines = ["skill_budgets:"] + [f"  {k}: {v}" for k, v in budgets.items()]
         (root / "apt-dir/apt_contract.yaml").write_text("\n".join(lines) + "\n")
         git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
@@ -3008,7 +2962,7 @@ else:
                 copy,
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-01-behavior-codebuddy.md",
             )
-            gate = copy / "apt-dir/checks/93-workflow.sh"
+            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
             result = run("bash", gate, cwd=copy)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -3036,7 +2990,7 @@ else:
                 copy,
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-02-behavior-codebuddy-incomplete.md",
             )
-            gate = copy / "apt-dir/checks/93-workflow.sh"
+            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
             result = run("bash", gate, cwd=copy)
             combined = result.stdout + result.stderr
             self.assertEqual(result.returncode, 1, combined)

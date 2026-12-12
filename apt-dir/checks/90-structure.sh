@@ -202,7 +202,7 @@ runtime_ids = ids.get("runtime_ids") or []
 # 于是「门存在且在 CI 全量里跑」与「日常循环里它在跑」是两回事，而没人发现。这与 ①
 # 的 *_gate 门名漂移是同一类病：声明必须有人消费，且消费失败必须可见。
 # 反面：不要在这里断言「文件名号段前缀 == id」（31-a11 的 id 是 A12、29-a-neg-tokens 是 A10），
-# 那是历史错位，断言会大面积误报；唯一性由 96-gate-runtime.sh（REG）负责。
+# 那是历史错位，断言会大面积误报；唯一性由 21-registry.sh（REG）负责。
 bad_rt = [str(x) for x in runtime_ids if str(x) not in reg_ids]
 if not runtime_ids:
     print("FAIL\tcheck_registry.runtime_ids 为空（--runtime 面会退化为 INCONCLUSIVE）")

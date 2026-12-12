@@ -62,7 +62,7 @@ trap 'rm -rf "$PY_SHIM"; cleanup' EXIT
 # awk 对多行输入逐行处理，`env` 块里的每一行都会被各自打印出来（file 变成多行，过滤全不匹配）。
 # 记录尾部的短读（不到 \x1e 就 EOF）也要处理，故 read 带 `|| [ -n "$row" ]`。
 # 字段：file  negative  level  expect  expect_token  inject_must_change  env
-pass=0; failn=0; pending=0; blind=0; copy_idx=0
+pass=0; failn=0; pending=0; blind=0
 while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   file="${row%%$'\x1f'*}"
   if [ -z "$file" ]; then continue; fi
@@ -83,10 +83,7 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
     pending=$((pending+1))
     continue
   fi
-  # 物理合并后同一个门文件会对应多条负控：每条必须拿独立副本，否则前一条的注入残留到后一条，
-  # 尤其是「warn 条目跑在 block 条目之后」会因为别的失败项 rc=1 而假红。
-  copy_idx=$((copy_idx+1))
-  work="$TMPROOT/$file.$copy_idx"
+  work="$TMPROOT/$file"
   mkdir -p "$work"
   # 仓库副本（排除 .git 与 node_modules 之外的重量目录，保持检查可跑）
   # E7 hermetic：副本只信受版本控制内容，显式排除会话/对话产物与缓存，防止活树里的

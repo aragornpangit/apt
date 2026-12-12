@@ -1,119 +1,22 @@
 #!/usr/bin/env bash
-# spec-ac 模块：A13/A14 两项验收门物理合并（W3）。
-# 每段包函数、段内判据一律用 return；_lib.sh 只在模块头 source 一次。
-source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
-echo
+# A14 验证就绪矩阵（Verification Readiness Gate）。
+#
+# 门读真实产物 docs/test/plan/{seq}.tp{NN}-*.yaml，一个文件两节（2026-12-07 用户裁定：
+# readiness 并入 testplan，TL 产物从 3 件降 2 件）：
+#   第 1 节 readiness（本门主校验）：SPEC AC 与确认 AC 双向一致，且每个 AC 都有
+#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
+#     齐全；device 轨额外要求目标设备矩阵。采集顺序（含 ABBA）属策略，见 apt-dir/policy.md，
+#     不作为 yaml 必填键。DE 派工前定稿、经 DIR 批准。
+#   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
+#     必填键；且 cases 非空时 readiness 节不得为空——补用例不许抹掉已批准的判定面。
+#   - 无 testplan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
+# 边界：READY plan 在首张 DE 开工前可保持 ARMED；首张 DE 开工后 A15 要求 FROZEN。
+#       A14 本身不强制 READY⇒FROZEN；TE 执行时必须同时满足 READY + FROZEN。
+set -u
+. "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 
-a13_check() {
-SCHEMA="$REPO/apt-dir/artifacts/acceptance-disposition.schema.yaml"
-[ -f "$SCHEMA" ] || { bad "A13 缺处置表 schema：$SCHEMA"; return "$fail"; }
-
-shopt -s nullglob
-files=("$ROOT"/docs/handoff/*disposition*.tsv)
-shopt -u nullglob
-if [ "${#files[@]}" = 0 ]; then
-  ok "A13 验收处置表：无处置表产物，SKIP"
-  return "$fail"
-fi
-
-python3 - "$CONTRACT_YAML" "$SCHEMA" "${files[@]}" <<'PY'
-import os, re, sys
-import yaml
-
-contract_path, schema_path, *paths = sys.argv[1:]
-with open(contract_path, encoding='utf-8') as fh:
-    contract = yaml.safe_load(fh) or {}
-policy = contract.get('acceptance_disposition') or {}
-with open(schema_path, encoding='utf-8') as fh:
-    schema = yaml.safe_load(fh) or {}
-
-statuses = [str(s) for s in (policy.get('statuses') or [])]
-req = policy.get('requirements') or {}
-blocking = set(str(s) for s in (policy.get('blocking') or []))
-columns = [str(c) for c in (schema.get('columns') or policy.get('columns') or [])]
-required_cols = [str(c) for c in (schema.get('required') or ['criterion', 'status', 'evidence', 'owner', 'due', 'risk'])]
-pattern = re.compile(schema.get('filename_pattern') or r'.*')
-if not statuses:
-    print('FAIL A13 契约 acceptance_disposition.statuses 为空', file=sys.stderr)
-    raise SystemExit(1)
-if not columns:
-    print('FAIL A13 处置表 columns 为空', file=sys.stderr)
-    raise SystemExit(1)
-
-PLACEHOLDERS = {'', '-', 'TBD', '待填', 'N/A', 'n/a'}
-
-def value(row, key):
-    return (row.get(key) or '').strip()
-
-def valid(v):
-    return v not in PLACEHOLDERS
-
-fail = 0
-for path in paths:
-    name = os.path.basename(path)
-    if not pattern.match(name):
-        print(f'FAIL A13 {name} 文件名不符合 {schema.get("filename_pattern")}', file=sys.stderr)
-        fail = 1
-    header = None
-    rows = []
-    with open(path, encoding='utf-8', errors='replace') as fh:
-        for lineno, line in enumerate(fh, 1):
-            if not line.strip() or line.lstrip().startswith('#'):
-                continue
-            cells = line.rstrip('\n').split('\t')
-            if header is None:
-                header = [c.strip() for c in cells]
-                missing = [c for c in required_cols if c not in header]
-                if missing:
-                    print(f'FAIL A13 {name}:{lineno} 表头缺列：{",".join(missing)}', file=sys.stderr)
-                    fail = 1
-                continue
-            row = {header[i]: (cells[i] if i < len(cells) else '') for i in range(len(header))}
-            rows.append((lineno, row))
-    if header is None:
-        print(f'FAIL A13 {name} 空表（无表头）', file=sys.stderr)
-        fail = 1
-        continue
-    seen = set()
-    n_block = 0
-    for lineno, row in rows:
-        crit = value(row, 'criterion')
-        if not crit:
-            print(f'FAIL A13 {name}:{lineno} criterion 为空', file=sys.stderr)
-            fail = 1
-        elif crit in seen:
-            print(f'FAIL A13 {name}:{lineno} criterion 重复：{crit}', file=sys.stderr)
-            fail = 1
-        else:
-            seen.add(crit)
-        st = value(row, 'status')
-        if st not in statuses:
-            print(f'FAIL A13 {name}:{lineno} 状态非法：{st!r}（允许 {",".join(statuses)}）', file=sys.stderr)
-            fail = 1
-            continue
-        if st in blocking:
-            n_block += 1
-        missing = [k for k in (req.get(st) or []) if not valid(value(row, k))]
-        if missing:
-            print(f'FAIL A13 {name}:{lineno} {st} 缺 {",".join(missing)}（{crit}）', file=sys.stderr)
-            fail = 1
-    print(f'INFO A13 {name} rows={len(rows)} blocking={n_block}')
-
-if fail == 0:
-    print(f'OK A13 验收处置表：{len(paths)} 份表字段与状态齐备')
-raise SystemExit(fail)
-PY
-rc=$?
-if [ "$rc" = 0 ]; then
-  ok "A13 验收处置表：校验通过"
-else
-  bad "A13 验收处置表：字段/状态不完整（见上）"
-fi
-}
-
-a14_check() {
 SCHEMA="$REPO/apt-dir/artifacts/test-plan.schema.yaml"
-[ -f "$SCHEMA" ] || { bad "[A14] 缺 test-plan schema：$SCHEMA"; return "$fail"; }
+[ -f "$SCHEMA" ] || { bad "A14 缺 test-plan schema：$SCHEMA"; exit 3; }
 
 shopt -s nullglob
 specs=("$ROOT"/docs/pd/spec/*.spc-*.md)
@@ -219,14 +122,14 @@ for sp in spec_paths:
         for ac in sorted(confirmed - seen):
             bad(f'{name} verification 漏已确认 AC 判定面：{ac}')
 print('SPEC_VERIFY_DONE' if fail == 0 else 'SPEC_VERIFY_FAIL')
-raise SystemExit(fail)
+sys.exit(fail)
 PYSPEC
 )"
 echo "$SPEC_CHECK" | grep -v '^SPEC_VERIFY_DONE$' | sed 's/^FAIL\t/FAIL A14 /' >&2
 SPEC_RC=0; echo "$SPEC_CHECK" | grep -q '^SPEC_VERIFY_FAIL$' && SPEC_RC=1
 if [ "$SPEC_RC" = 1 ]; then
-  bad "[A14] SPEC verification 校验失败（见上）"
-  return "$fail"
+  bad "A14 SPEC verification 校验失败（见上）"
+  exit 1
 fi
 # D1：device 轨仍要求 testplan 存在；只有 software 轨允许无 testplan。
 SPEC_TRACK=""
@@ -237,12 +140,11 @@ for _sf in "$ROOT"/docs/pd/spec/*.spc-*.md; do
 done
 if [ "${#files[@]}" = 0 ] && [ "$SPEC_RC" = 0 ]; then
   if [ "$SPEC_TRACK" = "device" ]; then
-    bad "[A14] device 轨缺 testplan 产物（docs/test/plan/*.tp*.yaml）"
-    return "$fail"
+    bad "A14 device 轨缺 testplan 产物（docs/test/plan/*.tp*.yaml）"
+    exit 1
   fi
   ok "A14 验证就绪矩阵：软件轨 SPEC verification 通过；无 testplan，SKIP"
-  ok "A14 验证就绪矩阵：SPEC verification 通过（含 OUT_OF_SCOPE 免判据项）"
-  return "$fail"
+  exit 0
 fi
 
 python3 - "$CONTRACT_YAML" "$SCHEMA" "${files[@]}" <<'PY'
@@ -556,7 +458,7 @@ for path in paths:
 
 if fail == 0:
     print(f"OK A14 验证就绪矩阵：{len(paths)} 份 plan 通过")
-raise SystemExit(fail)
+sys.exit(fail)
 PY
 rc=$?
 if [ "$rc" = 0 ]; then
@@ -564,9 +466,4 @@ if [ "$rc" = 0 ]; then
 else
   bad "A14 验证就绪矩阵：有缺失或不一致（见上）"
 fi
-}
-
-if ! a13_check; then fail=1; fi
-if ! a14_check; then fail=1; fi
-
-exit "$fail"
+exit "$rc"

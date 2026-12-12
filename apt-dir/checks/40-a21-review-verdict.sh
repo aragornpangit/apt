@@ -1,64 +1,26 @@
 #!/usr/bin/env bash
-# ticket-state 模块：A6k（票状态快照）/ A21（评审判词）/ A22（review-verify）三项门物理合并（W3）。
-# 每段包函数、段内判据一律用 return；_lib.sh 只在模块头 source 一次。
-source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
-echo
-
-a6k_check() {
-# A6k —— 票状态快照门。本批没有给出独立判据源（17-a6k-ticket-state.sh 在仓内及
-# 全 git 历史均不存在）；不虚构规则，只保留函数槽位并给出显式 SKIP 观测。
-echo "== A6k) ticket 状态快照（无判据源，SKIP） =="
-ok "A6k ticket-state：无独立判据源，SKIP"
-return 0
-}
-
-a20_check() {
-echo
-echo "== A20) monitor 调度责任（helper 启用时必须有触发主体，WARN） =="
-[ -f "$ROOT/apt-dir/scripts/spawn-helper.sh" ] || {
-  ok "A20 monitor 调度：未启用 helper，SKIP"
-  return 0
-}
-doc_ok=0
-HELPER_DOC="$ROOT/apt-dir/ops/helper.md"
-if [ -f "$HELPER_DOC" ] \
-   && grep -q '触发义务归' "$HELPER_DOC" \
-   && grep -q 'monitor-tick.sh' "$HELPER_DOC"; then
-  doc_ok=1
-fi
-cron_ok=0
-if command -v crontab >/dev/null 2>&1; then
-  crontab -l 2>/dev/null | grep -F 'monitor-tick.sh' >/dev/null 2>&1 && cron_ok=1
-fi
-if [ "$cron_ok" = 1 ]; then
-  ok "A20 monitor 调度：monitor-tick.sh 已挂 cron"
-elif [ "$doc_ok" = 1 ]; then
-  ok "A20 monitor 调度：未挂 cron，但 ops/helper.md 已交代人工挂载责任（触发义务归当班 DIR）"
-else
-  echo "WARN A20 monitor 调度：helper 已启用但 monitor-tick.sh 未挂 cron，且 ops/helper.md 未交代人工挂载责任 —— ROLE_BACKLOG 不会触发" >&2
-fi
-return 0
-}
-
-a21_check() {
+# B7 commit ①：评审范围是「同一 SPEC 的票集合」，逐票判词不因删 bundle 而改变。
 # A21 —— review verdict 产物化（效率审计 P1-1，2026-12-07）。
+#
 # 判据（字段/文件名/判词取值都从 artifacts/review.schema.yaml 读，门里不写死）：
 #   - ticket 处于 REVIEW 态 ⇒ 必须有同 {seq}.tck{NN} 的判词文件；
 #   - 逐 AC 判词齐备（票面引用的每个 acNN 都要有判词 + 证据路径）；
 #   - 判词 PASS 但任一门读数 rc≠0 ⇒ 红（不许「结论清楚但没有支撑」）；
 #   - 转 DONE 前判词全 PASS 且结论 PASS，candidate_commit 与票面一致。
+set -u
+. "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 echo
 echo "== A21) review verdict 判词产物 =="
 
 SCHEMA="$REPO/apt-dir/artifacts/review.schema.yaml"
-[ -f "$SCHEMA" ] || { bad "A21 缺 review schema：$SCHEMA"; return "$fail"; }
+[ -f "$SCHEMA" ] || { bad "A21 缺 review schema：$SCHEMA"; exit 3; }
 TICKET_DIR="$ROOT/docs/dev/tickets"
 shopt -s nullglob
 tickets=("$TICKET_DIR"/*.md)
 shopt -u nullglob
 if [ "${#tickets[@]}" = 0 ]; then
   ok "A21 review verdict：无 ticket 产物，SKIP"
-  return 0
+  exit 0
 fi
 
 python3 - "$SCHEMA" "${tickets[@]}" <<'PY'
@@ -196,9 +158,8 @@ for p in ticket_paths:
     # 复核补丁 2026-12-07：REVIEW/DONE 同守 —— 任一 verdict 非 PASS（FAIL/INCONCLUSIVE）
     # ⇒ conclusion 不得 PASS。此前只查「全 PASS 但 rc≠0」，漏掉「逐 AC INCONCLUSIVE
     # + conclusion PASS + rc=0」两门全绿的假 PASS。
-    # [A21] 段专属前缀：与 A22 的同名规则区分，负控 token 不得跨门互命中。
     if not all_pass and txt(doc.get('conclusion')) == 'PASS':
-        bad(f'[A21] {vname} 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
+        bad(f'{vname} 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
     if 'DONE' in up:
         if not all_pass:
             bad(f'{name} 转 DONE 前判词未全 PASS')
@@ -207,7 +168,7 @@ for p in ticket_paths:
 
 if fail == 0:
     print(f'OK A21 review verdict：{len(ticket_paths)} 份 ticket 中 REVIEW/DONE 态判词齐备')
-raise SystemExit(fail)
+sys.exit(fail)
 PY
 rc=$?
 if [ "$rc" = 0 ]; then
@@ -215,53 +176,4 @@ if [ "$rc" = 0 ]; then
 else
   bad "A21 review verdict：判词缺失或不一致（见上）"
 fi
-return "$fail"
-}
-
-a22_check() {
-# A22 —— review-verify 机检入口（O2 负控宿主，2026-12-07）。
-# A21 已由 O1 的 verdict 产物门占用；本门只负责把 CHECKLIST IR-1a~1g 的
-# 自动化脚本 review-verify.sh 接进门链，使负控能进 run-negative.sh 语料。
-echo
-echo "== A22) review-verify（IR-1a~1g 一条命令） =="
-
-TICKET_DIR="$ROOT/docs/dev/tickets"
-shopt -s nullglob
-tickets=("$TICKET_DIR"/*.md)
-shopt -u nullglob
-if [ "${#tickets[@]}" = 0 ]; then
-  ok "A22 review-verify：无 ticket 产物，SKIP"
-  return 0
-fi
-
-# [A22] 段专属前缀：脚本原始 FAIL/OK 行逐行加前缀，负控 token 不得被 A21 段救活。
-A22_OUT="$(
-  bash "$REPO/apt-dir/scripts/review-verify.sh" --root "$ROOT" 2>&1
-  printf 'RC=%s\n' "$?"
-)"
-rc="${A22_OUT##*$'\n'}"
-A22_OUT="${A22_OUT%$'\n'*}"
-if [ -n "$A22_OUT" ]; then
-  while IFS= read -r line; do
-    case "$line" in
-      FAIL*) printf 'FAIL [A22] %s\n' "${line#FAIL }" >&2 ;;
-      OK*)   printf 'OK [A22] %s\n' "${line#OK }" ;;
-      *)     printf '[A22] %s\n' "$line" ;;
-    esac
-  done <<< "$A22_OUT"
-fi
-if [ "$rc" = 0 ]; then
-  ok "A22 review-verify：全部通过"
-else
-  bad "[A22] A22 review-verify：有失败项（见上 FAIL 行）"
-fi
-return "$fail"
-}
-
-fail=0
-if ! a6k_check; then fail=1; fi
-if ! a20_check; then fail=1; fi
-if ! a21_check; then fail=1; fi
-if ! a22_check; then fail=1; fi
-
-exit "$fail"
+exit "$rc"

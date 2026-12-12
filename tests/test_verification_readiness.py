@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
-A14 = REPO / "apt-dir/checks/94-spec-ac.sh"
+A14 = REPO / "apt-dir/checks/33-a14-verification-readiness.sh"
 A15 = REPO / "apt-dir/checks/34-a15-change-control.sh"
 TIMESTAMP = "251205T1700"
 

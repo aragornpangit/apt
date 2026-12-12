@@ -86,7 +86,7 @@
   畸形值（未闭合引号）现在报错并 `exit 3`，不再静默退化成空参数。
 - `--only` 拼错用例名 ⇒ rc=2（2026-12-11 改）：此前拼错让三个计数器全为 0、尾部两条
   exit 都不触发，rc=0 还写一份「完整」留档 —— 门变绿但更弱。
-- 矩阵 `headless` 段有结构机检（`apt-dir/checks/92-skills-matrix.sh` 的 headless 分支）和回归锁
+- 矩阵 `headless` 段有结构机检（`apt-dir/checks/07-a5-harness.sh` 的 headless 分支）和回归锁
   （`tests/test_headless_dispatch.sh`：args 写成字符串 / deny 写成 `"false"` / args 含换行 /
   缺段 / prompt 值非法 / flag 缺开关 六种负控，外加 `headless.deny` 与 `harness_deny_map`
   口径一致性）。
@@ -110,7 +110,7 @@
   或新增/修改被评测角色的 SKILL.md 时，合入前必须跑一次 `bash scripts/run-behavior-evals.sh --record`
   并把 `evals/results/` 的结果路径写进该次提交的说明**。DM 拆票时把这条列入验收判据，
   reviewer 按票核验留档存在；缺留档按证据缺口处理（与 INCONCLUSIVE 同口径，不当 PASS）。
-- **纪律已进门（2026-12-03）**：A11（`apt-dir/checks/93-workflow.sh`）用 git 事实核查
+- **纪律已进门（2026-12-03）**：A11（`apt-dir/checks/30-a-behavior-evals.sh`）用 git 事实核查
   本门引入之后的提交：改了 `role_permissions` 或任一 `apt-*/SKILL.md` 的提交，说明里必须含
   `evals/results/` 路径，否则门红。历史欠账不追（基线＝门引入 commit，由 git 自动定位）；
   安装副本无 .git 时 SKIP。补跑 `--record` 后把结果路径写进提交说明即可闭合。
