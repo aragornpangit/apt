@@ -11,33 +11,33 @@
 │  ├─ apt-am              [常驻 pane]  调研线；唯一写调研报告
 │  │  └─ apt-ae{1..N}     [subagent]   一单元一 AE，只交证据件
 │  ├─ apt-pde             [subagent]   据已批准 SPEC 起草 SPEC
-│  ├─ apt-tl              [常驻 pane]  readiness 判定面 + 派 TE + 证据收口 + 测试报告
+│  ├─ apt-tm              [常驻 pane]  readiness 判定面 + 派 TE + 证据收口 + 测试报告
 │  │  └─ apt-te{1..N}     [subagent]   按 READY 计划执行并判 testplan 三态
 │  └─ apt-dm              [常驻 pane]  拆票 / worktree / 集成 / merge/push
 │     ├─ apt-de{1..N}     [subagent]   一票一 DE、一票一 commit，不自建 worktree
-│     ├─ apt-reviewer{N}  [subagent]   未参与实现者，逐票给三态判词
+│     ├─ apt-devreviewer{N}  [subagent]   未参与实现者，逐票给三态判词
 │     └─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
 ```
 
-档位以契约 `profiles` 为准：Standard 默认 `dir / dm / tl / de / reviewer`，其余按需；Full 展开调研与 TE 执行并含 evidence。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
+档位以契约 `profiles` 为准：Standard 默认 `dir / dm / tm / de / reviewer`，其余按需；Full 展开调研与 TE 执行并含 evidence。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
 
 ## 派发边
 
 | 派发者 | 派发对象 |
 |---|---|
-| `apt-dir` | `apt-dm` / `apt-am`（调研线）/ `apt-pde` / `apt-tl` |
-| `apt-dm` | `apt-de` / `apt-reviewer` / 实施期 `apt-ae` |
+| `apt-dir` | `apt-dm` / `apt-am`（调研线）/ `apt-pde` / `apt-tm` |
+| `apt-dm` | `apt-de` / `apt-devreviewer` / 实施期 `apt-ae` |
 | `apt-am` | `apt-ae`（调研线） |
-| `apt-tl` | `apt-te` |
+| `apt-tm` | `apt-te` |
 
-`apt-dir` 不直派 `apt-de` / `apt-reviewer` / `apt-te`；`apt-dm` 不派 `apt-tl` / `apt-te`，与 TL 无消息边。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
+`apt-dir` 不直派 `apt-de` / `apt-devreviewer` / `apt-te`；`apt-dm` 不派 `apt-tm` / `apt-te`，与 TM 无消息边。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
 
 ## 主链
 
 ```text
 用户 ↔ DIR：拟 AC → 用户逐条确认 →（按需 AM 调研）→ DIR 拟 SPEC → A16 → 用户批准 SPEC（含需求正文）
-  → PDE 起草 SPEC → DIR 批准 SPEC → DIR 派 TL 出 readiness → DIR 批准 → A14
-  → DM 按纵向交付链拆票 → DE 实现 → reviewer 逐票判词 →（device 轨）TL 派 TE 执行
+  → PDE 起草 SPEC → DIR 批准 SPEC → DIR 派 TM 出 readiness → DIR 批准 → A14
+  → DM 按纵向交付链拆票 → DE 实现 → reviewer 逐票判词 →（device 轨）TM 派 TE 执行
   → DM 按 SPEC 一次集成门 / 一次 merge/push / 一份集成交付记录 → DIR 逐条签收 AC
 ```
 
@@ -52,7 +52,7 @@
 | DE | `{seq}.tck{NN}` | 每票 commit + 测试证据；不判票 |
 | reviewer | 同一 SPEC 的票集合 | 每票 PASS/FAIL/INCONCLUSIVE；不改判、不判 AC |
 | AM / AE | 需求级调研 / 单取证单元 | AM 写唯一调研报告；AE 只交证据件 |
-| PDE / TL / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TL 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
+| PDE / TM / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TM 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
 
 SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 reviewer session 覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结并写进集成交付记录，不借重派偷换票集。
 
@@ -63,12 +63,12 @@ SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一
 | `docs/pd/acceptance/` 验收标准 | DIR 起草，用户确认 |
 | `docs/pd/spec/` SPEC（需求正文） | DIR |
 | `docs/pd/spec/` SPEC（技术契约） | PDE 起草，DIR 批准 |
-| `docs/test/plan/` 测试计划 | TL |
-| `docs/test/report/` 测试报告 | TL |
-| `docs/dev/changes/` 变更单 | TL 起草，DIR 批准 |
+| `docs/test/plan/` 测试计划 | TM |
+| `docs/test/report/` 测试报告 | TM |
+| `docs/dev/changes/` 变更单 | TM 起草，DIR 批准 |
 | `docs/dev/tickets/` 工单 | DM |
 | `docs/analysisDpt/` 调研报告与 Proposal | AM |
-| `docs/dev/evidence/` 指定子目录 | TE（TL 分配）；设备窗口与锁归 TL |
+| `docs/dev/evidence/` 指定子目录 | TE（TM 分配）；设备窗口与锁归 TM |
 | 集成交付记录 / 验收处置表 | DM 单写；DIR 裁决，reviewer 核证据 |
 
 `docs/handoff/` 与 `docs/dev/evidence/` 是共享物理目录，不等于共享文件权威；同类文件的唯一写者仍按上表与 [`05-dirs.md`](05-dirs.md) 判定。
@@ -80,6 +80,6 @@ SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一
 | AC 最终裁决 / SPEC 与 readiness 批准 | DIR；最终确认与用户批准归用户 |
 | merge / push / 回滚 / 发布 | DM，且需项目授权；四权不移交 DE / reviewer / helper / DIR |
 | 代码评审 | reviewer，不得评审自己参与的票 |
-| 设备窗口与资源锁 | TL 按资源占用编排；同一设备同一时刻一个 TE |
+| 设备窗口与资源锁 | TM 按资源占用编排；同一设备同一时刻一个 TE |
 
 被派发角色只向派发者回报，结束即回收；按角色形态派发、不可用标 `[UNK]`，不得降级为 pane。用户可直接调用任意角色，独立使用时服从任务指定关系，不补建其余角色。运行时探测、寻址与回收只读 [`00-runtime-boundary.md`](00-runtime-boundary.md)；收件箱方向见 [`../ops/comms.md`](../ops/comms.md)；开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。

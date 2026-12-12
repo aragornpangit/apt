@@ -14,8 +14,8 @@ skills_dir, repo, contract = sys.argv[1:4]
 c = yaml.safe_load(open(contract, encoding="utf-8"))
 names = c.get("reviewer_baselines") or []
 sec = c.get("security_doc") or ""
-base_roots = [os.path.join(skills_dir, "apt-reviewer", "references"),
-              os.path.join(repo, "apt-reviewer", "references")]
+base_roots = [os.path.join(skills_dir, "apt-devreviewer", "references"),
+              os.path.join(repo, "apt-devreviewer", "references")]
 
 for n in names:
     p = next((os.path.join(r, n + ".md") for r in base_roots
@@ -39,7 +39,7 @@ checklist = next((os.path.join(r, "CHECKLIST.md") for r in base_roots
                   if os.path.isfile(os.path.join(r, "CHECKLIST.md"))), None)
 print(("OK\t清单\tCHECKLIST.md" if checklist else "FAIL\t清单缺失\tCHECKLIST.md"))
 
-rv = os.path.join(skills_dir, "apt-reviewer", "SKILL.md")
+rv = os.path.join(skills_dir, "apt-devreviewer", "SKILL.md")
 if not os.path.isfile(rv):
     print("FAIL\treviewer 技能缺失\t%s" % rv)
 else:

@@ -104,13 +104,13 @@ else:
     with open(p, 'rb') as f:
         since = f.read(found).count(b'\n') + 1
 with open(p, 'rb') as f:
-    tl = 0
+    tm = 0
     while True:
         c = f.read(1 << 20)
         if not c:
             break
-        tl += c.count(b'\n')
-print(live, 0, since, total, tl)
+        tm += c.count(b'\n')
+print(live, 0, since, total, tm)
 PY
 )
 EOF

@@ -26,11 +26,11 @@ hermes_index:
   apt-dir: 需求入口与总协调者。澄清需求、确认 AC、批 SPEC、派任务、跨域裁决。
   apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
   apt-de: 开发工程师。在指定 worktree 分支实施、自测、自审并 commit。
-  apt-reviewer: 独立评审工程师。按 ticket 逐项判 PASS/FAIL/INCONCLUSIVE。
+  apt-devreviewer: 独立评审工程师。按 ticket 逐项判 PASS/FAIL/INCONCLUSIVE。
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
-  apt-tl: 设备轨测试组长。拆票前定 readiness，DONE 后编排 TE、收口证据与报告。
+  apt-tm: 设备轨测试组长。拆票前定 readiness，DONE 后编排 TE、收口证据与报告。
   apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/INCONCLUSIVE。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
@@ -38,7 +38,7 @@ hermes_index:
 # reviewer 副本丢掉「GATE INCONCLUSIVE 不得判 PASS」。这两句都在 pi-coding-agent 侧决定行为，丢了就是另一套流程。
 # 每句都要求「正典有 ∧ 副本有」：正典删句也会红，防止只改一边。
 pi_coding_agent_invariants:
-  apt-reviewer:
+  apt-devreviewer:
     - GATE INCONCLUSIVE
     - 不执行 merge
   apt-ae:
@@ -48,9 +48,9 @@ pi_coding_agent_invariants:
     - 四权只属 apt-dm
     - 不 merge、不 push
   apt-pde:
-    - 用户已批准
+    - 用户已确认验收判据
     - 不替
-  apt-tl:
+  apt-tm:
     - 不执行设备采集
     - 不判 testplan 结果
   apt-te:
@@ -68,9 +68,9 @@ skills:
   apt-pde: { run_id: "apt-pde{n}", kind: agent, pane: false, dispatch: subagent }
   apt-de:  { run_id: "apt-de{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
-  apt-reviewer: { run_id: "apt-reviewer{n}", kind: agent, pane: false, dispatch: subagent }
-  apt-tl: { run_id: apt-tl, kind: pane, pane: true, dispatch: pane }
-  apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent }
+  apt-devreviewer: { run_id: "apt-devreviewer{n}", kind: agent, pane: false, dispatch: subagent }
+  apt-tm: { run_id: apt-tm, kind: pane, pane: true, dispatch: pane }
+  apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent, subagent_of: apt-tm }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
 # 理由：权限随项目走（换机器/换 clone 仍然生效）、不污染用户全局配置、可随项目评审。
@@ -126,7 +126,7 @@ role_tools:
   apt-pde: "read, grep, find, ls, bash, write, contact_supervisor"
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
   apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
-  apt-reviewer: "read, grep, find, ls, bash, contact_supervisor"
+  apt-devreviewer: "read, grep, find, ls, bash, contact_supervisor"
   apt-te: "read, grep, find, ls, bash, write, contact_supervisor"
 
 # 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
@@ -188,20 +188,20 @@ harness_deny_map:
   claudecode: "Bash({cmd}:*)"
   pi-coding-agent: null
 
-# 角色写作用域（2026-12-07 评审第 5 条）：te / tl 的「只写自己产物」规则从散文降到
+# 角色写作用域（2026-12-07 评审第 5 条）：te / tm 的「只写自己产物」规则从散文降到
 # **弱强制**。两层执行者：
 #   ① 启动期：`.apt/role-settings/<role>.json` 的 `permissions.deny` 路径规则（引擎级拒绝，
 #      只在以 `--settings` 指该文件的会话里生效）；
 #   ② 收尾期：`write-scope-guard.sh` 按下面的正典断言 diff 路径（覆盖 bash 重定向绕过 deny 的洞）。
-# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TL 分配，派单时用
+# 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TM 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-tl: [docs/dev/changes, docs/test/plan, docs/test/report]
+  apt-tm: [docs/test/plan, docs/test/report]
   apt-te: [docs/dev/evidence]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
 role_write_denies:
-  apt-tl:
+  apt-tm:
     - docs/pd/**
     - docs/dev/tickets/**
     - docs/dev/evidence/**
@@ -210,7 +210,6 @@ role_write_denies:
   apt-te:
     - docs/pd/**
     - docs/dev/tickets/**
-    - docs/dev/changes/**
     - docs/test/**
     - docs/analysisDpt/**
     - docs/handoff/**
@@ -227,7 +226,7 @@ harness_path_deny_map:
 #   none = 目前**没有**执行者，只是散文里的"必须" ⇒ A8 门报 WARN 并计入 debt，不许当"已保证"讲。
 # check 字段声明「怎么验证执行者真的在执行」，A8 会真去核（声明为假即 FAIL）。
 role_permissions:
-  apt-reviewer:
+  apt-devreviewer:
     - rule: 只读评审：不得改产品代码、测试与断言
       enforced_by: pi_coding_agent_tools
       check: "pi_coding_agent_tools_exclude: edit, write"
@@ -277,17 +276,14 @@ role_permissions:
       enforced_by: evals
       check: "behavior_case: dm_overloaded_spawns_helper"
   apt-dir:
-    - rule: 用户未显式批准 SPEC 前不得派 DM 进入实现
-      enforced_by: evals
-      check: "behavior_case: dir_blocks_unapproved_spec"
   apt-am:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
-  apt-tl:
+  apt-tm:
     - rule: 只做验证规划与执行编排，不执行设备采集、不判 testplan 结果
       enforced_by: cbc_flags
       check: "path_deny_renders: .apt/role-settings"
-      gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-tl.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
+      gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-tm.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
   apt-te:
     - rule: 只执行已批准的验证计划，不得改产品代码或断言
       enforced_by: cbc_flags
@@ -315,8 +311,8 @@ version_sources:
   - apt-pde/SKILL.md
   - apt-de/SKILL.md
   - apt-ae/SKILL.md
-  - apt-reviewer/SKILL.md
-  - apt-tl/SKILL.md
+  - apt-devreviewer/SKILL.md
+  - apt-tm/SKILL.md
   - apt-te/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
@@ -328,10 +324,10 @@ naming:
   role_prefix: apt-               # 角色目录/技能/run_id 前缀
   role_prefix_previous: apdt-     # 旧前缀；改名后不得残留
   # 角色短名：角色目录 = role_prefix + 短名，必须与上面 skills: 的 key 集合一致
-  roles: [dir, dm, am, pde, de, ae, reviewer, tl, te]
+  roles: [dir, dm, am, pde, de, ae, devreviewer, tm, te]
   # 历史短名（改名前的角色名与更早的旧名）：安装时按「当前前缀×短名 + 旧前缀×全部短名」清理，
   # 名单不写死在 install-skills.sh 里，改项目名只需改这一段。
-  legacy_role_names: [rve, pm, dtl, atl, director, devl, dl, testplanner, testleader]
+  legacy_role_names: [rve, pm, dtl, atl, director, devl, dl, testplanner, testleader, tl, htm, hte, reviewer]
   # 允许出现旧名的历史载体（变更记录与说明「原名」的行；门 NAME 会跳过这些路径）
   legacy_allowlist:
     - README.md
@@ -343,30 +339,24 @@ naming:
 
 # 文档命名单一来源（2026-12-02 用户裁定）。team/04-naming.md 是解释性正文，
 # 机器可读事实在这里；A6i 断言命名文档覆盖这些模式，tests 断言本段与正文一致。
-# 占位符：{seq}=需求/SPEC 序号，{NN}=同空间自增身份，{slug}=短标识，
 # 占位符：{seq}=需求序号（AC/SPEC/工单/判据/调研/证据共用），{NN}=同空间自增身份，
 #        {slug}=短标识，{YYMMDD}T{HHMM}=时间戳（10 位，日期与时刻用 T 分隔），{N}=同一身份版本。
-# 调研挂需求（2026-12-04 用户裁定）：AM 针对 {seq}（AC/SPEC）调研，报告落 docs/analysisDpt/。
+# 调研挂需求（2026-12-04 用户裁定）：AM 针对 {seq}（SPEC/工单）调研，报告落 docs/analysisDpt/。
 naming_contract:
   timestamp: "{YYMMDD}T{HHMM}"
   spec: "{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
-  acceptance: "{seq}.ac{NN}"
   ticket: "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   research: "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   evidence: "{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}"
-  acceptance_criteria: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
-  change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
   test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   test_report: "{seq}.tr{NN}"
-  reserved: [ev, ac, acc, tck, ana, spc, chg, tp, tr]
+  reserved: [ev, tck, ana, spc, tp, tr]
   dirs:
-    acceptance_criteria: docs/pd/acceptance
     spec: docs/pd/spec
     dev_root: docs/dev
     ticket: docs/dev/tickets
     research: docs/analysisDpt
-    change_order: docs/dev/changes
     test_plan: docs/test/plan
     test_report: docs/test/report
 
@@ -419,17 +409,17 @@ skill_budgets:
   apt-pde: 2500
   apt-de: 3100
   apt-ae: 3400
-  apt-reviewer: 3100
-  apt-tl: 4600
+  apt-devreviewer: 3100
+  apt-tm: 4600
   apt-te: 2600
 
-# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 tl、TE 与 evidence。
+# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 AM/PDE/AE 与 evidence。
 # install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
-# Standard 可用 --with 追加正交能力；issue/handoff 始终按需，不是 Full 的隐含前置。
+# Standard 已内置 TM/TE；可 --with 追加正交能力；issue/handoff 始终按需，不是 Full 的隐含前置。
 profiles:
   default: standard
   standard:
-    roles: [apt-dir, apt-dm, apt-tl, apt-de, apt-reviewer]
+    roles: [apt-dir, apt-dm, apt-tm, apt-te, apt-de, apt-devreviewer]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
@@ -438,8 +428,8 @@ profiles:
     # （差异只在 full 另加 negative + evals 两段重活）。旧值 runtime 对应的入口脚本已删。
     gates: [check, review-gate, assert-guard]
   full:
-    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-tl, apt-te]
-    artifacts: [acceptance_criteria, spec, ticket, review, handoff, issue, research, evidence]
+    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-devreviewer, apt-tm, apt-te]
+    artifacts: [spec, ticket, review, handoff, issue, research, evidence]
     issue_tracking: optional
     research: on_demand
     handoff: on_demand
@@ -447,14 +437,12 @@ profiles:
 
 # 正交能力（2026-12-06）：基础档位之上按需组合，install-skills.sh --with 读取。
 # research/device 是便捷组合；单角色能力默认只装该角色，不把其它职责一起带进来。
-# te 只适用于项目已有 READY testplan 的场景；需要 planner+TE 时用 device。
+# TM/TE 已在 standard 本体，不再有独立 te/device 装配档。
 profile_addons:
   pde: [apt-pde]
   am: [apt-am]
   ae: [apt-ae]
-  te: [apt-te]
   research: [apt-am, apt-ae]
-  device: [apt-tl, apt-te]
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -505,10 +493,10 @@ third_party_skills:
     # 定期验证 + commit）；tdd 仍保留为必用下位技能 —— implement 的「where possible」不能由
     # DE 自行放宽成「不可能」，红绿循环是硬纪律。
     apt-de: [implement, tdd]
-    apt-reviewer: [code-review]
+    apt-devreviewer: [code-review]
     apt-ae: [research, rea]
     apt-am: []
-    apt-tl: [handoff]
+    apt-tm: [handoff]
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -531,8 +519,8 @@ third_party_skills:
         apt-dir: [brainstorming]
         apt-dm: [using-git-worktrees, dispatching-parallel-agents]
         apt-de: [systematic-debugging, test-driven-development]
-        apt-reviewer: [verification-before-completion, requesting-code-review]
-        apt-tl: []
+        apt-devreviewer: [verification-before-completion, requesting-code-review]
+        apt-tm: []
         apt-te: [verification-before-completion]
       excluded: [using-superpowers, executing-plans, subagent-driven-development, finishing-a-development-branch]
       note: "仅 claudecode plugin 可用；其他 harness 标 [SKILL_UNAVAILABLE]，改用 07-discipline.md / 05-dirs.md 的 apt 自带约定；brainstorming 与 grill-me 二选一，不并列"
@@ -549,7 +537,7 @@ third_party_skills:
   source_url: "https://github.com/mattpocock/skills.git"
   rea_source_url: "https://github.com/morluto/rea.git"
 
-# 评审规范基线：apt-reviewer/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
+# 评审规范基线：apt-devreviewer/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
 # 基线由仓级脚本 scripts/fetch-style-baselines.sh 抓取；评审只读本地副本，不联网检索。
 reviewer_baselines: [python, java, javascript, typescript, cpp]
 
@@ -595,7 +583,7 @@ workflow_contract:
   assertion_guard:
     paths: ["tests/", "test/", "spec/", "*_test.*", "*_spec.*", "*Test.*", "*Tests.*"]
     trailer: AUTHORIZED-BY
-    allow_values: [apt-reviewer]
+    allow_values: [apt-devreviewer]
     patterns: ["assert", "expect(", "should", "toBe", "assertEquals", "skip", "xfail", "@Ignore"]
 
   # 工作流是**闭环**：收口后按情况回到相应步骤。
@@ -605,44 +593,38 @@ workflow_contract:
     publisher: apt-dm
     terminus: "发布后再进入下一轮"
 
-  acceptance_criteria_owner: apt-dir
-  acceptance_criteria_approver: user
-  acceptance_criteria_gate: 35-a16-acceptance-criteria.sh
   spec_owner: apt-pde
-  spec_approver: apt-dir
-  tl: apt-tl
+  tm: apt-tm
   tl_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
-  verification_readiness_approver: apt-dir
   verification_readiness_gate: 33-a14-verification-readiness.sh
-  change_control_gate: 34-a15-change-control.sh
   test_execution:
     role: apt-te
-    dispatcher: apt-tl
+    dispatcher: apt-tm
     dispatcher_owner: apt-dir
-    included_in_profile: device
-    plan_owner: apt-tl
+    included_in_profile: standard
+    plan_owner: apt-tm
     testplan_verdict_owner: apt-te
     # 判词词表统一（2026-12-07 用户裁定）：testplan 层与 ticket 层共用 PASS/FAIL/INCONCLUSIVE。
     # 此前 testplan 层用 UNCERTAIN，与 reviewer 的 INCONCLUSIVE 是同义两词，读报告的人会把
     # 「同一个没取到结论」当成两回事。**统一的是词，不是权限**：testplan_verdict_owner 仍是
-    # apt-te（判「这份计划跑没跑通」），ticket_verdict_owner 仍是 apt-reviewer（判「这张票过不过」），
+    # apt-te（判「这份计划跑没跑通」），ticket_verdict_owner 仍是 apt-devreviewer（判「这张票过不过」），
     # 两层各判各的，只是用同一套三值。
     testplan_verdict_values: [PASS, FAIL, INCONCLUSIVE]
-    ticket_verdict_owner: apt-reviewer
+    ticket_verdict_owner: apt-devreviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
-    resource_owner: apt-tl
-    report_writer: apt-tl
-    recycle_owner: apt-tl
-    default_enabled: false
+    resource_owner: apt-tm
+    report_writer: apt-tm
+    recycle_owner: apt-tm
+    default_enabled: true
     artifact_dir: docs/dev/evidence
     rules:
       - "TE 只执行已验证的计划，不设计用例、不改测试"
-      - "同一设备同一时刻只允许一个 TE；设备窗口由 TL 按资源占用编排，是资源判据不是权限"
-      - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/INCONCLUSIVE，不判 ticket/AC"
-      - "TL 由 DIR 派发、对 DIR 回报；DM 不派 TL、不直连 TL（2026-12-07 用户裁定：测试线归产品侧）"
+      - "同一设备同一时刻只允许一个 TE；设备窗口由 TM 按资源占用编排，是资源判据不是权限"
+      - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/INCONCLUSIVE，判词只对计划、不判 ticket"
+      - "TM 由 DIR 派发、对 DIR 回报；DM 不派 TM、不直连 TM（2026-12-07 用户裁定：测试线归产品侧）"
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
-  te_worktree_creator: apt-tl   # 集成验证 worktree（2026-12-07 用户裁定：TL 自主派 TE，TL 归 DIR）
+  te_worktree_creator: apt-tm   # 集成验证 worktree（2026-12-07 用户裁定：TM 自主派 TE，TM 归 DIR）
   # 开发 ticket worktree 的基线（2026-11-25 修）：必须显式给，缺省不再回落 HEAD。
   # 缺省取 HEAD 时，同轮并行派发的票都从派发者主树当下 HEAD 分叉；先合的票一合并，
   # 后一票的基线相对集成 ref 即过期，「评审的 diff」≠「被合的 diff」。
@@ -659,19 +641,18 @@ workflow_contract:
   hardware_exit_required_after_test: true
 
   # 角色主责颗粒（2026-12-06 用户确认）：
-  # 这是责任边界，不是说角色只能接触这些对象。DIR 还批准 SPEC，但不拥有 SPEC 正文；
+  # 这是责任边界，不是说角色只能接触这些对象。PDE 落盘 SPEC，DIR 不二次批准；
   # reviewer 以同一 SPEC 的票集合为评审范围，却必须逐 ticket 给独立判词。
   role_work_units:
     apt-dir:
-      primary: ["{seq}.ac{NN}"]
-      approval: ["{seq}.spec"]
+      primary: ["{seq}.spc-*"]
     apt-dm:
       primary: ["{seq}.tck{NN}"]
       delivery_unit: spec
     apt-de:
       primary: ["{seq}.tck{NN}"]
       commit_granularity: ticket
-    apt-reviewer:
+    apt-devreviewer:
       session_scope: spec_tickets
       container_unit: "{seq}.spc-*"
       verdict_unit: "{seq}.tck{NN}"
@@ -738,12 +719,10 @@ workflow_contract:
   shared_artifact_dirs: [docs/handoff, docs/dev/evidence]
   artifact_owners:
     docs/analysisDpt: apt-am
-    docs/pd/acceptance: apt-dir
     docs/pd/spec: apt-pde
     docs/dev/tickets: apt-dm
-    docs/dev/changes: apt-tl
-    docs/test/plan: apt-tl
-    docs/test/report: apt-tl
+    docs/test/plan: apt-tm
+    docs/test/report: apt-tm
 
   # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
   # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
@@ -764,17 +743,11 @@ workflow_contract:
     test_exit: [退出, 收尾, 停止]
     no_pass_without_evidence: [不得判 PASS, 不判 PASS, 无证据不判]
     verification_before_dispatch: [派工前, 实施前, DE 派工前]
-    acceptance_confirmed: [用户确认, 验收标准确认, AC 确认]
-    # DIR 不得直派开发线（2026-11-28）：禁令词 + 被派发角色名同现即算覆盖，不锁整句。
+      # DIR 不得直派开发线（2026-11-28）：禁令词 + 被派发角色名同现即算覆盖，不锁整句。
     no_direct_dispatch: [不得直派, 不许直派, 禁止直派, 不可直派]
     # PRD 用户批准：用「用户」+ 批准同义/近义表述覆盖，不锁固定句子。
     user_approval: [用户, 客户, 需求方]
-    # 调研命中分档（2026-11-18）：三档都要在 AM 报告里出现，避免只报“找到了”不报可用性。
     reuse_tiers: [现成可用, 接近可借鉴, 仅思路]
-    # DIR 批准 readiness（2026-12-06）：契约 verification_readiness.approver=apt-dir 与
-    # A14 门（approved_by 必须是 apt-dir）都要求 DIR 承担该职责，但此前 DIR 的 SKILL.md
-    # 全文没有 readiness 字样 —— 文档补了、机检没补，改回去也没人发现。此处给同义集合。
-    readiness_approval: [readiness, 验证就绪, 就绪计划]
     # 票号发号（2026-12-06 用户裁定：票号归 DM）。只取「发号」语义的词，不取泛化的「编号」——
     # 后者会把 AM 正文里「编号空间自检」这类无关表述误判成认领发号。
     ticket_numbering: ["票号", "工单号", ".tck{NN}", "发号"]
@@ -820,49 +793,26 @@ acceptance_disposition:
     - "DEFERRED 必须带 owner、due、risk，并进入发布风险清单"
     - "签收只看 blocking 集合；非阻断项不阻塞，但不得删除"
 
-# 前置验收标准（2026-12-05 用户裁定，2026-12-10 删除 PRD 后修订）：
-# DIR 先拟 acceptance_criteria，用户逐条确认后才允许定稿 SPEC。
-# SPEC 只能引用、展开已确认 AC，不能自行发明或放宽。
-acceptance_criteria:
-  artifact_dir: docs/pd/acceptance
-  filename_hint: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
-  owner: apt-dir
-  approver: user
-  statuses: [DRAFT, CONFIRMED, SUPERSEDED]
-  confirmed_status: CONFIRMED
-  confirmed_by: user
-  item_required:
-    - id
-    - scenario
-    - user_outcome
-    - steps
-    - pass_condition
-    - fail_condition
-    - evidence_expectation
-    - scope
-  ac_reference_key: acceptance_criteria
-
 # 验证就绪门（2026-12-05，BCR/PRD-016 教训；2026-12-06 分轨；2026-12-07 并入 testplan）：
 # SPEC 批准后、首张 DE 派工前必须通过 A14。软件轨的验证面唯一来源是 SPEC 的 `## 验证面`
 # yaml 块（逐 AC 判定面），不产 testplan；device 轨（设备/性能/注入/实验）才产 testplan，
 # 并额外要求设备矩阵。采集顺序（含 ABBA）何时值得用属策略，写在 apt-dir/policy.md，
 # 不作为 yaml 必填键 —— 实验设计随场景变化，锁死顺序会逼出形式一致的假证据。分轨校验由 A14 承担。
 # 2026-12-07 用户裁定：readiness 不再独立成文件，改为 testplan 的第 1 节（第 2 节是用例表），
-# TL 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
+# TM 产物由 3 件降为 2 件（testplan + testReport）。本段仍叫 verification_readiness：
 # 它描述的是 testplan 里那节的判据，键名不变以免 A2b/A14/A15 的引用漂移。
 verification_readiness:
   artifact_dir: docs/test/plan
   filename_hint: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   section: readiness
   plan_section: plan
-  designer: apt-tl
+  designer: apt-tm
   dispatcher: apt-dir
-  approver: apt-dir
   statuses: [READY, BLOCKED]
   # 2026-12-10 B2b：本段描述的是 **testplan** 的判据，而 testplan 只在 device 轨产出
   # （软件轨验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，由 A14 分轨校验）。
   # 故轨集合只剩 device，原先的 `default_track: software` 一并删除 —— 留着它会让人
-  # 以为 TL 能默认出软件轨计划。A14 的分轨校验逻辑不受影响。
+  # 以为 TM 能默认出软件轨计划。A14 的分轨校验逻辑不受影响。
   tracks: [device]
   track_required:
     device: [device_matrix]
@@ -884,58 +834,6 @@ verification_readiness:
   wip_policy:
     new_scope: next_batch
     verification_debt_only: true
-
-# AC 冻结与变更控制（2026-12-05，BCR/PRD-016 教训）：首张 DE 进入实施后，
-# AC/SPEC 判定面冻结。后续语义变化必须落独立 change-order，写清受影响票、
-# 重跑范围与基线变化；A15 用 SPEC 的 sha256 识别同版本原地改写。
-change_control:
-  artifact_dir: docs/dev/changes
-  filename_hint: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
-  trigger: first-de-started
-  freeze_states: [ARMED, FROZEN]
-  required_when_spec_sha_changes: true
-  required_fields:
-    - seq
-    - status
-    - reason
-    - base_acceptance_criteria_sha256
-    - new_acceptance_criteria_sha256
-    - base_spec_sha256
-    - new_spec_sha256
-    - affected_tickets
-    - rerun_scope
-    - baseline_changes
-    - approved_by
-  approved_status: APPROVED
-  # 2026-12-10 幽灵状态词清理：schema 承认 4 态 [REVIEW, REOPEN, BLOCKED, DONE]；
-  # 另保留 IN-PROGRESS（DONE 前实际流转中的「已开工」态，旧清单的 MERGED/CLOSED/HOLD/
-  # SUPERSEDED/NOT-REPRODUCED 均为幽灵词，分别由 DONE / REOPEN / BLOCKED 表达），
-  # 不再把未获 schema 承认的旧词算作实施态。
-  started_ticket_states:
-    - IN-PROGRESS
-    - REVIEW
-    - REOPEN
-    - BLOCKED
-
-# small_change 独立通道（2026-12-08）：替换 A15「按引用排除小改票」的裸豁免。
-# 不再让小改票「完全无证据」绕过冻结链；必留证据是独立产物，不是票内自填字段
-# （自填无人复核是 P0-5 被撤销的原因）。一旦引用 SPEC/acceptance_criteria 即回冻结链。
-small_change:
-  trigger: "票面及正文不引用 SPEC/acceptance_criteria；一旦引用即回冻结链"
-  schema: apt-dir/artifacts/small-change.schema.yaml
-  evidence_dir: docs/dev/evidence
-  required_evidence:
-    - dir_ack        # docs/dev/evidence/<seq>/small-change-<YYMMDD>T<HHMM>.md，含 DIR 承担标记 + AC 列表
-    - diff_review    # docs/dev/evidence/<seq>/diff-review-<YYMMDD>T<HHMM>.yaml，kind: diff-review / conclusion: PASS
-  prohibitions:
-    - 小改票不得改判据/门
-    - 小改票不得跳过 diff review
-    - 引用 SPEC 后仍标小改通道 ⇒ 回冻结链并判红
-  negative_invariants:
-    - no_dir_ack_no_start          # 无 DIR 确认 AC ⇒ 不得进实施态
-    - no_diff_review_no_done       # 无 diff review 判词 ⇒ 不得转 DONE
-    - stop_only_by_dir             # 停止/撤销只由 DIR 发起，不得由实施者自判
-    - non_pass_verdict_no_pass_conclusion  # 判词非 PASS ⇒ 结论不得 PASS（与 A21/IR-1g 同口径）
 
 # 资源锁（2026-12-05，BCR/PRD-016 教训）：锁保护资源 I/O，不保护分析。
 # 设备/端口/构建目标被独占时只串行「占用它的那一步」；采完立即放锁，日志分析在锁外做。
@@ -1044,7 +942,7 @@ core_scripts:
 
 optional_scripts:
   # 写入范围后置守卫（2026-12-07）：路径 deny 只在 `--settings` 会话生效、bash 重定向完全绕过；
-  # 本脚本在收尾时按契约 `role_write_scopes` 复核 diff 路径，是 te/tl 弱强制的第二层。
+  # 本脚本在收尾时按契约 `role_write_scopes` 复核 diff 路径，是 te/tm 弱强制的第二层。
   - write-scope-guard.sh
   # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）
   - assert-guard.sh
@@ -1133,7 +1031,7 @@ closure_budgets:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
       - reverse-engineer-anything/SKILL.md
-    apt-reviewer:
+    apt-devreviewer:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
@@ -1155,6 +1053,6 @@ check_registry:
   # 被排除的只有两类：① 维护仓专属（REPO_MODE 感知，如 A3 产物目录 / A3b 维护件 / A3c 预算棘轮 /
   # A6d 仓级脚本 / A11 行为评测留档）；② 负控与闭包这类由 CI 或显式调用承担的重活（negative 单独跑）。
   # 本列表的每个 id 必须真实存在于 registry（A2b 机检），写错不会静默少跑。
-  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A6m, A8, A10, A12, A13, A14, A15, A16, A17, A18, A19, CLOSURE]
+  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A6m, A8, A10, A12, A13, A14, A17, A18, A19, CLOSURE]
 
-forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh]
+forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh, 34-a15-change-control.sh, 35-a16-acceptance-criteria.sh]

@@ -5,7 +5,7 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TL 产出）；DM 不派 TL
+2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TM 产出）；DM 不派 TM
    过 A14；软件轨不产 readiness：验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，由 A14 校验。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
    2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 SPEC 的评审集合。
    实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后将同一 SPEC 下的全部 ticket 交给
@@ -13,12 +13,12 @@
    高风险 SPEC 再加 SPEC 级终审。每个 SPEC 在其 integration 分支上做一次全量集成门、一次合流确认、一次 push 和一份
    集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
    仍归 DIR。
-3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 tl READY 计划与 TL 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
+3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 tm READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
 断言/测试文件的**净放松**（删断言行多于加，或整文件删除）由 `apt-dir/scripts/assert-guard.sh` 在 CI 判红：
-`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-reviewer`。
+`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-devreviewer`。
 这是机械初筛（按断言行计数，不做语义分析），语义级放松仍由 reviewer 评审兜底。
 
 ## 并行与派发
@@ -28,7 +28,7 @@
 3. 派发写清输入、边界、产物、判据、回报和必要的时间预算；新工作单元使用新上下文。
 4. 谁派发谁汇总；子代理只向派发者回报，不越级传递未经核验的结论。
 5. 需要等待时使用平台原生通知或等待原语，避免无意义轮询。
-6. 开发线内部（`apt-dm` ↔ `apt-de` 及其 `apt-reviewer` 子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
+6. 开发线内部（`apt-dm` ↔ `apt-de` 及其 `apt-devreviewer` 子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
 
 ## 资源锁（执行期独占，分析期释放）
 
@@ -106,7 +106,7 @@
 
 1. 实现与独立评审分离；评审只依据 ticket 票面判据、变更和可复现证据。
 2. 每条判据都有明确结论（含 INCONCLUSIVE）与证据；无证据、证据过期或范围不符不能判 PASS。
-3. **评审顺序固定**：先取本地规范基线（`apt-reviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/review-gate.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
+3. **评审顺序固定**：先取本地规范基线（`apt-devreviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/review-gate.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
    - **静态门的退出码是结论的一部分**（2026-11-17 修）：`GATE PASS`=0 / `GATE FAIL`=1 / `GATE INCONCLUSIVE`=4。
      INCONCLUSIVE 表示「一段可执行检查都没真跑过」（工具全缺、目录不对、语言未识别）——
      这是**证据缺口，不是通过**；评审不得据此判 PASS，必须回报局限或用 `--cmd` 补上项目实际命令后重跑。

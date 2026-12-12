@@ -8,7 +8,7 @@
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tl/de/reviewer
+bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/de/reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 完整角色集 + TE + evidence
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # 只建目录，之后按需装

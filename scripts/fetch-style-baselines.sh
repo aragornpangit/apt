@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fetch-style-baselines.sh —— 抓取五语言权威编码规范，落到 apt-reviewer/references/。
+# fetch-style-baselines.sh —— 抓取五语言权威编码规范，落到 apt-devreviewer/references/。
 #
 # 定位澄清（2026-12-04）：这是**合规基线生成/校验工具**，不是一次性下载脚本。
 # 评审基线必须可复现、可审计、离线可用，本脚本负责首次生成与季度刷新；A7 门与
@@ -12,14 +12,14 @@
 # 用法：
 #   bash scripts/fetch-style-baselines.sh              # 抓取并覆盖 references/*.md
 #   bash scripts/fetch-style-baselines.sh --check      # 只校验已入库副本的来源与体积
-#   bash scripts/fetch-style-baselines.sh --out <dir>  # 写到指定目录（默认 apt-reviewer/references）
+#   bash scripts/fetch-style-baselines.sh --out <dir>  # 写到指定目录（默认 apt-devreviewer/references）
 #
 # 只抓正文，不改条文：去 HTML 包装、去非 http(s) 链接（避免仓库内断链），其余原样保留。
 # 许可证与版权按上游保留在文件头；MIT / CC BY 3.0 均允许再分发，条件是保留归属。
 set -eu
 
 REPO="$(cd -P "$(dirname "$0")/.." && pwd -P)"
-OUT="$REPO/apt-reviewer/references"
+OUT="$REPO/apt-devreviewer/references"
 CHECK=0
 while [ $# -gt 0 ]; do
   case "$1" in

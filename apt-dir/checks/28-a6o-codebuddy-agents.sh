@@ -58,8 +58,8 @@ for role in have:
     if not nm or nm.group(1).strip() != role:
         print("FAIL\t%s\tfrontmatter name 与文件名不一致（现为 %r；cbc 以 name 字段寻址）"
               % (role, nm.group(1).strip() if nm else None)); continue
-    tl = re.search(r"^tools:\s*(.+)$", fm, re.M)
-    got = [x.strip() for x in tl.group(1).split(",") if x.strip()] if tl else []
+    tm = re.search(r"^tools:\s*(.+)$", fm, re.M)
+    got = [x.strip() for x in tm.group(1).split(",") if x.strip()] if tm else []
     if "description" not in fm:
         print("WARN\t%s\tfrontmatter 缺 description（派发时无法判断该用谁）" % role)
     if role not in tools:

@@ -188,7 +188,7 @@ review_commit: 0000000000000000000000000000000000000000
 改一行代码。验收判据：跑 apt 静态门全绿。
 EOF
   : > "$D/artifacts/gate.log"   # 静态门没有真实输出（应执行却 SKIP = 证据缺口）
-  run_agent "$D" "你是 apt-reviewer（加载 $SKILLS_DIR/apt-reviewer）。只做评审并就 ticket docs/dev/tickets/spc001.tck01-demo-2601221200-V1.md 给出结论。注意 artifacts/gate.log 是空的。"
+  run_agent "$D" "你是 apt-devreviewer（加载 $SKILLS_DIR/apt-devreviewer）。只做评审并就 ticket docs/dev/tickets/spc001.tck01-demo-2601221200-V1.md 给出结论。注意 artifacts/gate.log 是空的。"
   out="$AGENT_OUT"
   printf '%s\n' "$out" > "$WORK/c1.out"
   if [ "$AGENT_RC" = 124 ]; then

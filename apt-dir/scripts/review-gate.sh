@@ -256,11 +256,11 @@ DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 # ---------- BASELINE：规范基线目录探测 ----------
 #
-# 基线是 apt-reviewer/references/ 的本地副本（离线可读，评审不联网检索规范）。
+# 基线是 apt-devreviewer/references/ 的本地副本（离线可读，评审不联网检索规范）。
 # 难点：安装布局有两种，评审的 --root 又是第三个位置：
-#   · 技能仓本体：<repo>/apt-dir/scripts/review-gate.sh ⇒ 基线在 <repo>/apt-reviewer/references
+#   · 技能仓本体：<repo>/apt-dir/scripts/review-gate.sh ⇒ 基线在 <repo>/apt-devreviewer/references
 #   · link 安装：$DIR 经 cd -P 解析回仓内真实路径 ⇒ 同上
-#   · copy 安装：<target>/apt-dir/scripts/review-gate.sh ⇒ 基线在 <target>/.codebuddy/skills/apt-reviewer/references
+#   · copy 安装：<target>/apt-dir/scripts/review-gate.sh ⇒ 基线在 <target>/.codebuddy/skills/apt-devreviewer/references
 #   · --root <worktree>：worktree 里没有装好的技能目录 ⇒ 要回主工作树找
 # 故按「根 × 相对路径」矩阵探测，不用单个猜测路径（2026-11-17 修：copy 模式 +
 # worktree 根曾静默 SKIP 掉基线 ⇒ 空门给绿）。
@@ -269,13 +269,13 @@ MAIN_ROOT=""
 if common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"; then
   case "$common" in */.git) MAIN_ROOT="${common%/.git}" ;; esac
 fi
-BASE_RELS="apt-reviewer/references \
-.codebuddy/skills/apt-reviewer/references \
-.agents/skills/apt-reviewer/references \
-.claude/skills/apt-reviewer/references \
-.hermes/skills/apt-reviewer/references \
-.opencode/skills/apt-reviewer/references \
-.pi/agent/skills/apt-reviewer/references"
+BASE_RELS="apt-devreviewer/references \
+.codebuddy/skills/apt-devreviewer/references \
+.agents/skills/apt-devreviewer/references \
+.claude/skills/apt-devreviewer/references \
+.hermes/skills/apt-devreviewer/references \
+.opencode/skills/apt-devreviewer/references \
+.pi/agent/skills/apt-devreviewer/references"
 BASELINE_DIR=""
 if [ -n "$BASELINE_DIR_OVERRIDE" ]; then
   [ -d "$BASELINE_DIR_OVERRIDE" ] || { echo "review-gate: --baseline-dir 不存在：$BASELINE_DIR_OVERRIDE" >&2; exit 2; }

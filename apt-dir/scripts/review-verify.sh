@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review-verify.sh —— 把 apt-reviewer/references/CHECKLIST.md 的 IR-1a~1g 自动化为一条命令。
+# review-verify.sh —— 把 apt-devreviewer/references/CHECKLIST.md 的 IR-1a~1g 自动化为一条命令。
 #
 # 用法：bash scripts/review-verify.sh [--root DIR] [--ticket FILE] [--verdict FILE] [--base REF]
 # 输出纪律：**只列失败项 + 末尾一行通过计数**，不逐条打印 OK。

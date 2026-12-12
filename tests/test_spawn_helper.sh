@@ -174,7 +174,7 @@ TA="$(mktemp -d)"
 mkdir -p "$TA/.apt"; printf 'helper 回报正文\n' > "$TA/body.md"
 REPORT="$HERE/../apt-dir/scripts/helper-report.sh"
 # 注册表：role 列=规范身份 apt-dm-helper，title 列=显示名 dm-bcr-helper
-printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$TA" > "$TA/.apt/panes.tsv"
+printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tm\t0\n' "$TA" > "$TA/.apt/panes.tsv"
 out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
   bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
 if [ "$rc" = 0 ] && case "$out" in *"apt-dm-helper2apt-dm"*) true;; *) false;; esac; then
@@ -183,7 +183,7 @@ else
   bad "A6-1 helper 回报 rc=$rc（应 0）：$out"
 fi
 # 负控：role 列写成显示名（丢掉规范身份）⇒ 拒绝
-printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$TA" > "$TA/.apt/panes.tsv"
+printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tm\t0\n' "$TA" > "$TA/.apt/panes.tsv"
 out="$(cd "$TA" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
   bash "$REPORT" apt-dm "$TA/body.md" --dry-run 2>&1)"; rc=$?
 if [ "$rc" = 2 ]; then

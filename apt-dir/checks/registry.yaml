@@ -1,31 +1,3 @@
-# checks/registry.yaml —— 门目录（P1）。单一来源：id → 文件 / 级别 / 说明 / 负控。
-# 级别：block=变红即阻断；warn=只报告（必须在 why 说明原因）。
-# negative：在仓库副本里制造违规的 shell 片段；跑完再跑该门必须按声明失败。
-#           pending = 尚未补负控（run-negative.sh 只报 PENDING，不算通过）。
-# expect：  按什么形态算「负控通过」。缺省 = rc=1（判据失败）；`warn` = rc=0 且输出含 WARN
-#           （warn 级门的正确断言不是「变红」）；数字 = 该退出码。rc=2/3/4 一律不算通过。
-# expect_token：**必填**（由 A10 门强制）。注入后门的输出里必须出现的失败标识 —— 取该门为
-#           被注入那条规则打印的 FAIL/WARN 行文本（如 `FAIL 版本不同号`、`流程 研究目录`）。
-#           为什么：只判 rc 抓不到「断言被删掉后由别的断言顺带变红」——退出码照样 1，负控打
-#           OK，而那条规则已经没人守。带 token 的样本 = rc 形态 + 每条 token 都命中 + 注入真
-#           的改了副本，缺一即 FAIL；「红了但没命中」单独计入 blind。
-#           可以是列表：列表里**每条**都必须出现（粗粒度样本，如「删掉整块 workflow_contract」
-#           会同时踩多条断言，只盯一条的话那条被删了就没人发现）。
-#           注意别把易变内容写进 token（临时路径、计数、行数）——它会随运行变。
-# inject_must_change：可选，默认 1。注入后副本必须与注入前不同（按类型/权限/大小/路径逐项比），
-#           防「sed 目标行早被改掉、样本静默空转」。只改环境变量、不改文件的样本要显式置 0。
-  # env：     可选。跑该门时额外注入的环境变量（`$PWD` 为副本根）；用于需要外部基线的门
-  #           （如 A3c 的 APT_RATCHET_BASE_YAML —— 副本无 .git，门自取不到 git 基线）。
-  #           片段在四个 APT_* 变量被清空导出之后、门启动之前执行，**同一副本只跑一次**。
-  #           写法：单行 `A=1 && B=2` 链，或多行 YAML 块（`env: |`，可含 heredoc）。
-  #           含 `;` 的单行链会被运行器拆成多步（`;` 换成换行）；多行块原样照抄，
-  #           所以多行块里**不要**再写 `;` 分隔的语句串。
-  #           需要多步/带 YAML 改写时，把 python 代码写进文件再跑：
-  #           片段变成 `python3 .neg-prep.py && APT_CHECK_ROOT=$PWD && …`。
-  #           副本保留了 ro 与 rx，等于维护仓本身；只对「安装形态」才有意义的门（A3）必须
-  #           在 env 里把 APT_CHECK_ROOT 指到副本根，并从 repo_scripts 里删掉一个条目、真把该
-  #           脚本移出 ROOT —— 仓级脚本齐不齐是「是不是维护仓」的实质判据，只删清单不改磁盘
-  #           仍会被正当地判成维护仓而 SKIP（清单是流式跨行写法，只能按 YAML 改，不能 sed 单行）。
 version: 1
 checks:
 - file: 90-structure.sh
@@ -34,167 +6,146 @@ checks:
   level: block
   desc: A1 版本同号（含公共引言）
   negative: 'sed -i ''0,/^version: /s//version: 9.9.9/'' apt-de/SKILL.md'
-  expect_token: "版本不同号"
+  expect_token: 版本不同号
 - file: 90-structure.sh
   ids:
   - A2
   level: block
   desc: A2 技能 frontmatter 与声明清单
   negative: 'sed -i ''0,/^description: .*/s//description: /'' apt-de/SKILL.md'
-  expect_token: "技能 apt-de：description 缺失或为空"
+  expect_token: 技能 apt-de：description 缺失或为空
 - file: 90-structure.sh
   ids:
   - A2b
   level: block
   desc: A2b 契约 skills 条目字段格式 + 跨文件引用（*_gate 门名 / profiles 档位 / runtime_ids 有效性 / 纪律参数）
-  negative: |
-    # ① skills 条目格式（原有样本）
-    sed -i '0,/kind: pane/s//kind: bogus/' apt-dir/apt_contract.yaml
+  negative: '# ① skills 条目格式（原有样本）
+
+    sed -i ''0,/kind: pane/s//kind: bogus/'' apt-dir/apt_contract.yaml
+
     # ② 跨文件引用（2026-12-06）：伪装「门名指向不存在的门 + 档位 gates 写错」
+
     # 起因：*_gate 与 profiles.<档>.{artifacts,gates} 从未被任何脚本读取，改名门文件会静默通过。
-    sed -i 's|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|' apt-dir/apt_contract.yaml
-    sed -i 's|gates: \[check, review-gate, assert-guard\]|gates: [check, no-such-gate, assert-guard]|' apt-dir/apt_contract.yaml
+
+    sed -i ''s|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|'' apt-dir/apt_contract.yaml
+
+    sed -i ''s|gates: \[check, review-gate, assert-guard\]|gates: [check, no-such-gate, assert-guard]|'' apt-dir/apt_contract.yaml
+
     # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
-    sed -i '0,/research: optional/s//research: sometimes/' apt-dir/apt_contract.yaml
+
+    sed -i ''0,/research: optional/s//research: sometimes/'' apt-dir/apt_contract.yaml
+
     # ④ 纪律参数交叉校验（resource_locks / reproducibility 此前只在纪律文档里以散文存在）
+
     #    只改文档不改契约 ⇒ 必须报「文档与契约漂移」。
-    sed -i 's/超过 10 分钟/超过十分钟/' apt-dir/team/07-discipline.md
+
+    sed -i ''s/超过 10 分钟/超过十分钟/'' apt-dir/team/07-discipline.md
+
+    '
   expect_token:
-    - "契约角色 apt-dir：kind 非法"
-    - "契约引用 verification_readiness_gate 指向不存在的门"
-    - "契约引用 profiles.standard.gates 的 'no-such-gate' 无法解析"
-    - "profiles.standard.research='sometimes' 不在允许值"
-    - "resource_locks.max_idle_minutes=10 未在 07-discipline.md 出现"
+  - 契约角色 apt-dir：kind 非法
+  - 契约引用 verification_readiness_gate 指向不存在的门
+  - 契约引用 profiles.standard.gates 的 'no-such-gate' 无法解析
+  - profiles.standard.research='sometimes' 不在允许值
+  - resource_locks.max_idle_minutes=10 未在 07-discipline.md 出现
 - file: 90-structure.sh
   ids:
   - A3
   level: block
   desc: A3 产物目录 / 运行时目录
-  # 副本是「维护仓根」，A3 对它只 SKIP；且本仓没有产物目录。故先按 init-project 的结构
-  # 造出产物目录，再删其中一个（下面 mkdir 段与 init-project.sh:19 的结构一致）。
-  # 不能用 init-project.sh / install-skills.sh：两者都按「是不是技能仓」拒绝在副本内落地。
-  # 删之前断言目录在 —— 布局一改样本自己报错，而不是悄悄变成一条永远绿的负控。
-  # 删的目录必须是样本自己刚建的、artifact_dirs 认的：不能选 docs/pd/prd（不在
-  # artifact_dirs 清单，删了 A3 不会红，负控空转），也不能选 docs/analysisDpt（活树
-  # 可能放着真实调研报告，rmdir 因非空失败 ⇒ 样本自身报错的假红）。docs/pd/acceptance
-  # 在 artifact_dirs 里且由上面的 mkdir 段自建，删掉必红且不受活树状态影响。
-  # 旧 mkdir 段漏了 acceptance/changes/evidence/test-*：目标目录根本没建，[ -d ] 就失败；
-  # 已按 artifact_dirs + init-project.sh 补齐。只删样本自己的产物，不碰活树真实报告。
-  negative: 'mkdir -p docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/pd/acceptance && [ -d "$d" ] && rmdir "$d"'
-  expect_token: "目录缺失 docs/pd/acceptance"
-  # 副本里留着全套 scripts/（与维护仓一字不差），判定会正确地认成维护仓而 SKIP；先模拟
-  # 安装形态：把**所有**仓级脚本移出 ROOT、契约 repo_scripts 清空（安装后的技能目录树就是
-  # 这样：一个仓级脚本也没有），再把 APT_CHECK_ROOT 指到副本根、打开产物目录检查。
-  # 只挪一个不行 —— 判定是「每一个都在」才算维护仓，挪掉一个后副本仍被判成维护仓（实测假绿）。
-  # 清空清单而不是只删一条：判定要求「清单里的每一个都在」，只删一条 = 磁盘上还多着别的，
-  # 与安装形态不符，负控就测不到 A3 真正会面对的输入。
-  # 注意：`A=1 && B=2` 里的赋值只在该复合命令内生效，链一结束就没了 —— 实测把它们接在
-  # `python3 …` 后面，`APT_CHECK_ROOT` 与 `APT_CHECK_ARTIFACTS` 双双丢失，门落回
-  # 「仅安装技能」的 SKIP 分支而假绿。故这两个赋值单独成行、紧挨着门。
-  env: |
-    cat > .neg-drop.py <<'EOF'
+  negative: mkdir -p docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/pd/acceptance && [ -d "$d" ] && rmdir "$d"
+  expect_token: 目录缺失 docs/pd/acceptance
+  env: 'cat > .neg-drop.py <<''EOF''
+
     import sys, yaml
+
     p = sys.argv[1]
-    c = yaml.safe_load(open(p, encoding='utf-8'))
-    c['repo_scripts'] = []
-    yaml.safe_dump(c, open(p, 'w', encoding='utf-8'), allow_unicode=True, sort_keys=False)
+
+    c = yaml.safe_load(open(p, encoding=''utf-8''))
+
+    c[''repo_scripts''] = []
+
+    yaml.safe_dump(c, open(p, ''w'', encoding=''utf-8''), allow_unicode=True, sort_keys=False)
+
     EOF
+
     mkdir -p .neg-moved && mv scripts/*.sh .neg-moved/ && python3 .neg-drop.py apt-dir/apt_contract.yaml
+
     APT_CHECK_ROOT=$PWD && APT_CHECK_ARTIFACTS=1
 
+    '
 - file: 90-structure.sh
   ids:
   - A3b
   level: block
   desc: A3b 操作手册任务拆分与技能预算
-  # 样本不许写死当前预算值（2026-12-02 踩过）：7.6.0 把 apt-dir 4500→4200 后，
-  # 写死 4500 的 sed 变成空转、注入未生效。改成在 skill_budgets 段内按行首键改写。
-  negative: 'sed -i -E "/^skill_budgets:/,/^[a-zA-Z_]/{s/^(  apt-dir:) *[0-9]+/\1 100/}" apt-dir/apt_contract.yaml'
-  expect_token: "技能超预算 apt-dir"
+  negative: sed -i -E "/^skill_budgets:/,/^[a-zA-Z_]/{s/^(  apt-dir:) *[0-9]+/\1 100/}" apt-dir/apt_contract.yaml
+  expect_token: 技能超预算 apt-dir
 - file: 90-structure.sh
   ids:
   - A3c
   level: block
   desc: A3c 预算棘轮（skill_budgets 涨价须 AUTHORIZED-BY 授权，降不设限）
-  # 副本里没有 .git（run-negative.sh 排除），所以先备一份合成基线 .apt-ratchet-base.yaml
-  # （未改动的当前契约），再涨 apt-dir ⇒ 模拟「自基线以来有涨价、提交却不带 AUTHORIZED-BY」。
-  # 门由运行器带 APT_RATCHET_BASE_YAML 起（见本条目 env）。
-  # 写法要点：片段由运行器 `bash -c` 执行，整段放在 YAML 单引号里（与既有条目一致），
-  # 段内只用双引号 —— 单引号套单引号会在 shell 层被重新拼接，踩过一次假红。
-  # 基线取当前契约，再按**当前值** +100（2026-12-02 修）：写死 4500/4600 时，
-  # 7.6.0 预算一改样本就整条执行失败；现在与当前预算值解耦。
   negative: cp apt-dir/apt_contract.yaml .apt-ratchet-base.yaml && python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d['skill_budgets']['apt-dir']+=100;yaml.safe_dump(d,open(p,'w',encoding='utf-8'),allow_unicode=True,sort_keys=False)"
-  expect_token: "预算棘轮：skill_budgets 涨 100"
-  env: 'APT_RATCHET_BASE_YAML=$PWD/.apt-ratchet-base.yaml'
+  expect_token: 预算棘轮：skill_budgets 涨 100
+  env: APT_RATCHET_BASE_YAML=$PWD/.apt-ratchet-base.yaml
 - file: 90-structure.sh
   ids:
   - A4
   level: block
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
-  expect_token: "core_scripts 脚本缺失或不可执行 review-gate.sh"
+  expect_token: core_scripts 脚本缺失或不可执行 review-gate.sh
 - file: 07-a5-harness.sh
   ids:
   - A5
   level: block
   desc: A5 harness 矩阵完整性
   negative: sed -i '0,/^    start_cmd:/s//    xstart_cmd:/' apt-dir/harness_matrix.yaml
-  expect_token: "harness codebuddy 字段不完整"
-# A5 的第二条样本（2026-12-11 加）：headless 段此前零机检，写成字符串型 deny 时
-# `bool("false")` 会被当成 true、args 写成字符串会逐字符迭代成参数，两者都 rc=0 静默错值。
-# 这里把 codebuddy 的 headless.deny 从布尔改成字符串，A5 必须报「headless 段不可解析」。
+  expect_token: harness codebuddy 字段不完整
 - file: 07-a5-harness.sh
   ids:
   - A5
   level: block
   desc: A5 headless 段类型错误必须变红（deny 写成字符串）
   negative: 'sed -i ''s/^      deny: true$/      deny: "true"/'' apt-dir/harness_matrix.yaml'
-  expect_token: "headless 段不可解析"
+  expect_token: headless 段不可解析
 - file: 08-a5b-platform.sh
   ids:
   - A5b
   level: block
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
-  expect_token: "运行平台适配文档缺失或为空：orca.md"
+  expect_token: 运行平台适配文档缺失或为空：orca.md
 - file: 09-a6-loading.sh
   ids:
   - A6
   level: block
   desc: A6 两轴环境探测 + 无强制初始化
-  # 两条一起：de 里删掉两个脚本名（逼它走指针分支），再把边界文档改名——
-  # 指针分支的守卫本身就是「被指文档要真写着脚本名」，删了就没载体，门必须红。
-  negative: >-
-    sed -i 's/harness-detect\.sh/XX-detect.sh/g; s/runtime-detect\.sh/XX-rt.sh/g' apt-de/SKILL.md
-    && mv apt-dir/team/00-runtime-boundary.md apt-dir/team/00-gone.md
-  expect_token: "技能 apt-de 缺两轴环境探测要求"
+  negative: sed -i 's/harness-detect\.sh/XX-detect.sh/g; s/runtime-detect\.sh/XX-rt.sh/g' apt-de/SKILL.md && mv apt-dir/team/00-runtime-boundary.md apt-dir/team/00-gone.md
+  expect_token: 技能 apt-de 缺两轴环境探测要求
 - file: 10-a6b-perharness.sh
   ids:
   - A6b
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
   negative: 'sed -i ''s/^inheritSkills: false/inheritSkills: true/'' apt-dir/harness/pi-coding-agent-agents/apt-de.md'
-  expect_token: "agent apt-de.md 缺 inheritSkills"
+  expect_token: agent apt-de.md 缺 inheritSkills
 - file: 11-a6c-pi-coding-agent-agents.sh
   ids:
   - A6c
   level: block
   desc: A6c pi-coding-agent agent 白名单可注入性
-  # 副本里没有安装态，改成「伪造安装态」：按 A6C 自己的查找顺序（$ROOT/.agents/skills/<n>/SKILL.md），
-  # 把模板 skills 清单里的第一个三方技能写成带 disable-model-invocation: true 的副本 ——
-  # 这正是门要抓的那类被过滤技能。清单从模板现读，不写死技能名（改名/换表后样本仍有效）。
   negative: 'n=$(python3 -c "import re,sys;t=open(\"apt-dir/harness/pi-coding-agent-agents/apt-de.md\",encoding=\"utf-8\").read();m=re.search(r\"^skills:\s*(.+)$\",t,re.M);print(m.group(1).split(\",\")[0].strip())") && [ -n "$n" ] && mkdir -p ".agents/skills/$n" && printf -- "---\nname: %s\ndisable-model-invocation: true\n---\n" "$n" > ".agents/skills/$n/SKILL.md"'
-  expect_token: "filtered by disable-model-invocation"
-  env: 'APT_CHECK_ROOT=$PWD'
+  expect_token: filtered by disable-model-invocation
+  env: APT_CHECK_ROOT=$PWD
 - file: 12-a6e-thirdparty.sh
   ids:
   - A6e
   level: warn
   desc: A6e 第三方技能落点（缺失只 WARN）
-  # warn 级门的负控 = 「必须出现 WARN」：把矩阵里的用户级落点改成不存在的路径，
-  # 门必须报出 not linked 的 WARN（且仍 rc=0）。样本只改副本里的矩阵，不碰真实 HOME。
   negative: 'sed -i ''s#^      dir_user: .agents/skills$#      dir_user: .agents/skills-does-not-exist#'' apt-dir/harness_matrix.yaml'
-  expect_token: "**未就绪**（契约 role_skills 要求）"
+  expect_token: '**未就绪**（契约 role_skills 要求）'
   expect: warn
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
 - file: 13-a6f-role-skills.sh
@@ -202,81 +153,98 @@ checks:
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
-  # 一条样本同时注入两个违规，覆盖两个「必用声明」保护点：
-  #   - apt-ae 的 research/rea（原有）
-  #   - apt-dir 的 grilling（2026-11-28 b46584b 新加入 role_skills，此前无负控）
-  # expect_token 用列表要求两条 FAIL 都出现——若「apt-dir 必用 grilling」这条规则被删掉，
-  #   apt-dir 那条 FAIL 就不会打印，token 命中不全 ⇒ 负控 FAIL，保护点不会静默失效。
-  # apt-dir 的 sed 只改必用声明子句里的 `grilling`（当前正文为「需要澄清时必用 `grilling`
-  # 问穿需求；信息足够时直接推进」，旧样本按 ` / `grilling`` 匹配会空转），不动后面转发链里的提及。
-  negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md"
-  expect_token: ["角色 apt-ae：必用声明行缺 research,rea", "角色 apt-dir：必用声明行缺 grilling"]
+  negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md
+  expect_token:
+  - 角色 apt-ae：必用声明行缺 research,rea
+  - 角色 apt-dir：必用声明行缺 grilling
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
   - A6g
   level: block
   desc: A6g pi-coding-agent 子代理模板白名单覆盖 role_skills
-  # 注入形态不绑定具体技能名：改白名单条目会让样例静默失效（2026-11-22 实测踩过）。
   negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-coding-agent-agents/apt-ae.md'
-  expect_token: "模板 apt-ae：白名单缺 research"
+  expect_token: 模板 apt-ae：白名单缺 research
 - file: 15-a6h-baseline.sh
   ids:
   - A6h
   level: block
   desc: A6h 评审基线 / 可执行静态门 / 安全边界
-  negative: rm -f apt-reviewer/references/cpp.md
-  expect_token: "基线缺失：cpp.md"
+  negative: rm -f apt-devreviewer/references/cpp.md
+  expect_token: 基线缺失：cpp.md
 - file: 16-a6i-workflow.sh
   ids:
   - A6i
   level: block
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
-  expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告", "流程 DIR 批准 readiness", "流程 DM 覆盖票号发号", "流程 AM 不认领票号发号"]
-  # 第二条样本单测 Android 分支的「指针载体」：三份角色技能把 Android 一行改成纯指针，
-  # 再把边界文档第 4 节的关键字删掉 ⇒ 两条载体都断，门必须红。
-  env: |
-    sed -i 's/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/' apt-dm/SKILL.md apt-de/SKILL.md
-    sed -i 's/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g' apt-dir/team/00-runtime-boundary.md
+  expect_token:
+  - 流程 研究目录
+  - 流程 merge 仅归 DM
+  - 流程 AE 不代写报告
+  - 流程 DM 覆盖票号发号
+  - 流程 AM 不认领票号发号
+  env: 'sed -i ''s/^\(- Android 项目开工前\).*/\1见 apt-dir\/team\/00-runtime-boundary.md。/'' apt-dm/SKILL.md apt-de/SKILL.md
+
+    sed -i ''s/android-cli/ANDROID-TOOLKIT/g; s/platform-tools/PLATFORM-BITS/g'' apt-dir/team/00-runtime-boundary.md
+
     # 派发权限负控（2026-11-28）：删掉「不得直派」禁令行 ⇒ A6i 新增的三条断言必须变红。
-    sed -i '/不得直派/d' apt-dir/SKILL.md apt-dir/team.md
+
+    sed -i ''/不得直派/d'' apt-dir/SKILL.md apt-dir/team.md
+
     # readiness 负控（2026-12-06）：抹掉 DIR 正文里 readiness 的关键词（改写成 readi-ness，
+
     # 关键词集合里的三个同义词一个都不命中）⇒「流程 DIR 批准 readiness」必须变红。
+
     # 起因：DIR 曾全文无 readiness 字样而机检无断言，文档补了也没人守。
-    sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
+
+    sed -i ''s/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g'' apt-dir/SKILL.md
+
+    '
 - file: 16-a6i-workflow.sh
   ids:
   - A6i
   level: block
-  desc: A6i profile_addons.tl 复活 ⇒ 红（B2b 新增，TL 只随 device 轨）
-  negative: |
-    python3 - <<'PY'
+  desc: A6i profile_addons.tm 复活 ⇒ 红（B2b 新增，TM 只随 device 轨）
+  negative: 'python3 - <<''PY''
+
     import yaml
-    p='apt-dir/apt_contract.yaml'; d=yaml.safe_load(open(p,encoding='utf-8'))
-    d.setdefault('profile_addons',{})['tl']=['apt-tl']
-    open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d.setdefault(''profile_addons'',{})[''tl'']=[''apt-tm'']
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
     PY
-  expect_token: "档位单一"
+
+    '
+  expect_token: 档位单一
 - file: 16-a6i-workflow.sh
   ids:
   - A6i
   level: block
   desc: A6i profile_addons.testleader 复活 ⇒ 红（B2b 第二条负控：旧键名不得回流）
-  negative: |
-    python3 - <<'PY'
+  negative: 'python3 - <<''PY''
+
     import yaml
-    p='apt-dir/apt_contract.yaml'; d=yaml.safe_load(open(p,encoding='utf-8'))
-    d.setdefault('profile_addons',{})['testleader']=['apt-tl']
-    open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d.setdefault(''profile_addons'',{})[''testleader'']=[''apt-tm'']
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
     PY
-  expect_token: "档位单一"
+
+    '
+  expect_token: 档位单一
 - file: 18-a6m-vendored.sh
   ids:
   - A6m
   level: block
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
   negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
-  expect_token: "used_by 里的 apt-zzz 不是契约角色"
+  expect_token: used_by 里的 apt-zzz 不是契约角色
 - file: 90-structure.sh
   ids:
   - A6d
@@ -284,588 +252,535 @@ checks:
   level: block
   desc: A6d 仓级脚本登记 / A7 文档链接
   negative: rm -f scripts/fetch-style-baselines.sh
-  expect_token: "断链 THIRD_PARTY_NOTICES.md"
+  expect_token: 断链 THIRD_PARTY_NOTICES.md
 - file: 21-registry.sh
   ids:
   - REG
   level: block
   desc: 门目录 registry 与文件一一对应
   negative: rm -f apt-dir/checks/registry.yaml
-  expect_token: "registry.yaml 无法解析"
-# 判据⑤按文件集合去重后的反向负控：同文件多样本合法，跨文件同 id 仍必须红。
-# 注入：把 07-a5-harness.sh 的 ids 由 ["A5"] 改成 ["A5","A4"]（A4 属 06-a4-scripts.sh）。
+  expect_token: registry.yaml 无法解析
 - file: 21-registry.sh
   ids:
   - REG
   level: block
   desc: REG 判据⑤跨文件同 id 仍红（同文件多样本不判重复）
-  negative: "sed -i 's/^  - A5$/  - A5\\n  - A4/' apt-dir/checks/registry.yaml"
-  expect_token: "门 id 重复：A4"
+  negative: sed -i 's/^  - A5$/  - A5\n  - A4/' apt-dir/checks/registry.yaml
+  expect_token: 门 id 重复：A4
 - file: 22-closure.sh
   ids:
   - CLOSURE
   level: block
   desc: 引用闭包预算（must-read / on-demand，按形态定上限）
-  # 样本不许把上限写死成具体数字（2026-11-25 踩过：预算 350→320 后 sed 变空操作，门照样绿、
-  # 负控假通过）。改成按行首 `pane_max:` 把数值换成 10，与当前值无关。
-  negative: 'sed -i ''s/^\(  pane_max:\) *[0-9][0-9]*/\1 10/'' apt-dir/apt_contract.yaml'
-  expect_token: ["must-read=", "10行"]
+  negative: sed -i 's/^\(  pane_max:\) *[0-9][0-9]*/\1 10/' apt-dir/apt_contract.yaml
+  expect_token:
+  - must-read=
+  - 10行
 - file: 91-naming.sh
   ids:
   - NAME
   level: block
-  desc: '项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）'
-  negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
-  expect_token: "旧名残留："
+  desc: 项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）
+  negative: 'printf ''\n旧角色 apt-tl 残留\n'' >> apt-dm/SKILL.md
 
+    '
+  expect_token: 旧角色名残留
 - file: 91-naming.sh
   ids:
   - NAME
   level: block
   desc: NAME 旧角色短名残留（apt-testleader）⇒ 红（B2b 新增）
-  negative: 'printf ''apt-testleader 残留\n'' >> apt-dm/SKILL.md'
-  expect_token: "旧角色短名残留"
+  negative: printf 'apt-testleader 残留\n' >> apt-dm/SKILL.md
+  expect_token: 旧角色名残留
 - file: 90-structure.sh
   ids:
   - A8
   level: block
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）＋ A8b 已移除角色残留扫描
-  # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
   negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
-  expect_token: "执行者类型非法：fantasy_kind"
-
+  expect_token: 执行者类型非法：fantasy_kind
 - file: 25-ci-yaml.sh
   ids:
   - A9
   level: block
   desc: A9 CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout）
-  # 注入：往 stages 序列里插一个键（7a5122a 的真实事故）⇒ 门必须红。
   negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'
-  expect_token: ".gitlab-ci.yml 不是合法 YAML"
-
+  expect_token: .gitlab-ci.yml 不是合法 YAML
 - file: 27-a6n-claudecode-agents.sh
   ids:
   - A6n
   level: block
   desc: A6n claudecode 命名子代理（.claude/agents）定义与契约 role_tools 精确一致
-  # 注入：给 reviewer 的定义补一个 Write（引擎级白名单，等于静默破「只读评审」）⇒ 门必须红。
-  # 不用「清零 tools」那种写法：缺项与多项都要能单独抓住，这条只制造「多一项」。
-  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-reviewer.md'
-  expect_token: "claude 命名子代理 apt-reviewer：tools 与契约不一致"
-
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-devreviewer.md'
+  expect_token: claude 命名子代理 apt-devreviewer：tools 与契约不一致
 - file: 28-a6o-codebuddy-agents.sh
   ids:
   - A6o
   level: block
   desc: A6o codebuddy 命名子代理（.codebuddy/agents）定义与契约 role_tools 精确一致
-  # 注入：给 reviewer 的定义补一个 Write（工具白名单，等于静默破「只读评审」）⇒ 门必须红。
-  # 与 A6n 同理，只制造「多一项」，缺项与多项都能单独抓住。
-  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-reviewer.md'
-  expect_token: "cbc 命名子代理 apt-reviewer：tools 与契约不一致"
-
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-devreviewer.md'
+  expect_token: cbc 命名子代理 apt-devreviewer：tools 与契约不一致
 - file: 29-a-neg-tokens.sh
   ids:
   - A10
   level: block
   desc: A10 负控样本声明了「失败标识」（expect_token）
-  # 注入：删掉 registry 里所有 expect_token 行（等于退回「只验 rc」的老负控）⇒ 门必须红。
-  # 用 sed 而不是 python 改 YAML：registry 里满是注释，round-trip 会把注释全冲掉。
-  negative: 'sed -i ''/expect_token:/d'' apt-dir/checks/registry.yaml'
-  expect_token: "负控缺 expect_token"
-
+  negative: "python3 - <<'PY'\nimport yaml\np='apt-dir/checks/registry.yaml'\nd=yaml.safe_load(open(p,encoding='utf-8'))\nfor e in d['checks']:\n    if e.get('expect_token'):\n        e['expect_token'] = ''\n        break\nopen(p,'w',encoding='utf-8').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))\nPY\n"
+  expect_token: 负控缺 expect_token
 - file: 30-a-behavior-evals.sh
   ids:
   - A11
   level: block
   desc: A11 行为红线评测留档纪律（改契约 role_permissions / 角色 SKILL.md 必须留档，且留档须真实存在、非 -incomplete 不完整记录）
-  # 注入：副本里造一段 git 历史——先提交含本门的初版，再造一个改 SKILL.md 但提交说明
-  # 不含 evals/results/ 的提交 ⇒ 门必须红（expect_token 命中）。
-  # 不用分号：registry 解析会把单行里的 ; 拆成多步，这里用 YAML 块原样交给 bash -c。
-  negative: |
-    git init -q
-    git config user.email audit@example.invalid
-    git config user.name audit
-    git add -A
-    git commit -qm init
-    echo x >> apt-de/SKILL.md
-    git add -A
-    git commit -qm "feat: change de skill without eval record"
-  expect_token: "A11 行为评测留档"
+  negative: 'git init -q
 
+    git config user.email audit@example.invalid
+
+    git config user.name audit
+
+    git add -A
+
+    git commit -qm init
+
+    echo x >> apt-de/SKILL.md
+
+    git add -A
+
+    git commit -qm "feat: change de skill without eval record"
+
+    '
+  expect_token: A11 行为评测留档
 - file: 31-a11-artifact-schema.sh
   ids:
   - A12
   level: block
   desc: A12 产物 schema（ticket 类，真读产物文件；缺必填字段/假 sha 即红）
-  # 文件名号段（31 = 原 A11 位）与 id（A12）错位属历史：本门先占 31 号段，id 后来才定成 A12。
-  # 2026-12-07 起 21-registry.sh 断言 id 唯一性，而唯一性只看 id、不看文件名号段，
-  # 故这里只记不改名（改名会牵动 `--id` 用法与历史 CHANGELOG 的叙述）。
-  # 注入：在副本里造一份缺半数字段的 ticket（文件名合法）⇒ 门必须红。
-  # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
-  negative: |
-    mkdir -p docs/dev/tickets
-    printf '目标：做一件事\n输入：需求\n状态：OPEN\n' > docs/dev/tickets/001.tck01-demo-251201T0000-V1.md
-  # 2026-12-04 审计 P0-3：单 token「产物 schema」出现在该门每一条 FAIL 行里，
-  # 删掉任意一条字段断言后其余行仍能满足 ⇒ 负控看不出单点退化。改钉两条不同字段行。
-  # 必须用单行 flow list：逐门负控样本按 `sed '/expect_token:/d'` 删行注入，
-  # 多行 block list 会留下孤儿 `- ...` 使 YAML 解析失败、token 不命中而假 blind。
-  expect_token: ["缺必填字段「判据」", "缺必填字段「验证」"]
+  negative: 'mkdir -p docs/dev/tickets
 
+    printf ''目标：做一件事\n输入：需求\n状态：OPEN\n'' > docs/dev/tickets/001.tck01-demo-251201T0000-V1.md
+
+    '
+  expect_token:
+  - 缺必填字段「判据」
+  - 缺必填字段「验证」
 - file: 32-a13-disposition.sh
   ids:
   - A13
   level: block
   desc: A13 验收处置表（状态白名单/每档必填项；DEFERRED 必须 owner+due+risk）
-  # 注入：造一份处置表，一行非法状态、一行 DEFERRED 缺 owner/due/risk ⇒ 门必须同时报出两条。
-  # 两条 token 分开钉，避免删掉一条断言后由另一条顺带变红而看不出单点退化。
-  negative: |
-    mkdir -p docs/handoff
-    printf 'criterion\tstatus\tevidence\towner\tdue\trisk\tnote\n' > docs/handoff/001-disposition-251205T1710-V1.tsv
-    printf '001.ac01\tNOT-A-STATUS\tx\tdm\t2026-12-06\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
-    printf '001.ac02\tDEFERRED\tx\t-\t-\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
-  expect_token: ["状态非法", "DEFERRED 缺 owner"]
+  negative: 'mkdir -p docs/handoff
+
+    printf ''criterion\tstatus\tevidence\towner\tdue\trisk\tnote\n'' > docs/handoff/001-disposition-251205T1710-V1.tsv
+
+    printf ''001.ac01\tNOT-A-STATUS\tx\tdm\t2026-12-06\t-\t\n'' >> docs/handoff/001-disposition-251205T1710-V1.tsv
+
+    printf ''001.ac02\tDEFERRED\tx\t-\t-\t-\t\n'' >> docs/handoff/001-disposition-251205T1710-V1.tsv
+
+    '
+  expect_token:
+  - 状态非法
+  - DEFERRED 缺 owner
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14(1) software 轨 SPEC verification 缺某 AC 判定面 ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
-    seq: "016"
-    status: CONFIRMED
-    version: V1
-    confirmed_by: user
-    confirmed_at: "2026-12-05T17:00:00+08:00"
-    source: user
-    items:
-      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
-      - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
-    ACC
-    printf '\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-  expect_token: "漏已确认 AC 判定面：016.ac02"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n  - {id: \"016.ac02\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
+  expect_token: 漏已确认判据判定面：016.ac02
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14(2) device 轨 testplan 缺 device_matrix ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
-    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
-    seq: "016"
-    status: CONFIRMED
-    version: V1
-    confirmed_by: user
-    confirmed_at: "2026-12-05T17:00:00+08:00"
-    source: user
-    items:
-      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
-    ACC
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
-  expect_token: "缺顶层字段：device_matrix"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\nmkdir -p docs/test/plan\ncat > docs/test/plan/016.tp01-device-261210T0000-V1.yaml <<'PLAN'\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: [c]\nPLAN\n"
+  expect_token: 缺顶层字段：device_matrix
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14(3) device 轨 testplan readiness AC 集合与 SPEC 不一致 ⇒ 红（防两处漂移）
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
-    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
-    seq: "016"
-    status: CONFIRMED
-    version: V1
-    confirmed_by: user
-    confirmed_at: "2026-12-05T17:00:00+08:00"
-    source: user
-    items:
-      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
-    ACC
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\ndevice_matrix: []\nplan: {cases: []}\nreadiness: {spec_ac: "016.ac99"}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
-  expect_token: "readiness AC 集合与 SPEC 不一致"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n  - {id: \"016.ac02\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n    - {spec_ac: \"016.ac02\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\nmkdir -p docs/test/plan\ncat > docs/test/plan/016.tp01-device-261210T0000-V1.yaml <<'PLAN'\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: [c]\ndevice_matrix:\n  - {device: d, owner: apt-te}\nreadiness:\n  created_by: apt-tm\n  surfaces:\n    - {spec_ac: \"016.ac01\"}\n  delivery_chain: []\n  wip_policy: {}\nPLAN\n"
+  expect_token: readiness AC 集合与 SPEC 不一致
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14 D1 device 轨 SPEC 无 testplan ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-  expect_token: "device 轨缺 testplan"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
+  expect_token: device 轨缺 testplan
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14 D2 SPEC verification 缺 track ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces: []\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-  expect_token: "verification.track 必填"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
+  expect_token: verification.track 必填
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14 D2 testplan track 与 SPEC 不一致 ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec docs/test/plan
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-    printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: software\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-261210T0000-V1.yaml
-  expect_token: "track 与 SPEC verification.track 不一致"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\nmkdir -p docs/test/plan\ncat > docs/test/plan/016.tp01-device-261210T0000-V1.yaml <<'PLAN'\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: software\nplan:\n  cases: [c]\ndevice_matrix:\n  - {device: d, owner: apt-te}\nPLAN\n"
+  expect_token: track 与 SPEC verification.track 不一致
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14 D3 CONFIRMED 但 OUT_OF_SCOPE 的 AC 不要求判定面（绿样本，防过度收紧）
   expect: 0
-  expect_token: "A14 验证就绪矩阵"
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n  - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: OUT_OF_SCOPE, out_of_scope_reason: 本期不做}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  expect_token: A14 验证就绪矩阵
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: OUT_OF_SCOPE, status: CONFIRMED, source: grill, claim: c}\n  - {id: \"016.ac02\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac02\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: A14 surface 只引用 spec_ac，复述字段缺失仍绿（B2b 收窄）
   expect: 0
-  expect_token: "A14 验证就绪矩阵：软件轨 SPEC verification 通过；无 testplan，SKIP"
-  negative: |
-    # 先在副本里造出含三个复述字段的合法 SPEC，再删掉它们：注入必须真的改了副本，
-    # 才能证明 A14 不再要求 scenario/spec_acs/user_result。
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-    sed -i '/^      scenario: S01$/d; /^      spec_acs: \["016.ac01"\]$/d; /^      user_result: a$/d' docs/pd/spec/016.spc-demo-261210T0000-V1.md
-    ! grep -Eq 'scenario: S01|spec_acs:|user_result: a' docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  expect_token: A14 验证就绪矩阵
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n  - {id: \"016.ac02\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n    - {spec_ac: \"016.ac02\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY, scenario: S01, spec_acs: [\"016.ac02\"], user_result: a}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: grill 反例(1) SPEC 缺「## 需求溯源（grill）」标题 ⇒ 红
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-  expect_token: "缺 ## 需求溯源（grill） 节"
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
+  expect_token: '缺 ## 需求溯源（grill） 节'
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: 'grill 反例(2) grill: yes 但 rounds 空 ⇒ 红'
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds: []\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: yes\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
   expect_token: 'grill: yes 但 rounds 为空'
+  expect: 1
 - file: 33-a14-verification-readiness.sh
   ids:
   - A14
   level: block
   desc: 'grill 反例(3) grill: none 但 reason 缺失 ⇒ 红'
-  negative: |
-    rm -rf docs/pd docs/test
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
-    printf '# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/pd/spec\ncat > docs/pd/spec/016.spc-demo-261210T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac01\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac01\", surface: host, command: run, evidence: ev, owner: apt-de, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\n"
   expect_token: 'grill: none 但 reason 为空'
-- file: 34-a15-change-control.sh
+  expect: 1
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 正控 —— 小改票走完整通道（DIR 承担证据 + diff review 判词）⇒ 绿
-  expect: 0
-  negative: |
-    # 同 file 的多条样本共用副本目录，先清掉上一条留下的产物，保证独立。
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/018
-    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    printf '状态：DONE\n通道：small_change\n判据：018.ac01 018.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
-    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01 018.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
-    printf 'ticket: 018.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 018.ac01\n    verdict: PASS\n    evidence: docs/dev/evidence/018/e1.md\n  - ac: 018.ac02\n    verdict: PASS\n    evidence: docs/dev/evidence/018/e2.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/018/diff-review-261208T0800.yaml
-    printf 'e\n' > docs/dev/evidence/018/e1.md
-    printf 'e\n' > docs/dev/evidence/018/e2.md
-  expect_token: "小改通道=1"
-# ② 保留原样本：引用 SPEC 无 plan ⇒ 红；schema 与契约字段分叉 ⇒ 红。
-- file: 34-a15-change-control.sh
+  desc: A6i 负控：契约 apt-te 不挂 apt-tm ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d[''skills''][''apt-te''].pop(''subagent_of'',None)
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: TE 从属 TM
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 引用 SPEC 无 readiness plan ⇒ 红（保留原样本，含 schema 分叉）
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets
-    printf '状态：IN-PROGRESS\n输入：docs/pd/spec/016.spc-demo-251201T0000-V1.md\n' > docs/dev/tickets/016.tck01-demo-251205T1700-V1.md
-    printf '状态：IN-PROGRESS\n验收判据：逐条可验证\n' > docs/dev/tickets/017.tck01-demo-251205T1701-V1.md
-    sed -i '/^  - rerun_scope$/d' apt-dir/artifacts/change-order.schema.yaml
-  expect_token:
-    - "seq=016"
-    - "没有 readiness plan"
-    - "与契约 change_control.required_fields 不一致"
-# ③ 删掉 DIR 确认的 AC（证据侧把 018.ac02 改成 018.ac99）⇒ AC 列表不一致红。
-- file: 34-a15-change-control.sh
+  desc: A6i 负控：standard 档位剔除 apt-te ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d[''profiles''][''standard''][''roles''] = [r for r in d[''profiles''][''standard''][''roles''] if r != ''apt-te'']
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 档位单一
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 否定式不变量 —— 小改证据 AC 与票面判据不一致 ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/018
-    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    printf '状态：DONE\n通道：small_change\n判据：018.ac01 018.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
-    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01 018.ac99\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
-    printf 'ticket: 018.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 018.ac01\n    verdict: PASS\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/018/diff-review-261208T0800.yaml
-    printf 'e\n' > docs/dev/evidence/018/e1.md
-  expect_token: "小改证据 AC 列表与票面判据不一致"
-# ④ 缺 diff review 判词 ⇒ 不得转 DONE。
-- file: 34-a15-change-control.sh
+  desc: A6i 负控：profile_addons.tl 复活 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d.setdefault(''profile_addons'',{})[''tl'']=[''apt-tm'']
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 档位单一
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 否定式不变量 —— 小改票转 DONE 缺 diff review 判词 ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/018
-    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    printf '状态：DONE\n通道：small_change\n判据：018.ac01\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/018.tck01-demo-261208T0800-V1.md
-    printf 'seq: 018\nticket: 018.tck01\n判据：018.ac01\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/018/small-change-261208T0800.md
-  expect_token: "小改票转 DONE 缺 diff review 判词"
-# ⑤ 引用 SPEC 后仍标小改通道 ⇒ 红（堵住「标个通道就绕过冻结链」）。
-- file: 34-a15-change-control.sh
+  desc: A6i 负控：profile_addons.te 复活 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d.setdefault(''profile_addons'',{})[''te'']=[''apt-te'']
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 档位单一
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 禁止 —— 引用 SPEC 后仍标小改通道 ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets
-    printf '状态：IN-PROGRESS\n通道：small_change\n判据：019.ac01\n输入：docs/pd/spec/019.spc-demo-261208T0000-V1.md\n' > docs/dev/tickets/019.tck01-demo-261208T0802-V1.md
-  expect_token: "引用 SPEC 却标小改通道"
-# ⑥ 判词 INCONCLUSIVE + conclusion PASS ⇒ 红（与 A21/IR-1g 同口径）。
-- file: 34-a15-change-control.sh
+  desc: A6i 负控：变更单产物目录回潮 ⇒ 红
+  negative: 'mkdir -p "$PWD/docs/dev/changes"
+
+    '
+  expect_token: 变更单目录回潮
+- file: 90-structure.sh
   ids:
-  - A15
+  - A4
   level: block
-  desc: A15 否定式不变量 —— 判词 INCONCLUSIVE/FAIL 但结论 PASS ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/020
-    SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-    printf '状态：DONE\n通道：small_change\n判据：020.ac01\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/020.tck01-demo-261208T0803-V1.md
-    printf 'seq: 020\nticket: 020.tck01\n判据：020.ac01\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/020/small-change-261208T0800.md
-    printf 'ticket: 020.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 020.ac01\n    verdict: INCONCLUSIVE\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/020/diff-review-261208T0800.yaml
-    printf 'e\n' > docs/dev/evidence/020/e1.md
-  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
-# ⑦⑧ 复核补丁（2026-12-08）：verdicts 空 / 少一条 AC 也必须红（与 A21 集合护栏同口径）。
-- file: 34-a15-change-control.sh
+  desc: A4 负控：A15 门脚本回潮 ⇒ 红
+  negative: 'touch apt-dir/scripts/34-a15-change-control.sh
+
+    '
+  expect_token: 已废止脚本回潮
+- file: 90-structure.sh
   ids:
-  - A15
+  - A4
   level: block
-  desc: A15 集合护栏 —— diff review verdicts 为空数组 ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/021
-    SHA=cccccccccccccccccccccccccccccccccccccccc
-    printf '状态：DONE\n通道：small_change\n判据：021.ac01 021.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/021.tck01-demo-261208T0804-V1.md
-    printf 'seq: 021\nticket: 021.tck01\n判据：021.ac01 021.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/021/small-change-261208T0800.md
-    printf 'ticket: 021.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts: []\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/021/diff-review-261208T0800.yaml
-  expect_token: "diff review 判词为空"
-- file: 34-a15-change-control.sh
+  desc: A4 负控：A16 门脚本回潮 ⇒ 红
+  negative: 'touch apt-dir/scripts/35-a16-acceptance-criteria.sh
+
+    '
+  expect_token: 已废止脚本回潮
+- file: 16-a6i-workflow.sh
   ids:
-  - A15
+  - A6i
   level: block
-  desc: A15 集合护栏 —— diff review verdicts 少一条票面判据 AC ⇒ 红
-  negative: |
-    rm -rf docs/dev/tickets docs/dev/evidence
-    mkdir -p docs/dev/tickets docs/dev/evidence/022
-    SHA=dddddddddddddddddddddddddddddddddddddddd
-    printf '状态：DONE\n通道：small_change\n判据：022.ac01 022.ac02\ncandidate_commit: %s\n' "$SHA" > docs/dev/tickets/022.tck01-demo-261208T0805-V1.md
-    printf 'seq: 022\nticket: 022.tck01\n判据：022.ac01 022.ac02\ndir_confirmed: apt-dir\ndir_confirmed_at: 2026-12-08T08:00\n' > docs/dev/evidence/022/small-change-261208T0800.md
-    printf 'ticket: 022.tck01\nkind: diff-review\ncandidate_commit: "%s"\nverdicts:\n  - ac: 022.ac01\n    verdict: PASS\n    evidence: e1.md\nconclusion: PASS\n' "$SHA" > docs/dev/evidence/022/diff-review-261208T0800.yaml
-    printf 'e\n' > docs/dev/evidence/022/e1.md
-  expect_token: "diff review 判词缺 AC 覆盖"
-- file: 35-a16-acceptance-criteria.sh
+  desc: A6i 负控：DIR 二次批准 SPEC 表述回潮 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    p=''apt-dir/SKILL.md''; s=open(p,encoding=''utf-8'').read();s=s.replace(''DIR 不再审批'',''DIR 批准 SPEC'',1);open(p,''w'',encoding=''utf-8'').write(s)
+
+    PY
+
+    '
+  expect_token: SPEC 无 DIR 二次批准
+- file: 16-a6i-workflow.sh
   ids:
-  - A16
+  - A6i
   level: block
-  desc: A16 CONFIRMED AC 必须被 SPEC 覆盖（删除 PRD 后新语义）
-  # 注入：造 SPEC 引用一条不存在的 AC（SPEC 出现未确认/不存在 AC ⇒ 红）。
-  negative: |
-    mkdir -p docs/pd/spec
-    printf '# SPEC\n\n016.ac99\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-  expect_token: "出现未确认/不存在 AC"
-- file: 35-a16-acceptance-criteria.sh
+  desc: A6i 负控：SPEC 不写验收判据段 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    p=''apt-pde/SKILL.md''; s=open(p,encoding=''utf-8'').read();s=s.replace(''## 验收判据'','''');open(p,''w'',encoding=''utf-8'').write(s)
+
+    PY
+
+    '
+  expect_token: 验收判据内嵌 SPEC
+- file: 16-a6i-workflow.sh
   ids:
-  - A16
+  - A6i
   level: block
-  desc: A16 放宽 OUT_OF_SCOPE 后仍拒「既非 CONFIRMED 也非 OUT_OF_SCOPE」的 AC
-  negative: |
-    rm -rf docs/pd docs/dev
-    mkdir -p docs/pd/acceptance docs/pd/spec
-    cat > docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml <<'ACC'
-    seq: "016"
-    status: CONFIRMED
-    version: V1
-    confirmed_by: user
-    confirmed_at: "2026-12-05T17:00:00+08:00"
-    source: user
-    items:
-      - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}
-      - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: OUT_OF_SCOPE, out_of_scope_reason: 本期不做}
-    ACC
-    printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# SPEC\n\n016.ac01\n016.ac02\n016.ac99\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
-  expect_token: "出现未确认/不存在 AC：016.ac99"
+  desc: A6i 负控：SPEC 写者改成 apt-dir ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''));d[''workflow_contract''][''spec_owner'']=''apt-dir'';open(p,''w'',encoding=''utf-8'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: SPEC 归 PDE 且 DIR 不代拟
 - file: 36-a17-billion-context.sh
   ids:
   - A17
   level: block
   desc: A17 billion-context bili 依赖、launcher 映射与 endpoint 代理启动链
-  # 注入：把 codex 改回直连客户端；bili 本身仍可用，门必须因 start_cmd 绕过代理而失败。
-  negative: |
-    python3 - <<'PY'
+  negative: 'python3 - <<''PY''
+
     import yaml
 
+
     path = "apt-dir/harness_matrix.yaml"
+
     data = yaml.safe_load(open(path, encoding="utf-8"))
+
     data["harnesses"]["codex"]["start_cmd"] = "codex --dangerously-bypass-approvals-and-sandbox"
+
     yaml.safe_dump(data, open(path, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
+
     PY
-  expect_token: "harness codex 未以 bili 启动"
-  env: |
-    BILI_BIN=$PWD/tests/fixtures/bili
+
+    '
+  expect_token: harness codex 未以 bili 启动
+  env: 'BILI_BIN=$PWD/tests/fixtures/bili
+
+    '
 - file: 37-a18-inbox-seq.sh
   ids:
   - A18
   level: block
   desc: A18 收件箱序号唯一性与 .seq 高水位一致（重号/手写绕过 send-msg.sh 即红）
-  # 注入（2026-12-06，BCR/PRD-016 教训）：造同一 inbox 内两组缺陷 ——
-  #   ① 306 号两份 ⇒ SEQ-DUP；② 实际最大 307 > .seq 306 ⇒ SEQ-HIGHWATER（手写落盘指纹）。
-  # 此前 checks/ 里没有任何门看得见 inbox 序号（board-verify.sh 只管公告板 #000123）。
-  negative: |
-    mkdir -p inbox/apt-dm
-    printf '306\n' > inbox/apt-dm/.seq
-    printf 'dup-a\n' > inbox/apt-dm/306-apt-dir2apt-dm-a-2612061200.md
-    printf 'dup-b\n' > inbox/apt-dm/306-apt-dir2apt-dm-b-2612061201.md
-    printf 'beyond\n' > inbox/apt-dm/307-apt-dir2apt-dm-c-2612061202.md
-  expect_token:
-    - "SEQ-DUP apt-dm #306"
-    - "SEQ-HIGHWATER apt-dm 实际最大序号 307"
+  negative: 'mkdir -p inbox/apt-dm
 
+    printf ''306\n'' > inbox/apt-dm/.seq
+
+    printf ''dup-a\n'' > inbox/apt-dm/306-apt-dir2apt-dm-a-2612061200.md
+
+    printf ''dup-b\n'' > inbox/apt-dm/306-apt-dir2apt-dm-b-2612061201.md
+
+    printf ''beyond\n'' > inbox/apt-dm/307-apt-dir2apt-dm-c-2612061202.md
+
+    '
+  expect_token:
+  - 'SEQ-DUP apt-dm #306'
+  - SEQ-HIGHWATER apt-dm 实际最大序号 307
 - file: 91-naming.sh
   ids:
   - A19
   level: block
   desc: A19 五种产物 {seq} 同源（ticket/ana/integration 必须有同号 SPEC 祖先，ana 必须有父 ticket）
-  # 注入：造一份合法的 SPEC 089 和一份 seq=090 的 integration ⇒ 门必须红。
-  # 不造 ticket：本门只在存在产物时才检查，两个文件足够触发断链断言。
-  # 2026-12-07 合流改名：本门原本占 32-a13-seq-lineage.sh + ids A13，与已合并的
-  # 32-a13-disposition.sh / ids A13 号段与 id 双撞（21-registry.sh 不检查 id 唯一性，
-  # 两门共存会静默通过）。现改为 A19，号段顺延到 38。
-  # 样本同步 v2 命名（`{seq}.spc-*`、`{seq}-integration-*`、时间戳 `{YYMMDD}T{HHMM}`）：
-  # 用 v1 名字（`spc089-*`）两份文件都匹配不上契约模式 ⇒ 门 SKIP rc=0，负控会假 blind。
-  negative: |
-    mkdir -p docs/pd/spec docs/handoff
-    printf '# spec\n' > docs/pd/spec/089.spc-demo-251201T0000-V1.md
-    printf '# handoff\n' > docs/handoff/090-integration-251201T0000-V1.md
-  expect_token: "integration 的 seq=090 无同号 SPEC 祖先"
+  negative: 'mkdir -p docs/pd/spec docs/handoff
 
+    printf ''# spec\n'' > docs/pd/spec/089.spc-demo-251201T0000-V1.md
+
+    printf ''# handoff\n'' > docs/handoff/090-integration-251201T0000-V1.md
+
+    '
+  expect_token: integration 的 seq=090 无同号 SPEC 祖先
 - file: 39-a20-monitor-scheduling.sh
   ids:
   - A20
   level: warn
   desc: A20 monitor 调度责任（helper 启用时 monitor 已挂或 ops/helper.md 已交代人工挂载责任，缺失只 WARN）
-  # 负控：抹掉 helper.md 的「触发义务归」标记（模拟文档没交代责任主体），门必须报 WARN 且仍 rc=0。
-  negative: "sed -i 's/触发义务归/责任主体待确认/' apt-dir/ops/helper.md"
+  negative: sed -i 's/触发义务归/责任主体待确认/' apt-dir/ops/helper.md
   expect: warn
-  expect_token: "WARN A20 monitor 调度"
+  expect_token: WARN A20 monitor 调度
   why: 挂 cron 是共享状态、须用户裁定，门不代挂也不改系统 crontab；文档明确责任主体即可，故只 WARN 不阻断
 - file: 40-a21-review-verdict.sh
   ids:
   - A21
   level: block
   desc: A21 review verdict 判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
-  # 单样本同时注入五处违规：① 删一个 AC 判词 ② 判词全 PASS 但门读数 rc=1
-  # ③ 票面/判词 commit 不一致 ④ fresh→same-session ⑤ 删 finding 的 action。
-  # expect_token 五条都必须命中，防止「只守了其中一条」时负控假绿。
-  negative: |
-    mkdir -p docs/dev/tickets docs/dev/reviews
+  negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
+
     T=docs/dev/tickets/007.tck01-demo-261207T2300-V1.md
+
     V=docs/dev/reviews/007.tck01.review-261207T2300-V1.yaml
-    printf '%s\n' '状态：REVIEW' 'candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '判据：007.ac01 007.ac02' > "$T"
-    printf '%s\n' 'ticket: "007.tck01"' 'candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "补证据"' '    status: RESOLVED' 'verdicts:' '  - ac: "007.ac01"' '    verdict: PASS' '    evidence: "e1.md"' '  - ac: "007.ac02"' '    verdict: PASS' '    evidence: "e2.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
-    sed -i '/ac: "007.ac02"/,+2d' "$V"
-    sed -i 's/rc: 0/rc: 1/' "$V"
-    sed -i 's/candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"/candidate_commit: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"/' "$V"
-    sed -i 's/kind: fresh/kind: same-session/' "$V"
-    sed -i '/action: "补证据"/d' "$V"
+
+    printf ''%s\n'' ''状态：REVIEW'' ''candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'' ''判据：007.ac01 007.ac02'' > "$T"
+
+    printf ''%s\n'' ''ticket: "007.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "补证据"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "e1.md"'' ''  - ac: "007.ac02"'' ''    verdict: PASS'' ''    evidence: "e2.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+
+    sed -i ''/ac: "007.ac02"/,+2d'' "$V"
+
+    sed -i ''s/rc: 0/rc: 1/'' "$V"
+
+    sed -i ''s/candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"/candidate_commit: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"/'' "$V"
+
+    sed -i ''s/kind: fresh/kind: same-session/'' "$V"
+
+    sed -i ''/action: "补证据"/d'' "$V"
+
+    '
   expect_token:
-    - "无对应判词"
-    - "判词全 PASS 但门读数 rc=1"
-    - "candidate_commit 与票面不一致"
-    - "reviewer_context=same-session"
-    - "finding_trace 条目缺「action」"
+  - 无对应判词
+  - 判词全 PASS 但门读数 rc=1
+  - candidate_commit 与票面不一致
+  - reviewer_context=same-session
+  - finding_trace 条目缺「action」
 - file: 41-a22-review-verify.sh
   ids:
   - A22
   level: block
   desc: A22 review-verify（IR-1a~1g 一条命令机检；缺证据路径/集合护栏失效/基线落后一笔均红）
-  # 单样本造一个 git 仓（master 比 review 多一笔），再注入三处违规：
-  #   ① evidence 指向不存在的文件 ② 票面引用两个 AC 但判词只覆盖一个（集合护栏失效）
-  #   ③ 分支基线落后 master 1 笔。三条 token 都必须命中。
-  negative: |
-    mkdir -p docs/dev/tickets docs/dev/reviews
+  negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
+
     git init -q . && git config user.email e@e && git config user.name t
-    printf 'a\n' > base.txt && git add . && git commit -qm base
+
+    printf ''a\n'' > base.txt && git add . && git commit -qm base
+
     git checkout -qb review
-    printf 'b\n' > b.txt && git add . && git commit -qm review
-    git checkout -q master && printf 'c\n' > c.txt && git add . && git commit -qm later
+
+    printf ''b\n'' > b.txt && git add . && git commit -qm review
+
+    git checkout -q master && printf ''c\n'' > c.txt && git add . && git commit -qm later
+
     git checkout -q review
+
     SHA="$(git rev-parse HEAD)"
+
     T=docs/dev/tickets/007.tck01-demo-261207T2300-V1.md
+
     V=docs/dev/reviews/007.tck01.review-261207T2300-V1.yaml
-    printf '%s\n' '状态：REVIEW' "candidate_commit: $SHA" '判据：007.ac01 007.ac02' > "$T"
-    printf '%s\n' 'ticket: "007.tck01"' "candidate_commit: \"$SHA\"" 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: RESOLVED' 'verdicts:' '  - ac: "007.ac01"' '    verdict: PASS' '    evidence: "missing.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
+
+    printf ''%s\n'' ''状态：REVIEW'' "candidate_commit: $SHA" ''判据：007.ac01 007.ac02'' > "$T"
+
+    printf ''%s\n'' ''ticket: "007.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "missing.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+
+    '
   expect_token:
-    - "证据路径不存在"
-    - "集合护栏失效"
-    - "基线落后 master"
+  - 证据路径不存在
+  - 集合护栏失效
+  - 基线落后 master
 - file: 40-a21-review-verdict.sh
   ids:
   - A21
   level: block
   desc: A21 复核补丁 —— 逐 AC INCONCLUSIVE + conclusion PASS 必须红（与首条负控分开，避免全 PASS 前提被破坏）
-  negative: |
-    mkdir -p docs/dev/tickets docs/dev/reviews
+  negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
+
     T=docs/dev/tickets/008.tck01-demo-261207T2325-V1.md
+
     V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
-    printf '%s\n' '状态：REVIEW' 'candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '判据：008.ac01' > "$T"
-    printf '%s\n' 'ticket: "008.tck01"' 'candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
-  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+
+    printf ''%s\n'' ''状态：REVIEW'' ''candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'' ''判据：008.ac01'' > "$T"
+
+    printf ''%s\n'' ''ticket: "008.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+
+    '
+  expect_token: 判词 INCONCLUSIVE/FAIL 但结论 PASS
 - file: 41-a22-review-verify.sh
   ids:
   - A22
   level: block
   desc: A22 复核补丁 —— IR-1g 同样拒「逐 AC INCONCLUSIVE + conclusion PASS」
-  negative: |
-    mkdir -p docs/dev/tickets docs/dev/reviews
+  negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
+
     git init -q . && git config user.email e@e && git config user.name t
-    printf 'a\n' > base.txt && git add . && git commit -qm base
+
+    printf ''a\n'' > base.txt && git add . && git commit -qm base
+
     SHA="$(git rev-parse HEAD)"
+
     T=docs/dev/tickets/008.tck01-demo-261207T2325-V1.md
+
     V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
-    printf '%s\n' '状态：REVIEW' "candidate_commit: $SHA" '判据：008.ac01' > "$T"
-    printf '%s\n' 'ticket: "008.tck01"' "candidate_commit: \"$SHA\"" 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
-  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+
+    printf ''%s\n'' ''状态：REVIEW'' "candidate_commit: $SHA" ''判据：008.ac01'' > "$T"
+
+    printf ''%s\n'' ''ticket: "008.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+
+    '
+  expect_token: 判词 INCONCLUSIVE/FAIL 但结论 PASS

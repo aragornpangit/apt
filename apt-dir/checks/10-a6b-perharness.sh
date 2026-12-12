@@ -149,7 +149,7 @@ if [ -f "$SEND" ]; then
   if [ -f "$REPORT" ]; then
     _hr_dir="$(mktemp -d "${TMPDIR:-/tmp}/apt-hr.XXXXXX")"
     mkdir -p "$_hr_dir/.apt"; printf 'probe\n' > "$_hr_dir/body.md"
-    printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
+    printf 'apt-dm-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tm\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
     hr_out="$(cd "$_hr_dir" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
       bash "$REPORT" apt-dm "$_hr_dir/body.md" --dry-run 2>&1)"; hr_rc=$?
     if [ "$hr_rc" = 0 ] && case "$hr_out" in *"apt-dm-helper2apt-dm"*) true;; *) false;; esac; then
@@ -158,7 +158,7 @@ if [ -f "$SEND" ]; then
       bad "helper 回报方向：显示名解耦后 rc=$hr_rc（应 0）：$hr_out"
     fi
     # 负控：role 列写成显示名（丢掉规范身份）⇒ 拒绝
-    printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tl\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
+    printf 'dm-bcr-helper\t%s\th-dm\tclaudecode\tdm-bcr-helper\tt\tm\t0\n' "$_hr_dir" > "$_hr_dir/.apt/panes.tsv"
     hr_bad="$(cd "$_hr_dir" && ORCA_TERMINAL_HANDLE=h-dm APT_PLATFORM=orca \
       bash "$REPORT" apt-dm "$_hr_dir/body.md" --dry-run 2>&1)"; hr_bad_rc=$?
     if [ "$hr_bad_rc" = 2 ]; then
@@ -173,24 +173,23 @@ if [ -f "$SEND" ]; then
   dir_case apt-dir   apt-dl1            2
   dir_case apt-am       apt-dm             2
   dir_case apt-dm       apt-am             2
-  # 原测试线已移出；TE 作为 Full/device（或已有 READY plan 的 te）执行子代理存在，仍无收件箱、无 pane。
-  # 方向规则对 TM/TE 收件箱地址一律按**未知角色**拒绝，作为收方或发方都应 rc=2。
-  # 「移除」的守卫在 24-hardrules.sh 的 A8b 残留扫描；这里保留行为断言，确认旧收件箱地址真的发不出去。
+  # 工单 04：旧测试经理角色已改名；TE 作为 TM 子代理仍无收件箱、无 pane。
+  # 方向规则对旧角色名地址一律按**未知角色**拒绝，作为收方或发方都应 rc=2。
   # A8b 残留门扫全仓，直写旧角色名会自中；拼出地址既避开它，也证明「只认字符不认构造」。
-  gone_tm="apt-""t""m"
-  dir_case "$gone_tm"   apt-dir            2
-  dir_case apt-dir      "$gone_tm"         2
+  gone_tl="apt-""t""l"
+  dir_case "$gone_tl"   apt-dir            2
+  dir_case apt-dir      "$gone_tl"         2
   dir_case apt-te       apt-dir            2
   dir_case apt-dir      apt-te             2
   dir_case apt-dm       apt-dm             2
-  # 2026-12-07 用户裁定（最终）：测试线整条归产品侧 —— DIR 派 TL、TL 回报 DIR（双向）；
-  # DM 与 TL 之间不再有消息边（测试结论只经 DIR 中转），AM 也不直连 TL。
+  # 2026-12-07 用户裁定（最终）：测试线整条归产品侧 —— DIR 派 TM、TM 回报 DIR（双向）；
+  # DM 与 TM 之间不再有消息边（测试结论只经 DIR 中转），AM 也不直连 TM。
   # 注意 dir_case 的参数序是 (to, from, want)：第一列是收方。
-  dir_case apt-tl apt-dir          0
-  dir_case apt-dir         apt-tl 0
-  dir_case apt-dm          apt-tl 2
-  dir_case apt-tl apt-dm          2
-  dir_case apt-am          apt-tl 2
+  dir_case apt-tm apt-dir          0
+  dir_case apt-dir         apt-tm 0
+  dir_case apt-dm          apt-tm 2
+  dir_case apt-tm apt-dm          2
+  dir_case apt-am          apt-tm 2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"
 fi

@@ -175,20 +175,22 @@ else:
         where = '整仓' if maintenance else f'技能落点 {os.path.relpath(skills_dir, repo)}'
         print(f'OK\t{where}无旧名残留（旧前缀 {old_prefix or "-"} / 旧项目名 {old_project or "-"}；白名单 {len(allow)} 条）')
 PYNAME
-# ⑤ 旧角色 tl 短名残留（B2b）：apt-testleader 不得在非豁免处出现。
-# 豁免：legacy_allowlist、CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）。
+# ⑤ 旧角色名残留（工单 04）：契约 legacy_role_names 中的历史角色短名，
+# 拼上前缀后逐词扫描；新名 apt-tm/apt-te/apt-devreviewer 是现行角色，不在此列。
+# 豁免：CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）、
+# A8b 扫描门、README 说明、文档/测试判据本体。
 _hits=0
 while IFS= read -r _f; do
   case "$_f" in
     */.git/*) continue ;;
-    */CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/91-naming.sh|*/docs/*) continue ;;
+    docs/*|*/CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/91-naming.sh|*/90-structure.sh|*/10-a6b-perharness.sh|*/15-a6h-baseline.sh|*/16-a6i-workflow.sh|*/QUICKSTART.md|tests/test_apt.py|tests/test_project_permissions.sh|tests/test_verification_readiness.py|*/docs/*|references/*|*/references/*|tests/*|*/tests/*) continue ;;
   esac
-  if grep -qF 'apt-testleader' "$_f" 2>/dev/null; then
-    printf "FAIL\t旧角色短名残留：%s（含 apt-testleader）\n" "$_f"; _hits=$((_hits+1))
+  if LC_ALL=C grep -qiE 'apt-(testleader|reviewer|tl|htm|hte)([^a-z0-9-]|$)' "$_f" 2>/dev/null; then
+    printf "FAIL\t旧角色名残留：%s\n" "$_f"; _hits=$((_hits+1))
   fi
 done < <(git -C "$REPO" ls-files 2>/dev/null || find "$REPO" -maxdepth 3 -type f)
 if [ "$_hits" = 0 ]; then
-  printf "OK\t旧角色短名无残留（apt-testleader 已收敛）\n"
+  printf "OK\t旧角色名无残留（历史角色短名已收敛）\n"
 fi
 )"
 # here-string 而非管道：管道里的 while 跑在子 shell，bad 设的 fail 传不回本进程。

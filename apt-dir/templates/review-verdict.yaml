@@ -10,7 +10,7 @@ reviewer_context:
   parent_session: "dm-session-261207T2300"
 # 判据指针：CHECKLIST.md + 票面判据（两者缺一不可）
 rubric_ref:
-  - "apt-reviewer/references/CHECKLIST.md"
+  - "apt-devreviewer/references/CHECKLIST.md"
   - "docs/dev/tickets/007.tck01-demo-261207T2300-V1.md"
 # 追溯矩阵：finding → action → status（DIR 逐 AC 签收依据）
 finding_trace:

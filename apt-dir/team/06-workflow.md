@@ -1,6 +1,6 @@
 # 通用工作流
 
-主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**；测试线旁挂 **DIR → TL（tl）→ TE**，DIR 拿到 TL 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
+主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**；测试线旁挂 **DIR → TM（tm）→ TE**，DIR 拿到 TM 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
 
 ## 默认路径（3 阶段）
 
@@ -21,7 +21,7 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 ## device 轨（review_deliver 内的条件分支，不是阶段）
 
-需要设备/性能/注入实验时，在 `review_deliver` 阶段内按 READY testplan、资源锁与证据目录执行：TL（由 DIR 派）按资源占用给 TE 设备窗口并派 TE，TE 只执行计划并给 testplan `PASS/FAIL/INCONCLUSIVE`，不判 ticket/AC。软件轨不需要 testplan，验证面唯一来源是 SPEC 的 `## 验证面` yaml 块（A14 分轨校验）。
+需要设备/性能/注入实验时，在 `review_deliver` 阶段内按 READY testplan、资源锁与证据目录执行：TM（由 DIR 派）按资源占用给 TE 设备窗口并派 TE，TE 只执行计划并给 testplan `PASS/FAIL/INCONCLUSIVE`，不判 ticket/AC。软件轨不需要 testplan，验证面唯一来源是 SPEC 的 `## 验证面` yaml 块（A14 分轨校验）。
 
 ## 交付颗粒
 

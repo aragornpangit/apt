@@ -37,7 +37,7 @@ bash apt-dir/scripts/check-apt.sh .       # 兼容入口（等价 apt verify）�
 | SPEC、调研、PDE 草案 | Standard `--with pde` 或 `--with research` |
 | 设备/性能执行与长时采集 | Standard `--with device` 或 Full |
 
-`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TE）/ `te`（仅项目已有 READY plan）。TL 已在 Standard 本体，无 `tl` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
+`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TE）/ `te`（仅项目已有 READY plan）。TM 已在 Standard 本体，无 `tm` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
 
 ## 5. 读什么
 
