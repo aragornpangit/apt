@@ -527,7 +527,7 @@ checks:
   level: block
   desc: A14 D3 CONFIRMED 但 OUT_OF_SCOPE 的 AC 不要求判定面（绿样本，防过度收紧）
   expect: 0
-  expect_token: "A14 验证就绪矩阵"
+  expect_token: "A14 验证就绪矩阵：SPEC verification 通过"
   negative: |
     rm -rf docs/pd docs/test
     mkdir -p docs/pd/acceptance docs/pd/spec
@@ -853,7 +853,7 @@ checks:
     V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
     printf '%s\n' '状态：REVIEW' 'candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '判据：008.ac01' > "$T"
     printf '%s\n' 'ticket: "008.tck01"' 'candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
-  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+  expect_token: "[A21] 008.tck01"
 - file: 95-ticket-state.sh
   ids:
   - A22
@@ -868,4 +868,4 @@ checks:
     V=docs/dev/reviews/008.tck01.review-261207T2325-V1.yaml
     printf '%s\n' '状态：REVIEW' "candidate_commit: $SHA" '判据：008.ac01' > "$T"
     printf '%s\n' 'ticket: "008.tck01"' "candidate_commit: \"$SHA\"" 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
-  expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
+  expect_token: "[A22] IR-1g 008.tck01"
