@@ -28,21 +28,21 @@
   #           仍会被正当地判成维护仓而 SKIP（清单是流式跨行写法，只能按 YAML 改，不能 sed 单行）。
 version: 1
 checks:
-- file: 01-a1-version.sh
+- file: 90-structure.sh
   ids:
   - A1
   level: block
   desc: A1 版本同号（含公共引言）
   negative: 'sed -i ''0,/^version: /s//version: 9.9.9/'' apt-de/SKILL.md'
   expect_token: "版本不同号"
-- file: 02-a2-frontmatter.sh
+- file: 90-structure.sh
   ids:
   - A2
   level: block
   desc: A2 技能 frontmatter 与声明清单
   negative: 'sed -i ''0,/^description: .*/s//description: /'' apt-de/SKILL.md'
   expect_token: "技能 apt-de：description 缺失或为空"
-- file: 03-a2b-contract.sh
+- file: 90-structure.sh
   ids:
   - A2b
   level: block
@@ -65,7 +65,7 @@ checks:
     - "契约引用 profiles.standard.gates 的 'no-such-gate' 无法解析"
     - "profiles.standard.research='sometimes' 不在允许值"
     - "resource_locks.max_idle_minutes=10 未在 07-discipline.md 出现"
-- file: 04-a3-dirs.sh
+- file: 90-structure.sh
   ids:
   - A3
   level: block
@@ -102,7 +102,7 @@ checks:
     mkdir -p .neg-moved && mv scripts/*.sh .neg-moved/ && python3 .neg-drop.py apt-dir/apt_contract.yaml
     APT_CHECK_ROOT=$PWD && APT_CHECK_ARTIFACTS=1
 
-- file: 05-a3b-manuals.sh
+- file: 90-structure.sh
   ids:
   - A3b
   level: block
@@ -111,7 +111,7 @@ checks:
   # 写死 4500 的 sed 变成空转、注入未生效。改成在 skill_budgets 段内按行首键改写。
   negative: 'sed -i -E "/^skill_budgets:/,/^[a-zA-Z_]/{s/^(  apt-dir:) *[0-9]+/\1 100/}" apt-dir/apt_contract.yaml'
   expect_token: "技能超预算 apt-dir"
-- file: 26-a3c-budget-ratchet.sh
+- file: 90-structure.sh
   ids:
   - A3c
   level: block
@@ -126,7 +126,7 @@ checks:
   negative: cp apt-dir/apt_contract.yaml .apt-ratchet-base.yaml && python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d['skill_budgets']['apt-dir']+=100;yaml.safe_dump(d,open(p,'w',encoding='utf-8'),allow_unicode=True,sort_keys=False)"
   expect_token: "预算棘轮：skill_budgets 涨 100"
   env: 'APT_RATCHET_BASE_YAML=$PWD/.apt-ratchet-base.yaml'
-- file: 06-a4-scripts.sh
+- file: 90-structure.sh
   ids:
   - A4
   level: block
@@ -277,7 +277,7 @@ checks:
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
   negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
   expect_token: "used_by 里的 apt-zzz 不是契约角色"
-- file: 19-a6d-core-scripts.sh
+- file: 90-structure.sh
   ids:
   - A6d
   - A7
@@ -310,7 +310,7 @@ checks:
   # 负控假通过）。改成按行首 `pane_max:` 把数值换成 10，与当前值无关。
   negative: 'sed -i ''s/^\(  pane_max:\) *[0-9][0-9]*/\1 10/'' apt-dir/apt_contract.yaml'
   expect_token: ["must-read=", "10行"]
-- file: 23-naming.sh
+- file: 91-naming.sh
   ids:
   - NAME
   level: block
@@ -318,14 +318,14 @@ checks:
   negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
   expect_token: "旧名残留："
 
-- file: 23-naming.sh
+- file: 91-naming.sh
   ids:
   - NAME
   level: block
   desc: NAME 旧角色短名残留（apt-testleader）⇒ 红（B2b 新增）
   negative: 'printf ''apt-testleader 残留\n'' >> apt-dm/SKILL.md'
   expect_token: "旧角色短名残留"
-- file: 24-hardrules.sh
+- file: 90-structure.sh
   ids:
   - A8
   level: block
@@ -764,7 +764,7 @@ checks:
     - "SEQ-DUP apt-dm #306"
     - "SEQ-HIGHWATER apt-dm 实际最大序号 307"
 
-- file: 38-a19-seq-lineage.sh
+- file: 91-naming.sh
   ids:
   - A19
   level: block
