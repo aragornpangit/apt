@@ -11,8 +11,8 @@
 #         APT_BILLION_CONTEXT_INSTALL=check 可禁止自动 npm 安装；BILI_BIN 仅供测试/应急定位
 #         已安装的 bili，不改变 start_cmd 仍要求 PATH 上有 bili。
 # APT_INSTALL_CHECK_ARGS（内部旋钮）：安装末尾 check-apt 的门禁面。
-#         默认只跑开工门（runtime 面，契约 check_registry.runtime_ids）；设 --full 强制全量门
-#         （CI/维护者排障用）。只接受空值/--runtime/--full，其他值 rc=2。
+#         默认跑全部门（2026-12-12 取消双速）；设 --runtime 只跑开工门（安装提速），
+#         设 --full 额外加单测 + 负控（CI/维护者排障）。只接受空值/--runtime/--full，其他值 rc=2。
 #
 # 技能落点（2026-11-04 逐 harness 探针实测：各 harness 只认自己的目录，**没有"一处通用"**）：
 #   .agents/skills/    ← codex / pi-coding-agent / hermes / opencode2（兼容补丁，见下）
@@ -130,7 +130,8 @@ for d in $out; do
 done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
-CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness scripts hooks checks artifacts"
+# bin 必须随安装分发：唯一 CLI apt-dir/bin/apt 在那里，scripts/check-apt.sh 只是转发壳。
+CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness bin scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
 #   standard = dir/dm/tl/de/reviewer（2026-12-07 起 TL 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
 # 角色清单是单一来源，脚本不写死。
@@ -387,21 +388,26 @@ fi
 
 # 默认仅检查技能落点；init-project.sh 建立目录后使用 --require-artifacts 校验产物目录。
 # APT_SKILLS_DIR 指向本次实际装的第一个落点，避免平台目录不同时误判。
-# 安装末尾检查的默认面（2026-12-03，issue #1）：只跑契约 check_registry.runtime_ids
-# 的开工门。全量门留给技能仓 CI 与维护者显式调用。
-# 例外：--require-artifacts 依赖 A3 产物目录门（不在 runtime 面），自动强制全量。
-# APT_INSTALL_CHECK_ARGS（内部旋钮）：只接受 "" / --runtime / --full：
-#   空 = 用默认 runtime 面；--runtime = 显式同默认；--full = 强制全量（回归/CI/排障）。
+# 安装末尾检查的默认面（2026-12-12 取消双速）：跑**全部门**，与 apt verify 默认档一致。
+# 历史：2026-12-03（issue #1）为缩短安装耗时只跑 runtime 面；2026-12-12 W3 用户裁定
+# 「取消双速，默认跑全部门，提速靠真手段不靠少跑门」，故默认面改为全量。
+# 例外：--require-artifacts 依赖 A3 产物目录门（不在 runtime 面），历史上一律强制全量 ——
+# 现在默认即全量，该分支自然满足，保留注释说明因果。
+# APT_INSTALL_CHECK_ARGS（内部旋钮）：只接受 "" / --full / --runtime：
+#   空 = 全部门（默认）；--full = 全部门 + 单测 + 负控（回归/CI/排障）；
+#   --runtime = 只跑开工门（安装提速用，显式选择才降面）。
 CHECK_ARGS="${APT_INSTALL_CHECK_ARGS:-}"
 case "$CHECK_ARGS" in
-  ""|--runtime) CHECK_ARGS="--runtime" ;;
-  --full) CHECK_ARGS="" ;;
-  *) echo "install-skills: APT_INSTALL_CHECK_ARGS 只支持 --runtime / --full（收到 $CHECK_ARGS）" >&2; exit 2 ;;
+  "") CHECK_ARGS="" ;;
+  --full) CHECK_ARGS="--full" ;;
+  --runtime) CHECK_ARGS="--runtime" ;;
+  *) echo "install-skills: APT_INSTALL_CHECK_ARGS 只支持 --full / --runtime（收到 $CHECK_ARGS）" >&2; exit 2 ;;
 esac
 FIRST_DIR="$(printf '%s' "$DIRS" | awk '{print $1}')"
 if [ "$CHECK_ARTIFACTS" = 1 ]; then
   # --require-artifacts 的产物目录校验由 A3 门负责，而 A3 不在 runtime 面：
-  # 这里必须强制全量，否则「空目录也 ALL_PASS」（2026-11-20 修过的空开关回归）。
+  # 这里必须强制全量（2026-11-20 修过的空开关回归：空目录也 ALL_PASS）。
+  # 2026-12-12 起默认面已是全量，此处仍显式清空，防止调用方同时传 --runtime 把它降面。
   CHECK_ARGS=""
   # 2026-11-20 修：此前 else 分支只传 APT_SKILLS_DIR，check-apt.sh 缺省按 0 处理 ⇒
   # --require-artifacts 实际是空开关（空目录也 ALL_PASS）。这里必须显式置 1。

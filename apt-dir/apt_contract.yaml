@@ -434,7 +434,9 @@ profiles:
     issue_tracking: optional
     research: optional
     handoff: on_demand
-    gates: [runtime, review-gate, assert-guard]
+    # 取消双速（2026-12-12）：标准档不再跑「开工门面」而是全部门，与 full 档同一门
+    # （差异只在 full 另加 negative + evals 两段重活）。旧值 runtime 对应的入口脚本已删。
+    gates: [check, review-gate, assert-guard]
   full:
     roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-reviewer, apt-tl, apt-te]
     artifacts: [acceptance_criteria, spec, ticket, review, handoff, issue, research, evidence]
@@ -993,10 +995,12 @@ harness_authorizations:
     scope: "仅在用户已授权的工作仓内；--approve 是 pi-coding-agent 最宽松档（pi-coding-agent 无 yolo 开关）"
 
 core_scripts:
-  # W3 门聚合：apt verify 薄入口（快档默认 / --full 全量）转发壳。
-  - apt-verify.sh
-  # APT 薄 CLI（2026-12-03）：check/init/install/trace 的路由入口，只透传不复制逻辑。
-  - apt.sh
+  # APT 唯一 CLI（W3 入口收敛，2026-12-12）：verify/check 的门调度实现 +
+  # init/install/trace/write-scope 的路由。原 scripts/apt.sh 与 scripts/apt-verify.sh
+  # 的子命令与判据已并入 `bin/apt`，两个文件已删除（不再登记）。
+  # 本文件在 apt-dir/bin/ 下，不是 scripts/*.sh —— 故由 A4 的「磁盘脚本必须登记」反向检查豁免，
+  # 但 A6d/A4 的「登记项必须可执行」正向检查仍覆盖它。
+  - ../bin/apt
   - lib-apt.sh
   # Python 解释器探测与主工作树根解析的单一来源（2026-12-04 重构）：
   # 收敛 19 处探测与 6 处根解析的漂移，不含失败文案/rc 语义（调用方各自保留）。
@@ -1135,16 +1139,17 @@ closure_budgets:
     # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 
 # 门目录（2026-11-21 P1）：检查逻辑从 scripts/check-apt.sh 单体拆到 checks/，一项一个文件。
-# 单一来源 = checks/registry.yaml（id → 文件 / 级别 / 负控）；check-all.sh 按文件名顺序执行；
-# scripts/check-apt.sh 退化为薄壳保留旧用法与退出码语义。
+# 单一来源 = checks/registry.yaml（id → 文件 / 级别 / 负控）。
+# 唯一入口与调度实现 = apt-dir/bin/apt（2026-12-12 W3 入口收敛：checks/check-all.sh 与
+# scripts/apt.sh 已删；scripts/check-apt.sh 退化为只有 exec 一行的兼容转发壳，不含判据）。
 check_registry:
   dir: apt-dir/checks
   registry: apt-dir/checks/registry.yaml
-  runner: apt-dir/checks/check-all.sh
+  runner: apt-dir/bin/apt
   negative_runner: apt-dir/checks/run-negative.sh
   entry_shim: apt-dir/scripts/check-apt.sh
-  # 默认运行面：只跑「角色开工/技能加载会立刻踩到」的门。
-  # 全量（registry 全部条目 + 负控）是 check-all.sh 的默认；--runtime 只跑这些开工门，顺序按门号。
+  # 默认运行面 = 全部门（2026-12-12 取消双速：默认 `apt verify` 跑 registry 全部条目，
+  # `--full` 只额外加「单测 + 负控」两段）。--runtime 只跑这些开工门，顺序按门号。
   # 收录判据（2026-12-07 收紧）：一道门只要满足「产物驱动的开放式断言」（无产物则 SKIP、有产物必查）
   # 就必须进本列表 —— 否则它只在 CI/维护仓全量时才跑，日常循环里等于不存在。
   # 被排除的只有两类：① 维护仓专属（REPO_MODE 感知，如 A3 产物目录 / A3b 维护件 / A3c 预算棘轮 /

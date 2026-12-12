@@ -32,7 +32,6 @@ checks:
   ids:
   - A1
   level: block
-  fast: true
   desc: A1 版本同号（含公共引言）
   negative: 'sed -i ''0,/^version: /s//version: 9.9.9/'' apt-de/SKILL.md'
   expect_token: "版本不同号"
@@ -40,7 +39,6 @@ checks:
   ids:
   - A2
   level: block
-  fast: true
   desc: A2 技能 frontmatter 与声明清单
   negative: 'sed -i ''0,/^description: .*/s//description: /'' apt-de/SKILL.md'
   expect_token: "技能 apt-de：description 缺失或为空"
@@ -55,7 +53,7 @@ checks:
     # ② 跨文件引用（2026-12-06）：伪装「门名指向不存在的门 + 档位 gates 写错」
     # 起因：*_gate 与 profiles.<档>.{artifacts,gates} 从未被任何脚本读取，改名门文件会静默通过。
     sed -i 's|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|' apt-dir/apt_contract.yaml
-    sed -i 's|gates: \[runtime, review-gate, assert-guard\]|gates: [runtime, no-such-gate, assert-guard]|' apt-dir/apt_contract.yaml
+    sed -i 's|gates: \[check, review-gate, assert-guard\]|gates: [check, no-such-gate, assert-guard]|' apt-dir/apt_contract.yaml
     # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
     sed -i '0,/research: optional/s//research: sometimes/' apt-dir/apt_contract.yaml
     # ④ 纪律参数交叉校验（resource_locks / reproducibility 此前只在纪律文档里以散文存在）
@@ -71,7 +69,6 @@ checks:
   ids:
   - A3
   level: block
-  fast: true
   desc: A3 产物目录 / 运行时目录
   # 副本是「维护仓根」，A3 对它只 SKIP；且本仓没有产物目录。故先按 init-project 的结构
   # 造出产物目录，再删其中一个（下面 mkdir 段与 init-project.sh:19 的结构一致）。
@@ -109,7 +106,6 @@ checks:
   ids:
   - A3b
   level: block
-  fast: true
   desc: A3b 操作手册任务拆分与技能预算
   # 样本不许写死当前预算值（2026-12-02 踩过）：7.6.0 把 apt-dir 4500→4200 后，
   # 写死 4500 的 sed 变成空转、注入未生效。改成在 skill_budgets 段内按行首键改写。
@@ -134,7 +130,6 @@ checks:
   ids:
   - A4
   level: block
-  fast: true
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
   expect_token: "core_scripts 脚本缺失或不可执行 review-gate.sh"
@@ -142,7 +137,6 @@ checks:
   ids:
   - A5
   level: block
-  fast: true
   desc: A5 harness 矩阵完整性
   negative: sed -i '0,/^    start_cmd:/s//    xstart_cmd:/' apt-dir/harness_matrix.yaml
   expect_token: "harness codebuddy 字段不完整"
@@ -160,7 +154,6 @@ checks:
   ids:
   - A5b
   level: block
-  fast: true
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
   expect_token: "运行平台适配文档缺失或为空：orca.md"
@@ -168,7 +161,6 @@ checks:
   ids:
   - A6
   level: block
-  fast: true
   desc: A6 两轴环境探测 + 无强制初始化
   # 两条一起：de 里删掉两个脚本名（逼它走指针分支），再把边界文档改名——
   # 指针分支的守卫本身就是「被指文档要真写着脚本名」，删了就没载体，门必须红。
@@ -209,7 +201,6 @@ checks:
   ids:
   - A6f
   level: block
-  fast: true
   desc: A6f 角色必用第三方技能（硬 FAIL）
   # 一条样本同时注入两个违规，覆盖两个「必用声明」保护点：
   #   - apt-ae 的 research/rea（原有）
@@ -239,7 +230,6 @@ checks:
   ids:
   - A6i
   level: block
-  fast: true
   desc: A6i 产品 / 调研链与工作区职责
   negative: python3 -c "import yaml;p='apt-dir/apt_contract.yaml';d=yaml.safe_load(open(p,encoding='utf-8'));d.pop('workflow_contract',None);open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))"
   expect_token: ["流程 研究目录", "流程 merge 仅归 DM", "流程 AE 不代写报告", "流程 DIR 批准 readiness", "流程 DM 覆盖票号发号", "流程 AM 不认领票号发号"]
@@ -284,7 +274,6 @@ checks:
   ids:
   - A6m
   level: block
-  fast: true
   desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
   negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
   expect_token: "used_by 里的 apt-zzz 不是契约角色"
@@ -300,7 +289,6 @@ checks:
   ids:
   - REG
   level: block
-  fast: true
   desc: 门目录 registry 与文件一一对应
   negative: rm -f apt-dir/checks/registry.yaml
   expect_token: "registry.yaml 无法解析"
@@ -317,7 +305,6 @@ checks:
   ids:
   - CLOSURE
   level: block
-  fast: true
   desc: 引用闭包预算（must-read / on-demand，按形态定上限）
   # 样本不许把上限写死成具体数字（2026-11-25 踩过：预算 350→320 后 sed 变空操作，门照样绿、
   # 负控假通过）。改成按行首 `pane_max:` 把数值换成 10，与当前值无关。
@@ -327,7 +314,6 @@ checks:
   ids:
   - NAME
   level: block
-  fast: true
   desc: '项目命名与磁盘一致（契约 naming 段为单一来源；无旧名前缀/旧项目名残留）'
   negative: 'printf ''\nAPDT 残留名\n'' >> apt-dm/SKILL.md'
   expect_token: "旧名残留："
@@ -343,7 +329,6 @@ checks:
   ids:
   - A8
   level: block
-  fast: true
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）＋ A8b 已移除角色残留扫描
   # 注入：把某个执行者声明改成非法类型 ⇒ 门必须红（证明它真在核类型，而不是只读字段）。
   negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
@@ -353,7 +338,6 @@ checks:
   ids:
   - A9
   level: block
-  fast: true
   desc: A9 CI 配置自检（YAML 合法 / stages 形态 / job 字段 / timeout）
   # 注入：往 stages 序列里插一个键（7a5122a 的真实事故）⇒ 门必须红。
   negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'
@@ -383,7 +367,6 @@ checks:
   ids:
   - A10
   level: block
-  fast: true
   desc: A10 负控样本声明了「失败标识」（expect_token）
   # 注入：删掉 registry 里所有 expect_token 行（等于退回「只验 rc」的老负控）⇒ 门必须红。
   # 用 sed 而不是 python 改 YAML：registry 里满是注释，round-trip 会把注释全冲掉。
@@ -432,7 +415,6 @@ checks:
   ids:
   - A13
   level: block
-  fast: true
   desc: A13 验收处置表（状态白名单/每档必填项；DEFERRED 必须 owner+due+risk）
   # 注入：造一份处置表，一行非法状态、一行 DEFERRED 缺 owner/due/risk ⇒ 门必须同时报出两条。
   # 两条 token 分开钉，避免删掉一条断言后由另一条顺带变红而看不出单点退化。
@@ -446,7 +428,6 @@ checks:
   ids:
   - A14
   level: block
-  fast: true
   desc: A14(1) software 轨 SPEC verification 缺某 AC 判定面 ⇒ 红
   negative: |
     rm -rf docs/pd docs/test
@@ -605,7 +586,6 @@ checks:
   ids:
   - A15
   level: block
-  fast: true
   desc: A15 正控 —— 小改票走完整通道（DIR 承担证据 + diff review 判词）⇒ 绿
   expect: 0
   negative: |
@@ -721,7 +701,6 @@ checks:
   ids:
   - A16
   level: block
-  fast: true
   desc: A16 CONFIRMED AC 必须被 SPEC 覆盖（删除 PRD 后新语义）
   # 注入：造 SPEC 引用一条不存在的 AC（SPEC 出现未确认/不存在 AC ⇒ 红）。
   negative: |
@@ -817,7 +796,6 @@ checks:
   ids:
   - A21
   level: block
-  fast: true
   desc: A21 review verdict 判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
   # 单样本同时注入五处违规：① 删一个 AC 判词 ② 判词全 PASS 但门读数 rc=1
   # ③ 票面/判词 commit 不一致 ④ fresh→same-session ⑤ 删 finding 的 action。
@@ -843,7 +821,6 @@ checks:
   ids:
   - A22
   level: block
-  fast: true
   desc: A22 review-verify（IR-1a~1g 一条命令机检；缺证据路径/集合护栏失效/基线落后一笔均红）
   # 单样本造一个 git 仓（master 比 review 多一笔），再注入三处违规：
   #   ① evidence 指向不存在的文件 ② 票面引用两个 AC 但判词只覆盖一个（集合护栏失效）

@@ -82,8 +82,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("ALL_PASS", result.stdout.splitlines())
         return target / ".codebuddy/skills"
 
-    def test_install_defaults_to_runtime_check(self):
-        """issue #1：安装末尾默认只跑 runtime 面；--full 恢复全量；非法旋钮 rc=2。
+    def test_install_defaults_to_full_check(self):
+        """2026-12-12 取消双速：安装末尾默认跑全部门；--runtime 才降面；非法旋钮 rc=2。
 
         判别门要选「只在全量面」的那道（A3c 预算棘轮、A3/A3b 产物目录都是维护仓专属），
         不能用产物类门当判别门 —— 2026-12-07 起 A6m/A10/A12/A13/A18/A19 已收进 runtime 面
@@ -92,20 +92,20 @@ class AptRegressionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "project"
             base = ["bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full"]
-            # 默认（不设旋钮）：verbose 输出应是 runtime 面 —— 含产物类门，不含维护仓专属门。
+            # 默认（不设旋钮）：verbose 输出应是全量面 —— 含产物类门，也含全量专属门。
             run("bash", INIT, target, "--no-check")
             default = run(*base, env={"APT_CHECK_VERBOSE": "1"})
             self.assertEqual(default.returncode, 0, default.stdout + default.stderr)
             self.assertIn("ALL_PASS", default.stdout)
             self.assertIn("A12 产物 schema", default.stdout)   # 2026-12-07 起在 runtime 面
-            self.assertNotIn("A3c", default.stdout)             # 维护仓专属，不在 runtime 面
-            # 显式 --full：全量门恢复（A3c 在维护仓才真跑，但门名应出现）。
-            target2 = Path(tmp) / "project-full"
+            self.assertIn("A3c", default.stdout)                # 全量专属门，默认档也跑
+            # 显式 --runtime：降回开工门面（安装提速的显式选择）。
+            target2 = Path(tmp) / "project-runtime"
             run("bash", INIT, target2, "--no-check")
-            full = run("bash", INSTALL, target2, "--harness", "codebuddy", "--profile", "full",
-                       env={"APT_INSTALL_CHECK_ARGS": "--full", "APT_CHECK_VERBOSE": "1"})
-            self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
-            self.assertIn("A3c", full.stdout)  # 全量专属门（runtime 面不含）
+            rt = run("bash", INSTALL, target2, "--harness", "codebuddy", "--profile", "full",
+                     env={"APT_INSTALL_CHECK_ARGS": "--runtime", "APT_CHECK_VERBOSE": "1"})
+            self.assertEqual(rt.returncode, 0, rt.stdout + rt.stderr)
+            self.assertNotIn("A3c", rt.stdout)  # 维护仓专属，不在 runtime 面
             # 非法值必须 rc=2，不能静默降级。
             bad = run("bash", INSTALL, Path(tmp) / "bad", "--harness", "codebuddy",
                       env={"APT_INSTALL_CHECK_ARGS": "--bogus"})

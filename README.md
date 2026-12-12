@@ -19,8 +19,9 @@ bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # 只建目录
 ## 检查
 
 ```bash
-bash apt-dir/scripts/check-apt.sh <项目根>
-bash apt-dir/scripts/check-apt.sh --verbose <项目根>
+bash apt-dir/bin/apt verify <项目根>            # 全部门（默认）
+bash apt-dir/bin/apt verify --verbose <项目根>  # 显示每个 OK 项
+bash apt-dir/scripts/check-apt.sh <项目根>      # 兼容转发壳，等价 apt verify
 ```
 
 结构事实由 `apt-dir/apt_contract.yaml` 与 `harness_matrix.yaml` 驱动；规则归属、门与产物契约见 [`DESIGN.md`](DESIGN.md)。仓库自检还跑负控与单测：`bash apt-dir/checks/run-negative.sh`、`python3 -m unittest discover -s tests`。

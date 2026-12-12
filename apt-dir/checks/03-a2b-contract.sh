@@ -122,7 +122,10 @@ else:
     print("OK\truntime_ids=%s 全部存在于 registry（选中 %d 道门）"
           % (",".join(str(x) for x in runtime_ids), len(hit)))
 entrypoints = {
-    "all": os.path.join(checks_dir, "check-all.sh"),
+    # W3 入口收敛（2026-12-12）：全量门调度并入唯一 CLI apt-dir/bin/apt。
+    # 旧 check-all.sh 已删；下列路径同样按 repo 解析。
+    "all": os.path.join(repo, "apt-dir", "bin", "apt"),
+    "check": os.path.join(repo, "apt-dir", "bin", "apt"),
     "negative": os.path.join(checks_dir, "run-negative.sh"),
     "evals": os.path.join(repo, "scripts", "run-behavior-evals.sh"),
 }

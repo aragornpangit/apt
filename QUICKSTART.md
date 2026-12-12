@@ -22,9 +22,10 @@ bash apt-dir/scripts/install-skills.sh --user --harness all    # 可选：用户
 ## 3. 查
 
 ```bash
-bash apt-dir/scripts/apt.sh check --runtime .   # 秒级开工门（日常）
-bash apt-dir/scripts/apt.sh check .             # 全量（改契约/矩阵/脚本时）
-bash apt-dir/scripts/check-apt.sh .             # 兼容入口；apt.sh help 看其余子命令
+bash apt-dir/bin/apt verify .             # 全部门（默认；改契约/矩阵/脚本时跑）
+bash apt-dir/bin/apt verify --runtime .   # 只跑开工门（日常快循环）
+bash apt-dir/bin/apt verify --full .      # 全部门 + 单测 + 负控（合流前）
+bash apt-dir/scripts/check-apt.sh .       # 兼容入口（等价 apt verify）；apt help 看其余子命令
 ```
 
 

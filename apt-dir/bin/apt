@@ -1,114 +1,234 @@
 #!/usr/bin/env bash
-# apt —— 统一薄入口（W3 门聚合）。
+# apt —— APT 唯一 CLI（W3 门聚合 + 入口收敛）。
 #
 # 用法：
-#   apt verify [--full] [--id A1[,A2...]] [--verbose] [root]
-#   apt check  ...                 # 兼容旧 check-apt.sh 的 --runtime/--id/--verbose
-#   apt help
+#   apt verify [--full] [--runtime] [--id ID[,ID...]] [--verbose] [root]
+#   apt check  [--runtime] [--id ID[,ID...]] [--verbose] [root]   # = verify 的兼容别名
+#   apt init <root> [--skip-skills] [--no-check]
+#   apt install <root> [--profile standard|full] [--with ADDON[,ADDON...]]
+#                      [--harness H] [--copy] [--user] [--require-artifacts|--no-artifact-check]
+#   apt trace <ticket>            # 尚未实现（DESIGN §7 / BACKLOG D3），明确 rc=2
+#   apt write-scope --role <role> [--root DIR] [--base <ref>] [--extra <path>]...
+#   apt help [<子命令>]
 #
 # 退出码：0=ALL_PASS；1=HAS_FAIL；2=用法错；3=缺依赖；4=INCONCLUSIVE。
-# 语义与 check-all.sh 一致：definite FAIL(1) 优先于 INCONCLUSIVE(4)；0 门一律 4。
-# 默认 verify 为快档（仅 registry.yaml 中 fast=true 的门，目标 ≤60s）。
-# --full 跑全部门 + 单测 + A11 + 负控；任一段没真跑 = 4。
+# 语义（契约 exit_codes）：definite FAIL(1) 优先于 INCONCLUSIVE(4)；0 门执行一律 4。
+#   - 门自身 rc：0 通过 / 1 判据失败 / 2 用法错 / 3 缺依赖 / 4 无法判定；
+#     未知 rc（126/127/139…）按确凿失败处理，绝不静默当绿。
+#
+# 默认 verify 跑**全部门**（取消双速，2026-12-12 用户裁定）：
+#   - 默认 = registry.yaml 全部条目（registry 的 fast 分流字段已随之删除）；
+#   - --runtime = 只跑契约 `check_registry.runtime_ids` 声明的开工门；
+#   - --id      = 只跑指定 id 的门，可与 --runtime 叠加（取交集）；
+#   - --full    = 在全部门之外**额外**加「单测 + 负控」两段，任一段没真跑 = 4。
+#
+# 本脚本是唯一实现：调度逻辑原在 checks/check-all.sh（已删），
+# scripts/apt.sh（已删）的 init/install/trace/write-scope 子命令并入此处。
+# 兼容壳 apt-dir/scripts/check-apt.sh 只有一行 exec，转发到本脚本的 check 子命令。
 set -u
 HERE="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd -P "$HERE/../.." && pwd -P)"
 CHECKS="$REPO/apt-dir/checks"
-PY="${APT_PYTHON:-python3}"
-if ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-if ! command -v "$PY" >/dev/null 2>&1 || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  echo "apt: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2
-  exit 3
-fi
+SCRIPTS="$REPO/apt-dir/scripts"
 
 usage() {
-  echo "用法：apt verify [--full] [--id ID[,ID...]] [--verbose] [root]"
-  echo "      apt check [--runtime] [--verbose] [--id ID[,ID...]] [root]"
-  echo "      apt help"
+  sed -n '/^# 用法：/,/^#$/p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+usage_cmd() {
+  awk -v pat="^#   apt $1([[:space:]]|$)" '
+    $0 ~ pat {on=1; sub(/^#   /, ""); print; next}
+    on && /^#   apt / {exit}
+    on && /^#/ {sub(/^# ?/, ""); print; next}
+    on {exit}
+  ' "$0"
 }
 
 CMD="${1:-help}"
 [ "$#" -gt 0 ] && shift
 
 case "$CMD" in
-  help|-h|--help) usage; exit 0 ;;
-  check)
-    # 兼容旧入口：全部参数原样转给 check-apt.sh（薄壳），退出码透传。
-    exec bash "$REPO/apt-dir/scripts/check-apt.sh" "$@" ;;
-  verify)
+  help|-h|--help)
+    if [ "$#" -gt 0 ]; then
+      case "$1" in
+        verify|check|init|install|trace|write-scope|help) usage_cmd "$1" ;;
+        *) echo "apt help: 未知子命令 '$1'" >&2; usage >&2; exit 2 ;;
+      esac
+      exit 0
+    fi
+    usage
+    exit 0
     ;;
-  *) echo "apt: 未知子命令 $CMD" >&2; usage >&2; exit 2 ;;
+  init)
+    [ "$#" -ge 1 ] || { echo "apt init: 缺 <root>" >&2; usage >&2; exit 2; }
+    exec bash "$SCRIPTS/init-project.sh" "$@"
+    ;;
+  install)
+    [ "$#" -ge 1 ] || { echo "apt install: 缺 <root>" >&2; usage >&2; exit 2; }
+    exec bash "$SCRIPTS/install-skills.sh" "$@"
+    ;;
+  trace)
+    # DESIGN §7 / BACKLOG D3 设计项尚未落地；只给明确的可观测缺口提示，
+    # 绝不用「查不到就算完成」伪造结论（同 INCONCLUSIVE 不得判 PASS 的口径）。
+    echo "apt trace: 尚未实现（DESIGN.md §7 / BACKLOG.md D3）。" >&2
+    echo "临时替代：git worktree list + git log --all --grep '<ticket>' + docs/handoff/ 下按票号查找。" >&2
+    exit 2
+    ;;
+  write-scope)
+    exec bash "$SCRIPTS/write-scope-guard.sh" "$@"
+    ;;
+  verify|check)
+    ;;
+  *) echo "apt: 未知子命令 '$CMD'" >&2; usage >&2; exit 2 ;;
 esac
 
+# ---------- verify / check：门调度 ----------
 FULL=0
+RUNTIME=0
 V="${APT_CHECK_VERBOSE:-0}"
 ID_SEL=""
 ROOT_ARG="$PWD"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --full) FULL=1 ;;
+    --runtime) RUNTIME=1 ;;
     --verbose) V=1 ;;
     --id) ID_SEL="${2:?missing id}"; shift ;;
     --id=*) ID_SEL="${1#--id=}" ;;
-    -*) echo "apt verify: 未知选项 $1" >&2; usage >&2; exit 2 ;;
+    -*) echo "apt $CMD: 未知选项 $1" >&2; usage >&2; exit 2 ;;
     *) ROOT_ARG="$1" ;;
   esac
   shift
 done
 export APT_CHECK_VERBOSE="$V"
 ROOT="$(cd -P "$ROOT_ARG" && pwd -P)" || exit 2
+export APT_CHECK_ROOT="$ROOT"
 
-# 门清单从 registry.yaml 读（单一来源）；每个条目必须有 file/id，否则表坏即 INCONCLUSIVE。
-MAP="$("$PY" - "$CHECKS/registry.yaml" "$FULL" "$ID_SEL" <<'PYMAP'
+if [ -n "${APT_SKILLS_DIR:-}" ]; then SKILLS_DIR="$APT_SKILLS_DIR"
+elif [ -d "$ROOT/.agents/skills" ]; then SKILLS_DIR="$ROOT/.agents/skills"
+else SKILLS_DIR="$REPO"; fi
+CONTRACT_YAML="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
+# docs 目录判定（原 check-all.sh）：ROOT 自带 docs/team.md ⇒ ROOT/docs；
+# 否则按「ROOT 里真带契约 repo_scripts 的仓级脚本」判维护仓（副本/项目都没有）
+# ⇒ 维护仓用技能仓的 apt-dir；否则 ROOT/docs。
+# 早先写 `$ROOT = $REPO`：link 安装时经软链跑，REPO 解析到技能仓 ⇒ 真项目被当成维护仓。
+if [ -f "$ROOT/docs/team.md" ]; then DOCS_DIR="$ROOT/docs"
+elif command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 && [ -f "$CONTRACT_YAML" ] && \
+  "${APT_PYTHON:-python3}" -c 'import os,sys,yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+sys.exit(0 if any(os.path.isfile(os.path.join(sys.argv[2], p)) for p in (c.get("repo_scripts") or [])) else 1)' \
+  "$CONTRACT_YAML" "$ROOT"; then DOCS_DIR="$REPO/apt-dir"
+else DOCS_DIR="$ROOT/docs"; fi
+export DOCS_DIR
+
+exec 3>&1
+if [ "$V" != 1 ]; then exec 1>/dev/null; fi
+
+# 依赖闸：缺 python3/PyYAML 只报一次并 rc=3（缺依赖≠判据失败；也不让每个 check 各报一遍）。
+# 解析规则同 checks/_lib.sh：APT_PYTHON 优先，否则挑一个带 PyYAML 的 python3 并用 PATH shim 钉住。
+PY="${APT_PYTHON:-}"
+if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
+  done
+fi
+[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+if [ -n "$PY" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; }; then
+  _shim="$(mktemp -d "${TMPDIR:-/tmp}/apt-py.XXXXXX")"
+  ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
+fi
+if ! command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APT_PYTHON:-python3}" -c 'import yaml' >/dev/null 2>&1; then
+  echo "FAIL 需要 python3 + PyYAML：python3 -m pip install -r apt-dir/requirements.txt，或用 APT_PYTHON 指向带 PyYAML 的解释器" >&3
+  echo "apt $CMD: 依赖缺失（rc=3），未检查任何判据" >&2
+  exit 3
+fi
+
+# 门清单从 registry.yaml 读（单一来源 id → 文件）。
+# 表坏（条目缺 file/ids、YAML 不可解析）⇒ INCONCLUSIVE(4)，不许当成「没有门 ⇒ 全绿」。
+# --runtime 的门清单来自契约 check_registry.runtime_ids（不在此写死）。
+MAP="$("$PY" - "$CHECKS/registry.yaml" "$CONTRACT_YAML" "$ID_SEL" "$RUNTIME" <<'PYMAP'
 import sys, yaml
-reg_path, full, id_sel = sys.argv[1], sys.argv[2], sys.argv[3]
+reg_path, contract_path, id_sel, runtime = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == '1'
 try:
     reg = yaml.safe_load(open(reg_path, encoding='utf-8')) or {}
 except Exception as exc:
-    print('MAPERR\t' + str(exc)); sys.exit(0)
+    print('MAPERR\tregistry.yaml 不可解析：' + str(exc)); sys.exit(0)
 entries = reg.get('checks') or []
+if not entries:
+    print('MAPERR\tregistry.yaml 无 checks 条目'); sys.exit(0)
+runtime_files = set()
+if runtime:
+    try:
+        c = yaml.safe_load(open(contract_path, encoding='utf-8')) or {}
+    except Exception as exc:
+        print('MAPERR\t契约不可解析（--runtime 需要 check_registry.runtime_ids）：' + str(exc)); sys.exit(0)
+    rt_ids = set(str(x) for x in ((c.get('check_registry') or {}).get('runtime_ids') or []))
+    if not rt_ids:
+        print('MAPERR\t契约 check_registry.runtime_ids 为空（--runtime 面会退化为 INCONCLUSIVE）'); sys.exit(0)
+    for e in entries:
+        if rt_ids & set(e.get('ids') or []):
+            runtime_files.add(e.get('file', ''))
+    if not runtime_files:
+        print('MAPERR\t--runtime 未选中任何门（runtime_ids 与 registry 无交集）'); sys.exit(0)
 want = set(x for x in (id_sel or '').split(',') if x)
+known = set()
+files = []
 for e in entries:
     f = e.get('file', '')
     ids = set(e.get('ids') or [])
     if not f or not ids:
-        print('MAPERR\t条目缺 file/ids：' + str(e)); continue
+        print('MAPERR\t条目缺 file/ids：' + str(e)); sys.exit(0)
+    known |= ids
+    if runtime and f not in runtime_files:
+        continue
     if want and not (ids & want):
         continue
-    if not want and not (int(full) or e.get('fast') is True):
-        continue
-    print(f)
+    if f not in files:
+        files.append(f)
+if want:
+    unknown = sorted(want - known)
+    if unknown:
+        print('IDERR\tunknown check id: ' + ', '.join(unknown)); sys.exit(0)
+if not files:
+    print('MAPERR\t筛选后 0 门（--id 与 --runtime 可能无交集）'); sys.exit(0)
+print('\n'.join(files))
 PYMAP
 )"
 case "$MAP" in
-  MAPERR*) echo "apt verify: registry 表异常：${MAP#MAPERR$'\t'}" >&2; exit 4 ;;
+  MAPERR*) echo "INCONCLUSIVE：registry 表异常：${MAP#MAPERR$'\t'}" >&3; exit 4 ;;
+  IDERR*) echo "${MAP#IDERR$'\t'}" >&2; exit 2 ;;
 esac
-[ -n "$MAP" ] || { echo "INCONCLUSIVE：筛选后 0 门（不许空门给绿）" >&3 2>/dev/null || echo "INCONCLUSIVE：筛选后 0 门"; exit 4; }
+[ -n "$MAP" ] || { echo "INCONCLUSIVE：筛选后 0 门（不许空门给绿）" >&3; exit 4; }
 
 fail=0
 inconclusive=0
 ran=0
-exec 3>&1
-[ "$V" = 1 ] || exec 1>/dev/null
+# 头部四行只在 verbose 时出现：非 verbose 的 stdout 契约是「只有结论行」，
+# 回归套件按 stdout.strip() == "ALL_PASS" 判定（tests/test_apt.py 多处）。
+if [ "$V" = 1 ]; then
+  echo "项目根：    $ROOT"
+  echo "技能目录：  $SKILLS_DIR"
+  echo "docs 目录： $DOCS_DIR"
+  echo "结构契约：  $CONTRACT_YAML"
+fi
+# 按文件名排序执行（registry 顺序即门号顺序），同一文件只跑一次。
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   [ -f "$CHECKS/$f" ] || { echo "门文件缺失 $f" >&3; fail=1; continue; }
   ran=$((ran + 1))
   rc=0
-  ( APT_CHECK_ROOT="$ROOT" bash "$CHECKS/$f" ) || rc=$?
+  ( APT_CHECK_ROOT="$ROOT" DOCS_DIR="$DOCS_DIR" bash "$CHECKS/$f" ) || rc=$?
   case "$rc" in
-    0) : ;;
-    1|2) fail=1 ;;
-    3|4) inconclusive=1 ;;
+    0) : ;;                                              # 判据通过
+    1|2) fail=1 ;;                                       # 判据失败 / 用法错：确凿失败，优先
+    3|4) [ "$inconclusive" = 1 ] || inconclusive=1 ;;     # 缺依赖 / 无法判定：记下但不覆盖 FAIL
+    # 未知退出码（126 权限 / 127 命令缺失 / 139 段错误 / 门自身崩）绝不能静默当成绿：
+    # 一律按确凿失败处理，错误信息已在门自身 stderr（非 verbose 时由各门写 fd3）。
     *) echo "门异常退出 rc=$rc：$f" >&3; fail=1 ;;
   esac
 done <<< "$MAP"
 if [ "$ran" -eq 0 ]; then
-  echo "INCONCLUSIVE：0 门执行" >&3; exit 4
+  echo "INCONCLUSIVE：0 门执行（检查目录空或筛选后无门）" >&3; exit 4
 fi
 if [ "$FULL" = 1 ]; then
   # 全量附加段：单测 + 负控，真跑才计入结论；任一段未跑 = INCONCLUSIVE。
@@ -124,6 +244,11 @@ if [ "$FULL" = 1 ]; then
       *) inconclusive=1 ;;
     esac
   done
+fi
+# 门计数同样只在 verbose 时打印：它是「跑了几道门」的自证读数，不是结论行。
+if [ "$V" = 1 ]; then
+  echo >&3
+  echo "门计数：$ran" >&3
 fi
 if [ "$fail" != 0 ]; then
   echo "HAS_FAIL" >&3; exit 1

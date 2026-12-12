@@ -1,16 +1,21 @@
 # 结构检查
 
-单一入口：
+单一入口（`apt-dir/bin/apt`，2026-12-12 W3 入口收敛后唯一 CLI）：
 
 ```bash
-bash apt-dir/scripts/check-apt.sh <项目根>
-bash apt-dir/scripts/check-apt.sh --verbose <项目根>  # 显示每个 OK 项
+bash apt-dir/bin/apt verify <项目根>              # 全部门（默认档）
+bash apt-dir/bin/apt verify --verbose <项目根>    # 显示每个 OK 项
+bash apt-dir/bin/apt verify --runtime <项目根>    # 只跑开工门（日常快循环）
+bash apt-dir/bin/apt verify --full <项目根>       # 全部门 + 单测 + 负控（合流前）
+bash apt-dir/scripts/check-apt.sh <项目根>        # 兼容转发壳，等价 apt verify；不含判据
 ```
+
+取消双速：默认档就是全部门，`--full` 只额外加单测与负控两段，不靠少跑门提速。
 
 维护本仓时：
 
 ```bash
-APT_SKILLS_DIR="$PWD" bash apt-dir/scripts/check-apt.sh "$PWD"
+APT_SKILLS_DIR="$PWD" bash apt-dir/bin/apt verify "$PWD"
 ```
 
 检查由契约与矩阵驱动，覆盖版本、脚本、预算、harness、权限和链接。按档或组合安装时，A2 / A6f / A6i / A6m
