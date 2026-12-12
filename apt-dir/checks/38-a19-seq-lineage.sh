@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A19 —— 产物 {seq} 同源门（2026-12-03；2026-12-10 删除 SPEC 后四段谱系 AC→SPEC→ticket→tckBundle）。
+# A19 —— 产物 {seq} 同源门（2026-12-03；B7 commit ① 删旧 bundle 交付物后谱系 AC→SPEC→ticket）。
 #
 # 为什么需要：acc/spc/ticket/integration 等文件名里的 {seq} 是同一个需求/SPEC
 # 序号（team/04-naming.md 的约定），但此前只有文档约定，没有机检：下游产物挂错
@@ -70,22 +70,14 @@ scan = {
     'handoff': ('docs/handoff', 'handoff'),
 }
 rows = {k: [] for k in P}
-# 四段谱系补充：AC（{seq}.acc-*）与 tckBundle（{seq}.tckBundle{NN}）的 seq 必须同源。
+# 谱系补充：AC（{seq}.acc-*）的 seq 必须与 SPEC 同源。
 ac_re = re.compile(r'^([0-9]+)\.acc-')
-bundle_re = re.compile(r'^([0-9]+)\.tckBundle[0-9]+')
 ac_seqs = set()
-bundle_seqs = set()
 acc_dir = os.path.join(root, 'docs/pd/acceptance')
 if os.path.isdir(acc_dir):
     for n in os.listdir(acc_dir):
         m = ac_re.match(n)
         if m: ac_seqs.add(m.group(1))
-for d_rel in ('docs/handoff', 'docs/dev/tickets'):
-    dd = os.path.join(root, d_rel)
-    if os.path.isdir(dd):
-        for n in os.listdir(dd):
-            m = bundle_re.match(n)
-            if m: bundle_seqs.add(m.group(1))
 total = 0
 for kind, (rel, _) in scan.items():
     d = os.path.join(root, rel)
@@ -119,10 +111,10 @@ for kind in ('ticket', 'ana', 'handoff'):
 
 if fail == 0:
     counts = ' '.join(f'{k}={len(v)}' for k, v in rows.items())
-    for label, seqs in (('AC', ac_seqs), ('tckBundle', bundle_seqs)):
+    for label, seqs in (('AC', ac_seqs),):
         for sq in sorted(seqs - spec_seqs):
             bad(f'{label} 的 seq={sq} 无同号 SPEC 祖先')
-    print(f'OK   A19 seq 同源：{counts} 产物 seq 链一致（AC→SPEC→ticket→tckBundle）')
+    print(f'OK   A19 seq 同源：{counts} 产物 seq 链一致（AC→SPEC→ticket）')
 raise SystemExit(fail)
 PY
 )"

@@ -357,7 +357,6 @@ naming_contract:
   acceptance_criteria: "{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   change_order: "{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
-  tck_bundle: "{seq}.tckBundle{NN}"
   test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   test_report: "{seq}.tr{NN}"
   reserved: [ev, ac, acc, tck, ana, spc, chg, tp, tr]
@@ -586,7 +585,7 @@ workflow_contract:
   push_policy:
     remotes: [gitlab]
     authority: apt-dm
-    note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url；push 以 tckBundle 为单位，默认不按单票推送。
+    note: 没有 GitHub 远端；agent 不得自行新增远端或改 remote url；push 以 SPEC 为粒度，在该 SPEC 的 integration 分支上完成，不按单票推送。
 
   # 断言守卫（2026-11-22）：把「de 不得改断言/测试以迁就实现」变成可机检的 diff 判据。
   # `scripts/assert-guard.sh` 在 base..head 上统计断言路径的净断言行变化；净放松且区间内
@@ -659,20 +658,20 @@ workflow_contract:
 
   # 角色主责颗粒（2026-12-06 用户确认）：
   # 这是责任边界，不是说角色只能接触这些对象。DIR 还批准 SPEC，但不拥有 SPEC 正文；
-  # reviewer 以 tckBundle 复用会话，却必须逐 ticket 给独立判词。
+  # reviewer 以同一 SPEC 的票集合为评审范围，却必须逐 ticket 给独立判词。
   role_work_units:
     apt-dir:
       primary: ["{seq}.ac{NN}"]
       approval: ["{seq}.spec"]
     apt-dm:
-      primary: ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"]
-      delivery_unit: tckBundle
+      primary: ["{seq}.tck{NN}"]
+      delivery_unit: spec
     apt-de:
       primary: ["{seq}.tck{NN}"]
       commit_granularity: ticket
     apt-reviewer:
-      session_scope: tckBundle
-      container_unit: "{seq}.tckBundle{NN}"
+      session_scope: spec_tickets
+      container_unit: "{seq}.spc-*"
       verdict_unit: "{seq}.tck{NN}"
       verdict_values: [PASS, FAIL, INCONCLUSIVE]
 
@@ -682,39 +681,41 @@ workflow_contract:
     standard:
       phases: [define, build, review_deliver]
 
-  # 交付颗粒（2026-12-06 用户与 /btw 侧会话确认）：
-  # 一个 tckBundle 是集成、全量测试、合流和 push 的原子交付单元，不是业务验收单元；
-  # 业务验收仍以 {seq}.ac{NN} 为原子，最终闭环归 DIR。ticket 判词仍逐票独立。
-  tck_bundle:
-    name: tckBundle
-    id_format: "{seq}.tckBundle{NN}"
-    scope: same_seq
+  # 交付粒度（B7 commit ①：删旧 bundle 交付物，与 integration branch 重复）：
+  # 一个 SPEC 下的全部 ticket 构成评审集合；集成门在该 SPEC 的 integration 分支上跑一次；
+  # merge/push/回滚粒度 = SPEC；集成交付记录 {seq}-integration-* 保留，是唯一交付记录。
+  # 业务验收仍以 {seq}.ac{NN} 为原子，最终闭环归 DIR；ticket 判词仍逐票独立。
+  spec_delivery:
+    name: spec
+    scope: same_spec
     business_unit: false
-    ticket_count:
-      min: 1
-      max: 5
-    composition:
+    review_set:
+      field: review_set
+      scope: all_tickets_under_spec
       freeze: after_review_start
-      change: new_bundle_state
+      change: new_delivery_state
     dispatch:
       mode: batch
       de_micro_batch_max: 3
     reviewer:
-      session: one_per_bundle
+      session: one_per_spec
       independence: no_implementation_participation
       verdict: per_ticket
       outcomes: [PASS, FAIL, INCONCLUSIVE]
       rerun: critical_or_low_cost
     integration:
-      full_suite: once_per_unit
+      branch: integration
+      full_suite: once_per_spec
       exact_merged_tree: true
       cache: success_only
       cache_key: [tree_sha, command, tool_versions, config_hash]
       cache_excludes: [failure, override, inconclusive, tool_drift, config_drift]
     delivery:
-      merge: unit
-      push: once_per_unit
-      record: once_per_unit
+      merge: spec
+      push: once_per_spec
+      rollback: spec
+      record: once_per_spec
+      record_id_format: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
       # 完成前的常驻态：非 DONE 即未完成 —— ticket 现有 REVIEW / REOPEN / DONE / BLOCKED 四态
       # （见 artifacts/ticket.schema.yaml 的 status_values）；REOPEN 是返工中、BLOCKED 是等外部条件，
       # 两者都仍属「未完成」，不得据此标 DONE。本字段只表达「完成前保持哪个态」，不是状态全集。
@@ -776,7 +777,7 @@ workflow_contract:
     # 后者会把 AM 正文里「编号空间自检」这类无关表述误判成认领发号。
     ticket_numbering: ["票号", "工单号", ".tck{NN}", "发号"]
 
-# 验收处置（2026-12-06 瘦身）：直通 PASS 用 tckBundle 交付记录闭环，不强制另写处置表。
+# 验收处置（2026-12-06 瘦身）：直通 PASS 用集成交付记录闭环，不强制另写处置表。
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。
 # 处置表把「事实缺口」与「决策缺口」分开；只有 FAIL / MUST-NOW 阻断签收。
 # OUT-OF-SCOPE / DEFERRED 不得改写为 PASS；DEFERRED 必须带 owner+due+risk 并进入发布风险清单。

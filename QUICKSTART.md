@@ -1,6 +1,6 @@
 # apt 两档：Standard 默认 / Full 完整
 
-apt 是多角色交付技能包，但**默认是 Standard 薄路径**：DIR 定需求 → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付。
+apt 是多角色交付技能包，但**默认是 Standard 薄路径**：DIR 定需求 → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 SPEC 集成交付。
 SPEC、调研、GitLab issue、handoff、公告板都是按需项，不是开工前置。
 Standard 可以用 `--with pde,research,device` 只补需要的能力，不必为了一个角色装整套 Full（`apt-tl` 已是 Standard 本体）。
 
@@ -34,9 +34,9 @@ bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with res
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；需要 SPEC 时先确认 `acceptance_criteria`。SPEC、调研、SPEC、readiness 只在复杂度需要时插入，档位与 `--with` 选择在安装时决定，不占执行节点。
 2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，每票以显式 `--base` 建 worktree；DE 按 `tdd` 实现并一票一 commit。device 轨才在 READY testplan 下由 TL 派 TE。
-3. **评审与交付**：DE 跑受影响测试 + 一条关键回归；DM 将同一 SPEC 的 1–5 票组成 `tckBundle`，由未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE。全票 PASS 后只跑一次完整集成套件，校验 exact 合流树再一次 merge/push，统一标 `DONE` 并写一份集成交付记录。非 PASS 时停审、核环境后派新 reviewer session；DM 不改判。直通 PASS 不强制另写处置表；同一角色跨 session 续接才按需用 `handoff`。
+3. **评审与交付**：DE 跑受影响测试 + 一条关键回归；DM 将同一 SPEC 下的全部 ticket 组成评审集合（`review_set`），由未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE。全票 PASS 后在该 SPEC 的 integration 分支上只跑一次完整集成套件，校验 exact 合流树再一次 merge/push，统一标 `DONE` 并写一份集成交付记录。非 PASS 时停审、核环境后派新 reviewer session；DM 不改判。直通 PASS 不强制另写处置表；同一角色跨 session 续接才按需用 `handoff`。
 
-每票只产出：**ticket + commit + 独立评审结论**。每个 `tckBundle` 额外产出一份集成交付记录；没有 issue 号、board 序号时无需补造。`tckBundle` 是同一 SPEC 下 1–5 票的交付单元，不是 AC 验收单位。
+每票只产出：**ticket + commit + 独立评审结论**。每个 SPEC 额外产出一份集成交付记录；没有 issue 号、board 序号时无需补造。SPEC 是交付与集成粒度，同一 SPEC 下的全部 ticket 构成评审集合，不是 AC 验收单位。
 
 ## 3. 角色
 

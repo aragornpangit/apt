@@ -111,7 +111,15 @@ class VerificationReadinessGateTest(unittest.TestCase):
             )
         surfaces = "\n".join(rows)
         body = (
-            "# SPEC\n\n## 需求\n\n目标：demo\n\n用户场景：demo\n\n范围外：none\n\n开放问题：none\n\n"
+            "# SPEC\n\n"
+            "## 需求溯源（grill）\n\n"
+            "grill: yes\n"
+            "rounds:\n"
+            "  - 问: demo 追问\n"
+            "    用户裁定: demo 裁定\n"
+            "    未采纳: 否方案 + 原因\n"
+            "未决: 无\n\n"
+            "## 需求\n\n目标：demo\n\n用户场景：demo\n\n范围外：none\n\n开放问题：none\n\n"
             "## 验证面\n\n```yaml\nverification:\n"
             "  track: %s\n"
             "  acceptance_criteria: %s\n"

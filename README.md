@@ -4,7 +4,7 @@
 
 先看 **[QUICKSTART.md](QUICKSTART.md)**：默认只走 3 个阶段，SPEC/调研/issue/handoff/board 按需启用。
 
-agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师。默认链是 DIR 定义 AC → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 `tckBundle` 集成交付；复杂需求才插入 SPEC、SPEC、调研、readiness 与 TE。
+agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师。默认链是 DIR 定义 AC → DM 拆票 → DE 实现 → reviewer 逐票判词 → DM 按 SPEC 集成交付；复杂需求才插入 SPEC、SPEC、调研、readiness 与 TE。
 
 两档：`standard`（默认，DIR + DM + TL + DE + reviewer）/ `full`（完整角色集，含 TE 与 evidence）。Standard 可用 `--with pde,am,ae,te,research,device` 组合能力，不必为一个角色升整套 Full；选档判据见 [QUICKSTART.md](QUICKSTART.md)。
 
@@ -15,7 +15,7 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 - `apt-dir`：需求入口、SPEC 起草、任务协调与跨域裁决，并负责逐条 `{seq}.ac{NN}` 的最终闭环。
 - `apt-dm`：评估输入、工单拆分、开发安排与授权整合。
 - `apt-de`：指定 worktree 功能分支内的实现、测试与 commit（不 merge / push）。
-- `apt-reviewer`：同一 SPEC 的 1–5 张 ticket 可由一个未参与实现的 reviewer session 审核，但每票必须有独立 PASS/FAIL/INCONCLUSIVE（子代理）；静态门为 `apt-dir/scripts/review-gate.sh`，规范基线在 `apt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
+- `apt-reviewer`：同一 SPEC 下的全部 ticket 可由一个未参与实现的 reviewer session 审核，但每票必须有独立 PASS/FAIL/INCONCLUSIVE（子代理）；静态门为 `apt-dir/scripts/review-gate.sh`，规范基线在 `apt-reviewer/references/`（Python / Java / JavaScript / TypeScript / C++，离线可读）。
 - `apt-am`：接调研需求后拆分任务（含渠道扫描：契约 `research_channels` 共 12 个，通用 10 个、视觉项目另加 2 个）、并行派多个 AE、复核证据、汇总整合，并把含 Proposal 的报告写入 `docs/analysisDpt/`。
 - `apt-ae`：单个取证单元（含指定渠道扫描）的一手来源、可复现结论和证据产物；REA 配套技能 `reverse-engineer-anything` 随仓分发（[`reverse-engineer-anything/`](reverse-engineer-anything/)，离线可读），MCP 未注册时直读其 `SKILL.md` 与 `references/`。
 - `apt-pde`：根据**用户已批准 SPEC（含需求正文）** 与调研报告使用 `to-spec` 起草 SPEC。
@@ -24,7 +24,7 @@ agent-skills 形式：常驻 pane 承载总监/经理，subagent 承载工程师
 
 角色数量和组合由任务决定。Full 的额外步骤只按需插入；TL 在 Standard 与 Full 都常驻，TE 属 Full 或 Standard add-on，设备执行由 TL 按 READY 计划与 DM 分配的窗口派发。
 
-`tckBundle` 是集成与 push 单元，不是 AC 或业务验收颗粒；正式 ID 为 `{seq}.tckBundle{NN}`，同 SPEC 下 1–5 票。一个未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE；非 PASS 时停审、核环境后派新 session，DM 不改判。全票 PASS 后只跑一次完整集成套件、一次 merge/push 和一份集成交付记录；ticket 在整捆成功前保持 `REVIEW`，push 后统一 `DONE`。
+SPEC 是集成、merge/push 与回滚的粒度，不是 AC 或业务验收颗粒；同一 SPEC 下的全部 ticket 构成评审集合。一个未参与实现的 reviewer session 逐票判 PASS/FAIL/INCONCLUSIVE；非 PASS 时停审、核环境后派新 session，DM 不改判。全票 PASS 后在该 SPEC 的 integration 分支上跑一次完整集成套件、一次 merge/push 和一份集成交付记录；ticket 在该 SPEC 交付成功前保持 `REVIEW`，push 后统一 `DONE`。
 
 ## 脚本分层
 

@@ -44,9 +44,41 @@ for sp in spec_paths:
     if not m: continue
     seq = m.group(1)
     body = open(sp, encoding='utf-8', errors='replace').read()
-    for h in ('## 需求', '## 验证面'):
+    for h in ('## 需求', '## 验证面', '## 需求溯源（grill）'):
         if not re.search(r'^' + re.escape(h) + r'\s*$', body, re.M):
             bad(f'{name} 缺 {h} 节')
+    # grill 溯源专节（B7 commit ①）：yes ⇒ rounds≥1 且每轮 问/用户裁定 非空；
+    # none ⇒ reason 非空；未决行必须存在。只锁结构与非空，不锁中文句子。
+    gm = re.search(r'^## 需求溯源（grill）\s*$\n([\s\S]*?)(?=^##\s|\Z)', body, re.M)
+    if gm:
+        sec = gm.group(1)
+        gv = re.search(r'^grill:\s*(yes|none)\s*(?:#.*)?$', sec, re.M)
+        if not gv:
+            bad(f'{name} grill 溯源 grill 字段必须是 yes|none')
+        else:
+            mode = gv.group(1)
+            if not re.search(r'^未决:\s*\S', sec, re.M):
+                bad(f'{name} grill 溯源缺未决行')
+            if mode == 'yes':
+                rm = re.search(r'^rounds:\s*$\n((?:[ \t]+.*\n?)*)', sec, re.M)
+                rows = []
+                if rm:
+                    for chunk in re.split(r'\n(?=[ \t]*-[ \t])', rm.group(1)):
+                        rows.append(chunk)
+                rows = [r for r in rows if re.search(r'^\s*-\s*问:', r, re.M)]
+                if not rows:
+                    bad(f'{name} grill: yes 但 rounds 为空')
+                for i, r in enumerate(rows, 1):
+                    for key in ('问', '用户裁定'):
+                        kv = re.search(r'^\s*(?:-[ \t]*)?' + key + r':\s*(.*?)\s*$', r, re.M)
+                        val = kv.group(1) if kv else ''
+                        if not val or val.startswith('<') or val in placeholders:
+                            bad(f'{name} grill rounds[{i}] {key} 为空')
+            else:
+                reason = re.search(r'^reason:\s*(.*?)\s*$', sec, re.M)
+                val = reason.group(1) if reason else ''
+                if not val or val.startswith('<') or val in placeholders:
+                    bad(f'{name} grill: none 但 reason 为空')
     fm = re.search(r'^```yaml\s*$\s*verification\s*:([\s\S]*?)^```\s*$', body, re.M)
     if not fm:
         bad(f'{name} 缺 verification yaml 围栏块'); continue

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# B7 commit ①：评审范围是「同一 SPEC 的票集合」，逐票判词不因删 bundle 而改变。
 # A21 —— review verdict 产物化（效率审计 P1-1，2026-12-07）。
 #
 # 判据（字段/文件名/判词取值都从 artifacts/review.schema.yaml 读，门里不写死）：

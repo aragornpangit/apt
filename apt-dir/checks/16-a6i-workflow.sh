@@ -303,18 +303,18 @@ if chain:
     for tier in (kw.get("reuse_tiers") or []):
         checks.append(("可复用分档 %s" % tier, tier in am))
 
-# ---- ③d tckBundle 交付颗粒（2026-12-06 用户确认）----
+# ---- ③d SPEC 交付粒度（B7 commit ①：删旧 bundle 交付物）----
 # 契约是机器事实源；角色正文和派发/工作流文档必须与同一组结构不变量对齐。
 # 这里只锁颗粒、判词、缓存键和交付时序，不锁整段措辞。
-bundle = flow.get("tck_bundle") or {}
+delivery_spec = flow.get("spec_delivery") or {}
 execution_paths = flow.get("execution_paths") or {}
-count = bundle.get("ticket_count") or {}
-composition = bundle.get("composition") or {}
-dispatch = bundle.get("dispatch") or {}
-reviewer_policy = bundle.get("reviewer") or {}
-integration = bundle.get("integration") or {}
-delivery = bundle.get("delivery") or {}
-final_review = bundle.get("final_review") or {}
+review_set = delivery_spec.get("review_set") or {}
+
+dispatch = delivery_spec.get("dispatch") or {}
+reviewer_policy = delivery_spec.get("reviewer") or {}
+integration = delivery_spec.get("integration") or {}
+delivery = delivery_spec.get("delivery") or {}
+final_review = delivery_spec.get("final_review") or {}
 disposition = contract.get("acceptance_disposition") or {}
 work_units = flow.get("role_work_units") or {}
 try:
@@ -355,36 +355,41 @@ checks += [
     ("执行路径唯一", len(execution_paths) == 1
      and (execution_paths.get("standard") or {}).get("phases") ==
      ["define", "build", "review_deliver"]),
-    ("tckBundle 命名与 ID", bundle.get("name") == "tckBundle"
-     and bundle.get("id_format") == "{seq}.tckBundle{NN}"
-     and naming.get("tck_bundle") == "{seq}.tckBundle{NN}"),
-    ("tckBundle 同 seq 且非业务单元", bundle.get("scope") == "same_seq"
-     and bundle.get("business_unit") is False),
-    ("tckBundle 1–5 票并冻结组成", count.get("min") == 1 and count.get("max") == 5
-     and composition.get("freeze") == "after_review_start"
-     and composition.get("change") == "new_bundle_state"),
-    ("tckBundle 批量派工", dispatch.get("mode") == "batch"
+    ("SPEC 交付粒度已声明且无旧 ID", delivery_spec.get("name") == "spec"
+     and delivery_spec.get("scope") == "same_spec"
+     and delivery_spec.get("business_unit") is False
+     and delivery_spec.get("id_format") is None
+     and "tck_bundle" not in naming),
+    ("SPEC 评审集合 = 全部票且冻结", review_set.get("field") == "review_set"
+     and review_set.get("scope") == "all_tickets_under_spec"
+     and review_set.get("freeze") == "after_review_start"
+     and review_set.get("change") == "new_delivery_state"),
+    ("SPEC 批量派工", dispatch.get("mode") == "batch"
      and dispatch.get("de_micro_batch_max") == 3),
-    ("tckBundle 单 reviewer session", reviewer_policy.get("session") == "one_per_bundle"
+    ("SPEC 单 reviewer session", reviewer_policy.get("session") == "one_per_spec"
      and reviewer_policy.get("independence") == "no_implementation_participation"),
-    ("tckBundle 每票独立判词", reviewer_policy.get("verdict") == "per_ticket"
+    ("SPEC 每票独立判词", reviewer_policy.get("verdict") == "per_ticket"
      and set(reviewer_policy.get("outcomes") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}
      and reviewer_policy.get("rerun") == "critical_or_low_cost"),
-    ("tckBundle 一次集成", integration.get("full_suite") == "once_per_unit"
+    ("SPEC integration 分支一次集成", integration.get("branch") == "integration"
+     and integration.get("full_suite") == "once_per_spec"
      and integration.get("exact_merged_tree") is True),
-    ("tckBundle 成功缓存键", integration.get("cache") == "success_only"
+    ("SPEC 成功缓存键", integration.get("cache") == "success_only"
      and integration.get("cache_key") == ["tree_sha", "command", "tool_versions", "config_hash"]
      and set(integration.get("cache_excludes") or []) == {
          "failure", "override", "inconclusive", "tool_drift", "config_drift"}),
-    ("tckBundle 一次交付", delivery.get("merge") == "unit"
-     and delivery.get("push") == "once_per_unit"
-     and delivery.get("record") == "once_per_unit"),
-    ("tckBundle 状态时序", delivery.get("ticket_state_until_complete") == "REVIEW"
+    ("SPEC merge/push/回滚/记录一次交付", delivery.get("merge") == "spec"
+     and delivery.get("push") == "once_per_spec"
+     and delivery.get("rollback") == "spec"
+     and delivery.get("record") == "once_per_spec"
+     and delivery.get("record_id_format") == "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
+     and naming.get("integration_record") == "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"),
+    ("SPEC 状态时序", delivery.get("ticket_state_until_complete") == "REVIEW"
      and set(delivery.get("done_requires") or []) == {"reviewer_ticket_pass", "dm_integration_pass"}
      and delivery.get("any_fail_or_inconclusive") == "incomplete"
      and set(delivery.get("ticket_commits") or []) == {
          "candidate_commit", "review_commit", "merge_commit"}),
-    ("tckBundle 条件终审", final_review.get("default") == "none"
+    ("SPEC 条件终审", final_review.get("default") == "none"
      and set(final_review.get("triggers") or []) == {
          "cross_ticket_architecture", "shared_contract", "high_risk"}),
     ("无独立 reviewTask 控制层", "review_task" not in flow),
@@ -396,30 +401,34 @@ checks += [
      ["{seq}.ac{NN}"]
      and (work_units.get("apt-dir") or {}).get("approval") == ["{seq}.spec"]),
     ("角色主责颗粒 DM", (work_units.get("apt-dm") or {}).get("primary") ==
-     ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"]
-     and (work_units.get("apt-dm") or {}).get("delivery_unit") == "tckBundle"),
+     ["{seq}.tck{NN}"]
+     and (work_units.get("apt-dm") or {}).get("delivery_unit") == "spec"),
     ("角色主责颗粒 DE", (work_units.get("apt-de") or {}).get("primary") ==
      ["{seq}.tck{NN}"]
      and (work_units.get("apt-de") or {}).get("commit_granularity") == "ticket"),
     ("角色主责颗粒 reviewer", (work_units.get("apt-reviewer") or {}).get("session_scope") ==
-     "tckBundle"
+     "spec_tickets"
      and (work_units.get("apt-reviewer") or {}).get("container_unit") ==
-     "{seq}.tckBundle{NN}"
+     "{seq}.spc-*"
      and (work_units.get("apt-reviewer") or {}).get("verdict_unit") == "{seq}.tck{NN}"
      and set((work_units.get("apt-reviewer") or {}).get("verdict_values") or []) ==
      {"PASS", "FAIL", "INCONCLUSIVE"}),
     ("角色主责颗粒文档", all("角色主责颗粒" in body for body in (org_doc, wf))),
-    ("tckBundle 角色文档", all("tckBundle" in body for body in role_docs)),
+    ("SPEC 粒度角色文档", all(
+        "SPEC" in body and "reviewer" in body and "tckBundle" not in body
+        for body in role_docs)),
     ("reviewer 重派文档", all(
         "派新" in body and "reviewer" in body and "环境" in body
         for body in (wf, dispatch_doc, dm, roles["apt-reviewer"]))),
     ("流程阶段文档", "3 阶段" in wf and "完整模式" not in wf and "5 阶段" not in wf),
-    ("tckBundle 工作流文档", "tckBundle" in wf and "1–5" in wf),
-    ("tckBundle 派发文档", "tckBundle" in dispatch_doc and "1–5" in dispatch_doc),
-    ("tckBundle 命名文档", "tckBundle" in naming_doc),
-    ("tckBundle 无旧术语", not any(
+    ("SPEC 粒度工作流文档", "SPEC" in wf
+     and "integration" in wf and "集成交付记录" in wf),
+    ("SPEC 粒度派发文档", "SPEC" in dispatch_doc
+     and "review_set" in dispatch_doc and "integration" in dispatch_doc),
+    ("SPEC 粒度命名文档", "集成交付记录" in naming_doc and "SPEC" in naming_doc),
+    ("无旧交付单元术语", not any(
         old in body for old in (
-            "ticket-batch", "tickets-one-go", "onego", "tck-onego",
+            "tckBundle", "ticket-batch", "tickets-one-go", "onego", "tck-onego",
             "tckbuddle", "tckbundle", "票据批次")
         for body in (wf, dispatch_doc, naming_doc, *role_docs))),
     # F2/F3：常驻角色容量不足 ⇒ 必须派生 helper（不得以同角色 subagent 替代）。

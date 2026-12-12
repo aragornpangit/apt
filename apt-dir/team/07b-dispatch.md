@@ -42,29 +42,29 @@
 
 **评审与集成**：
 
-- **票级（必做）**：同一 SPEC 的 1–5 张 ticket 组成一个 `tckBundle`，DM 派一个未参与该捆任一实现的 reviewer session，逐票给 PASS/FAIL/INCONCLUSIVE。评审开始后组成冻结；reviewer 跑静态门 + 关键/低成本影响面测试。遇非 PASS，记录判词和阻断原因后停止 session；DM 核 candidate commit、环境、依赖和证据，保留原判词后派新 session。DM 不得改判；改票集即新的交付状态。
-- **SPEC 级终审（条件化）**：跨票架构、共享契约或高风险 SPEC 在全部票 `REVIEW` 后、merge 前，再派**未参与本 SPEC 任一票**的 `apt-reviewer`，输入 `main...<集成分支>` 全量 diff + SPEC，查架构一致、跨票重复实现和 `{seq}.ac{NN}` 覆盖。低风险 SPEC 不重复这一层，以一个 `tckBundle` 的集成门收口。
-- **测试阶梯**：DE 跑受影响测试 + 一条关键回归；reviewer 跑静态门 + ticket/影响面测试；每个 `tckBundle` 只跑一次全量门。成功结果仅在 tree SHA、命令、工具版本、配置哈希全部一致时复用；任一变化、失败、override 或 INCONCLUSIVE 即重跑。
-- **合流树验证**：DM 将一个 `tckBundle` 合并到集成分支，运行 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行；合流树与成功结果满足完整 exact cache key 时复用，否则重跑。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
+- **票级（必做）**：同一 SPEC 下的全部 ticket 构成评审集合（`review_set`），DM 派一个未参与该 SPEC 任一票实现的 reviewer session，逐票给 PASS/FAIL/INCONCLUSIVE。评审开始后集合冻结并写进集成交付记录；reviewer 跑静态门 + 关键/低成本影响面测试。遇非 PASS，记录判词和阻断原因后停止 session；DM 核 candidate commit、环境、依赖和证据，保留原判词后派新 session。DM 不得改判；改票集即新的交付状态。
+- **SPEC 级终审（条件化）**：跨票架构、共享契约或高风险 SPEC 在全部票 `REVIEW` 后、merge 前，再派**未参与本 SPEC 任一票**的 `apt-reviewer`，输入 `main...<集成分支>` 全量 diff + SPEC，查架构一致、跨票重复实现和 `{seq}.ac{NN}` 覆盖。低风险 SPEC 不重复这一层，以该 SPEC 的 integration 分支上一次集成门收口。
+- **测试阶梯**：DE 跑受影响测试 + 一条关键回归；reviewer 跑静态门 + ticket/影响面测试；每个 SPEC 在其 integration 分支上只跑一次全量门。成功结果仅在 tree SHA、命令、工具版本、配置哈希全部一致时复用；任一变化、失败、override 或 INCONCLUSIVE 即重跑。
+- **合流树验证**：DM 将一个 SPEC 的票合并到该 SPEC 的 integration 分支，运行 `review-gate.sh --root <集成 worktree>`（默认 strict），SPEC 写了 `smoke:` 的一并执行；合流树与成功结果满足完整 exact cache key 时复用，否则重跑。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
 - `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录。该裁定只针对 `tests/e2e/` 这个目录，不含义「测试线不干活」——2026-12-07 起 `apt-tl` 常驻，其产物落 `docs/test/`，与 `tests/e2e/` 无关。
 
-DM 派 DE 时默认只带本地 ticket；仅启用外部跟踪时，票面才带已由 `gitlab-issue.sh create` 建好的 `gitlab_issue:`。默认一票一个 DE；仅当同一 SPEC、无依赖、文件边界不相交且为微票时，允许 2–3 票交给同一 DE，仍一票一 commit、一票一份证据。reviewer 可在同一 `tckBundle` 内一次审 1–5 票，但每票独立判词。DM 派单模板（节选）：
+DM 派 DE 时默认只带本地 ticket；仅启用外部跟踪时，票面才带已由 `gitlab-issue.sh create` 建好的 `gitlab_issue:`。默认一票一个 DE；仅当同一 SPEC、无依赖、文件边界不相交且为微票时，允许 2–3 票交给同一 DE，仍一票一 commit、一票一份证据。reviewer 可在同一 SPEC 内一次审全部票，但每票独立判词。DM 派单模板（节选）：
 
 ```text
 单元：实现 ticket <票号>（默认一票一子代理；同 SPEC 微批另列，但一票一 commit）
 输入：SPEC、ticket 路径、判据；启用外部跟踪时附 gitlab_issue:<n>
 边界：只改 ticket `touches` 范围内的文件；不碰 GitLab、不 merge/push
 验证：`implement` 单票闭环（内部按 `tdd` 红绿 → 受影响测试 + 一条关键回归 → `code-review` 自审，必须项清零）→ commit；附命令 + 退出码
-回报：tckBundle 编号、功能分支、commit SHA、改动文件、判据读数、未决项
+回报：SPEC 编号、功能分支、commit SHA、改动文件、判据读数、未决项
 ```
 
 reviewer 派单模板（节选）：
 
 ```text
-单元：一个 reviewer session，容器 {seq}.tckBundle{NN}，审核 ticket <票号...>（同一 SPEC，1–5 票；逐票独立 PASS/FAIL/INCONCLUSIVE）
+单元：一个 reviewer session，范围同一 SPEC 下全部票，审核 ticket <票号...>（review_set 冻结并写进集成交付记录；逐票独立 PASS/FAIL/INCONCLUSIVE）
 输入：SPEC、各票 commit/diff/判据、候选树与测试证据
-边界：只审不实现、不 merge/push、不改判据；未参与本捆任一票实现
-验证：逐票 strict review-gate + 关键/低成本影响面；全量套件每个 tckBundle 至多一次
+边界：只审不实现、不 merge/push、不改判据；未参与本 SPEC 任一票实现
+验证：逐票 strict review-gate + 关键/低成本影响面；全量套件每个 SPEC 的 integration 分支上至多一次
 回报：每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项、是否建议停止 session；失败原因按实现/环境/证据分类。DM 只决定停 session、补条件或派新 session，不代改判词。
 ```
 

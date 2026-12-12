@@ -487,12 +487,14 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(blocked.returncode, 1, blocked.stdout + blocked.stderr)
         self.assertIn("缺证据字段「reopen_reason」", blocked.stderr)
 
-    def test_tck_bundle_contract_and_docs(self):
-        """单一 3 阶段路径；tckBundle 是交付与集成单元。"""
+    def test_spec_delivery_contract_and_docs(self):
+        """单一 3 阶段路径；SPEC 是交付与集成粒度，bundle 已删除。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         flow = contract["workflow_contract"]
-        bundle = flow["tck_bundle"]
+        delivery = flow["spec_delivery"]
         units = flow["role_work_units"]
+        self.assertNotIn("tck_bundle", flow)
+        self.assertNotIn("tck_bundle", contract["naming_contract"])
         self.assertEqual(
             flow["execution_paths"],
             {"standard": {"phases": ["define", "build", "review_deliver"]}},
@@ -500,54 +502,54 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("review_task", flow)
         self.assertEqual(units["apt-dir"]["primary"], ["{seq}.ac{NN}"])
         self.assertEqual(units["apt-dir"]["approval"], ["{seq}.spec"])
-        self.assertEqual(
-            units["apt-dm"]["primary"],
-            ["{seq}.tck{NN}", "{seq}.tckBundle{NN}"],
-        )
-        self.assertEqual(units["apt-dm"]["delivery_unit"], "tckBundle")
+        self.assertEqual(units["apt-dm"]["primary"], ["{seq}.tck{NN}"])
+        self.assertEqual(units["apt-dm"]["delivery_unit"], "spec")
         self.assertEqual(units["apt-de"]["primary"], ["{seq}.tck{NN}"])
         self.assertEqual(units["apt-de"]["commit_granularity"], "ticket")
-        self.assertEqual(units["apt-reviewer"]["session_scope"], "tckBundle")
-        self.assertEqual(
-            units["apt-reviewer"]["container_unit"],
-            "{seq}.tckBundle{NN}",
-        )
+        self.assertEqual(units["apt-reviewer"]["session_scope"], "spec_tickets")
+        self.assertEqual(units["apt-reviewer"]["container_unit"], "{seq}.spc-*")
         self.assertEqual(units["apt-reviewer"]["verdict_unit"], "{seq}.tck{NN}")
         self.assertEqual(
             set(units["apt-reviewer"]["verdict_values"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
-        self.assertEqual(bundle["name"], "tckBundle")
+        self.assertEqual(delivery["name"], "spec")
+        self.assertEqual(delivery["scope"], "same_spec")
+        self.assertFalse(delivery["business_unit"])
+        self.assertEqual(delivery["review_set"]["scope"], "all_tickets_under_spec")
+        self.assertEqual(delivery["review_set"]["field"], "review_set")
+        self.assertEqual(delivery["review_set"]["freeze"], "after_review_start")
+        self.assertEqual(delivery["reviewer"]["session"], "one_per_spec")
+        self.assertEqual(delivery["reviewer"]["verdict"], "per_ticket")
         self.assertEqual(
-            contract["naming_contract"]["tck_bundle"],
-            "{seq}.tckBundle{NN}",
-        )
-        self.assertEqual(bundle["id_format"], "{seq}.tckBundle{NN}")
-        self.assertEqual(bundle["scope"], "same_seq")
-        self.assertFalse(bundle["business_unit"])
-        self.assertEqual(bundle["ticket_count"]["min"], 1)
-        self.assertEqual(bundle["ticket_count"]["max"], 5)
-        self.assertEqual(bundle["composition"]["freeze"], "after_review_start")
-        self.assertEqual(bundle["composition"]["change"], "new_bundle_state")
-        self.assertEqual(bundle["reviewer"]["session"], "one_per_bundle")
-        self.assertEqual(bundle["reviewer"]["verdict"], "per_ticket")
-        self.assertEqual(
-            set(bundle["reviewer"]["outcomes"]),
+            set(delivery["reviewer"]["outcomes"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
-        self.assertEqual(bundle["integration"]["cache"], "success_only")
+        self.assertEqual(delivery["integration"]["branch"], "integration")
+        self.assertEqual(delivery["integration"]["full_suite"], "once_per_spec")
+        self.assertEqual(delivery["integration"]["cache"], "success_only")
         self.assertEqual(
-            bundle["integration"]["cache_key"],
+            delivery["integration"]["cache_key"],
             ["tree_sha", "command", "tool_versions", "config_hash"],
         )
-        self.assertEqual(bundle["delivery"]["push"], "once_per_unit")
-        self.assertEqual(bundle["delivery"]["record"], "once_per_unit")
+        self.assertEqual(delivery["delivery"]["merge"], "spec")
+        self.assertEqual(delivery["delivery"]["push"], "once_per_spec")
+        self.assertEqual(delivery["delivery"]["rollback"], "spec")
+        self.assertEqual(delivery["delivery"]["record"], "once_per_spec")
         self.assertEqual(
-            bundle["delivery"]["any_fail_or_inconclusive"],
+            delivery["delivery"]["record_id_format"],
+            "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md",
+        )
+        self.assertEqual(
+            contract["naming_contract"]["integration_record"],
+            "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md",
+        )
+        self.assertEqual(
+            delivery["delivery"]["any_fail_or_inconclusive"],
             "incomplete",
         )
-        self.assertEqual(bundle["delivery"]["ticket_state_until_complete"], "REVIEW")
-        self.assertEqual(bundle["final_review"]["default"], "none")
+        self.assertEqual(delivery["delivery"]["ticket_state_until_complete"], "REVIEW")
+        self.assertEqual(delivery["final_review"]["default"], "none")
         disposition = contract["acceptance_disposition"]
         self.assertFalse(disposition["required"])
         self.assertEqual(
@@ -571,7 +573,7 @@ class AptRegressionTests(unittest.TestCase):
         ]
         for path in docs:
             body = path.read_text(encoding="utf-8")
-            self.assertIn("tckBundle", body, str(path))
+            self.assertNotIn("tckBundle", body, str(path))
             for old in (
                 "ticket-batch", "tickets-one-go", "onego",
                 "tck-onego", "tckbuddle", "tckbundle", "票据批次",
@@ -579,8 +581,8 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertNotIn(old, body, str(path))
         self.assertIn("角色主责颗粒", docs[0].read_text(encoding="utf-8"))
         self.assertIn("角色主责颗粒", docs[1].read_text(encoding="utf-8"))
-        for path in docs[:2]:
-            self.assertIn("1–5", path.read_text(encoding="utf-8"), str(path))
+        for path in docs[:4]:
+            self.assertIn("同一 SPEC", path.read_text(encoding="utf-8"), str(path))
         self.assertIn("3 阶段", docs[1].read_text(encoding="utf-8"))
         self.assertNotIn("5 阶段", docs[1].read_text(encoding="utf-8"))
         for path in docs[:4]:
@@ -590,14 +592,15 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn("环境", body, str(path))
 
     def test_deprecated_tck_bundle_names_absent_from_live_tree(self):
-        """tckBundle 是唯一正式名称；旧名只允许留在负向检查与测试里。"""
+        """旧交付单元名只允许留在负向检查与测试里。"""
         deprecated = (
-            "ticket-batch", "tickets-one-go", "onego",
+            "tckBundle", "ticket-batch", "tickets-one-go", "onego",
             "tck-onego", "tckbuddle", "tckbundle", "票据批次",
         )
         allowed = {
             REPO / "tests/test_apt.py",
             REPO / "apt-dir/checks/16-a6i-workflow.sh",
+            REPO / "apt-dir/CHANGELOG.md",
         }
         suffixes = {".md", ".yaml", ".yml", ".sh", ".py", ".json"}
         for path in REPO.rglob("*"):

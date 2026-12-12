@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# B7 commit ①：评审范围是「同一 SPEC 的票集合」，逐票判词不因删 bundle 而改变。
 # A15 AC 冻结 / 变更控制 / WIP。
 #
 # 判据：

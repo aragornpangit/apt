@@ -7,10 +7,10 @@
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
 2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TL 产出）；DM 不派 TL
    过 A14；软件轨不产 readiness：验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，由 A14 校验。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
-   2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 `tckBundle`。
-   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。`apt-de` 完工后将同一 SPEC 的 1–5 票组成 `tckBundle` 交给同一
-   **未参与该批任一实现**的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE，ticket 评审始终必需，跨票架构/共享契约/
-   高风险 SPEC 再加 SPEC 级终审。每个 `tckBundle` 做一次全量集成门、一次合流确认、一次 push 和一份
+   2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 SPEC 的评审集合。
+   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后将同一 SPEC 下的全部 ticket 交给
+   **未参与该 SPEC 任一票实现**的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE，ticket 评审始终必需，跨票架构/共享契约/
+   高风险 SPEC 再加 SPEC 级终审。每个 SPEC 在其 integration 分支上做一次全量集成门、一次合流确认、一次 push 和一份
    集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
    仍归 DIR。
 3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 tl READY 计划与 TL 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
@@ -53,30 +53,29 @@
 2. native 库编译非确定性（CRC / 字节差异）不是产品缺陷；只有 SPEC 显式要求 `byte-identical` 时才按字节判。
 3. 复现结论必须写清模式（`byte-identical` / `equivalent`）、比对对象、差异成员与判定依据。
 
-## tckBundle
+## SPEC 交付粒度
 
-1. `tckBundle` 只含同一 SPEC 下的 1–5 张 ticket，ID 为 `{seq}.tckBundle{NN}`。它是交付颗粒，
-   不是验收颗粒；不得借合批新增、合并或改写 `{seq}.ac{NN}`。
-2. 同一 `tckBundle` 同一时刻只有一个活动 reviewer session；任务派给未参与该捆任一实现的 reviewer，
-   reviewer 可一次读 1–5 票，
+1. 交付粒度是 SPEC：同一 SPEC 下的全部 ticket 构成评审集合（`review_set`），写进集成交付记录。
+   SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是验收颗粒；不得借合批新增、合并或改写 `{seq}.ac{NN}`。
+2. 同一 SPEC 同一时刻只有一个活动 reviewer session；任务派给未参与该 SPEC 任一票实现的 reviewer，
+   reviewer 可一次读该 SPEC 下的全部票，
    但每票必须独立 PASS/FAIL/INCONCLUSIVE 和独立证据，不能用一条批次判词代替逐票判词。
-3. 证据型单元的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并成一个
-   `tckBundle`。
-4. 评审开始后 `tckBundle` 的组成冻结；遇到非 PASS 停止当前 reviewer session，
+3. 证据型单元的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并为同一 SPEC 的评审集合。
+4. 评审开始后 SPEC 的 `review_set` 冻结；遇到非 PASS 停止当前 reviewer session，
    由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
-   任一票仍 FAIL/INCONCLUSIVE 时整捆不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
-   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 `tckBundle`
+   任一票仍 FAIL/INCONCLUSIVE 时该 SPEC 不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
+   ticket 在 reviewer 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 SPEC
    完成合流、一次 push 和一份集成交付记录后，才统一标 `DONE`。每票保留独立 `candidate_commit` /
-   `review_commit` / `merge_commit`，同捆共享推送目标。
+   `review_commit` / `merge_commit`，同一 SPEC 共享推送目标。
    判 `FAIL` 的票走返工回路（`team/06-workflow.md` 非 PASS 段）：DM 置 `REOPEN` 并写 `reopen_reason`
    指回判词 → 重派 DE 在原 worktree 修复并更新 `candidate_commit` → 票回 `REVIEW` → DM 派新 reviewer
-   重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为组成变更，按冻结规则处理。
+   重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为评审集合变更，按冻结规则处理。
    判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后直接派新 reviewer。
-5. 验收阶段新增范围默认进入下一个 `tckBundle`；当前单元只关闭已有验证债，除非有 DIR 批准的
+5. 验收阶段新增范围默认进入下一个 SPEC 批次；当前单元只关闭已有验证债，除非有 DIR 批准的
    change-order。
 6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。
 7. 测试按阶梯执行：DE 跑受影响测试 + 一条关键回归；ticket reviewer 跑静态门 + 票面/影响测试；
-   每个 `tckBundle` 只跑一次完整集成套件。仅 exact `tree SHA + command + tool versions + config hash`
+   每个 SPEC 在其 integration 分支上只跑一次完整集成套件。仅 exact `tree SHA + command + tool versions + config hash`
    的成功结果可复用，失败、override、INCONCLUSIVE 和工具/config 漂移不得复用。
 8. reviewer 的 PASS 只是独立证据结论；用户确认 AC 语义，DIR 对每条 `{seq}.ac{NN}` 的最终
    PASS/风险接受/延期/返工负责；直通 PASS 用交付记录闭环，只有异常或审计需要时落处置表。

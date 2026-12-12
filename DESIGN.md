@@ -1,7 +1,7 @@
 # APT 设计（从 AI 软件工程角度重述）
 
 > 本文是**设计**，不是现状说明。现状以 `apt-dir/apt_contract.yaml` 与 `apt-dir/team/` 为准。
-> 版本 6 · 2026-12-10（单一 3 阶段执行路径；软件/设备分轨；`tckBundle` 交付颗粒）· 依据：契约、门 registry、角色技能。
+> 版本 6 · 2026-12-12（单一 3 阶段执行路径；软件/设备分轨；SPEC 交付粒度）· 依据：契约、门 registry、角色技能。
 > **本文里的枚举数字会过期**：以 `ls apt-dir/checks/*.sh`、`check-closure.sh --verbose`、`scripts/run-capability-evals.sh` 的实测输出为准，别引用本文数字当证据。
 
 ## 0. 三条设计立场
@@ -43,7 +43,7 @@
 AC 闭环责任不随角色拆分：用户确认语义，DIR 对每条 `{seq}.ac{NN}` 的最终 PASS/风险接受/延期/返工裁决负责；
 DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE，DM 汇总处置并合流。reviewer PASS 不等于 DIR 已接受范围或风险。
 
-工作颗粒固定为 **SPEC、`{seq}.ac{NN}`、SPEC、ticket、`tckBundle`**。`tckBundle` 只承载集成、全量测试、合流与 push，同 SPEC 下 1–5 票，ID 为 `{seq}.tckBundle{NN}`。一个未参与实现的 reviewer session 审核一个 bundle，逐票给 PASS/FAIL/INCONCLUSIVE；非 PASS 时停止 session，DM 核环境后重派，不改判。ticket 在整捆成功前保持 `REVIEW`，一次 push 后统一 `DONE`。evidence、review verdict、change-order 是控制产物，不是工作颗粒。
+工作颗粒固定为 **SPEC、`{seq}.ac{NN}`、SPEC、ticket**。SPEC 是集成、全量测试、合流、push 与回滚的粒度；同一 SPEC 下的全部 ticket 构成评审集合。一个未参与实现的 reviewer session 审核该集合，逐票给 PASS/FAIL/INCONCLUSIVE；非 PASS 时停止 session，DM 核环境后重派，不改判。ticket 在该 SPEC 交付成功前保持 `REVIEW`，一次 push 后统一 `DONE`。evidence、review verdict、change-order 是控制产物，不是工作颗粒。
 
 因此本设计的重点不是改拓扑，而是**按形态分配上下文预算**（见 §5）：常驻 pane 的上下文会被长期占用，必须最紧；子代理每次派发重载，可以松一档，但必须有上限。
 
@@ -58,7 +58,7 @@ DE 提供实现和测试证据，reviewer 给独立证据 PASS/FAIL/INCONCLUSIVE
 | SPEC | pde → dir 批准 | 可测判据 id 列表 |
 | TICKET | dm | 文件边界 + 判据 + `candidate_commit` / `review_commit` |
 | REVIEW | reviewer（非实现者） | 门读数 + `git show --stat` |
-| DELIVERY(integration) | dm 单写 / reviewer 只读 | `tckBundle` 票列表 + 各票 `merge_commit` + 共享 `push_remote` + `status: READY` |
+| DELIVERY(integration) | dm 单写 / reviewer 只读 | `review_set`（同一 SPEC 下全部 ticket）+ 各票 `merge_commit` + 共享 `push_remote` + `status: READY` |
 | VERIFICATION_READINESS | tl → dir 批准 | AC 到判定面映射 + 协议 + 冻结策略 |
 | CHANGE_ORDER | tl → dir 批准 | 冻结前 sha + 当前 sha + 重跑范围 |
 | ACCEPTANCE_DISPOSITION | dm 单写 / dir 裁决 | 逐 AC 状态 + evidence |
@@ -117,10 +117,10 @@ bash apt-dir/scripts/apt.sh check .            # 全量（CI 入口；默认即 
 - 门负责重放一次并记录；不可重放 = 未完成，不得标 DONE。
 - 报告口径统一为"结论 + 证据路径/SHA + 残余"，禁止只写"已完成"。
 - 测试采用阶梯：DE 跑受影响测试 + 一条关键回归；ticket reviewer 跑静态门 + 票面/影响测试；
-  每个 `tckBundle` 跑一次完整套件。只有 exact `tree SHA + command + tool versions + config hash` 的成功结果可复用；
+  每个 SPEC 在其 integration 分支上跑一次完整套件。只有 exact `tree SHA + command + tool versions + config hash` 的成功结果可复用；
   失败、override、INCONCLUSIVE 和工具/config 漂移都不得命中缓存。
 - `review-gate.sh --test-cache-dir` 把上述缓存键落成可执行机制，仅缓存成功的测试段，缓存目录必须在评审根之外。
-- 评审按风险分层：ticket 独立评审始终必需；同一 SPEC 的 1–5 票可由同一未参与实现的 reviewer session 一次审完，但每票独立 PASS/FAIL/INCONCLUSIVE；跨 ticket 架构、共享契约或高风险 SPEC 再加一次 SPEC 级终审。
+- 评审按风险分层：ticket 独立评审始终必需；同一 SPEC 下的全部票可由同一未参与实现的 reviewer session 一次审完，但每票独立 PASS/FAIL/INCONCLUSIVE；跨 ticket 架构、共享契约或高风险 SPEC 再加一次 SPEC 级终审。
 
 ## 7. 可观测：一条 trace
 
