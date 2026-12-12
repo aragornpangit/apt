@@ -1,5 +1,5 @@
 # 工单产物 schema（2026-12-03，DESIGN §3 / BACKLOG D1 最小闭环第一步）。
-# 单一来源：字段名与分类只在这里写；门 31-a11-artifact-schema.sh 读本文件校验真实产物。
+# 单一来源：字段名与分类只在这里写；门 93-workflow.sh 读本文件校验真实产物。
 # 产物正文是中文 markdown；字段名用团队正文里的写法（team/06-workflow.md「工单」段）。
 #
 # 分类：identity=身份/引用；content=业务内容；evidence=可重放证据（cmd/exit/sha 三元组）。

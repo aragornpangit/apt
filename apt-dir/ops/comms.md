@@ -21,7 +21,7 @@
 路径为 `inbox/<收件角色>/{seq}-{方向}-{slug}-{YYMMDD}T{HHMM}.md`：
 
 - `{seq}` 至少三位零填充，超过 999 后自然增长；取号为现有消息、`.doing/` 与 `.seq` 的最大值加一，不重用。
-- **只能走脚本落盘**：手写文件名不动 `.seq`、不看 `.doing/`，必然撞号；A18（`apt-dir/checks/37-a18-inbox-seq.sh`）用 SEQ-DUP / SEQ-HIGHWATER / SEQ-DIRECTION 抓出来。
+- **只能走脚本落盘**：手写文件名不动 `.seq`、不看 `.doing/`，必然撞号；A18（`apt-dir/checks/96-gate-runtime.sh`）用 SEQ-DUP / SEQ-HIGHWATER / SEQ-DIRECTION 抓出来。
 - slug 简明可读；正文包含摘要、相关路径、请求动作、产物和回报要求。
 
 ```bash

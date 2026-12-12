@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-GATE = REPO / "apt-dir/checks/32-a13-disposition.sh"
+GATE = REPO / "apt-dir/checks/94-spec-ac.sh"
 HEADER = "criterion\tstatus\tevidence\towner\tdue\trisk\tnote\n"
 
 

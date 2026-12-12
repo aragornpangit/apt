@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# A6i 产品 / 调研链与工作区职责
-# 切片自 check-apt.sh 707-840（2026-11-21 P1 门拆分；语义未改）
-source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+# workflow 模块：A6i/A11/A12 三项工作流门物理合并（W3）。
+# 每段包函数、段内判据一律用 return；_lib.sh 只在模块头 source 一次。
+source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 echo
+a6i_check() {
 echo "== A6i) 产品 / 调研链与工作区职责 =="
 # 断言口径（2026-11-17 改）：原先用固定中文句子（如「不撰写最终调研报告」「起草需求正文」）
 # 判定职责是否覆盖 —— 与契约头「不使用固定措辞作为内容正确性的断言」自相矛盾：
@@ -473,7 +474,7 @@ for name, passed in checks:
     print(("OK" if passed else "FAIL") + "\t" + name)
 PYFLOW
 )"
-[ -n "$A6I_OUT" ] || { bad "A6i 检查未产出结果（Python 解析段异常/契约损坏）"; exit "$fail"; }
+[ -n "$A6I_OUT" ] || { bad "A6i 检查未产出结果（Python 解析段异常/契约损坏）"; return "$fail"; }
 a6i_fail=0
 while IFS=$'\t' read -r st what; do
   [ -n "${st:-}" ] || continue
@@ -483,5 +484,214 @@ while IFS=$'\t' read -r st what; do
   esac
 done <<< "$A6I_OUT"
 [ "$a6i_fail" = 0 ] || fail=1
+}
+
+echo "== A11) 行为评测留档 =="
+
+a11_check() {
+[ "$REPO_MODE" = 1 ] || { ok "A11 行为评测留档：非维护仓（安装副本），SKIP"; return 0; }
+command -v git >/dev/null 2>&1 || { bad "A11 缺 git，无法核查提交留档"; return 3; }
+cd "$ROOT" || return 2
+git rev-parse --git-dir >/dev/null 2>&1 || { ok "A11 行为评测留档：无 .git，SKIP"; return 0; }
+
+SELF="apt-dir/checks/93-workflow.sh"
+INTRO="$(git log --diff-filter=A --format=%H -- "$SELF" 2>/dev/null | head -n1)"
+if [ -z "$INTRO" ]; then
+  # 门文件尚未被跟踪（刚新建、还没 commit）：没有可检查的历史，SKIP。
+  ok "A11 行为评测留档：门自身尚未入库，SKIP"
+  return 0
+fi
+
+# 先把「承担提交」收集成一张表：说明里既有 evals/results/ 路径，又有 A11-COVERED: <sha...>。
+# 一行可点名多个 sha（空格或逗号分隔），也允许一个提交写多行 A11-COVERED。
+covered=""
+while IFS= read -r sha; do
+  [ -n "$sha" ] || continue
+  msg="$(git log -1 --format=%B "$sha")"
+  case "$msg" in
+    *evals/results/*) ;;
+    *) continue ;;
+  esac
+  # 容错（2026-12-06 实测踩到）：标记常写在缩进的项目符号里，且 sha 后面紧跟中文解释
+  # （`A11-COVERED: f5c9059（另一会话的提交…`）。所以 ① 允许行首空白
+  # ② 只从该行里挑出 7–40 位十六进制串，其余文字一律不参与匹配。
+  printf '%s\n' "$msg" \
+    | sed -n 's/^[[:space:]]*A11-COVERED:[[:space:]]*//p' \
+    | grep -oE '[0-9a-f]{7,40}' || true
+done < <(git log --format=%H "$INTRO"..HEAD) > /tmp/.a11-covered.$$ 2>/dev/null || true
+covered="$(cat /tmp/.a11-covered.$$ 2>/dev/null || true)"
+rm -f /tmp/.a11-covered.$$
+
+# 从提交说明里抽出留档路径（只看 evals/results/ 下的 .md；去重）。
+record_paths() { # record_paths <msg>
+  printf '%s\n' "$1" | grep -oE 'evals/results/[A-Za-z0-9._/-]+\.md' | sort -u || true
+}
+
+# 说明里的留档引用是否「真落地且完整」：路径存在、且不是 -incomplete 留档。
+# 只看文件名后缀、不看正文：后缀由 run-behavior-evals.sh 的 --record 生成，机械可判；
+# 正文里「结论：不完整」的同义写法太多，grep 中文措辞不可靠，改了措辞门就漏。
+has_complete_record() { # has_complete_record <msg>
+  local p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$p" in *-incomplete.md) continue ;; esac
+    [ -f "$ROOT/$p" ] && return 0
+  done < <(record_paths "$1")
+  return 1
+}
+
+is_covered() {
+  # 精确匹配 short sha（≥7 位）或 full sha；避免前缀误命中。
+  _sha="$1"
+  _short="$(git rev-parse --short "$_sha")"
+  printf '%s\n' "$covered" | while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    if [ "$c" = "$_sha" ] || [ "$c" = "$_short" ]; then echo hit; break; fi
+    # full sha 允许由短 sha 前置匹配（c 是短前缀且长度 ≥7）
+    case "$_sha" in
+      "$c"*) [ "${#c}" -ge 7 ] && { echo hit; break; } ;;
+    esac
+  done | grep -q hit
+}
+
+# 逐提交检查：改动相关文件 && 提交说明缺 evals/results/ && 未被后续提交点名承担 ⇒ FAIL。
+# -G'role_permissions' 只看 diff 中真正出现该键的提交（不是整文件包含），避免误报。
+missing=""
+while IFS= read -r sha; do
+  [ -n "$sha" ] || continue
+  touched="$(git show --format= --name-only "$sha" -- 'apt-*/SKILL.md')"
+  rp="$(git show --format= -G'role_permissions' --name-only "$sha" -- apt-dir/apt_contract.yaml)"
+  if [ -z "$touched" ] && [ -z "$rp" ]; then
+    continue
+  fi
+  msg="$(git log -1 --format=%B "$sha")"
+  # 留档引用必须真落地且完整（-incomplete 不算）。写成什么样的路径都算数，才算旧口径的病。
+  has_complete_record "$msg" && continue
+  # 自身没写留档，但被后续提交显式点名承担 ⇒ 放过（不改写已 push 历史）。
+  if is_covered "$sha"; then
+    continue
+  fi
+  short="$(git rev-parse --short "$sha")"
+  subj="$(git log -1 --format=%s "$sha")"
+  why="无留档引用"
+  if [ -n "$(record_paths "$msg")" ]; then
+    why="引用的留档不存在或不完整（-incomplete）"
+  fi
+  missing="${missing}${short} ${subj}（${why}）"$'\n'
+done < <(git log --format=%H "$INTRO"..HEAD)
+
+if [ -n "$missing" ]; then
+  bad "A11 行为评测留档：以下提交改了契约 role_permissions 或角色 SKILL.md，但没有可用留档（缺引用 / 文件不存在 / 只有 -incomplete 不完整留档）"
+  printf '%s' "$missing" >&2
+  echo "   处置：补跑 bash scripts/run-behavior-evals.sh --record（须 skip=0，rc=3 即未跑完）并把结果路径写进提交说明；" >&2
+  echo "         已 push 的历史不要改写 —— 在后续提交里写 evals/results/ 路径 + 'A11-COVERED: <sha>'" >&2
+  return 1
+fi
+_cn=0
+[ -n "$covered" ] && _cn="$(printf '%s\n' "$covered" | sed '/^$/d' | wc -l | tr -d ' ')"
+ok "A11 行为评测留档：$INTRO..HEAD 内相关提交均已留档（承担声明 $_cn 条）"
+return 0
+}
+
+echo "== A12) 产物 schema =="
+
+a12_check() {
+SCHEMA="$REPO/apt-dir/artifacts/ticket.schema.yaml"
+[ -f "$SCHEMA" ] || { bad "A12 缺 ticket schema：$SCHEMA"; return 3; }
+TICKET_DIR="$ROOT/docs/dev/tickets"
+shopt -s nullglob
+tickets=("$TICKET_DIR"/*.md)
+shopt -u nullglob
+if [ "${#tickets[@]}" = 0 ]; then
+  ok "A12 产物 schema：无 ticket 产物，SKIP"
+  return 0
+fi
+
+python3 - "$SCHEMA" "${tickets[@]}" <<'PY'
+import os, re, sys
+import yaml
+
+schema_path, *paths = sys.argv[1:]
+with open(schema_path, encoding='utf-8') as fh:
+    schema = yaml.safe_load(fh) or {}
+fields = schema.get('fields') or {}
+required = []
+for group in ('identity', 'content'):
+    required += fields.get(group) or []
+pattern = re.compile(schema.get('filename_pattern') or r'.*')
+conds = schema.get('conditional') or []
+sha_re = re.compile(r'\b[0-9a-fA-F]{40}\b')
+status_values = schema.get('status_values') or []
+status_field = '状态'
+
+fail = 0
+for p in paths:
+    name = os.path.basename(p)
+    if not pattern.match(name):
+        print(f'FAIL 产物 schema：{name} 文件名不符合命名契约', file=sys.stderr)
+        fail = 1
+    text = open(p, encoding='utf-8', errors='replace').read()
+    # 字段判定：行首允许 markdown 标题/列表前缀；字段后紧跟冒号 + 非空值。
+    def value_of(key):
+        rx = re.compile(r'^\s*(?:[-*#]+\s*)*' + re.escape(key) + r'\s*[：:]\s*(\S.*)$', re.M)
+        m = rx.search(text)
+        return m.group(1).strip() if m else None
+
+    def has_value(key):
+        v = value_of(key)
+        return bool(v and v not in ('待填', 'TBD', 'N/A'))
+
+    # 状态枚举（2026-12-07 补）：schema.status_values 是合法取值集合。
+    # 取状态行的**首个 token** 再比对，允许 `REVIEW（待评审）` 这类带注解写法；
+    # 集合为空表示该产物类型未定义状态机（跳过校验），不猜默认值。
+    if status_values:
+        raw = value_of(status_field)
+        if raw:
+            head = re.split(r'[\s（(【\[,，、;；/|]+', raw.strip(), maxsplit=1)[0]
+            if head not in status_values:
+                print(f'FAIL 产物 schema：{name} 状态「{head}」不在合法取值 [{", ".join(status_values)}]',
+                      file=sys.stderr)
+                fail = 1
+
+    for key in required:
+        if not has_value(key):
+            print(f'FAIL 产物 schema：{name} 缺必填字段「{key}」', file=sys.stderr)
+            fail = 1
+    for cond in conds:
+        when, matches = cond.get('when_field'), cond.get('matches') or ''
+        # 状态行取值：与枚举校验同一口径（取首个 token），否则 `REVIEW（待评审）`
+        # 这类带注解写法会绕过条件必填，等于给返工态留后门。
+        raw = value_of(when or '')
+        if not raw:
+            continue
+        head = re.split(r'[\s（(【\[,，、;；/|]+', raw.strip(), maxsplit=1)[0]
+        if not re.search(matches, head):
+            continue
+        for key in cond.get('require') or []:
+            if not has_value(key):
+                print(f'FAIL 产物 schema：{name} 状态为 {head} 但缺证据字段「{key}」', file=sys.stderr)
+                fail = 1
+            elif key.endswith('_commit') and not sha_re.search(value_of(key) or ''):
+                print(f'FAIL 产物 schema：{name} 证据字段「{key}」不是完整 40 位 sha', file=sys.stderr)
+                fail = 1
+
+if fail == 0:
+    print(f'OK   产物 schema：{len(paths)} 份 ticket 字段齐备')
+raise SystemExit(fail)
+PY
+rc=$?
+if [ "$rc" = 0 ]; then
+  ok "A12 产物 schema：校验通过"
+else
+  bad "A12 产物 schema：有 ticket 字段缺失（见上）"
+fi
+return "$rc"
+}
+
+
+# 所有段跑完才汇总退出码：任一段的 return 都不会截断后面的段。
+if ! a6i_check; then fail=1; fi
+if ! a11_check; then fail=1; fi
+if ! a12_check; then fail=1; fi
 
 exit "$fail"

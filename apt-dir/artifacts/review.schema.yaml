@@ -1,6 +1,6 @@
 # review verdict schema（2026-12-07，效率审计 P1-1）。
 # 单一来源：reviewer 每票一份判词文件，字段与文件名模式只在这里写；
-# A21（40-a21-review-verdict.sh）读本文件校验真实产物，门里不写死字段名。
+# A21（95-ticket-state.sh）读本文件校验真实产物，门里不写死字段名。
 type: review-verdict
 dir: docs/dev/reviews
 filename_pattern: '^[0-9]+\.tck[0-9]{2}\.review-[0-9]{6}T[0-9]{4}-V[0-9]+\.yaml$'

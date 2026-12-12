@@ -40,7 +40,7 @@ evidence、review verdict、change-order 是控制产物，不是工作颗粒；
 - `OUT-OF-SCOPE` 必须有用户裁定与理由，不得改写为 PASS；`ACCEPTED-RISK` 必须写风险句。
 - `PASS` 必须有可复核 evidence；不得删除非阻断行，也不得用局部 PASS 冒充整条 AC。
 
-需要时运行 `bash apt-dir/checks/32-a13-disposition.sh`。
+需要时运行 `bash apt-dir/checks/94-spec-ac.sh`。
 
 ## 产物最小字段
 

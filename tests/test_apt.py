@@ -384,7 +384,7 @@ class AptRegressionTests(unittest.TestCase):
             "判定面：A12\n"
             "文件边界：docs/dev/tickets/\n"
             "依赖：无\n"
-            "验证：apt-dir/checks/31-a11-artifact-schema.sh\n"
+            "验证：apt-dir/checks/93-workflow.sh\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -400,7 +400,7 @@ class AptRegressionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             review = run(
-                "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
+                "bash", REPO / "apt-dir/checks/93-workflow.sh",
                 env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
             )
             self.assertEqual(review.returncode, 0, review.stdout + review.stderr)
@@ -416,7 +416,7 @@ class AptRegressionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             done = run(
-                "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
+                "bash", REPO / "apt-dir/checks/93-workflow.sh",
                 env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
             )
             self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
@@ -438,7 +438,7 @@ class AptRegressionTests(unittest.TestCase):
             "判定面：A12\n"
             "文件边界：docs/dev/tickets/\n"
             "依赖：无\n"
-            "验证：apt-dir/checks/31-a11-artifact-schema.sh\n"
+            "验证：apt-dir/checks/93-workflow.sh\n"
         )
         ticket_name = "002.tck01-reopen-251207T1000-V1.md"
 
@@ -449,7 +449,7 @@ class AptRegressionTests(unittest.TestCase):
                 tickets.mkdir(parents=True)
                 (tickets / ticket_name).write_text(base + status_line, encoding="utf-8")
                 return run(
-                    "bash", REPO / "apt-dir/checks/31-a11-artifact-schema.sh",
+                    "bash", REPO / "apt-dir/checks/93-workflow.sh",
                     env={"APT_CHECK_ROOT": str(root), "APT_CHECK_VERBOSE": "1"},
                 )
 
@@ -599,7 +599,7 @@ class AptRegressionTests(unittest.TestCase):
         )
         allowed = {
             REPO / "tests/test_apt.py",
-            REPO / "apt-dir/checks/16-a6i-workflow.sh",
+            REPO / "apt-dir/checks/93-workflow.sh",
             REPO / "apt-dir/CHANGELOG.md",
         }
         suffixes = {".md", ".yaml", ".yml", ".sh", ".py", ".json"}
@@ -1494,7 +1494,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertTrue(flow["artifact_owners"], "artifact_owners 不得为空")
         # 剥掉注释行与行内注释后再查「是否仍在断言这些整句」。
         # P1 门拆分后：A6i 的实现在 checks/ 的切片里，scripts/check-apt.sh 已退化为薄壳。
-        a6i_path = REPO / "apt-dir/checks/16-a6i-workflow.sh"
+        a6i_path = REPO / "apt-dir/checks/93-workflow.sh"
         self.assertTrue(a6i_path.exists(), "A6i 检查文件缺失：%s" % a6i_path)
         code_lines = []
         for line in a6i_path.read_text(
@@ -1582,7 +1582,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_registry_check_fails_when_entry_is_malformed(self):
         """REG 门的 FAIL 必须真的让退出码非 0。
 
-        回归：21-registry.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
+        回归：96-gate-runtime.sh 曾用 `echo | while`，while 跑在子 shell，bad 改的 fail
         传不回来 —— 屏幕打印「缺键」但 rc=0，check-all 照样 ALL_PASS。
         """
         import shutil
@@ -1600,7 +1600,7 @@ class AptRegressionTests(unittest.TestCase):
                 text.replace("  desc: A2 技能 frontmatter 与声明清单\n", "", 1),
                 encoding="utf-8",
             )
-            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
+            result = run("bash", copy / "apt-dir/checks/96-gate-runtime.sh", cwd=copy)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("缺键：desc", combined)
@@ -1608,11 +1608,11 @@ class AptRegressionTests(unittest.TestCase):
     def test_registry_check_rejects_duplicate_id(self):
         """REG 门断言「一个门 id 只属于一个文件」，重复即红。
 
-        为什么要这条：ids 是 `--id` 与契约 runtime_ids 的唯一寻址键，可 21-registry.sh
+        为什么要这条：ids 是 `--id` 与契约 runtime_ids 的唯一寻址键，可 96-gate-runtime.sh
         从 P1 门拆分起只校验文件↔条目一一对应，从不查 id 唯一性。后果有两层：
         ① 一个 id 被 2–3 个文件共享（A2 / A5 / A6e 各是），`--id A5` 会跑三门不相干的门；
         ② 更严重的是新门与旧门撞号时静默通过 —— 2026-12-07 合流时 32-a13-seq-lineage.sh
-        与已合并的 32-a13-disposition.sh 号段与 id 双撞，两门共存了整轮，最后是人肉发现才改成 A19。
+        与已合并的 94-spec-ac.sh 号段与 id 双撞，两门共存了整轮，最后是人肉发现才改成 A19。
         有了这条断言，撞号在第一次跑门时就红，不依赖谁记得去比对 registry。
         """
         import shutil
@@ -1634,7 +1634,7 @@ class AptRegressionTests(unittest.TestCase):
                 yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
             )
-            result = run("bash", copy / "apt-dir/checks/21-registry.sh", cwd=copy)
+            result = run("bash", copy / "apt-dir/checks/96-gate-runtime.sh", cwd=copy)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("门 id 重复：A4", combined)
@@ -1647,7 +1647,7 @@ class AptRegressionTests(unittest.TestCase):
         与上一条互为表里：上条证明门会红，这条守「门在仓库里实际是绿的」——
         否则有人为了让自己新门通过，会去关掉断言而不是换 id。
         判据是归属文件唯一：同一文件的多条负控样本合法（A15/A21/A22），
-        与 21-registry.sh:53-59 一样按文件集合去重。
+        与 96-gate-runtime.sh:53-59 一样按文件集合去重。
         """
         reg = REPO / "apt-dir/checks/registry.yaml"
         data = yaml.safe_load(reg.read_text(encoding="utf-8"))
@@ -1725,7 +1725,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["spec_owner"], "apt-pde")
         self.assertEqual(flow["spec_approver"], "apt-dir")
         self.assertEqual(flow["tl"], "apt-tl")
-        self.assertEqual(flow["verification_readiness_gate"], "33-a14-verification-readiness.sh")
+        self.assertEqual(flow["verification_readiness_gate"], "94-spec-ac.sh")
         self.assertEqual(flow["change_control_gate"], "34-a15-change-control.sh")
         te = flow["test_execution"]
         self.assertEqual(te["role"], "apt-te")
@@ -2963,7 +2963,7 @@ else:
                 copy,
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-01-behavior-codebuddy.md",
             )
-            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
+            gate = copy / "apt-dir/checks/93-workflow.sh"
             result = run("bash", gate, cwd=copy)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -2991,7 +2991,7 @@ else:
                 copy,
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-02-behavior-codebuddy-incomplete.md",
             )
-            gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
+            gate = copy / "apt-dir/checks/93-workflow.sh"
             result = run("bash", gate, cwd=copy)
             combined = result.stdout + result.stderr
             self.assertEqual(result.returncode, 1, combined)

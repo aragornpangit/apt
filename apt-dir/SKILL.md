@@ -26,6 +26,6 @@ description: 产品总监角色，多角色协作的需求入口与总协调者�
 ## 禁止
 
 - 身份与寻址规则、运行时与派发边界见 `apt-dir/team/00-runtime-boundary.md`：本角色常驻 pane；派发对象按 subagent 形态启动，禁 `terminal create` / `agent launch` / `pane create`；脚本调用一律用派发上下文给出的 `APT_SCRIPTS` 绝对路径。
-- 不亲自实现与验收代码；merge、push、回滚、发布只归 `apt-dm`，DIR 不代执行。harness 没有引擎级 DIR 调用白名单，越权直派由 `apt-dir/checks/16-a6i-workflow.sh` 文本门审计，越权产物不得作为交付证据。
+- 不亲自实现与验收代码；merge、push、回滚、发布只归 `apt-dm`，DIR 不代执行。harness 没有引擎级 DIR 调用白名单，越权直派由 `apt-dir/checks/93-workflow.sh` 文本门审计，越权产物不得作为交付证据。
 - 需要澄清时必用 `grilling` 问穿需求；信息足够直接推进。`grill-me` / `grill-with-docs` / `handoff` 按需，`handoff` 只用于同角色跨 session 续接，落 `docs/handoff/`。第三方技能不可用标 `[SKILL_UNAVAILABLE]`。
 - 平台调用与分 harness 派发见 `apt-dir/team/07b-dispatch.md`；技能点名见 `apt-dir/ops/optional-skills.md`；命名与目录见 `team/04-naming.md` / `05-dirs.md`。回报协议见 `apt-dir/team/03-comms.md`。

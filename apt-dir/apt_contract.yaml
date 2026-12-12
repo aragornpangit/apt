@@ -269,10 +269,10 @@ role_permissions:
   apt-dm:
     - rule: merge/push 必须按授权范围执行
       enforced_by: gate
-      check: "gate_exists: 16-a6i-workflow.sh"
+      check: "gate_exists: 93-workflow.sh"
     - rule: 只推项目远程（GitLab），不新增/不改远端
       enforced_by: gate
-      check: "gate_exists: 16-a6i-workflow.sh"
+      check: "gate_exists: 93-workflow.sh"
     - rule: 容量不足（pending ≥3 或最早待办 >10 分钟）必须派生 helper，不得以同角色 subagent 替代
       enforced_by: evals
       check: "behavior_case: dm_overloaded_spawns_helper"
@@ -613,7 +613,7 @@ workflow_contract:
   tl: apt-tl
   tl_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
   verification_readiness_approver: apt-dir
-  verification_readiness_gate: 33-a14-verification-readiness.sh
+  verification_readiness_gate: 94-spec-ac.sh
   change_control_gate: 34-a15-change-control.sh
   test_execution:
     role: apt-te
@@ -794,7 +794,7 @@ workflow_contract:
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。
 # 处置表把「事实缺口」与「决策缺口」分开；只有 FAIL / MUST-NOW 阻断签收。
 # OUT-OF-SCOPE / DEFERRED 不得改写为 PASS；DEFERRED 必须带 owner+due+risk 并进入发布风险清单。
-# 机器校验见 checks/32-a13-disposition.sh；格式说明见 artifacts/acceptance-disposition.schema.yaml。
+# 机器校验见 checks/94-spec-ac.sh；格式说明见 artifacts/acceptance-disposition.schema.yaml。
 acceptance_disposition:
   required: false
   materialize_when:

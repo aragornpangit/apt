@@ -25,7 +25,7 @@ APT_SKILLS_DIR="$PWD" bash apt-dir/bin/apt verify "$PWD"
 原 A6k（测试线计划层级 / 用例闭环 / 报告 SHA）随测试线 2026-11-26 移出而退役；TM-only 历史件已删除。2026-12-07 `apt-tl` 常驻后**不恢复 A6k**：测试线的命名段（`tp`/`tr`；`tc` 与 `vrg` 同日退役——用例表并入计划正文，readiness 并入 testplan 第 1 节）、产物目录归属与派发边（DIR→TL、TL→TE）由 A6i 的「命名文档 docs/test」「归属 docs/test/*」「TE 由 tl 派发而非 DM 直派」三项守着，报告内容的实质验收仍靠 TL 收口与 DIR 签收，不设固定中文句子断言。
 格式检查不替代实质验收；AC 最终闭环责任仍由 DIR 裁决，异常或审计需要时再落处置表。
 
-门自己也要被检查：`apt-dir/checks/run-negative.sh` 逐条在仓库副本里注入违规，要求该门**按声明的方式失败**——rc 形态 + 每条 `expect_token`（该门为被注入规则打印的失败标识）都命中 + 注入真的改了副本，三者缺一即 FAIL；「红了但没命中」单列为 `blind`。样本声明由 A10（`29-a-neg-tokens.sh`）强制，自证在 `tests/test_negative_expect_token.sh`。
+门自己也要被检查：`apt-dir/checks/run-negative.sh` 逐条在仓库副本里注入违规，要求该门**按声明的方式失败**——rc 形态 + 每条 `expect_token`（该门为被注入规则打印的失败标识）都命中 + 注入真的改了副本，三者缺一即 FAIL；「红了但没命中」单列为 `blind`。样本声明由 A10（`96-gate-runtime.sh`）强制，自证在 `tests/test_negative_expect_token.sh`。
 
 默认只输出失败与最终摘要，避免把机检结果大量注入模型上下文。相对链接必须从源文件目录解析，不通过删除 `../` 或猜测其他根目录兜底。
 

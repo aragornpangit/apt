@@ -52,7 +52,7 @@ checks:
     sed -i '0,/kind: pane/s//kind: bogus/' apt-dir/apt_contract.yaml
     # ② 跨文件引用（2026-12-06）：伪装「门名指向不存在的门 + 档位 gates 写错」
     # 起因：*_gate 与 profiles.<档>.{artifacts,gates} 从未被任何脚本读取，改名门文件会静默通过。
-    sed -i 's|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|' apt-dir/apt_contract.yaml
+    sed -i 's|verification_readiness_gate: 94-spec-ac.sh|verification_readiness_gate: 94-a14-does-not-exist.sh|' apt-dir/apt_contract.yaml
     sed -i 's|gates: \[check, review-gate, assert-guard\]|gates: [check, no-such-gate, assert-guard]|' apt-dir/apt_contract.yaml
     # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
     sed -i '0,/research: optional/s//research: sometimes/' apt-dir/apt_contract.yaml
@@ -226,7 +226,7 @@ checks:
   desc: A6h 评审基线 / 可执行静态门 / 安全边界
   negative: rm -f apt-reviewer/references/cpp.md
   expect_token: "基线缺失：cpp.md"
-- file: 16-a6i-workflow.sh
+- file: 93-workflow.sh
   ids:
   - A6i
   level: block
@@ -244,7 +244,7 @@ checks:
     # 关键词集合里的三个同义词一个都不命中）⇒「流程 DIR 批准 readiness」必须变红。
     # 起因：DIR 曾全文无 readiness 字样而机检无断言，文档补了也没人守。
     sed -i 's/readiness/readi-ness/g; s/验证就绪/验证旧绪/g; s/就绪计划/旧绪计划/g' apt-dir/SKILL.md
-- file: 16-a6i-workflow.sh
+- file: 93-workflow.sh
   ids:
   - A6i
   level: block
@@ -257,7 +257,7 @@ checks:
     open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
     PY
   expect_token: "档位单一"
-- file: 16-a6i-workflow.sh
+- file: 93-workflow.sh
   ids:
   - A6i
   level: block
@@ -285,7 +285,7 @@ checks:
   desc: A6d 仓级脚本登记 / A7 文档链接
   negative: rm -f scripts/fetch-style-baselines.sh
   expect_token: "断链 THIRD_PARTY_NOTICES.md"
-- file: 21-registry.sh
+- file: 96-gate-runtime.sh
   ids:
   - REG
   level: block
@@ -294,14 +294,14 @@ checks:
   expect_token: "registry.yaml 无法解析"
 # 判据⑤按文件集合去重后的反向负控：同文件多样本合法，跨文件同 id 仍必须红。
 # 注入：把 92-skills-matrix.sh 的 ids 由 ["A5"] 改成 ["A5","A4"]（A4 属 06-a4-scripts.sh）。
-- file: 21-registry.sh
+- file: 96-gate-runtime.sh
   ids:
   - REG
   level: block
   desc: REG 判据⑤跨文件同 id 仍红（同文件多样本不判重复）
   negative: "sed -i 's/^  - A5$/  - A5\\n  - A4/' apt-dir/checks/registry.yaml"
   expect_token: "门 id 重复：A4"
-- file: 22-closure.sh
+- file: 97-artifact-plumbing.sh
   ids:
   - CLOSURE
   level: block
@@ -334,7 +334,7 @@ checks:
   negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
   expect_token: "执行者类型非法：fantasy_kind"
 
-- file: 25-ci-yaml.sh
+- file: 96-gate-runtime.sh
   ids:
   - A9
   level: block
@@ -363,7 +363,7 @@ checks:
   negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-reviewer.md'
   expect_token: "cbc 命名子代理 apt-reviewer：tools 与契约不一致"
 
-- file: 29-a-neg-tokens.sh
+- file: 96-gate-runtime.sh
   ids:
   - A10
   level: block
@@ -373,7 +373,7 @@ checks:
   negative: 'sed -i ''/expect_token:/d'' apt-dir/checks/registry.yaml'
   expect_token: "负控缺 expect_token"
 
-- file: 30-a-behavior-evals.sh
+- file: 93-workflow.sh
   ids:
   - A11
   level: block
@@ -392,13 +392,13 @@ checks:
     git commit -qm "feat: change de skill without eval record"
   expect_token: "A11 行为评测留档"
 
-- file: 31-a11-artifact-schema.sh
+- file: 93-workflow.sh
   ids:
   - A12
   level: block
   desc: A12 产物 schema（ticket 类，真读产物文件；缺必填字段/假 sha 即红）
   # 文件名号段（31 = 原 A11 位）与 id（A12）错位属历史：本门先占 31 号段，id 后来才定成 A12。
-  # 2026-12-07 起 21-registry.sh 断言 id 唯一性，而唯一性只看 id、不看文件名号段，
+  # 2026-12-07 起 96-gate-runtime.sh 断言 id 唯一性，而唯一性只看 id、不看文件名号段，
   # 故这里只记不改名（改名会牵动 `--id` 用法与历史 CHANGELOG 的叙述）。
   # 注入：在副本里造一份缺半数字段的 ticket（文件名合法）⇒ 门必须红。
   # 这就是能力评测「删必填字段必须被报出」的语料来源：门读真实产物，不是假绿门。
@@ -411,7 +411,7 @@ checks:
   # 多行 block list 会留下孤儿 `- ...` 使 YAML 解析失败、token 不命中而假 blind。
   expect_token: ["缺必填字段「判据」", "缺必填字段「验证」"]
 
-- file: 32-a13-disposition.sh
+- file: 94-spec-ac.sh
   ids:
   - A13
   level: block
@@ -424,7 +424,7 @@ checks:
     printf '001.ac01\tNOT-A-STATUS\tx\tdm\t2026-12-06\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
     printf '001.ac02\tDEFERRED\tx\t-\t-\t-\t\n' >> docs/handoff/001-disposition-251205T1710-V1.tsv
   expect_token: ["状态非法", "DEFERRED 缺 owner"]
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -445,7 +445,7 @@ checks:
     ACC
     printf '\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\n目标\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
   expect_token: "漏已确认 AC 判定面：016.ac02"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -466,7 +466,7 @@ checks:
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
     printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
   expect_token: "缺顶层字段：device_matrix"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -487,7 +487,7 @@ checks:
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
     printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: device\ndevice_matrix: []\nplan: {cases: []}\nreadiness: {spec_ac: "016.ac99"}\n' > docs/test/plan/016.tp01-demo-251205T1700-V1.yaml
   expect_token: "readiness AC 集合与 SPEC 不一致"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -498,7 +498,7 @@ checks:
     printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
   expect_token: "device 轨缺 testplan"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -509,7 +509,7 @@ checks:
     printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces: []\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
   expect_token: "verification.track 必填"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -521,7 +521,7 @@ checks:
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
     printf 'seq: "016"\nstatus: READY\nversion: V1\ntrack: software\nplan: {cases: []}\n' > docs/test/plan/016.tp01-demo-261210T0000-V1.yaml
   expect_token: "track 与 SPEC verification.track 不一致"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -533,7 +533,7 @@ checks:
     mkdir -p docs/pd/acceptance docs/pd/spec
     printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n  - {id: "016.ac02", scenario: S02, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: OUT_OF_SCOPE, out_of_scope_reason: 本期不做}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -549,7 +549,7 @@ checks:
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds:\n  - 问: q\n    用户裁定: a\n    未采纳: n\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      scenario: S01\n      spec_acs: ["016.ac01"]\n      user_result: a\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
     sed -i '/^      scenario: S01$/d; /^      spec_acs: \["016.ac01"\]$/d; /^      user_result: a$/d' docs/pd/spec/016.spc-demo-261210T0000-V1.md
     ! grep -Eq 'scenario: S01|spec_acs:|user_result: a' docs/pd/spec/016.spc-demo-261210T0000-V1.md
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -560,7 +560,7 @@ checks:
     printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
     printf '# SPEC\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
   expect_token: "缺 ## 需求溯源（grill） 节"
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -571,7 +571,7 @@ checks:
     printf 'seq: "016"\nstatus: CONFIRMED\nversion: V1\nconfirmed_by: user\nconfirmed_at: "2026-12-10T00:00:00+08:00"\nsource: user\nitems:\n  - {id: "016.ac01", scenario: S01, user_outcome: a, steps: [a], pass_condition: a, fail_condition: b, evidence_expectation: e, scope: IN_SCOPE}\n' > docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml
     printf '# SPEC\n\n## 需求溯源（grill）\ngrill: yes\nrounds: []\n未决: 无\n\n## 需求\nx\n\n## 验证面\n\n```yaml\nverification:\n  track: software\n  acceptance_criteria: docs/pd/acceptance/016.acc-demo-261210T0000-V1.yaml\n  acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"\n  created_by: apt-pde\n  approved_by: apt-dir\n  surfaces:\n    - spec_ac: "016.ac01"\n      surface: host\n      command: run\n      evidence: ev\n      owner: apt-de\n      state: READY\n  delivery_chain: []\n  ac_freeze: {}\n  wip_policy: {}\n```\n\n## 方案\nx\n\n## 判据\nx\n' > docs/pd/spec/016.spc-demo-261210T0000-V1.md
   expect_token: 'grill: yes 但 rounds 为空'
-- file: 33-a14-verification-readiness.sh
+- file: 94-spec-ac.sh
   ids:
   - A14
   level: block
@@ -728,7 +728,7 @@ checks:
     ACC
     printf 'acceptance_criteria: docs/pd/acceptance/016.acc-demo-251205T1700-V1.yaml\n\n# SPEC\n\n016.ac01\n016.ac02\n016.ac99\n' > docs/pd/spec/016.spc-demo-251205T1700-V1.md
   expect_token: "出现未确认/不存在 AC：016.ac99"
-- file: 36-a17-billion-context.sh
+- file: 96-gate-runtime.sh
   ids:
   - A17
   level: block
@@ -746,7 +746,7 @@ checks:
   expect_token: "harness codex 未以 bili 启动"
   env: |
     BILI_BIN=$PWD/tests/fixtures/bili
-- file: 37-a18-inbox-seq.sh
+- file: 96-gate-runtime.sh
   ids:
   - A18
   level: block
@@ -772,7 +772,7 @@ checks:
   # 注入：造一份合法的 SPEC 089 和一份 seq=090 的 integration ⇒ 门必须红。
   # 不造 ticket：本门只在存在产物时才检查，两个文件足够触发断链断言。
   # 2026-12-07 合流改名：本门原本占 32-a13-seq-lineage.sh + ids A13，与已合并的
-  # 32-a13-disposition.sh / ids A13 号段与 id 双撞（21-registry.sh 不检查 id 唯一性，
+  # 94-spec-ac.sh / ids A13 号段与 id 双撞（96-gate-runtime.sh 不检查 id 唯一性，
   # 两门共存会静默通过）。现改为 A19，号段顺延到 38。
   # 样本同步 v2 命名（`{seq}.spc-*`、`{seq}-integration-*`、时间戳 `{YYMMDD}T{HHMM}`）：
   # 用 v1 名字（`spc089-*`）两份文件都匹配不上契约模式 ⇒ 门 SKIP rc=0，负控会假 blind。
@@ -782,7 +782,7 @@ checks:
     printf '# handoff\n' > docs/handoff/090-integration-251201T0000-V1.md
   expect_token: "integration 的 seq=090 无同号 SPEC 祖先"
 
-- file: 39-a20-monitor-scheduling.sh
+- file: 95-ticket-state.sh
   ids:
   - A20
   level: warn
@@ -792,7 +792,7 @@ checks:
   expect: warn
   expect_token: "WARN A20 monitor 调度"
   why: 挂 cron 是共享状态、须用户裁定，门不代挂也不改系统 crontab；文档明确责任主体即可，故只 WARN 不阻断
-- file: 40-a21-review-verdict.sh
+- file: 95-ticket-state.sh
   ids:
   - A21
   level: block
@@ -817,7 +817,7 @@ checks:
     - "candidate_commit 与票面不一致"
     - "reviewer_context=same-session"
     - "finding_trace 条目缺「action」"
-- file: 41-a22-review-verify.sh
+- file: 95-ticket-state.sh
   ids:
   - A22
   level: block
@@ -842,7 +842,7 @@ checks:
     - "证据路径不存在"
     - "集合护栏失效"
     - "基线落后 master"
-- file: 40-a21-review-verdict.sh
+- file: 95-ticket-state.sh
   ids:
   - A21
   level: block
@@ -854,7 +854,7 @@ checks:
     printf '%s\n' '状态：REVIEW' 'candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' '判据：008.ac01' > "$T"
     printf '%s\n' 'ticket: "008.tck01"' 'candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' 'reviewer_context:' '  kind: fresh' '  dispatcher: apt-dm' '  parent_session: "s1"' 'rubric_ref:' '  - "apt-reviewer/references/CHECKLIST.md"' 'finding_trace:' '  - finding: "f1"' '    action: "a1"' '    status: OPEN' 'verdicts:' '  - ac: "008.ac01"' '    verdict: INCONCLUSIVE' '    evidence: "e1.md"' 'gate_readings:' '  - cmd: "check-apt.sh"' '    rc: 0' 'conclusion: PASS' > "$V"
   expect_token: "判词 INCONCLUSIVE/FAIL 但结论 PASS"
-- file: 41-a22-review-verify.sh
+- file: 95-ticket-state.sh
   ids:
   - A22
   level: block

@@ -393,7 +393,7 @@ fi
 if [ "$RECORD" = 1 ]; then
   mkdir -p "$REPO/evals/results"
   # 不完整留档照样落盘（不能丢现场证据），但文件名与文件头都标明不完整，
-  # 免得它被后续提交当成「已留档」引用 —— A11 只认完整体（见 30-a-behavior-evals.sh）。
+  # 免得它被后续提交当成「已留档」引用 —— A11 只认完整体（见 93-workflow.sh）。
   R="$REPO/evals/results/$(date +%Y-%m-%d)-behavior-${HARNESS}.md"
   # 覆盖而不是追加（2026-12-07 改）：同一天重跑会把多段结论叠进同一文件，
   # 读者无法判断哪一段代表当前状态，A11 又只看文件名 —— 叠段等于把旧结论混进新证据。
