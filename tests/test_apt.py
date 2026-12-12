@@ -1626,8 +1626,9 @@ class AptRegressionTests(unittest.TestCase):
             reg = copy / "apt-dir/checks/registry.yaml"
             data = yaml.safe_load(reg.read_text(encoding="utf-8"))
             for entry in data["checks"]:
-                if entry["file"] == "07-a5-harness.sh":
-                    self.assertEqual(entry["ids"], ["A5"])  # 归纳后应为单元素
+                # 物理合并后一个门文件含多条样本：只挑 A5 那条制造重复，
+                # 原先「同文件只有一条样本」的前提已不成立。
+                if entry["file"] == "92-skills-matrix.sh" and entry["ids"] == ["A5"]:
                     entry["ids"] = ["A5", "A4"]  # A4 属 90-structure.sh → 制造重复
             reg.write_text(
                 yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
@@ -1638,7 +1639,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("门 id 重复：A4", combined)
             self.assertIn("90-structure.sh", combined)
-            self.assertIn("07-a5-harness.sh", combined)
+            self.assertIn("92-skills-matrix.sh", combined)
 
     def test_registry_ids_are_unique_in_repo(self):
         """现网 registry 必须自身为绿：任何 id 都不许被两个文件声明。

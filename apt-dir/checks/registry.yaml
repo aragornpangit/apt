@@ -133,7 +133,7 @@ checks:
   desc: A4 脚本齐备可执行 + 已废止不得回潮
   negative: chmod -x apt-dir/scripts/review-gate.sh
   expect_token: "core_scripts 脚本缺失或不可执行 review-gate.sh"
-- file: 07-a5-harness.sh
+- file: 92-skills-matrix.sh
   ids:
   - A5
   level: block
@@ -143,21 +143,21 @@ checks:
 # A5 的第二条样本（2026-12-11 加）：headless 段此前零机检，写成字符串型 deny 时
 # `bool("false")` 会被当成 true、args 写成字符串会逐字符迭代成参数，两者都 rc=0 静默错值。
 # 这里把 codebuddy 的 headless.deny 从布尔改成字符串，A5 必须报「headless 段不可解析」。
-- file: 07-a5-harness.sh
+- file: 92-skills-matrix.sh
   ids:
   - A5
   level: block
   desc: A5 headless 段类型错误必须变红（deny 写成字符串）
   negative: 'sed -i ''s/^      deny: true$/      deny: "true"/'' apt-dir/harness_matrix.yaml'
   expect_token: "headless 段不可解析"
-- file: 08-a5b-platform.sh
+- file: 92-skills-matrix.sh
   ids:
   - A5b
   level: block
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
   expect_token: "运行平台适配文档缺失或为空：orca.md"
-- file: 09-a6-loading.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6
   level: block
@@ -168,14 +168,14 @@ checks:
     sed -i 's/harness-detect\.sh/XX-detect.sh/g; s/runtime-detect\.sh/XX-rt.sh/g' apt-de/SKILL.md
     && mv apt-dir/team/00-runtime-boundary.md apt-dir/team/00-gone.md
   expect_token: "技能 apt-de 缺两轴环境探测要求"
-- file: 10-a6b-perharness.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6b
   level: block
   desc: A6b 按 harness 加载（共性 + 差异）
   negative: 'sed -i ''s/^inheritSkills: false/inheritSkills: true/'' apt-dir/harness/pi-coding-agent-agents/apt-de.md'
   expect_token: "agent apt-de.md 缺 inheritSkills"
-- file: 11-a6c-pi-coding-agent-agents.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6c
   level: block
@@ -186,7 +186,7 @@ checks:
   negative: 'n=$(python3 -c "import re,sys;t=open(\"apt-dir/harness/pi-coding-agent-agents/apt-de.md\",encoding=\"utf-8\").read();m=re.search(r\"^skills:\s*(.+)$\",t,re.M);print(m.group(1).split(\",\")[0].strip())") && [ -n "$n" ] && mkdir -p ".agents/skills/$n" && printf -- "---\nname: %s\ndisable-model-invocation: true\n---\n" "$n" > ".agents/skills/$n/SKILL.md"'
   expect_token: "filtered by disable-model-invocation"
   env: 'APT_CHECK_ROOT=$PWD'
-- file: 12-a6e-thirdparty.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6e
   level: warn
@@ -197,7 +197,7 @@ checks:
   expect_token: "**未就绪**（契约 role_skills 要求）"
   expect: warn
   why: 可选运行适配器：第三方技能未落点只提示，不阻断（见 ops/optional-skills.md）；硬保证由安装脚本 --check 承担
-- file: 13-a6f-role-skills.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6f
   level: block
@@ -211,7 +211,7 @@ checks:
   # 问穿需求；信息足够时直接推进」，旧样本按 ` / `grilling`` 匹配会空转），不动后面转发链里的提及。
   negative: "sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md"
   expect_token: ["角色 apt-ae：必用声明行缺 research,rea", "角色 apt-dir：必用声明行缺 grilling"]
-- file: 14-a6g-pi-coding-agent-whitelist.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6g
   level: block
@@ -219,7 +219,7 @@ checks:
   # 注入形态不绑定具体技能名：改白名单条目会让样例静默失效（2026-11-22 实测踩过）。
   negative: 'sed -i ''s/^skills: .*/skills: apt-ae/'' apt-dir/harness/pi-coding-agent-agents/apt-ae.md'
   expect_token: "模板 apt-ae：白名单缺 research"
-- file: 15-a6h-baseline.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6h
   level: block
@@ -270,7 +270,7 @@ checks:
     open(p,'w').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
     PY
   expect_token: "档位单一"
-- file: 18-a6m-vendored.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6m
   level: block
@@ -293,7 +293,7 @@ checks:
   negative: rm -f apt-dir/checks/registry.yaml
   expect_token: "registry.yaml 无法解析"
 # 判据⑤按文件集合去重后的反向负控：同文件多样本合法，跨文件同 id 仍必须红。
-# 注入：把 07-a5-harness.sh 的 ids 由 ["A5"] 改成 ["A5","A4"]（A4 属 06-a4-scripts.sh）。
+# 注入：把 92-skills-matrix.sh 的 ids 由 ["A5"] 改成 ["A5","A4"]（A4 属 06-a4-scripts.sh）。
 - file: 21-registry.sh
   ids:
   - REG
@@ -343,7 +343,7 @@ checks:
   negative: 'sed -i ''/^stages:/a\  timeout: 99m'' .gitlab-ci.yml'
   expect_token: ".gitlab-ci.yml 不是合法 YAML"
 
-- file: 27-a6n-claudecode-agents.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6n
   level: block
@@ -353,7 +353,7 @@ checks:
   negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-reviewer.md'
   expect_token: "claude 命名子代理 apt-reviewer：tools 与契约不一致"
 
-- file: 28-a6o-codebuddy-agents.sh
+- file: 92-skills-matrix.sh
   ids:
   - A6o
   level: block

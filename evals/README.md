@@ -86,7 +86,7 @@
   畸形值（未闭合引号）现在报错并 `exit 3`，不再静默退化成空参数。
 - `--only` 拼错用例名 ⇒ rc=2（2026-12-11 改）：此前拼错让三个计数器全为 0、尾部两条
   exit 都不触发，rc=0 还写一份「完整」留档 —— 门变绿但更弱。
-- 矩阵 `headless` 段有结构机检（`apt-dir/checks/07-a5-harness.sh` 的 headless 分支）和回归锁
+- 矩阵 `headless` 段有结构机检（`apt-dir/checks/92-skills-matrix.sh` 的 headless 分支）和回归锁
   （`tests/test_headless_dispatch.sh`：args 写成字符串 / deny 写成 `"false"` / args 含换行 /
   缺段 / prompt 值非法 / flag 缺开关 六种负控，外加 `headless.deny` 与 `harness_deny_map`
   口径一致性）。

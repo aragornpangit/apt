@@ -249,7 +249,7 @@ role_permissions:
       gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码
     - rule: REA 取证通道只归 AE，其它角色不引用
       enforced_by: gate
-      check: "gate_exists: 14-a6g-pi-coding-agent-whitelist.sh"
+      check: "gate_exists: 92-skills-matrix.sh"
   apt-de:
     - rule: 不得改断言/测试以迁就实现
       enforced_by: gate
