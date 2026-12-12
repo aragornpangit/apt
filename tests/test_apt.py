@@ -1628,7 +1628,7 @@ class AptRegressionTests(unittest.TestCase):
             for entry in data["checks"]:
                 if entry["file"] == "07-a5-harness.sh":
                     self.assertEqual(entry["ids"], ["A5"])  # 归纳后应为单元素
-                    entry["ids"] = ["A5", "A4"]  # A4 属 06-a4-scripts.sh → 制造重复
+                    entry["ids"] = ["A5", "A4"]  # A4 属 90-structure.sh → 制造重复
             reg.write_text(
                 yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
@@ -1637,7 +1637,7 @@ class AptRegressionTests(unittest.TestCase):
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("门 id 重复：A4", combined)
-            self.assertIn("06-a4-scripts.sh", combined)
+            self.assertIn("90-structure.sh", combined)
             self.assertIn("07-a5-harness.sh", combined)
 
     def test_registry_ids_are_unique_in_repo(self):
@@ -1681,7 +1681,7 @@ class AptRegressionTests(unittest.TestCase):
                           lambda m: "runtime_ids: [" + m.group(1).replace("A6m", "A99", 1) + "]",
                           text, count=1)
             contract.write_text(text, encoding="utf-8")
-            result = run("bash", copy / "apt-dir/checks/03-a2b-contract.sh", cwd=copy)
+            result = run("bash", copy / "apt-dir/checks/90-structure.sh", cwd=copy)
             combined = result.stdout + result.stderr
             self.assertNotEqual(result.returncode, 0, combined)
             self.assertIn("runtime_ids 含 registry 未声明的 id", combined)
@@ -1959,7 +1959,7 @@ class AptRegressionTests(unittest.TestCase):
         # 必须开 verbose：`_lib.sh` 在 VERBOSE=0 时把 stdout 整个丢进 /dev/null，
         # 涨价明细与 WARN 都走 stdout（stderr 只有 FAIL）。负控运行器同理会给 warn 门开 verbose。
         clear["APT_CHECK_VERBOSE"] = "1"
-        return run("bash", root / "apt-dir/checks/26-a3c-budget-ratchet.sh",
+        return run("bash", root / "apt-dir/checks/90-structure.sh",
                    cwd=root, env=clear)
 
     def test_budget_ratchet_requires_authorization_for_any_increase(self):
@@ -2761,7 +2761,7 @@ else:
         `spc089.tck01.ana01-*`），v2 起改为 `{seq}.spc-*`、`docs/analysisDpt`、`{seq}.ana{NN}-*`；
         ana 也不再携带父票号，故删掉「ana 票号必须有对应 ticket」那条断链样本。
         """
-        gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
+        gate = REPO / "apt-dir/checks/91-naming.sh"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = {
@@ -2802,7 +2802,7 @@ else:
         以前无关痛痒，A19 进 runtime 面后每次安装都跑，两行矛盾文案成了日常噪声 ——
         SKIP 与 PASS 在证据语义上是对立的，混读会让「没测到」重新变成「已守住」。
         """
-        gate = REPO / "apt-dir/checks/38-a19-seq-lineage.sh"
+        gate = REPO / "apt-dir/checks/91-naming.sh"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel in ("docs/pd/spec", "docs/dev/tickets",

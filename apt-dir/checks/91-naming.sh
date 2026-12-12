@@ -181,7 +181,7 @@ _hits=0
 while IFS= read -r _f; do
   case "$_f" in
     */.git/*) continue ;;
-    */CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/23-naming.sh|*/docs/*) continue ;;
+    */CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/91-naming.sh|*/docs/*) continue ;;
   esac
   if grep -qF 'apt-testleader' "$_f" 2>/dev/null; then
     printf "FAIL\t旧角色短名残留：%s（含 apt-testleader）\n" "$_f"; _hits=$((_hits+1))
