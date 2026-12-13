@@ -284,10 +284,9 @@ class AptRegressionTests(unittest.TestCase):
                 "bash", INSTALL, target, "--profile", "standard", "--harness", "codebuddy",
                 env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
             )
-            # 回退 standard 本体后 apt-pde 被清掉，A6i 对 PDE 技能文本的检查必然判 FAIL；
-            # 按当前门真实输出锁这个红例，不用红门当假绿。
-            self.assertEqual(back.returncode, 1, back.stdout + back.stderr)
-            self.assertIn("FAIL 流程 验收判据内嵌 SPEC", back.stdout + back.stderr)
+            # 回退 standard 本体后 apt-pde 被清掉；按 07R 返工口径，未装 PDE 时
+            # A6i PDE 侧断言按档跳过，安装应绿，不能拿旧无条件断言当红例。
+            self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             # apt-tm 自 2026-12-07 起属 standard 本体，回退档位时不得被清掉。
             for r in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
@@ -324,14 +323,13 @@ class AptRegressionTests(unittest.TestCase):
                  "apt-pde", "apt-am", "apt-ae"],
             )
 
-            # 回退到 standard 本体仍缺 apt-pde，A6i 必然判 FAIL；这里只验角色/清单
-            # 回退的落盘事实，按当前门真实输出断言该 FAIL，不用红门当假绿。
+            # 回退到 standard 本体仍缺 apt-pde；A6i PDE 侧按档跳过，安装应绿。
+            # 这里只验角色/清单回退的落盘事实，不把红门当假绿。
             back = run(
                 "bash", INSTALL, target, "--profile", "standard",
                 "--harness", "codebuddy", env=env,
             )
-            self.assertEqual(back.returncode, 1, back.stdout + back.stderr)
-            self.assertIn("FAIL 流程 验收判据内嵌 SPEC", back.stdout + back.stderr)
+            self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             for role in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
                 self.assertFalse((skills / role).exists(), role)
             self.assertEqual(
@@ -984,14 +982,14 @@ class AptRegressionTests(unittest.TestCase):
 
             before = local_hooks(REPO).stdout
             self._restore_repo_hooks_path(before)
-            # launch 固定装 standard 档，而当前 A6i 无条件要求 apt-pde 文本；
-            # 本例按真实红门断言，并校验 hooks 安装器在 install 失败时不继续跑。
+            # launch 固定装 standard 档；返工后 A6i 对未装的 apt-pde 按档跳过，
+            # 安装应绿，hooks 安装器必须照常接 --root。
             result = run("bash", LAUNCH, root, "--skip-team",
                          env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
-            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("[launch] 目标项目", result.stdout)
-            self.assertIn("FAIL 流程 验收判据内嵌 SPEC", result.stdout + result.stderr)
-            self.assertEqual(local_hooks(root).stdout.strip(), "")
+            self.assertIn("已启用 apt hooks", result.stdout)
+            self.assertEqual(local_hooks(root).stdout.strip(), "apt-dir/hooks")
             self.assertEqual(local_hooks(REPO).stdout, before)
 
     def test_role_read_docs_use_absolute_script_paths(self):
@@ -1791,11 +1789,11 @@ class AptRegressionTests(unittest.TestCase):
             root = Path(tmp)
             copied = run("bash", LAUNCH, root / "copy", "--copy", "--skip-team", "--skip-hooks",
                          env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
-            # launch 固定装 standard 档，A6i 当前无条件要求 apt-pde；本例的断言主体
-            # 是四套 harness 的 copy 落点，红门事实单独锁，不把失败混成假绿。
-            self.assertEqual(copied.returncode, 1, copied.stdout + copied.stderr)
+            # launch 固定装 standard 档；返工后 A6i 对未装的 apt-pde 按档跳过，
+            # 安装应绿，本例断言主体仍是四套 harness 的 copy 落点。
+            self.assertEqual(copied.returncode, 0, copied.stdout + copied.stderr)
             self.assertIn("[launch] 目标项目", copied.stdout)
-            self.assertIn("FAIL 流程 验收判据内嵌 SPEC", copied.stdout + copied.stderr)
+            self.assertIn("ALL_PASS", copied.stdout)
             for rel in (".agents/skills", ".claude/skills", ".opencode/skills", ".codebuddy/skills"):
                 role = root / "copy" / rel / "apt-dir"
                 self.assertTrue(role.is_dir(), role)

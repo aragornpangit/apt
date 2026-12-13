@@ -82,7 +82,9 @@ for artifact, owner in owners.items():
 checks += [
     ("SPEC 归 PDE 且 DIR 不代拟", flow.get("spec_owner") == "apt-pde"
      and "亲自起草" not in director and "spec_owner" in flow),
-    ("验收判据内嵌 SPEC", "验收判据" in director and "验收判据" in pde),
+    # DIR 侧无条件；PDE 侧按档裁剪：standard 不装 apt-pde，空串不能把安装判红；
+    # full 装了 apt-pde 时仍真断言其正文含「验收判据」（删该词即红）。
+    ("验收判据内嵌 SPEC", "验收判据" in director and ("验收判据" in pde if "apt-pde" in installed else True)),
     # 票号发号权（2026-12-06 用户裁定：票号归 DM）：发号是机械自增，不是审批 ——
     # 谁拥有 tickets 目录谁发号。BCR/PRD-016 把发号上收给 AM，与 artifact_owners 直接打架，
     # 而 send-msg 禁止 AM↔DM 直连 ⇒ 只能手写落盘绕过 .seq 锁 ⇒ 6 天 29 组撞号。
