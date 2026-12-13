@@ -556,15 +556,12 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(delivery["delivery"]["merge"], "spec")
         self.assertEqual(delivery["delivery"]["push"], "once_per_spec")
         self.assertEqual(delivery["delivery"]["rollback"], "spec")
-        self.assertEqual(delivery["delivery"]["record"], "once_per_spec")
-        self.assertEqual(
-            delivery["delivery"]["record_id_format"],
-            "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md",
-        )
-        self.assertEqual(
-            contract["naming_contract"]["integration_record"],
-            "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md",
-        )
+        # 07R(P0)：交付记录件已取消——旧字段/模板回潮必须红。
+        self.assertNotIn("record", delivery["delivery"])
+        self.assertNotIn("record_id_format", delivery["delivery"])
+        self.assertNotIn("integration_record", contract["naming_contract"])
+        self.assertFalse(any(
+            "integration" in str(v) for v in contract["naming_contract"].values()))
         self.assertEqual(
             delivery["delivery"]["any_fail_or_inconclusive"],
             "incomplete",
@@ -1723,7 +1720,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_test_line_artifacts_are_no_longer_policed(self):
         """测试线的产物门随 2026-11-26 裁定一并退役（DIR 373）。
 
-        原先这里驱动 check-apt 断言「用例闭环 / 报告 SHA / 计划派生源 / 集成交付记录 SHA」，
+        原先这里驱动 check-apt 断言「用例闭环 / 报告 SHA / 计划派生源 / 计划判定面 SHA」，
         该判据只存在于已移出的 A6k 门里。现在反过来锁住：产物侧不再因为缺测试线目录而变红，
         旧测试线历史件已被清理（2026-12-08 删 attic：已推进决策的依据改写进 DESIGN.md §8，
         提案原件不再保留，避免"提案留档"被误读成"现行口径"）。
@@ -2473,11 +2470,12 @@ else:
                 run("git", "-C", str(root), "status", "--porcelain").stdout.strip(), "")
 
     def test_a19_seq_lineage_rejects_orphan_artifacts(self):
-        """A19：五种产物共用 {seq} 是硬约束——下游挂错 SPEC 号必须红。
+        """A19：产物共用 {seq} 是硬约束——下游挂错 SPEC 号必须红。
 
         2026-12-07 合流修：本用例原按命名契约 v1 造样本（`spc089-*`、`docs/dev/analyst`、
         `spc089.tck01.ana01-*`），v2 起改为 `{seq}.spc-*`、`docs/analysisDpt`、`{seq}.ana{NN}-*`；
         ana 也不再携带父票号，故删掉「ana 票号必须有对应 ticket」那条断链样本。
+        2026-12-13 07R(P0)：集成交付记录取消，正向树不带该文件；旧文件回潮即红。
         """
         gate = REPO / "apt-dir/checks/91-naming.sh"
         with tempfile.TemporaryDirectory() as tmp:
@@ -2493,16 +2491,15 @@ else:
             (root / "docs/pd/spec/089.spc-demo-251201T0000-V1.md").touch()
             (root / "docs/dev/tickets/089.tck01-x-251201T0000-V1.md").touch()
             (root / "docs/analysisDpt/089.ana01-demo-251201T0000-V1.md").touch()
-            (root / "docs/handoff/089-integration-251201T0000-V1.md").touch()
             result = run("bash", gate, cwd=root, env=env)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-            # 断链 1：integration 挂到不存在的 SPEC 090。
-            bad = root / "docs/handoff/090-integration-251201T0000-V1.md"
+            # 回潮 1：旧集成交付记录出现即红（即使有同号 SPEC 089 也不放行）。
+            bad = root / "docs/handoff/089-integration-251201T0000-V1.md"
             bad.touch()
             result = run("bash", gate, cwd=root, env=env)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("integration 的 seq=090 无同号 SPEC 祖先", result.stderr)
+            self.assertIn("集成交付记录产物已取消，禁止存在旧文件", result.stderr)
             bad.unlink()
 
             # 断链 2：ticket 挂到不存在的 SPEC 091（v2 下 ana 已无票号前缀，改用 ticket 验）。

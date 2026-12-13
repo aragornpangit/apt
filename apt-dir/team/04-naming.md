@@ -18,7 +18,7 @@
 | 测试报告 | `{seq}.tr{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/report/` |
 
 - SPEC 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `{seq}.ac{NN}`，不拆 SPEC）；DIR 起草 SPEC 并记录用户批准的版本与时间，PDE 起草 SPEC、DIR 批准。
-- 验收判据 `{seq}.ac{NN}`：先在 acceptance_criteria 中交用户逐条确认，再写入 SPEC；在同一 `{seq}` 自增不重用。SPEC 判据逐条回指。首张 DE 开工后 AC/判定面冻结，语义变化必须走 `{seq}.chgNN`。
+- 验收判据 `{seq}.ac{NN}`：先在 acceptance_criteria 中交用户逐条确认，再写入 SPEC；在同一 `{seq}` 自增不重用。SPEC 判据逐条回指；SPEC 的 sha256 与 testplan 判定面必须双向一致，语义变化走 `{seq}.chgNN`。
 
 ## 调研（AM）
 
@@ -39,9 +39,9 @@
 
 ## 交付颗粒（DM）
 
-交付粒度是 **SPEC**：同一 SPEC 下的全部 ticket 构成评审集合，写入集成交付记录的 `review_set`。评审开始后集合冻结；改变集合即视为新的交付状态。SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是业务验收单元，不能新增或改写 `{seq}.ac{NN}`。
+交付粒度是 **SPEC**：同一 SPEC 下的全部 ticket 构成评审集合 `review_set`。评审开始后集合冻结；改变集合即视为新的交付状态。SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是业务验收单元，不能新增或改写 `{seq}.ac{NN}`。
 
-- 每张 ticket 仍有独立的 `{seq}.tck{NN}`、`candidate_commit`、`review_commit`、`merge_commit`；同一 SPEC 共享一次 `push_remote` 目标和一份集成交付记录 `{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md`。
+- 每张 ticket 仍有独立的 `{seq}.tck{NN}`、`candidate_commit`、`review_commit`、`merge_commit`；同一 SPEC 共享一次 `push_remote` 目标，交付不另立记录件。
 - 一个 SPEC 只派一个 reviewer session，session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 session；任一票仍非 PASS 时该 SPEC 不得完成。
 - 证据、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 容器。
 
@@ -49,9 +49,8 @@
 
 - 证据：`{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}`（目录或文件）。
 - Full 或 Standard `device` add-on（已有 READY plan 时也可只加 `te`）下，TE 只写 TM 分配的 `docs/dev/evidence/` 子目录，并对 testplan 给 PASS/FAIL/INCONCLUSIVE；原始证据必须随 ticket 的 `evidence_commit` 入库。
-- SPEC 集成交付记录：`docs/handoff/{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md`，DIR 派 DM 时预分配同一绝对路径，文件由 DM 在交付后创建；DM 单写、reviewer 只读，每个 SPEC 一份。
 
-- 继承关系：SPEC 与 SPEC 共用 `{seq}`；ticket 的 `{seq}` 取自所属 SPEC；ana 继承父 ticket 的 `{seq}.tck{NN}`；integration 的 `{seq}` 由 DIR 派 DM 时指定同一需求号。本继承关系由 A19 门真扫产物文件名校验（断链即 FAIL）。
+- 继承关系：SPEC 与 SPEC 共用 `{seq}`；ticket 的 `{seq}` 取自所属 SPEC；ana 继承父 ticket 的 `{seq}.tck{NN}`。本继承关系由 A19 门真扫产物文件名校验（断链即 FAIL）。
 
 ## 保留字
 

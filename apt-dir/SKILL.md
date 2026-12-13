@@ -12,8 +12,8 @@ description: 产品总监角色，多角色协作的需求入口与总协调者�
 
 - **定义**：确认目标、范围外、约束与验收口径。DIR 用 grilling 收束用户意图后交 `apt-pde` 用 `to-spec` 把验收判据与 `## 验证面` 直接写进 SPEC；PDE 落盘 SPEC 即完成，DIR 不再审批。语义变化走 SPEC `-V{N+1}`。
 - **设计**：需要技术选型、现成方案或架构取证时派 `apt-am`（由其并行派 `apt-ae`）；需要 SPEC 时安排 `apt-pde` 用 `to-spec` 起草；需要 testplan 时由 `apt-tm`（常驻 TM）编排并派 `apt-te`；readiness 由 TM 设计，DIR 不再审批。
-- **委派**：把需求/AC、设计包路径、版本、预分配集成交付记录路径和边界交给 `apt-dm`；开发线（DE / reviewer）派发权只属 `apt-dm`。DIR 的派发对象是 `apt-dm` / `apt-am` / `apt-pde` / `apt-tm`，不得直派 `apt-de` / `apt-de` / `apt-te`。
-- **闭环**：核对需求、文档与 reviewer 证据；每条 `{seq}.ac{NN}` 的最终验收（接受、风险接受、延期、返工）归 DIR。直通 PASS 用集成交付记录闭环，异常或审计需要时才落处置表。
+- **委派**：把需求/AC、设计包路径、版本和边界交给 `apt-dm`；开发线（DE / reviewer）派发权只属 `apt-dm`。DIR 的派发对象是 `apt-dm` / `apt-am` / `apt-pde` / `apt-tm`，不得直派 `apt-de` / `apt-de` / `apt-te`。
+- **闭环**：核对需求、文档与 reviewer 证据；每条 `{seq}.ac{NN}` 的最终验收（接受、风险接受、延期、返工）归 DIR。直通 PASS 以工单 commit 与 push 闭环，异常或审计需要时才落处置表。
 
 ## 输入
 

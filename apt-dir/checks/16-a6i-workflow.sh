@@ -397,12 +397,12 @@ checks += [
      and integration.get("cache_key") == ["tree_sha", "command", "tool_versions", "config_hash"]
      and set(integration.get("cache_excludes") or []) == {
          "failure", "override", "inconclusive", "tool_drift", "config_drift"}),
-    ("SPEC merge/push/回滚/记录一次交付", delivery.get("merge") == "spec"
+    ("SPEC merge/push/回滚一次交付且无交付记录件", delivery.get("merge") == "spec"
      and delivery.get("push") == "once_per_spec"
      and delivery.get("rollback") == "spec"
-     and delivery.get("record") == "once_per_spec"
-     and delivery.get("record_id_format") == "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
-     and naming.get("integration_record") == "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"),
+     and "record" not in delivery and "record_id_format" not in delivery
+     and "integration_record" not in naming
+     and not any("integration" in str(v) for v in naming.values())),
     ("SPEC 状态时序", delivery.get("ticket_state_until_complete") == "REVIEW"
      and set(delivery.get("done_requires") or []) == {"de_self_review_evidence_complete", "dm_integration_pass"}
      and delivery.get("any_fail_or_inconclusive") == "incomplete"
@@ -441,10 +441,13 @@ checks += [
         for body in (wf, dispatch_doc, dm, roles["apt-de"]))),
     ("流程阶段文档", "3 阶段" in wf and "完整模式" not in wf and "5 阶段" not in wf),
     ("SPEC 粒度工作流文档", "SPEC" in wf
-     and "integration" in wf and "集成交付记录" in wf),
+     and "integration" in wf and "集成交付记录" not in wf
+     and "{seq}-integration-" not in wf),
     ("SPEC 粒度派发文档", "SPEC" in dispatch_doc
-     and "review_set" in dispatch_doc and "integration" in dispatch_doc),
-    ("SPEC 粒度命名文档", "集成交付记录" in naming_doc and "SPEC" in naming_doc),
+     and "review_set" in dispatch_doc and "integration" in dispatch_doc
+     and "集成交付记录" not in dispatch_doc),
+    ("SPEC 粒度命名文档", "集成交付记录" not in naming_doc
+     and "{seq}-integration-" not in naming_doc and "SPEC" in naming_doc),
     ("无旧交付单元术语", not any(
         old in body for old in (
             "tckBundle", "ticket-batch", "tickets-one-go", "onego", "tck-onego",

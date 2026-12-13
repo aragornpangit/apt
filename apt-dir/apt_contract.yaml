@@ -337,7 +337,6 @@ naming_contract:
   ticket: "{seq}.tck{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   research: "{seq}.ana{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md"
   evidence: "{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}"
-  integration_record: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
   test_plan: "{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml"
   test_report: "{seq}.tr{NN}"
   reserved: [ev, tck, ana, spc, tp, tr]
@@ -651,7 +650,7 @@ workflow_contract:
 
   # 交付粒度（B7 commit ①：删旧 bundle 交付物，与 integration branch 重复）：
   # 一个 SPEC 下的全部 ticket 构成评审集合；集成门在该 SPEC 的 integration 分支上跑一次；
-  # merge/push/回滚粒度 = SPEC；集成交付记录 {seq}-integration-* 保留，是唯一交付记录。
+  # merge/push/回滚粒度 = SPEC；无独立集成交付记录，交付以工单 commit 与 push 闭环。
   # 业务验收仍以 {seq}.ac{NN} 为原子，最终闭环归 DIR；ticket 判词仍逐票独立。
   spec_delivery:
     name: spec
@@ -684,8 +683,6 @@ workflow_contract:
       merge: spec
       push: once_per_spec
       rollback: spec
-      record: once_per_spec
-      record_id_format: "{seq}-integration-{YYMMDD}T{HHMM}-V{N}.md"
       # 完成前的常驻态：非 DONE 即未完成 —— ticket 现有 REVIEW / REOPEN / DONE / BLOCKED 四态
       # （见 artifacts/ticket.schema.yaml 的 status_values）；REOPEN 是返工中、BLOCKED 是等外部条件，
       # 两者都仍属「未完成」，不得据此标 DONE。本字段只表达「完成前保持哪个态」，不是状态全集。
@@ -750,7 +747,7 @@ workflow_contract:
     rerun_condition: [派新, 重派, 重新派, 新 session]
     environment_cause: [环境, 证据不足, 依赖缺失]
 
-# 验收处置（2026-12-06 瘦身）：直通 PASS 用集成交付记录闭环，不强制另写处置表。
+# 验收处置（2026-12-06 瘦身）：直通 PASS 不另写处置表，交付以工单 commit 与 push 闭环。
 # 出现非 PASS、风险接受、范围变化、延期或需要审计轨迹时，才落处置表。
 # 处置表把「事实缺口」与「决策缺口」分开；只有 FAIL / MUST-NOW 阻断签收。
 # OUT-OF-SCOPE / DEFERRED 不得改写为 PASS；DEFERRED 必须带 owner+due+risk 并进入发布风险清单。

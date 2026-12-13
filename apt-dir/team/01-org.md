@@ -38,10 +38,10 @@
 用户 ↔ DIR：拟 AC → 用户逐条确认 →（按需 AM 调研）→ DIR 拟 SPEC → A16 → 用户批准 SPEC（含需求正文）
   → PDE 起草 SPEC → DIR 批准 SPEC → DIR 派 TM 出 readiness → DIR 批准 → A14
   → DM 按纵向交付链拆票 → DE 实现 → reviewer 逐票判词 →（device 轨）TM 派 TE 执行
-  → DM 按 SPEC 一次集成门 / 一次 merge/push / 一份集成交付记录 → DIR 逐条签收 AC
+  → DM 按 SPEC 一次集成门 / 一次 merge/push → DIR 逐条签收 AC
 ```
 
-首张 DE 开工后 AC 冻结；语义变化走 APPROVED change-order 并经 A15 放行。两道闸串行：SPEC 待 AC 稳定后由 DIR 批准，readiness 只能从已批准 SPEC 的 `## 验证面` 派生并由 DIR 批准，A14 在 readiness 批准后、首张 DE 派工前跑。失败恢复、评审阶梯与验收处置见 [`06-workflow.md`](06-workflow.md)。
+AC 语义变化走 APPROVED change-order 并经 A15 放行。两道闸串行：SPEC 待 AC 稳定后由 DIR 批准，readiness 只能从已批准 SPEC 的 `## 验证面` 派生并由 DIR 批准，A14 在 readiness 批准后、首张 DE 派工前跑。失败恢复、评审阶梯与验收处置见 [`06-workflow.md`](06-workflow.md)。
 
 ## 角色主责颗粒
 
@@ -54,7 +54,7 @@
 | AM / AE | 需求级调研 / 单取证单元 | AM 写唯一调研报告；AE 只交证据件 |
 | PDE / TM / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TM 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
 
-SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 DE 自审 session（DM 派新）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结并写进集成交付记录，不借重派偷换票集。
+SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 DE 自审 session（DM 派新）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结，不借重派偷换票集。
 
 ## 唯一权威写者
 
@@ -69,7 +69,7 @@ SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一
 | `docs/dev/tickets/` 工单 | DM |
 | `docs/analysisDpt/` 调研报告与 Proposal | AM |
 | `docs/dev/evidence/` 指定子目录 | TE（TM 分配）；设备窗口与锁归 TM |
-| 集成交付记录 / 验收处置表 | DM 单写；DIR 裁决，reviewer 核证据 |
+| 验收处置表 | DM 单写；DIR 裁决，reviewer 核证据 |
 
 `docs/handoff/` 与 `docs/dev/evidence/` 是共享物理目录，不等于共享文件权威；同类文件的唯一写者仍按上表与 [`05-dirs.md`](05-dirs.md) 判定。
 

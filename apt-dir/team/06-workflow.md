@@ -8,7 +8,7 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；完整需求先落 `docs/pd/acceptance/` 的 AC 并交用户确认，SPEC 正文含 `## 需求` 节。
 2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 SPEC 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿）并一票一 commit。首张 DE 开工后 AC 冻结。
-3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，在该 SPEC 的 integration 分支上只跑一次完整集成门、一次 merge/push，并写一份集成交付记录；ticket 从 `REVIEW` 统一转 `DONE`。
+3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，在该 SPEC 的 integration 分支上只跑一次完整集成门、一次 merge/push；ticket 从 `REVIEW` 统一转 `DONE`。
 
 非 PASS 时，DE 停止并保留既有判词。返工按下面的回路走，四步都要留痕：
 
@@ -29,11 +29,11 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并批准 SPEC；DM 管 `{seq}.tck{NN}`，交付粒度为 SPEC；DE 管单张 `{seq}.tck{NN}`；DE 自审 session 以同一 SPEC 的票集合为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
 
-evidence、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 `review_set` 冻结并写进集成交付记录，变更即产生新的交付状态。
+evidence、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 `review_set` 冻结，变更即产生新的交付状态。
 
 ## 验收处置（条件化）
 
-直通 PASS 直接用集成交付记录闭环，不要求额外的处置表。出现非 PASS、`ACCEPTED-RISK`、范围变化、`DEFERRED`/`MUST-NOW` 或用户要求审计轨迹时，DM 才落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决，DE 只核对证据。
+直通 PASS 以工单 commit 与 push 闭环，不要求额外的处置表。出现非 PASS、`ACCEPTED-RISK`、范围变化、`DEFERRED`/`MUST-NOW` 或用户要求审计轨迹时，DM 才落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决，DE 只核对证据。
 
 - 状态只允许 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`。
 - 只有 `FAIL` / `MUST-NOW` 阻断签收；`DEFERRED` 必须带 `owner + due + risk`。
@@ -47,8 +47,7 @@ evidence、review verdict、change-order 是控制产物，不是工作颗粒；
 - SPEC：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、用户批准版本与时间。
 - SPEC：已批准 SPEC（含需求正文）/调研引用、Proposal 取舍、方案、可测判据、测试接缝、`smoke`、范围外、依赖。
 - ticket：目标、输入、判据、判定面、文件边界、依赖、状态、验证、`gitlab_issue`；状态取值 `REVIEW` / `REOPEN` / `DONE` / `BLOCKED`（均由 `apt-dir/artifacts/ticket.schema.yaml` 的 `status_values` 强制）；`REVIEW` 记 `candidate_commit` / `review_commit` / `evidence_commit`，`REOPEN` 记失败候选 `candidate_commit` + `reopen_reason`（指回判词），`BLOCKED` 记 `reopen_reason`（阻塞源），`DONE` 补 `merge_commit` / `push_remote`；硬件另记设备与退出证据。
-- 验证计划：`seq`、`track`、`status`、SPEC 与 sha256、逐 AC 判定面、纵向交付链、AC 冻结、WIP；device 轨再加设备矩阵与实验协议。
-- 集成交付记录：`seq`、`spec_version`、`status: READY`、`review_set`（同一 SPEC 下全部 ticket）、各票 `merge_commit`、共享 `push_remote`。
+- 验证计划：`seq`、`track`、`status`、SPEC 与 sha256、逐 AC 判定面、纵向交付链、SPEC sha256、WIP；device 轨再加设备矩阵与实验协议。
 
 字段可按项目模板调整；格式完整不能替代内容可验证。
 

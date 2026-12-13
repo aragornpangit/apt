@@ -10,7 +10,7 @@ description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工�
 
 ## 职责
 
-1. **输入与计划**：接 DIR 批准的 SPEC 与 AC；单票小改可用确认后的需求/AC 启动。readiness 由 DIR 派 `apt-tm` 产出，DM 只消费已批准版本，缺口回问 DIR；技术取证可派 `apt-ae`（只出证据件 `{seq}.ev{NN}`，DM 收口，不写报告）。 2. **拆票与实施**：用 `to-tickets` 拆到 `docs/dev/tickets/`；整份 SPEC 多票时用 `implement-spec` 按 task graph / frontier 编排（每票一 worktree，subagent 不自行 merge），无依赖票按 SPEC 边界并行。**票号由 DM 发号**（同 `{seq}` 内 `.tck{NN}` 自增，作废不回收，定号前查占用）。由 DM 按显式 `--base` 建 worktree（`bash apt-dir/scripts/worktree.sh add <ticket> --base <基线>`），DE 不自建 worktree；worktree 级约束不构成任务级串行。默认一票一 DE，同 SPEC、无依赖、文件不相交的 2–3 张微票可同 DE，仍一票一 commit。 3. **评审**：同一 SPEC 下全部 ticket 构成 `review_set`，派一个未参与该 SPEC 任一票实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。遇非 PASS 停 session，核 `candidate_commit` / `review_commit` 与环境、依赖、证据，保留原判词再派新 session；不得改判，改票集即新交付状态。判 `FAIL` 的票置 `REOPEN` + 写 `reopen_reason`（指回判词），重派 DE 在原 worktree 修、票回 `REVIEW` 才派新 DE 自审 session；DM 不代 DE 提交（见 `team/06-workflow.md`）。 4. **集成与交付**：同一 SPEC 全部票 PASS 后在其 integration 分支跑一次全量门，合流并校验 exact tree 与 `smoke:`，再一次 push（只推 GitLab）。push 后补 `merge_commit`，票统一标 `DONE`，写一份集成交付记录；不按单票 push。硬件测试须收 DE 退出证据，缺失不得 merge。 5. **收口**：交付 ticket、commit、验证、push、风险与未决项；回滚和发布按授权。仅同角色后续 session 续接且上下文将满时用 `handoff`。
+1. **输入与计划**：接 DIR 批准的 SPEC 与 AC；单票小改可用确认后的需求/AC 启动。readiness 由 DIR 派 `apt-tm` 产出，DM 只消费已批准版本，缺口回问 DIR；技术取证可派 `apt-ae`（只出证据件 `{seq}.ev{NN}`，DM 收口，不写报告）。 2. **拆票与实施**：用 `to-tickets` 拆到 `docs/dev/tickets/`；整份 SPEC 多票时用 `implement-spec` 按 task graph / frontier 编排（每票一 worktree，subagent 不自行 merge），无依赖票按 SPEC 边界并行。**票号由 DM 发号**（同 `{seq}` 内 `.tck{NN}` 自增，作废不回收，定号前查占用）。由 DM 按显式 `--base` 建 worktree（`bash apt-dir/scripts/worktree.sh add <ticket> --base <基线>`），DE 不自建 worktree；worktree 级约束不构成任务级串行。默认一票一 DE，同 SPEC、无依赖、文件不相交的 2–3 张微票可同 DE，仍一票一 commit。 3. **评审**：同一 SPEC 下全部 ticket 构成 `review_set`，派一个未参与该 SPEC 任一票实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。遇非 PASS 停 session，核 `candidate_commit` / `review_commit` 与环境、依赖、证据，保留原判词再派新 session；不得改判，改票集即新交付状态。判 `FAIL` 的票置 `REOPEN` + 写 `reopen_reason`（指回判词），重派 DE 在原 worktree 修、票回 `REVIEW` 才派新 DE 自审 session；DM 不代 DE 提交（见 `team/06-workflow.md`）。 4. **集成与交付**：同一 SPEC 全部票 PASS 后在其 integration 分支跑一次全量门，合流并校验 exact tree 与 `smoke:`，再一次 push（只推 GitLab）。push 后补 `merge_commit`，票统一标 `DONE`，不按单票 push。硬件测试须收 DE 退出证据，缺失不得 merge。 5. **收口**：交付 ticket、commit、验证、push、风险与未决项；回滚和发布按授权。仅同角色后续 session 续接且上下文将满时用 `handoff`。
 
 ## 输入
 
@@ -18,7 +18,7 @@ DIR 批准的 SPEC 与用户确认的 AC、DIR 批准的 readiness、票面判�
 
 ## 输出
 
-`docs/dev/tickets/` 的工单与票号、worktree/功能分支、集成交付记录、`merge_commit` / `push_remote`、验收处置表（条件件，DIR 裁决）、交付回报。
+`docs/dev/tickets/` 的工单与票号、worktree/功能分支、`merge_commit` / `push_remote`、验收处置表（条件件，DIR 裁决）、交付回报。
 
 ## 禁止
 
