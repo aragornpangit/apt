@@ -1,6 +1,6 @@
 # 复制到 docs/test/plan/{seq}.tp{NN}-<slug>-{YYMMDD}T{HHMM}-V1.yaml
 # BLOCKED 安全骨架，不可直接当 READY 产物；tm 填完、逐面消除 MISSING 并改 READY 后交 DIR 批准与 A14。
-# READY 可在首张 DE 开工前保持 ARMED；开工后必须 FROZEN，TE 只能执行 READY + FROZEN 计划。
+# TE 只执行 READY 计划；SPEC sha256 与 testplan 判定面必须一致，无独立 AC 冻结态。
 # 一个文件两节（2026-12-07 用户裁定）：第 1 节 `readiness`（DE 派工前定稿，A14 主校验），
 # 第 2 节 `plan`（用例表，开发线全 DONE 后补写，把 version 升到 V2 并在文件名同步）。
 # 本模板只在 device 轨使用（B2b）：software 轨的验证面唯一来源是 SPEC 的 `## 验证面`，
@@ -41,12 +41,6 @@ readiness:
     - type: performance
       tickets: []
       exit_criteria: "同窗口性能与召回结论可复核"
-
-  ac_freeze:
-    state: ARMED                   # ARMED | FROZEN
-    acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    first_de_ticket: "016.tck01"
 
   wip_policy:
     new_scope: next_batch

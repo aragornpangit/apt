@@ -49,11 +49,6 @@ verification:
     - type: walking-skeleton
       tickets: ["{seq}.tck01"]
       exit_criteria: 端到端骨架
-  ac_freeze:
-    state: FROZEN
-    acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    first_de_ticket: "{seq}.tck01"
   wip_policy:
     new_scope: next_batch
     verification_debt_only: true

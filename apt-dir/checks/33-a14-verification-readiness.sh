@@ -4,14 +4,14 @@
 # 门读真实产物 docs/test/plan/{seq}.tp{NN}-*.yaml，一个文件两节（2026-12-07 用户裁定：
 # readiness 并入 testplan，TM 产物从 3 件降 2 件）：
 #   第 1 节 readiness（本门主校验）：SPEC AC 与确认 AC 双向一致，且每个 AC 都有
-#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
+#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、WIP
 #     齐全；device 轨额外要求目标设备矩阵。采集顺序（含 ABBA）属策略，见 apt-dir/policy.md，
 #     不作为 yaml 必填键。DE 派工前定稿、经 DIR 批准。
 #   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
 #     必填键；且 cases 非空时 readiness 节不得为空——补用例不许抹掉已批准的判定面。
 #   - 无 testplan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
-# 边界：READY plan 在首张 DE 开工前可保持 ARMED；首张 DE 开工后 A15 要求 FROZEN。
-#       A14 本身不强制 READY⇒FROZEN；TE 执行时必须同时满足 READY + FROZEN。
+# 边界：A14 在首张 DE 派工前判就绪，硬查 SPEC sha256 与 testplan 判定面一致；
+#       不再要求「首张 DE 开工后 AC 冻结」，review_set 评审开始后冻结是另一概念。
 set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 
@@ -175,7 +175,6 @@ case_required = schema.get("case_required") or []
 track_required = schema.get("track_required") or {}
 surface_required = schema.get("surface_required") or []
 stage_required = schema.get("delivery_stage_required") or []
-freeze_required = schema.get("freeze_required") or []
 out_of_scope_required = schema.get("out_of_scope_required") or []
 statuses = set(policy.get("statuses") or [])
 surface_states = set(policy.get("surface_states") or [])

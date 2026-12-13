@@ -86,7 +86,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
                 "exit_criteria": "016.ac01 可观察",
             }],
             "wip_policy": {"new_scope": "next_batch", "verification_debt_only": True},
-            "first_de_ticket": "016.tck01",
         }
         body = (
             "# 016 示例 SPEC\n\n"
@@ -126,7 +125,6 @@ class VerificationReadinessGateTest(unittest.TestCase):
                 "exit_criteria": "016.ac01 可观察",
             }],
             "wip_policy": {"new_scope": "next_batch", "verification_debt_only": True},
-            "first_de_ticket": "016.tck01",
         }
 
     def plan(self, doc=None, readiness=None, devices=False):

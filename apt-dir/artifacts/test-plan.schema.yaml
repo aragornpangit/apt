@@ -32,7 +32,7 @@ track_required:
 # device 轨 testplan 仍必填，若带 readiness 节则其 AC 集合必须与 SPEC verification.surfaces 一致。
 # 本清单的唯一消费者 = SPEC 的 verification 块 + device 轨可选 readiness 节。
 # surface 只引用 `spec_ac` 并写纯执行字段；scenario / 用户结果 / 判定条件写在
-# SPEC 的 `## 验收判据` yaml 块，本表不复述。无 DIR 二次批准、无独立 AC 冻结件。
+# SPEC 的 `## 验收判据` yaml 块，本表不复述。SPEC sha256 与判定面须双向一致，无独立 AC 冻结件。
 readiness_required:
   - created_by
   - surfaces
@@ -51,11 +51,6 @@ delivery_stage_required:
   - type
   - tickets
   - exit_criteria
-freeze_required:
-  - state
-  - acceptance_criteria_sha256
-  - spec_sha256
-  - first_de_ticket
 # 第 2 节：用例表。`cases` 允许为空（readiness 定稿时还没有用例），
 # 一旦有元素就逐条校验下面的键——「写了用例但缺判据」才是要拦的红。
 plan_required:
