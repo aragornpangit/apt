@@ -7,10 +7,9 @@
 | `apt-dir` | `grilling`（需要澄清时必用；`grill-me`、`grill-with-docs`、`handoff` 按需） | 需求问穿、方案与文档交叉拷问、同角色跨 session 续接 |
 | `apt-pde` | `to-spec` | SPEC 落笔 |
 | `apt-dm` | `to-tickets`、`implement-spec`（`handoff` 按需） | 评估输入并拆成多张 ticket；`implement-spec` 在 to-tickets 之后按 task graph / frontier 编排整份 SPEC 的派活（merge/push 仍归 DM）；上下文将满时由同角色在后续 session 续接 |
-| `apt-de` | `implement`、`tdd`（`code-review` 为自审，独立评审归 reviewer） | `implement` 单票完整闭环（内部调 `tdd` 红绿 + 末尾自审 + commit）；`tdd` 下位必用，红绿循环不得跳过 |
-| `apt-reviewer` | `code-review` | 按 ticket 为单位的独立评审 |
+| `apt-de` | `implement`、`tdd`、`code-review` | `implement` 单票完整闭环（内部调 `tdd` 红绿 + 末尾 `code-review` 自审 + commit）；`tdd` 下位必用，红绿循环不得跳过；自审判词落 `docs/dev/reviews/` |
 | `apt-ae` | `research`、`rea`（REA MCP） | 按渠道一手取证、竞品逆向 |
-| `apt-tl` | `handoff`（常驻 pane，必用） | readiness matrix、实验协议、纵向交付链、测试计划与报告 |
+| `apt-tm` | `handoff`（常驻 pane，必用） | readiness matrix、实验协议、纵向交付链、测试计划与报告 |
 | `apt-te` | 无第三方必用（Full/`device`；已有 READY plan 时也可用 `te`） | 按 READY 计划执行，给 testplan `PASS/FAIL/INCONCLUSIVE` 判词 |
 | `apt-am` | 无必用（`handoff` 按需） | 拆调研任务、复核与汇总整合；同角色跨 session 续接 |
 
@@ -82,7 +81,7 @@ adb --version
 
 - **superpowers（三层结合）**：本机仅 claude 官方 plugin `superpowers@claude-plugins-official` v7.0.0 提供，技能在版本化 plugin cache 路径，**未铺到 6 个 harness 的技能发现目录**；ECC / pstack 整套不引入。结合方式按三层，契约登记在 `third_party_skills.conditional_skills`：
   - **层 1 纪律同构（首要）**：`verification-before-completion`（Evidence before claims）、`systematic-debugging`（先找根因）、`using-git-worktrees`（先探测已有隔离）、`dispatching-parallel-agents`（独立上下文、精确构造、不继承会话）已作为判据并入 [`../team/07-discipline.md`](../team/07-discipline.md)，apt 自带、可机检、跨 6 harness 一致，不依赖 plugin。
-  - **层 2 条件加载（按角色）**：仅 claudecode 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-reviewer`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
+  - **层 2 条件加载（按角色）**：仅 claudecode 可用时点名 —— `apt-dir`→`brainstorming`（与 `grill-me` 二选一，不并列）、`apt-dm`→`using-git-worktrees` / `dispatching-parallel-agents`、`apt-de`→`systematic-debugging` / `test-driven-development`、`apt-de`→`verification-before-completion` / `requesting-code-review`；其余 harness 标 `[SKILL_UNAVAILABLE]` 回退层 1。
   - **层 3 禁入与排除**：`using-superpowers`（自动路由，与「按需加载」冲突）、`executing-plans` / `subagent-driven-development`（自带子代理拓扑，绕过两级开发线）、`finishing-a-development-branch`（含 merge/push，给 de 会越权）一律不点名；superpowers 不进 `role_skills` / A6f 硬机检（只有 1/6 harness 可用，写进硬保证即成假保证）。
 - **handoff**：解锁副本 `~/.agents/skills-unlocked/handoff` 须铺齐全 harness；它是同一角色跨 session 续接的按需第三方技能，登记在契约 `names` + `explicit_only`，不进 `role_skills` / A6f。产物按 `05-dirs.md` 落 `docs/handoff/`，不写上游默认的 OS 临时目录。
 - **herdr / orca**：是 harness 运行平台（pane-runtime / ADE），其 CLI 控制说明与内置 guides 不是可点名的 SKILL.md，走 [`../team/02-runtime.md`](../team/02-runtime.md) 适配器路径，不进点名表。

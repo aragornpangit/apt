@@ -175,20 +175,22 @@ else:
         where = '整仓' if maintenance else f'技能落点 {os.path.relpath(skills_dir, repo)}'
         print(f'OK\t{where}无旧名残留（旧前缀 {old_prefix or "-"} / 旧项目名 {old_project or "-"}；白名单 {len(allow)} 条）')
 PYNAME
-# ⑤ 旧角色 tl 短名残留（B2b）：apt-testleader 不得在非豁免处出现。
-# 豁免：legacy_allowlist、CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）。
+# ⑤ 旧角色名残留（工单 04）：契约 legacy_role_names 中的历史角色短名，
+# 拼上前缀后逐词扫描；新名 apt-tm/apt-te/apt-de 是现行角色，不在此列。
+# 豁免：CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）、
+# A8b 扫描门、README 说明、文档/测试判据本体。
 _hits=0
 while IFS= read -r _f; do
   case "$_f" in
     */.git/*) continue ;;
-    */CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/91-naming.sh|*/docs/*) continue ;;
+    docs/*|*/CHANGELOG.md|*/apt_contract.yaml|*/README.md|*/registry.yaml|*/91-naming.sh|*/90-structure.sh|*/10-a6b-perharness.sh|*/15-a6h-baseline.sh|*/16-a6i-workflow.sh|*/QUICKSTART.md|tests/test_apt.py|tests/test_project_permissions.sh|tests/test_verification_readiness.py|*/docs/*|references/*|*/references/*|tests/*|*/tests/*) continue ;;
   esac
-  if grep -qF 'apt-testleader' "$_f" 2>/dev/null; then
-    printf "FAIL\t旧角色短名残留：%s（含 apt-testleader）\n" "$_f"; _hits=$((_hits+1))
+  if LC_ALL=C grep -qiE 'apt-(testleader|reviewer|tl|htm|hte)([^a-z0-9-]|$)' "$_f" 2>/dev/null; then
+    printf "FAIL\t旧角色名残留：%s\n" "$_f"; _hits=$((_hits+1))
   fi
 done < <(git -C "$REPO" ls-files 2>/dev/null || find "$REPO" -maxdepth 3 -type f)
 if [ "$_hits" = 0 ]; then
-  printf "OK\t旧角色短名无残留（apt-testleader 已收敛）\n"
+  printf "OK\t旧角色名无残留（历史角色短名已收敛）\n"
 fi
 )"
 # here-string 而非管道：管道里的 while 跑在子 shell，bad 设的 fail 传不回本进程。
@@ -239,8 +241,9 @@ dirs = naming.get('dirs') or {}
 # ticket_research 的模板里 {NN} 出现两次（父票号 + ana 自身序号），是两个独立计数器，
 # 所以第二次必须用另一个组名 ana_nn：既避免重复命名组编译失败，也不错误地要求两者相等。
 # 2026-12-07 合流：命名契约 v2 后键名与占位符都变了（`ticket_research`→`research`、
-# `integration_handoff`→`integration_record`、时间戳 `{YYMMDDHHMM}`→`{YYMMDD}T{HHMM}`），
-# 本门原写死的旧键名会让契约被读成空模板 ⇒ 启动即 FAIL「契约缺命名模式」。改成按新键读。
+# 时间戳 `{YYMMDDHHMM}`→`{YYMMDD}T{HHMM}`），本门原写死的旧键名会让契约被读成空模板 ⇒
+# 启动即 FAIL「契约缺命名模式」。2026-12-13 07R(P0)：集成交付记录取消，`integration_record`
+# 旧键必须缺失；旧 `{seq}-integration-*` 文件回潮由独立反向断言抓红。
 def compile_pattern(template):
     rx = re.escape(template)
     rx = rx.replace(r'\{seq\}', r'(?P<seq>\d+)')
@@ -258,20 +261,30 @@ KEYS = {
     'spec': 'spec',
     'ticket': 'ticket',
     'ana': 'research',
-    'handoff': 'integration_record',
 }
 P = {k: compile_pattern(naming.get(v, '')) for k, v in KEYS.items()}
 missing = [k for k, v in KEYS.items() if not naming.get(v)]
 if missing:
     print(f'FAIL A19 seq 同源：契约缺命名模式 {" ".join(missing)}', file=sys.stderr)
     raise SystemExit(2)
+if 'integration_record' in naming or any('integration' in str(v) for v in naming.values()):
+    print('FAIL A19 seq 同源：契约回潮 integration_record 集成交付记录命名', file=sys.stderr)
+    raise SystemExit(2)
 
 scan = {
     'spec': (dirs.get('spec') or 'docs/pd/spec', 'spec'),
     'ticket': (dirs.get('ticket') or 'docs/dev/tickets', 'ticket'),
     'ana': (dirs.get('research') or 'docs/analysisDpt', 'ana'),
-    'handoff': ('docs/handoff', 'handoff'),
 }
+
+# 07R(P0)：集成交付记录已取消，旧产物 `{seq}-integration-*` 出现即红，不因有同号 SPEC 而放行。
+legacy_integration = re.compile(r'^[0-9]+-integration-[0-9]{6}T[0-9]{4}-V[0-9]+\.md$')
+legacy_hits = []
+handoff_dir = os.path.join(root, 'docs/handoff')
+if os.path.isdir(handoff_dir):
+    for name in sorted(os.listdir(handoff_dir)):
+        if legacy_integration.match(name):
+            legacy_hits.append(name)
 rows = {k: [] for k in P}
 # 谱系补充：AC（{seq}.acc-*）的 seq 必须与 SPEC 同源。
 ac_re = re.compile(r'^([0-9]+)\.acc-')
@@ -295,7 +308,7 @@ for kind, (rel, _) in scan.items():
         total += 1
         rows[kind].append((name, m.groupdict()))
 
-if total == 0:
+if total == 0 and not legacy_hits:
     print('OK   A19 seq 同源：无产物，SKIP')
     raise SystemExit(0)
 
@@ -305,9 +318,11 @@ def bad(msg):
     print(f'FAIL A19 seq 同源：{msg}', file=sys.stderr)
     fail = 1
 
-LABEL = {'ticket': 'ticket', 'ana': 'ana', 'handoff': 'integration'}
+LABEL = {'ticket': 'ticket', 'ana': 'ana'}
+for name in legacy_hits:
+    bad(f'集成交付记录产物已取消，禁止存在旧文件：{name}')
 spec_seqs = {d['seq'] for _, d in rows['spec']}
-for kind in ('ticket', 'ana', 'handoff'):
+for kind in ('ticket', 'ana'):
     for name, d in rows[kind]:
         if d['seq'] not in spec_seqs:
             bad(f'{LABEL[kind]} 的 seq={d["seq"]} 无同号 SPEC 祖先：{name}')
@@ -324,7 +339,7 @@ PY
 rc=$?
 [ -z "$A19_OUT" ] || printf '%s\n' "$A19_OUT"
 if [ "$rc" -ne 0 ]; then
-  bad "[NAME] A19 五种产物 seq 同源：存在断链（见上）"
+  bad "[NAME] A19 产物 seq 同源：存在断链或旧集成交付记录（见上）"
 fi
 }
 

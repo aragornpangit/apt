@@ -21,9 +21,9 @@
 
 ## 2. 角色形态
 
-形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TL 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / reviewer / TE 是单任务子代理，派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
+形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TM 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / reviewer / TE 是单任务子代理，派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
 
-两档把默认面收窄为 `standard`（DIR / DM / TL / DE / reviewer），`profile_addons` 允许叠加 `pde/am/ae/te/research/device`；Full 是完整角色集。档位是安装选择，不是流程节点。执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
+两档把默认面收窄为 `standard`（DIR / DM / TM / DE / reviewer），`profile_addons` 允许叠加 `pde/am/ae/te/research/device`；Full 是完整角色集。档位是安装选择，不是流程节点。执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
 
 工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 reviewer 逐票判词；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
 
@@ -40,7 +40,7 @@ apt-dir/scripts/check-apt.sh          全量入口（apt.sh check 沿用）
 apt-dir/checks/run-negative.sh        负控独立入口
 ```
 
-每个 check 必须声明 `negative`：注入违规样本必须变红；无负控视为未实现。`block` 级变红即阻断，`warn` 必须在 registry 写明理由。新增 check 须同 PR 附负控运行记录。`review-gate.sh` 退出码 `0`=PASS / `1`=FAIL / `4`=INCONCLUSIVE；`4` 表示一段可执行检查都没真跑过，不得据此判 PASS。门禁类脚本的 `2` / `3` / `5` 以契约 `exit_codes` 为准。
+每个 check 必须声明 `negative`：注入违规样本必须变红；无负控视为未实现。`block` 级变红即阻断，`warn` 必须在 registry 写明理由。新增 check 须同 PR 附负控运行记录。`check-apt.sh` 退出码 `0`=PASS / `1`=FAIL / `4`=INCONCLUSIVE；`4` 表示一段可执行检查都没真跑过，不得据此判 PASS。门禁类脚本的 `2` / `3` / `5` 以契约 `exit_codes` 为准。
 
 ## 5. 上下文经济
 

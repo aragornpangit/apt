@@ -2,16 +2,16 @@
 # A14 验证就绪矩阵（Verification Readiness Gate）。
 #
 # 门读真实产物 docs/test/plan/{seq}.tp{NN}-*.yaml，一个文件两节（2026-12-07 用户裁定：
-# readiness 并入 testplan，TL 产物从 3 件降 2 件）：
+# readiness 并入 testplan，TM 产物从 3 件降 2 件）：
 #   第 1 节 readiness（本门主校验）：SPEC AC 与确认 AC 双向一致，且每个 AC 都有
-#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、AC 冻结与 WIP
+#     一条判定面、没有 MISSING；software 轨要求 AC 判定面、纵向交付链、WIP
 #     齐全；device 轨额外要求目标设备矩阵。采集顺序（含 ABBA）属策略，见 apt-dir/policy.md，
 #     不作为 yaml 必填键。DE 派工前定稿、经 DIR 批准。
 #   第 2 节 plan（用例表，开发线全 DONE 后补写，V1→V2 升版）：cases 有元素就逐条校验
 #     必填键；且 cases 非空时 readiness 节不得为空——补用例不许抹掉已批准的判定面。
 #   - 无 testplan 时 SKIP；有 plan 但 READY/BLOCKED 不自洽时 FAIL。
-# 边界：READY plan 在首张 DE 开工前可保持 ARMED；首张 DE 开工后 A15 要求 FROZEN。
-#       A14 本身不强制 READY⇒FROZEN；TE 执行时必须同时满足 READY + FROZEN。
+# 边界：A14 在首张 DE 派工前判就绪，硬查 SPEC sha256 与 testplan 判定面一致；
+#       不再要求「首张 DE 开工后 AC 冻结」，review_set 评审开始后冻结是另一概念。
 set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 
@@ -97,16 +97,23 @@ for sp in spec_paths:
     miss = [k for k in sreq if k not in ('spec', 'spec_sha256') and k not in v]
     if miss:
         bad(f'{name} verification 缺字段：' + ','.join(miss))
-    acc_rel = str(v.get('acceptance_criteria') or '')
-    acc = os.path.join(root, acc_rel) if not os.path.isabs(acc_rel) else acc_rel
-    if not os.path.isfile(acc):
-        bad(f'{name} verification.acceptance_criteria 不存在：{acc_rel}')
+    # 验收判据在 SPEC 正文 `## 验收判据` 的 yaml 围栏块里；A16/外部 acc 件已删（工单 04）。
+    cm = re.search(r'^## 验收判据\s*$\n```yaml\s*$\n([\s\S]*?)^```\s*$', body, re.M)
+    if not cm:
+        bad(f'{name} 缺 ## 验收判据 yaml 围栏块')
     else:
-        try: doc = yaml.safe_load(open(acc, encoding='utf-8')) or {}
-        except Exception: doc = {}
-        confirmed = {str(i.get('id')) for i in (doc.get('items') or [])
-                     if isinstance(i, dict) and str(i.get('scope')) != 'OUT_OF_SCOPE'} \
-                    if str(doc.get('status') or '') == 'CONFIRMED' else set()
+        try: acdoc = yaml.safe_load(cm.group(1)) or {}
+        except Exception as exc:
+            acdoc = {}; bad(f'{name} 验收判据 YAML 无法解析：{exc}')
+        if not isinstance(acdoc, dict):
+            acdoc = {}; bad(f'{name} 验收判据必须是 mapping')
+        items = acdoc.get('items') or []
+        if not isinstance(items, list): items = []
+        confirmed = {str(i.get('id')) for i in items if isinstance(i, dict)
+                     and str(i.get('scope') or '') != 'OUT_OF_SCOPE'
+                     and str(i.get('status') or 'CONFIRMED') == 'CONFIRMED'}
+        if not confirmed:
+            bad(f'{name} 验收判据无有效判据项')
         surfaces = v.get('surfaces') or []
         if not isinstance(surfaces, list): surfaces = []
         seen = set()
@@ -117,10 +124,12 @@ for sp in spec_paths:
             if mk:
                 bad(f'{name} verification.surfaces[{i}] 缺：' + ','.join(mk))
             sc = str(row.get('spec_ac') or ''); seen.add(sc)
+            if sc not in confirmed:
+                bad(f'{name} verification.surfaces[{i}] 引用了未定义的判据：{sc}')
             if str(row.get('state') or '') in set(policy.get('blocking_surface_states') or ['MISSING']):
                 bad(f'{name} verification.surfaces[{i}] state 仍缺失：{sc}')
         for ac in sorted(confirmed - seen):
-            bad(f'{name} verification 漏已确认 AC 判定面：{ac}')
+            bad(f'{name} verification 漏已确认判据判定面：{ac}')
 print('SPEC_VERIFY_DONE' if fail == 0 else 'SPEC_VERIFY_FAIL')
 sys.exit(fail)
 PYSPEC
@@ -166,7 +175,6 @@ case_required = schema.get("case_required") or []
 track_required = schema.get("track_required") or {}
 surface_required = schema.get("surface_required") or []
 stage_required = schema.get("delivery_stage_required") or []
-freeze_required = schema.get("freeze_required") or []
 out_of_scope_required = schema.get("out_of_scope_required") or []
 statuses = set(policy.get("statuses") or [])
 surface_states = set(policy.get("surface_states") or [])
@@ -292,30 +300,11 @@ for path in paths:
     elif status != "READY":
         bad(f"{name} status={status}，未就绪计划不得进入实现线")
     if rd:
-        if text(rd.get("created_by")) != "apt-tl":
-            bad(f"{name} created_by 必须是 apt-tl")
-        if text(rd.get("approved_by")) != "apt-dir":
-            bad(f"{name} approved_by 必须是 apt-dir")
+        if text(rd.get("created_by")) != "apt-tm":
+            bad(f"{name} created_by 必须是 apt-tm")
 
     if rd:
-        acc_rel = text(rd.get("acceptance_criteria"))
-        acc_path = acc_rel if os.path.isabs(acc_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), acc_rel)
-        if not os.path.isfile(acc_path):
-            bad(f"{name} acceptance_criteria 不存在：{acc_rel}")
-            continue
-        acc_doc = yaml.safe_load(open(acc_path, encoding="utf-8")) or {}
-        if text(acc_doc.get("status")) != "CONFIRMED":
-            bad(f"{name} acceptance_criteria 不是 CONFIRMED")
-        if text(acc_doc.get("confirmed_by")) != "user":
-            bad(f"{name} acceptance_criteria 未经用户确认")
-        current_acc_sha = sha_file(acc_path)
-        declared_acc_sha = text(rd.get("acceptance_criteria_sha256"))
-        if not HEX64.match(declared_acc_sha):
-            bad(f"{name} acceptance_criteria_sha256 不是 64 位十六进制")
-        elif declared_acc_sha.lower() != current_acc_sha:
-            bad(f"{name} acceptance_criteria_sha256 与当前确认件不一致（需变更单并由 A15 放行）")
-        acc_ids = {text(item.get("id")) for item in (acc_doc.get("items") or []) if isinstance(item, dict)}
-
+        # 工单 04：验收标准在 SPEC 正文，不再有外部 AC 交付件/冻结件。
         spec_rel = text(rd.get("spec"))
         spec_path = spec_rel if os.path.isabs(spec_rel) else os.path.join(os.environ.get("APT_CHECK_ROOT", "."), spec_rel)
         if not os.path.isfile(spec_path):
@@ -326,8 +315,15 @@ for path in paths:
         if not HEX64.match(declared_sha):
             bad(f"{name} spec_sha256 不是 64 位十六进制")
         elif declared_sha.lower() != current_sha:
-            bad(f"{name} spec_sha256 与当前 SPEC 不一致（需变更单并由 A15 放行）")
+            bad(f"{name} spec_sha256 与当前 SPEC 不一致（变更走 SPEC 新版本）")
+        if "approved_by" in rd:
+            bad(f"{name} readiness 不得含 approved_by（PDE 落盘 SPEC 即完成，无 DIR 二次批准）")
 
+        spec_text = open(spec_path, encoding="utf-8", errors="replace").read()
+        spec_acs = set(re.findall(r"(?<![A-Za-z0-9_.])0*" + re.escape(seq) + r"\.ac[0-9]{2}[a-z]?(?![A-Za-z0-9_.])", spec_text))
+        if not spec_acs:
+            bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
+        rows = rd.get("surfaces")
         if track == "device":
             devices = doc.get("device_matrix")
             if not isinstance(devices, list) or not devices:
@@ -341,14 +337,6 @@ for path in paths:
                         if not valid(dev.get(key)):
                             bad(f"{name} device_matrix[{i}] 缺 {key}")
 
-        spec_text = open(spec_path, encoding="utf-8", errors="replace").read()
-        ac_re = re.compile(r"(?<![A-Za-z0-9_.])0*" + re.escape(seq) + r"\.ac[0-9]{2}[a-z]?(?![A-Za-z0-9_.])")
-        spec_acs = sorted(set(ac_re.findall(spec_text)))
-        if not spec_acs:
-            bad(f"{name} SPEC 未识别到任何 {seq}.acNN 判据")
-        elif spec_acs and acc_ids and set(spec_acs) != acc_ids:
-            bad(f"{name} SPEC AC 与确认件不一致：spec={','.join(sorted(spec_acs))} acc={','.join(sorted(acc_ids))}")
-        rows = rd.get("surfaces")
         spec_seen = set()
         if not isinstance(rows, list) or not rows:
             bad(f"{name} surfaces 不能为空")
@@ -407,20 +395,6 @@ for path in paths:
             if not planned:
                 bad(f"{name} delivery_chain 未登记任何计划票")
 
-        freeze = rd.get("ac_freeze") or {}
-        if not isinstance(freeze, dict):
-            bad(f"{name} ac_freeze 必须是 mapping")
-        else:
-            miss = [k for k in freeze_required if not valid(freeze.get(k))]
-            if miss:
-                bad(f"{name} ac_freeze 缺：{','.join(miss)}")
-            if text(freeze.get("state")) not in set(contract.get("change_control", {}).get("freeze_states") or []):
-                bad(f"{name} ac_freeze.state 非法：{freeze.get('state')!r}")
-            if text(freeze.get("acceptance_criteria_sha256")).lower() != current_acc_sha:
-                bad(f"{name} ac_freeze.acceptance_criteria_sha256 与当前确认件不一致")
-            if text(freeze.get("spec_sha256")).lower() != current_sha:
-                bad(f"{name} ac_freeze.spec_sha256 与当前 SPEC 不一致")
-
         wip = rd.get("wip_policy") or {}
         if not isinstance(wip, dict):
             bad(f"{name} wip_policy 必须是 mapping")
@@ -451,7 +425,7 @@ for path in paths:
         # 防回退：补用例那一步只能加第 2 节，不许把已批准的判定面从第 1 节抹掉。
         # 用「真值判断」而不是 valid()：空列表/空 mapping 经 text() 会变成 "[]"/"{}"，
         # 落在 PLACEHOLDERS 之外，valid() 会把它当有值——那正是这一步要拦的形状。
-        if not any(rd.get(k) for k in ("surfaces", "delivery_chain", "ac_freeze")):
+        if not any(rd.get(k) for k in ("surfaces", "delivery_chain", "wip_policy")):
             bad(f"{name} plan 节已有 {len(cases)} 条用例，但 readiness 节为空（补用例不得抹掉已批准判定面）")
         if m_ver and int(m_ver.group(1)) < 2:
             bad(f"{name} plan 节已有用例但 version={version}（补用例必须升版到 V2 以上）")

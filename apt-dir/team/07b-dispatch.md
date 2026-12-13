@@ -20,9 +20,9 @@
 
 **DE 模板（节选）**：单元 `实现 ticket <票号>`（默认一票一子代理；同 SPEC 微票另列，仍一票一 commit）；输入 SPEC、ticket 路径、判据；边界只改 ticket `touches` 内文件、不碰 GitLab、不 merge/push；验证 `implement` 单票闭环（内部 `tdd` 红绿 → 受影响测试 + 一条关键回归 → `code-review` 自审）后 commit，附命令 + 退出码；回报 SPEC 编号、功能分支、commit SHA、改动文件、判据读数、未决项。
 
-**reviewer 模板（节选）**：单元 `一个 reviewer session，范围同一 SPEC 下全部票`（`review_set` 冻结并写进集成交付记录，逐票独立判词）；输入 SPEC、各票 commit/diff/判据、候选树与测试证据；边界只审不实现、不 merge/push、不改判据，且未参与本 SPEC 任一票实现；验证逐票 strict `review-gate` + 关键/低成本影响面，全量套件每个 SPEC 的 integration 分支至多一次；回报每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项、是否建议停 session。DM 只决定停 session、补条件或重派，不代改判词。重派口径（非 PASS 保留原判词、核环境后派新 session）见 [`06-workflow.md`](06-workflow.md)。
+**DE 自审判词模板（节选）**：单元 `每票在 implement 内跑 code-review 自审`（同 SPEC 的 `review_set` 评审开始后冻结，逐票独立判词）；输入 SPEC、票面 commit/diff/判据、候选树与测试证据；边界不 merge/push、不改判据；验证逐票 `check-apt.sh` + 关键/低成本影响面，留 rc 与判词产物 `docs/dev/reviews/`，全量套件每个 SPEC 的 integration 分支至多一次；回报每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项。`GATE INCONCLUSIVE`/无证据不得判 PASS；DM 不代写判词，DE 不改判据凑绿。重派口径（非 PASS、派新 DE 自审、核环境后重跑）见 [`06-workflow.md`](06-workflow.md)。
 
-**TE 模板（节选）**：输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 的 READY `readiness` 节与 `plan.cases` 用例表、TL 分配的设备窗口与证据目录；边界按票面判据执行采集：只跑计划内命令、只写分配的证据目录，不改产品代码/测试/断言或 testplan；写入范围须对上契约 `role_write_scopes`，收尾前跑 `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住）；回报计划 ID、用例 ID、命令、退出码、证据路径、未执行项与 testplan 三态判词。派 TE 者写 `--settings .apt/role-settings/apt-te.json` 时引擎按 `Edit(...)` 规则拒绝越界写入，但 bash 重定向不过 Edit 权限面，故 guard 必跑。TL 与 DM 派单同样写明写入范围并按角色跑 guard。
+**TE 模板（节选）**：输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 的 READY `readiness` 节与 `plan.cases` 用例表、TM 分配的设备窗口与证据目录；边界按票面判据执行采集：只跑计划内命令、只写分配的证据目录，不改产品代码/测试/断言或 testplan；写入范围须对上契约 `role_write_scopes`，收尾前跑 `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住）；回报计划 ID、用例 ID、命令、退出码、证据路径、未执行项与 testplan 三态判词。派 TE 者写 `--settings .apt/role-settings/apt-te.json` 时引擎按 `Edit(...)` 规则拒绝越界写入，但 bash 重定向不过 Edit 权限面，故 guard 必跑。TM 与 DM 派单同样写明写入范围并按角色跑 guard。
 
 Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-skills.md) 检查 `android-cli`、Android skills 与 platform-tools；缺失提醒并协调安装，不静默省略。
 
@@ -33,8 +33,8 @@ Android 项目派 DM/DE 时按 [`../ops/optional-skills.md`](../ops/optional-ski
 - 优先用平台原生命名子代理、技能注入与完成通知；无法命名时在 prompt 给角色和技能绝对路径。角色形态先于平台：pane 角色见 [`01-org.md`](01-org.md)，派发机制与越权禁令见 [`team.md`](../team.md)。harness 决定怎么派，平台只决定怎么找 pane、怎么收发与回收；机制不可用标 `[UNK]` 回报，禁止改用 `terminal create` / `pane create` / `agent launch` 起被派发角色。
 - **收活判据只看子代理的原始回执，不看主会话的转述**：claude / codebuddy 用 `Agent` 工具，判据是那条 `tool_result`（cbc 回执带 `[Agent ID: …]`），不是最终 `result` 文本。取法：`claude -p --output-format json` 读 `subagent_stats.{spawned,completed,failed,by_type}`；`claude -p --output-format stream-json --verbose` 取 `tool_use name=Agent` 与对应 `tool_result`；`codebuddy -p --output-format stream-json` 取 `type=tool_use, name=Agent` 与对应 `tool_result`；pi 用 `subagent` 返回的 `run <id>`。
 - pi-coding-agent 用 `pi-coding-agent-agents/`；未安装时 `delegate` + 技能绝对路径。用户级技能发现 ≠ 子代理白名单：子代理白名单须装在 `<root>/.pi/agents/` 或 `~/.pi/agent/agents/`，装错即主会话有技能、子代理报 `Unknown agent`。
-- `code-review` / `research` 的上游「子代理」步骤在 APT 里不可执行：契约 `role_tools` 不给 reviewer / AE 子代理工具，两轴评审与取证一律本进程内联串行，回执写明执行形态，不得声称已并行派子代理；真并行由派发者自己拆成多个子代理任务。
-- reviewer 加载按 harness：codebuddy invoke；claudecode 命名子代理（`.claude/agents/apt-reviewer.md`，`subagent_type: apt-reviewer`）或给绝对路径直读；codex 绝对路径直读；opencode2 单独纯 `@apt-reviewer`；pi-coding-agent 用命名 agent。
+- `code-review` / `research` 的上游「子代理」步骤在 APT 里不可执行：契约 `role_tools` 不给 DE / AE 子代理工具，自审与取证一律本进程内联串行，回执写明执行形态，不得声称已并行派子代理；真并行由派发者自己拆成多个子代理任务。
+- DE 自审的 `code-review` 加载按 harness：codebuddy invoke；claudecode 命名子代理（`.claude/agents/apt-de.md`，`subagent_type: apt-de`）或给绝对路径直读；codex 绝对路径直读；opencode2 单独纯 `@apt-de`；pi-coding-agent 用命名 agent。
 - 寻址与身份见 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节；herdr 走 `label → pane_id`，Orca 按 paneTitle（可带 worktree）解析 handle。调用前缀以 [`../harness_matrix.yaml`](../harness_matrix.yaml) 为准，具体机制见 [`../harness/README.md`](../harness/README.md)，仅实际使用时读取。
 
 ## 并行派单 `[P]` 检查

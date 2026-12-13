@@ -16,7 +16,7 @@ bash apt-dir/scripts/install-skills.sh --user --harness all    # 可选：用户
 
 1. **定义**：DIR 确认目标、范围外与 AC；小改动把 AC 写进 ticket，完整需求先落 `docs/pd/acceptance/` 交用户确认。
 2. **实施**：DM 用 `to-tickets` 拆票、建 worktree；DE 一票一 commit；同一 SPEC 下全部票构成评审集合。
-3. **评审与交付**：DM 派未参与实现的 reviewer 逐票判词；全票 PASS 后按 SPEC 一次集成门、一次 merge/push 和一份集成交付记录。
+3. **评审与交付**：DM 派未参与实现的 DE 自审逐票判词；全票 PASS 后按 SPEC 一次集成门、一次 merge/push。
 
 
 ## 3. 查
@@ -37,7 +37,7 @@ bash apt-dir/scripts/check-apt.sh .       # 兼容入口（等价 apt verify）�
 | SPEC、调研、PDE 草案 | Standard `--with pde` 或 `--with research` |
 | 设备/性能执行与长时采集 | Standard `--with device` 或 Full |
 
-`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TE）/ `te`（仅项目已有 READY plan）。TL 已在 Standard 本体，无 `tl` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
+`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TE）/ `te`（仅项目已有 READY plan）。TM 已在 Standard 本体，无 `tm` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
 
 ## 5. 读什么
 

@@ -1,6 +1,6 @@
 # ruff 配置（评审门 lint 段的唯一口径）
 #
-# 规则集来源：apt-reviewer/references/CHECKLIST.md 的 Python 段逐条映射——
+# 规则集来源：apt-de/references/CHECKLIST.md 的 Python 段逐条映射——
 #   缩进 E/W、行宽 E501、import 排序 I、命名 N、`is None` E711/E712、
 #   未使用 import/变量 F401/F841、裸 except E722、可变默认参数 B006。
 # 新增规则须同时在 CHECKLIST.md 写出对应条目，否则清单与门会漂移。

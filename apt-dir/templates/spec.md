@@ -1,4 +1,4 @@
-# SPEC 模板（9.0.0：单一路径 + 验证面唯一来源；TL 只在 device 轨产 testplan）
+# SPEC 模板（9.0.0：单一路径 + 验证面唯一来源；TM 只在 device 轨产 testplan）
 
 > 二级标题固定四处、顺序固定：`## 需求` → `## 验证面` → `## 方案` → `## 判据`。
 > `## 需求溯源（grill）` 固定在 `## 需求` 之前：DIR 用 grilling 问穿 → 要点交 PDE → PDE 落进 SPEC（SPEC 单一写者）→ DIR 批准时核对。
@@ -49,11 +49,6 @@ verification:
     - type: walking-skeleton
       tickets: ["{seq}.tck01"]
       exit_criteria: 端到端骨架
-  ac_freeze:
-    state: FROZEN
-    acceptance_criteria_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    spec_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-    first_de_ticket: "{seq}.tck01"
   wip_policy:
     new_scope: next_batch
     verification_debt_only: true

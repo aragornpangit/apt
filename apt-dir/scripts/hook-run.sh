@@ -6,7 +6,7 @@
 # 代价实例：BCR 那次运行时重启后三个 pane 静默近两小时，没人"到点"去看一眼。
 #
 # 能力边界：只按配置**执行检查并记账**。不派活、不起 pane、不改判据、不自动修；
-#   钩子**不得替代** review-gate.sh —— gate 必须在钩子之后独立跑一次（防用钩子把红变绿）。
+#   钩子**不得替代** check-apt.sh —— gate 必须在钩子之后独立跑一次（防用钩子把红变绿）。
 #   condition 一律不交给 shell 求值（防注入），只支持白名单 `status=<状态词>` / `role=<角色>`。
 #
 # 用法：bash hook-run.sh <stage> [--root DIR] [--role ROLE] [--dry-run] [--verbose]

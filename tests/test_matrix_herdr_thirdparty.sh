@@ -153,17 +153,17 @@ for h in $HARNESSES; do
         [ -f "$f" ] || continue
         hit=1
         case ",$EXPLICIT," in
-          *",$s,"*) grep -q 'disable-model-invocation: *true' "$f" && bad="${bad}TL-LOCKED:$s@$ud " ;;
+          *",$s,"*) grep -q 'disable-model-invocation: *true' "$f" && bad="${bad}TM-LOCKED:$s@$ud " ;;
         esac
       done
-      [ "$hit" = 1 ] || bad="${bad}TL-MISSING:$s@[$USER_DIRS] "
+      [ "$hit" = 1 ] || bad="${bad}TM-MISSING:$s@[$USER_DIRS] "
     done
     # ④ pi-coding-agent：子代理白名单必须覆盖 role_skills
     if [ "$h" = pi-coding-agent ]; then
       tpl="$REPO/apt-dir/harness/pi-coding-agent-agents/$role.md"
       if [ -f "$tpl" ]; then
         wl="$(sed -n 's/^skills:[[:space:]]*//p' "$tpl" | head -1)"
-        tl="$(sed -n 's/^tools:[[:space:]]*//p' "$tpl" | head -1)"
+        tm="$(sed -n 's/^tools:[[:space:]]*//p' "$tpl" | head -1)"
         for s in "${want[@]:-}"; do
           [ -n "$s" ] || continue
           case ",$TP_NAMES," in
@@ -172,7 +172,7 @@ for h in $HARNESSES; do
             *)
               # 不在安装清单里的必用项是 **MCP 通道**（如 rea）：它只能写在 tools: 上以 mcp:<名> 选中。
               # 写进 skills: 白名单解析不到任何东西（2026-11-22 实测：apt-ae 曾这样，子代理零 mcp 工具）。
-              case ",$(echo "$tl" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_MCP_UNSELECTED:$s " ;; esac ;;
+              case ",$(echo "$tm" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_MCP_UNSELECTED:$s " ;; esac ;;
           esac
         done
       else

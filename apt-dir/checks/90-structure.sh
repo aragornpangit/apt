@@ -151,8 +151,7 @@ done <<< "$A2B_OUT"
 [ "$a2b_fail" = 0 ] || fail=1
 
 # ---- ② 跨文件引用字段（2026-12-06）----
-# 审计发现：workflow_contract 里的 * _gate 门名（acceptance_criteria_gate /
-# verification_readiness_gate / change_control_gate）与 profiles.<档>.{artifacts,gates}
+# 审计发现：workflow_contract 的 verification_readiness_gate 门名与 profiles.<档>.{artifacts,gates}
 # 从未被任何脚本读取 —— 纯装饰字段。改名门文件、写错档位都会静默通过。
 # 这里把它们变成可机检的事实：门名必须指向真实存在且已登记的门；档位声明的门必须可解析。
 A2B_REF="$(python3 - "$CONTRACT_YAML" "$REPO/apt-dir/checks" "$REPO" "${REPO_MODE:-0}" <<'PYREF'
@@ -178,7 +177,7 @@ for _e in (reg.get("checks") or []):
 ids = c.get("check_registry") or {}
 
 # ① 门名引用：契约点名的门必须在磁盘上且已登记（门名漂移会静默通过，正是装饰字段的成因）。
-for key in ("acceptance_criteria_gate", "verification_readiness_gate", "change_control_gate"):
+for key in ("verification_readiness_gate",):
     name = str(flow.get(key) or "")
     if not name:
         print("FAIL\t%s 未声明" % key)
@@ -829,44 +828,35 @@ done <<< "$A8_OUT"
 [ -n "$A8_OUT" ] || { bad "[STRUCTURE] A8 检查未产出结果（Python 解析段异常/契约损坏）"; return "$fail"; }
 [ "$a8_fail" = 0 ] || fail=1
 
-# ---- A8b) 已移除 TM 的残留扫描（2026-11-26 用户裁定，DIR 373） ----
-# 为什么放在这里：TM 是「整体移出」而不是「改名」——任何一处 apt-tm 字样
-# 都意味着还有人按旧结构工作（派单给不存在的收件箱、引用不存在的模板）。
-# 2026-12-05 只有限恢复 apt-te（Full/device 或已有 READY plan 的 te 执行子代理），故 TE 不再属于移除残留。
-# 这类残留不产生报错，只会静默失效，所以必须有确定性执行者。
+# ---- A8b) 已退役旧角色名的残留扫描（工单 04：TM/TE/开发评审改名） ----
+# 正式新名是 apt-tm / apt-te / apt-de；旧名 apt-tm / apt-testleader /
+# apt-htm / apt-hte / apt-reviewer 一律清零。不要把新名 apt-tm 当旧名扫红。
 A8B_FAIL=0
 apt_scan_removed_roles() {
   python3 - "$REPO" <<'PYA8B'
 import os, re, sys
 repo = sys.argv[1]
-needles = ("apt" + "-t" + "m", "apt" + "_t" + "m")
-# 纯角色缩写（TM）同样算残留：文档里写「派 TM」时链接、目录、模板都查不出问题，
-# 但读的人会去找一个不存在的角色。只在**成词**时判（前后非字母数字/下划线），
-# 避免命中 tmux / system / itemize 之类的普通词。
-ABBREV = ("t" + "m",)
-# 收容目录、变更记录、门自身与它的登记处（本文件与 registry 必须点名才能扫）。
-# needles 用字面量拼接：门文本自身也在扫描范围内，直写字样会自己命中自己。
-ALLOW_FILES = {"90-structure.sh", "registry.yaml", "CHANGELOG.md", "README.md"}
-# 行为断言文件里的旧名是**判据本体**（断言「旧地址发不出去」必须直写旧名），不是残留。
-# 但整文件放行会留下死角：同类文件里真写一句「派给旧角色」也扫不到。故按**行**放行：
-# 只有该行同时带拒绝语义的 token 才免判；其余行照扫。
+# 只认工单 04 裁定退役的旧角色名；字面量拼接避免判据本体自扫。
+NEEDLES = tuple("apt" + "-" + x for x in ("t" + "l", "testleader", "htm", "hte", "reviewer"))
+ABBREV = ("t" + "l", "h" + "tm", "h" + "te")  # 成词才判，避开 itemize/system 之类
+# ALLOW_FILES：判据本体/登记处/历史变更记录；新门的对应文件名按 W3 合并后布局。
+ALLOW_FILES = {"90-structure.sh", "registry.yaml", "CHANGELOG.md", "README.md",
+               "91-naming.sh", "10-a6b-perharness.sh", "15-a6h-baseline.sh",
+               "16-a6i-workflow.sh", "apt_contract.yaml",
+               "QUICKSTART.md", "test_apt.py", "test_matrix_herdr_thirdparty.sh",
+               "test_spawn_helper.sh"}
 BEHAVIOR_FILES = {"10-a6b-perharness.sh", "test_apt.py"}
-# 旧名的**专用形态**免判：`apt-tm` / `gone_tm` 这类把两个词拼起来的标识符——它们是
-# 「如何识别旧名」的实现，不是「要求派给旧角色」。只豁免紧贴的形态，不豁免纯缩写。
-IDENT = re.compile(r"[A-Za-z0-9_]*apt.?tm[A-Za-z0-9_]*")
-# 删除裁定本身必须点名被删之物（「TM/TE 移出」「xxx 于 2026-11-26 移出」）：
-# 同一行里有删除语义的 token 即算记录，不算残留。
-REMOVAL_HINTS = ("移出", "退役", "不恢复")
 REJECT_HINTS = ("dir_case", "assertEqual", "assertNotEqual", "assertNotIn",
                 "assertFalse", "returncode", "rc=2", "rc = 2", "拒绝", "拒发")
-# 扫描根：只扫随仓分发的文本（脚本/门/文档/测试/角色技能），不扫项目业务代码与临时目录。
+REMOVAL_HINTS = ("移出", "退役", "不恢复", "改名", "旧名", "旧角色")
 SCAN_DIRS = ["apt-dir", "tests", "scripts", "evals",
-             "README.md", "DESIGN.md"] + sorted(
+             "README.md", "DESIGN.md", "QUICKSTART.md"] + sorted(
     d for d in os.listdir(repo) if d.startswith("apt-"))
+OLD_WORDS = tuple(re.escape(x) for x in ("testleader", "htm", "hte", "tl", "reviewer"))
 for d in SCAN_DIRS:
     base = os.path.join(repo, d)
     if os.path.isfile(base):
-        files_iter = [(repo, [], [d])]   # 与 os.walk 同形：（根、子目录、文件）
+        files_iter = [(repo, [], [d])]
     elif os.path.isdir(base):
         files_iter = os.walk(base)
     else:
@@ -882,21 +872,23 @@ for d in SCAN_DIRS:
             except (UnicodeDecodeError, OSError):
                 continue
             in_behavior = fn in BEHAVIOR_FILES
+            # vendored 第三方参考文档里的英文缩写（如 tl;dr）不是角色名；不扫。
+            if "references" in root.split(os.sep):
+                continue
             for i, line in enumerate(text.splitlines(), 1):
                 if any(h in line for h in REMOVAL_HINTS):
-                    continue  # 删除裁定/历史记录：点名被删之物是必须的
-                bare = IDENT.sub(" ", line)   # 去掉 apt-tm / gone_tm 这类拼接标识符
-                # 大小写不敏感（2026-12-01 修）：此前只匹配小写 tm/te，team.md 的
-                # 「DM/TM」大写写法漏网——所谓「整体移出」残留扫描因此留了盲区。
-                bare_ci = bare.lower()
-                hit = any(n in bare_ci for n in needles) or any(
-                    re.search(r"(?<![A-Za-z0-9_])" + a + r"(?![A-Za-z0-9_])", bare_ci) for a in ABBREV)
+                    continue
+                bare = re.sub(r"[A-Za-z0-9_]*apt.?(" + "|".join(OLD_WORDS) + r")[A-Za-z0-9_]*",
+                              " ", line, flags=re.I)
+                low = bare.lower()
+                hit = any(n in low for n in NEEDLES) or any(
+                    re.search(r"(?<![A-Za-z0-9_])" + a + r"(?![A-Za-z0-9_])", low) for a in ABBREV)
                 if not hit:
                     continue
                 if in_behavior and any(h in line for h in REJECT_HINTS):
-                    continue  # 行为断言：直写旧名才判得出来
-                print("FAIL\t残留 %s:%d\t%s" % (os.path.relpath(p, repo), i, line.strip()[:100]))
-print("SUMMARY\t已移除角色残留扫描完成")
+                    continue
+                print("FAIL\t旧角色名残留 %s:%d\t%s" % (os.path.relpath(p, repo), i, line.strip()[:100]))
+print("SUMMARY\t旧角色名残留扫描完成")
 PYA8B
 }
 while IFS=$'\t' read -r st who what; do

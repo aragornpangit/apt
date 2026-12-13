@@ -10,7 +10,7 @@
 #                       引用技能仓脚本则必须在 apt_contract.yaml 里登记
 #
 # 权限：before_merge 只允许 apt-dm 触发（对应 team.md 原则 4 最小写权）。
-# 红线：钩子**不得替代** review-gate.sh —— gate 必须在钩子之后独立跑一次。
+# 红线：钩子**不得替代** check-apt.sh —— gate 必须在钩子之后独立跑一次。
 
 hooks:
   # 认领消息前：板子坏了先修，别在坏索引上继续记账
