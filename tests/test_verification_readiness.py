@@ -149,7 +149,8 @@ class VerificationReadinessGateTest(unittest.TestCase):
         return result
 
     def write_plan(self, doc=None):
-        self.plan_path.write_text(yaml.safe_dump(doc or self.plan(), sort_keys=False, allow_unicode=True), encoding="utf-8")
+        content = yaml.safe_dump(doc or self.plan(), sort_keys=False, allow_unicode=True)
+        self.plan_path.write_text(content, encoding="utf-8")
 
     def result(self):
         return run_gate(A14, self.root)
@@ -364,7 +365,10 @@ class VerificationReadinessGateTest(unittest.TestCase):
 
     def test_a14_device_track_requires_device_matrix(self):
         self.write_spec(track="device")
-        self.write_plan(self.plan(devices=True, doc={"track": "device"}, readiness=self.readiness(("016.ac01", "016.ac02"))))
+        self.write_plan(self.plan(
+            devices=True, doc={"track": "device"},
+            readiness=self.readiness(("016.ac01", "016.ac02")),
+        ))
         r = self.result()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

@@ -903,14 +903,34 @@ done <<< "$(apt_scan_removed_roles)"
 
 
 # 所有段跑完才汇总退出码：任一段的 return 都不会截断后面的段。
-if ! a1_check; then fail=1; fi
-if ! a2_check; then fail=1; fi
-if ! a2b_check; then fail=1; fi
-if ! a3_check; then fail=1; fi
-if ! a3b_check; then fail=1; fi
-if ! a3c_check; then fail=1; fi
-if ! a4_check; then fail=1; fi
-if ! a6d_a7_check; then fail=1; fi
-if ! a8_check; then fail=1; fi
+# 不能用 `if ! fn` —— 它会把 A3c 的 rc=4（无 git 基线 ⇒ INCONCLUSIVE）布尔化成 FAIL。
+# 分类与 apt-dir/bin/apt 顶层一致：0=PASS；1|2=FAIL；3|4=INCONCLUSIVE；其它=门自身异常，按 FAIL。
+fail=0
+inconclusive=0
+record_check_rc() {
+  local rc="$1" name="$2"
+  case "$rc" in
+    0) : ;;
+    1|2) fail=1 ;;
+    3|4) inconclusive=1 ;;
+    *) echo "门异常退出 rc=$rc：$name" >&3; fail=1 ;;
+  esac
+}
+a1_check;     record_check_rc $? a1_check
+a2_check;     record_check_rc $? a2_check
+a2b_check;    record_check_rc $? a2b_check
+a3_check;     record_check_rc $? a3_check
+a3b_check;    record_check_rc $? a3b_check
+a3c_check; record_check_rc "$?" a3c_check
+a4_check;     record_check_rc $? a4_check
+a6d_a7_check; record_check_rc $? a6d_a7_check
+a8_check;     record_check_rc $? a8_check
 
-exit "$fail"
+if [ "$fail" != 0 ]; then
+  echo "HAS_FAIL" >&3
+  exit 1
+elif [ "$inconclusive" = 1 ]; then
+  echo "INCONCLUSIVE" >&3
+  exit 4
+fi
+exit 0

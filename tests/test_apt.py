@@ -30,6 +30,9 @@ BILLION_CONTEXT = REPO / "apt-dir/scripts/billion-context.sh"
 
 def run(*args, cwd=REPO, env=None):
     merged = os.environ.copy()
+    for key in ("APT_CHECK_ROOT", "APT_SKILLS_DIR", "APT_RATCHET_BASE",
+                "APT_RATCHET_BASE_YAML", "APT_CONTRACT_YAML"):
+        merged.pop(key, None)
     if env:
         merged.update(env)
     # 解释器钉定：套件跑在哪个 python 上，被测脚本就用哪个 —— 否则 PATH 上的
@@ -48,18 +51,36 @@ def run(*args, cwd=REPO, env=None):
     )
 
 
-# 基线检查缓存（2026-12-03 审计提速）：全量 check-apt 在本仓约 26s， suite 里
-# 三处对「未被改写的 REPO」跑同一个命令（quiet 两处、verbose 一处）纯属重复。
-# 前提：这些用例都不改写受跟踪文件（A6f 用例在临时目录里造坏副本；其余只读），
-# 所以整轮测试里 REPO 内容不变，结果可复用。若将来有用例会改 REPO，必须清缓存
-# （baseline_check.cache_clear()），或改为按内容哈希缓存。
+# 全量 check-apt 在本仓约 26s；以下用例对「未被改写的 REPO」重复跑同一条门，
+# 缓存避免重复耗时。前提是这些用例都不改写受跟踪文件。
 @lru_cache(maxsize=2)
 def baseline_check(verbose=False):
     args = ["bash", CHECK]
     if verbose:
         args.append("--verbose")
     args.append(REPO)
-    return run(*args, env={"APT_SKILLS_DIR": str(REPO)})
+    # 无 git 基线的临时检出不能依赖宿主 env 偶然补基线；显式指向仓内当前契约，
+    # A3c 才有一段真判据可跑（同时保证不继承外部的 APT_CHECK_ROOT/APT_SKILLS_DIR）。
+    env = {
+        "APT_RATCHET_BASE_YAML": str(REPO / "apt-dir/apt_contract.yaml"),
+        "APT_SKILLS_DIR": str(REPO),
+        "APT_CHECK_ROOT": str(REPO),
+    }
+    return run(*args, env=env)
+
+
+BASELINE_ENV_KEYS = (
+    "APT_CHECK_ROOT", "APT_SKILLS_DIR", "APT_RATCHET_BASE",
+    "APT_RATCHET_BASE_YAML", "APT_CONTRACT_YAML", "APT_CHECK_VERBOSE",
+)
+
+
+def isolated_run(*args, cwd=REPO, env=None):
+    """跑门/脚本时不继承宿主的根、技能目录、基线等变量；调用方只给必要的值。"""
+    clean = {key: "" for key in BASELINE_ENV_KEYS}
+    if env:
+        clean.update(env)
+    return run(*args, cwd=cwd, env=clean)
 
 
 class AptRegressionTests(unittest.TestCase):
@@ -1665,18 +1686,85 @@ class AptRegressionTests(unittest.TestCase):
         data["skill_budgets"][role] = value
         path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
-    def _ratchet(self, root):
-        # 显式剥掉调用者环境里的棘轮变量与「校验服务项目」的三个变量：否则门可能去读
-        # 真实仓库的契约/基线（或按别的 root 解析），临时仓库里注入的涨价就看不见了。
-        clear = {k: "" for k in ("APT_RATCHET_BASE", "APT_RATCHET_BASE_YAML",
-                                 "APT_CONTRACT_YAML", "APT_CHECK_ROOT", "APT_SKILLS_DIR")}
-        # 必须开 verbose：`_lib.sh` 在 VERBOSE=0 时把 stdout 整个丢进 /dev/null，
-        # 涨价明细与 WARN 都走 stdout（stderr 只有 FAIL）。负控运行器同理会给 warn 门开 verbose。
-        clear["APT_CHECK_VERBOSE"] = "1"
-        return run("bash", root / "apt-dir/checks/90-structure.sh",
-                   cwd=root, env=clear)
+    def _ratchet(self, root, env=None):
+        # 注意：不能给临时仓塞文件基线——本例本就靠 git HEAD~1 做基线，
+        # 用 APT_RATCHET_BASE_YAML 指到别处会让涨价负控失效（读不到注入的契约）。
+        # 必须开 verbose：`_lib.sh` 在 VERBOSE=0 时把 stdout 整个丢进 /dev/null。
+        clean = {"APT_CHECK_VERBOSE": "1"}
+        if env:
+            clean.update(env)
+        return isolated_run("bash", root / "apt-dir/checks/90-structure.sh",
+                            cwd=root, env=clean)
 
     def test_budget_ratchet_requires_authorization_for_any_increase(self):
+        """A3c：涨价必须带 AUTHORIZED-BY（净 0 也要 WARN）；只删减无需授权。
+
+        同时锁住分派：无 git 基线 rc=4 / 有基线 rc=0 / 未授权涨价 rc=1 /
+        顶层 check 汇总 4，四档不得互相吞码。
+        """
+        import shutil
+
+        # 无基线 → INCONCLUSIVE(4)，不得吞成 FAIL(1)；有 git 基线 → 0；
+        # 未授权涨价 → 1；顶层 check 汇总 4。四档在同门、两份隔离副本上逐档实证。
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            shutil.copytree(
+                REPO, base,
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
+                dirs_exist_ok=True,
+            )
+            # 顶层汇总另取干净副本：门按「门文件所在仓」取 git 基线，顶层与
+            # 有 git 历史的反向证明副本必须隔离，不能让 9999 涨价混进基线。
+            root = base / "git-baseline"
+            external = base / "no-git-baseline"
+            shutil.copytree(base, root, ignore=shutil.ignore_patterns("git-baseline", "no-git-baseline"))
+            shutil.copytree(base, external, ignore=shutil.ignore_patterns("git-baseline", "no-git-baseline"))
+            self.assertFalse((root / ".git").exists())
+            self.assertFalse((external / ".git").exists())
+            gate = root / "apt-dir/checks/90-structure.sh"
+            env = {"APT_CHECK_VERBOSE": "1"}
+            direct = isolated_run("bash", gate, cwd=root, env=env)
+            combined = direct.stdout + direct.stderr
+            self.assertEqual(direct.returncode, 4, combined)
+            self.assertIn("INCONCLUSIVE 预算棘轮：无可用 git 基线", combined)
+            # 反向证明 1：同一门有 git 基线时 rc=0（两段提交 ⇒ HEAD~1 可作基线）。
+            git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+            run("git", "init", "-q", "-b", "master", ".", cwd=root)
+            staged = run("git", "add", "-A", cwd=root)
+            self.assertEqual(staged.returncode, 0, staged.stdout + staged.stderr)
+            committed = run(*git, "commit", "-qm", "baseline", cwd=root)
+            self.assertEqual(committed.returncode, 0,
+                             committed.stdout + committed.stderr)
+            # 第二段提交只改无关文件，构造一个真实的 HEAD~1 供棘轮比较。
+            marker = root / "docs/a3c-fixture.txt"
+            marker.write_text("second commit\n", encoding="utf-8")
+            staged = run("git", "add", "-A", cwd=root)
+            self.assertEqual(staged.returncode, 0, staged.stdout + staged.stderr)
+            committed = run(*git, "commit", "-qm", "baseline-2", cwd=root)
+            self.assertEqual(committed.returncode, 0,
+                             committed.stdout + committed.stderr)
+            first = isolated_run("bash", gate, cwd=root, env=env)
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            self.assertIn("无变化", first.stdout)
+            # 反向证明 2：基线之后未授权涨价 rc=1，退出码与 INCONCLUSIVE(4) 不同。
+            self._bump(root, "apt-dir", 9999)
+            bumped = isolated_run("bash", gate, cwd=root, env=env)
+            self.assertEqual(bumped.returncode, 1, bumped.stdout + bumped.stderr)
+            self.assertIn("无 AUTHORIZED-BY 授权", bumped.stderr)
+            # 顶层汇总：上面 rc=1 已证明涨价分支，这里只检验 rc=4 的
+            # 汇总通道；用干净的隔离副本与干净 env（不注入套件的
+            # APT_PYTHON/BILI_BIN），verbose 使结论行进 stdout。
+            clean_env = os.environ.copy()
+            for key in BASELINE_ENV_KEYS:
+                clean_env.pop(key, None)
+            top = subprocess.run(
+                ["bash", str(external / "apt-dir/scripts/check-apt.sh"), "--verbose"],
+                cwd=external, env=clean_env, text=True, capture_output=True, timeout=120,
+            )
+            self.assertEqual(top.returncode, 4, top.stdout + top.stderr)
+            self.assertEqual(top.stdout.strip().splitlines()[-1], "INCONCLUSIVE")
+
         """A3c：涨价必须带 AUTHORIZED-BY（净 0 也要 WARN）；只删减无需授权。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -2676,11 +2764,11 @@ else:
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-01-behavior-codebuddy.md",
             )
             gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
-            result = run("bash", gate, cwd=copy)
+            result = isolated_run("bash", gate, cwd=copy)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
             bare = self._a11_commit(copy, "feat(skill): 再改 de 边界")
-            blocked = run("bash", gate, cwd=copy)
+            blocked = isolated_run("bash", gate, cwd=copy)
             combined = blocked.stdout + blocked.stderr
             self.assertEqual(blocked.returncode, 1, combined)
             self.assertIn(bare, combined)
@@ -2692,7 +2780,7 @@ else:
                 "docs(evals): 承担 %s\n\nevals/results/2099-01-01-behavior-codebuddy.md\nA11-COVERED: %s"
                 % (bare, bare),
             )
-            covered = run("bash", gate, cwd=copy)
+            covered = isolated_run("bash", gate, cwd=copy)
             self.assertEqual(covered.returncode, 0, covered.stdout + covered.stderr)
 
     def test_a11_rejects_incomplete_record_reference(self):
@@ -2704,7 +2792,7 @@ else:
                 "feat(skill): 改 de 边界\n\nevals/results/2099-01-02-behavior-codebuddy-incomplete.md",
             )
             gate = copy / "apt-dir/checks/30-a-behavior-evals.sh"
-            result = run("bash", gate, cwd=copy)
+            result = isolated_run("bash", gate, cwd=copy)
             combined = result.stdout + result.stderr
             self.assertEqual(result.returncode, 1, combined)
             self.assertIn("A11 行为评测留档", combined)
