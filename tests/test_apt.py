@@ -1765,7 +1765,6 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(top.returncode, 4, top.stdout + top.stderr)
             self.assertEqual(top.stdout.strip().splitlines()[-1], "INCONCLUSIVE")
 
-        """A3c：涨价必须带 AUTHORIZED-BY（净 0 也要 WARN）；只删减无需授权。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             commit = self._ratchet_repo(root, {"apt-dir": 4500, "apt-de": 3200})
