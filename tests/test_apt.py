@@ -161,7 +161,12 @@ class AptRegressionTests(unittest.TestCase):
         """默认运行面只跑 runtime_ids 命中的门，ALL_PASS 必须保留。"""
         result = run(
             "bash", CHECK, "--runtime", "--verbose", REPO,
-            env={"APT_SKILLS_DIR": str(REPO)},
+            env={
+                # A3c 的 git 基线在无 .git 的仓外副本里不可得；显式文件基线
+                # （与 baseline_check() 同口径）只恢复可比基线，不改门的语义。
+                "APT_RATCHET_BASE_YAML": str(REPO / "apt-dir/apt_contract.yaml"),
+                "APT_SKILLS_DIR": str(REPO),
+            },
         )
         self.assert_pass(result)
         self.assertIn("== A1)", result.stdout)
