@@ -829,7 +829,7 @@ done <<< "$A8_OUT"
 [ "$a8_fail" = 0 ] || fail=1
 
 # ---- A8b) 已退役旧角色名的残留扫描（工单 04：TM/TE/开发评审改名） ----
-# 正式新名是 apt-tm / apt-te / apt-devreviewer；旧名 apt-tm / apt-testleader /
+# 正式新名是 apt-tm / apt-te / apt-de；旧名 apt-tm / apt-testleader /
 # apt-htm / apt-hte / apt-reviewer 一律清零。不要把新名 apt-tm 当旧名扫红。
 A8B_FAIL=0
 apt_scan_removed_roles() {

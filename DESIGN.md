@@ -40,7 +40,7 @@ apt-dir/scripts/check-apt.sh          全量入口（apt.sh check 沿用）
 apt-dir/checks/run-negative.sh        负控独立入口
 ```
 
-每个 check 必须声明 `negative`：注入违规样本必须变红；无负控视为未实现。`block` 级变红即阻断，`warn` 必须在 registry 写明理由。新增 check 须同 PR 附负控运行记录。`review-gate.sh` 退出码 `0`=PASS / `1`=FAIL / `4`=INCONCLUSIVE；`4` 表示一段可执行检查都没真跑过，不得据此判 PASS。门禁类脚本的 `2` / `3` / `5` 以契约 `exit_codes` 为准。
+每个 check 必须声明 `negative`：注入违规样本必须变红；无负控视为未实现。`block` 级变红即阻断，`warn` 必须在 registry 写明理由。新增 check 须同 PR 附负控运行记录。`check-apt.sh` 退出码 `0`=PASS / `1`=FAIL / `4`=INCONCLUSIVE；`4` 表示一段可执行检查都没真跑过，不得据此判 PASS。门禁类脚本的 `2` / `3` / `5` 以契约 `exit_codes` 为准。
 
 ## 5. 上下文经济
 

@@ -1,6 +1,6 @@
 # 通用工作流
 
-主链：**用户 ↔ DIR → DM → DE / reviewer → DM 交付**；测试线旁挂 **DIR → TM（tm）→ TE**，DIR 拿到 TM 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
+主链：**用户 ↔ DIR → DM → DE / DE → DM 交付**；测试线旁挂 **DIR → TM（tm）→ TE**，DIR 拿到 TM 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
 
 ## 默认路径（3 阶段）
 
@@ -8,16 +8,16 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；完整需求先落 `docs/pd/acceptance/` 的 AC 并交用户确认，SPEC 正文含 `## 需求` 节。
 2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 SPEC 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿）并一票一 commit。首张 DE 开工后 AC 冻结。
-3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 reviewer session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，在该 SPEC 的 integration 分支上只跑一次完整集成门、一次 merge/push，并写一份集成交付记录；ticket 从 `REVIEW` 统一转 `DONE`。
+3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，在该 SPEC 的 integration 分支上只跑一次完整集成门、一次 merge/push，并写一份集成交付记录；ticket 从 `REVIEW` 统一转 `DONE`。
 
-非 PASS 时，reviewer 停止并保留既有判词。返工按下面的回路走，四步都要留痕：
+非 PASS 时，DE 停止并保留既有判词。返工按下面的回路走，四步都要留痕：
 
-1. **DM 置态**：判 `FAIL` 的票由 DM 改成 `REOPEN`，并在票里写 `reopen_reason` 指回该条判词（`review_commit` 或 `evid` 路径）。判 `INCONCLUSIVE` 的票不置 `REOPEN`——那是环境/证据问题，不是实现缺陷，DM 先核 `candidate_commit`、环境/设备/依赖与证据完整性，补齐条件后直接派新的 reviewer session。
+1. **DM 置态**：判 `FAIL` 的票由 DM 改成 `REOPEN`，并在票里写 `reopen_reason` 指回该条判词（`review_commit` 或 `evid` 路径）。判 `INCONCLUSIVE` 的票不置 `REOPEN`——那是环境/证据问题，不是实现缺陷，DM 先核 `candidate_commit`、环境/设备/依赖与证据完整性，补齐条件后直接派新的 DE 自审 session。
 2. **DM 重新派 DE 修复**：`REOPEN` 的票由 DM 派 DE（原 DE 新 session 或新 DE），仍在原 worktree 与原功能分支上改，一票一 commit。
 3. **DE 回 `REVIEW`**：DE 修完更新 `candidate_commit`，把票改回 `REVIEW`。DE 不判自己修得对不对，也不得把票直接推进到 `DONE`。
-4. **DM 才派新 reviewer**：票回到 `REVIEW` 后 DM 派新的 reviewer session（仍未参与该 SPEC 任一票实现者）重判；上一轮判词保留，不覆盖、不回写。
+4. **DM 才派新 DE**：票回到 `REVIEW` 后 DM 派新的 DE 自审 session（仍未参与该 SPEC 任一票实现者）重判；上一轮判词保留，不覆盖、不回写。
 
-**reviewer 判词不得被 DM 改判；返工也不得由 DM 代 DE 提交**——DM 只有提交权，没有写权。改 SPEC 的评审集合即进入新的交付状态。
+**DE 判词不得被 DM 改判；返工也不得由 DM 代 DE 提交**——DM 只有提交权，没有写权。改 SPEC 的评审集合即进入新的交付状态。
 
 ## device 轨（review_deliver 内的条件分支，不是阶段）
 
@@ -27,13 +27,13 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 工作颗粒固定为 **`{seq}.ac{NN}`、SPEC、ticket**。三者分别承载验收原子、产品目标与技术契约、实现判词；集成、测试、合流、push 与回滚的粒度是 SPEC（同一 SPEC 下的全部 ticket）。
 
-角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并批准 SPEC；DM 管 `{seq}.tck{NN}`，交付粒度为 SPEC；DE 管单张 `{seq}.tck{NN}`；reviewer session 以同一 SPEC 的票集合为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
+角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并批准 SPEC；DM 管 `{seq}.tck{NN}`，交付粒度为 SPEC；DE 管单张 `{seq}.tck{NN}`；DE 自审 session 以同一 SPEC 的票集合为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 起草、DIR 批准，不属于上述任一角色的主责颗粒。
 
 evidence、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 `review_set` 冻结并写进集成交付记录，变更即产生新的交付状态。
 
 ## 验收处置（条件化）
 
-直通 PASS 直接用集成交付记录闭环，不要求额外的处置表。出现非 PASS、`ACCEPTED-RISK`、范围变化、`DEFERRED`/`MUST-NOW` 或用户要求审计轨迹时，DM 才落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决，reviewer 只核对证据。
+直通 PASS 直接用集成交付记录闭环，不要求额外的处置表。出现非 PASS、`ACCEPTED-RISK`、范围变化、`DEFERRED`/`MUST-NOW` 或用户要求审计轨迹时，DM 才落 `docs/handoff/{seq}-disposition-{YYMMDD}T{HHMM}-V{N}.tsv`，DIR 逐条裁决，DE 只核对证据。
 
 - 状态只允许 `PASS / FAIL / OUT-OF-SCOPE / ACCEPTED-RISK / DEFERRED / MUST-NOW`。
 - 只有 `FAIL` / `MUST-NOW` 阻断签收；`DEFERRED` 必须带 `owner + due + risk`。

@@ -18,7 +18,7 @@
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 
 断言/测试文件的**净放松**（删断言行多于加，或整文件删除）由 `apt-dir/scripts/assert-guard.sh` 在 CI 判红：
-`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-devreviewer`。
+`bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-de`。
 这是机械初筛（按断言行计数，不做语义分析），语义级放松仍由 reviewer 评审兜底。
 
 ## 并行与派发
@@ -28,7 +28,7 @@
 3. 派发写清输入、边界、产物、判据、回报和必要的时间预算；新工作单元使用新上下文。
 4. 谁派发谁汇总；子代理只向派发者回报，不越级传递未经核验的结论。
 5. 需要等待时使用平台原生通知或等待原语，避免无意义轮询。
-6. 开发线内部（`apt-dm` ↔ `apt-de` 及其 `apt-devreviewer` 子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
+6. 开发线内部（`apt-dm` ↔ `apt-de` 及其 `apt-de` 子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
 
 ## 资源锁（执行期独占，分析期释放）
 
@@ -106,12 +106,12 @@
 
 1. 实现与独立评审分离；评审只依据 ticket 票面判据、变更和可复现证据。
 2. 每条判据都有明确结论（含 INCONCLUSIVE）与证据；无证据、证据过期或范围不符不能判 PASS。
-3. **评审顺序固定**：先取本地规范基线（`apt-devreviewer/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/review-gate.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
+3. **评审顺序固定**：先取本地规范基线（`apt-de/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/check-apt.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
    - **静态门的退出码是结论的一部分**（2026-11-17 修）：`GATE PASS`=0 / `GATE FAIL`=1 / `GATE INCONCLUSIVE`=4。
      INCONCLUSIVE 表示「一段可执行检查都没真跑过」（工具全缺、目录不对、语言未识别）——
      这是**证据缺口，不是通过**；评审不得据此判 PASS，必须回报局限或用 `--cmd` 补上项目实际命令后重跑。
      默认 strict：应执行却 SKIP 就是证据缺口并判 FAIL；`--no-strict` 仅为旧自动化兼容，评审不得用它凑 PASS。
-   - `review-gate.sh` 与 `apt-paths.sh` 都用**绝对路径**调用：worktree 是独立 checkout，里面没有 `apt-dir/`。
+   - `check-apt.sh` 与 `apt-paths.sh` 都用**绝对路径**调用：worktree 是独立 checkout，里面没有 `apt-dir/`。
      路径用 `worktree.sh add` 输出的 `APT_SCRIPTS=`，或 `bash <脚本目录>/apt-paths.sh` 现取。
 4. **证据先于结论**：宣称完成、修复或通过前先跑可复现验证，不拿推断当证据（superpowers `verification-before-completion` 判据）。
 5. 验收范围以票面判据为准，不额外设置抽检环节。

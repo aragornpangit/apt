@@ -176,7 +176,7 @@ else:
         print(f'OK\t{where}无旧名残留（旧前缀 {old_prefix or "-"} / 旧项目名 {old_project or "-"}；白名单 {len(allow)} 条）')
 PYNAME
 # ⑤ 旧角色名残留（工单 04）：契约 legacy_role_names 中的历史角色短名，
-# 拼上前缀后逐词扫描；新名 apt-tm/apt-te/apt-devreviewer 是现行角色，不在此列。
+# 拼上前缀后逐词扫描；新名 apt-tm/apt-te/apt-de 是现行角色，不在此列。
 # 豁免：CHANGELOG 历史行、契约自身、本门（判据本体）、registry（负控样本）、
 # A8b 扫描门、README 说明、文档/测试判据本体。
 _hits=0

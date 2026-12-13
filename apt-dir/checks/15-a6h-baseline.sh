@@ -6,7 +6,7 @@ echo
 echo "== A6h) 评审基线 / 可执行静态门 / 安全边界 =="
 # 三条结构断言，都是「产物存在且带必需字段」，不是固定措辞：
 #   1) references/<lang>.md 齐备，且文件头有来源 URL、获取日期、许可证（离线可审计）
-#   2) reviewer 技能必须调用 review-gate.sh（静态门是可执行命令，不是描述）
+#   2) reviewer 技能必须调用 check-apt.sh（静态门是可执行命令，不是描述）
 #   3) 安全边界文档存在且被 team.md 引用
 A6H_OUT="$(python3 - "$SKILLS_DIR" "$REPO" "$CONTRACT_YAML" <<'PYBASE'
 import os, re, sys, yaml
@@ -14,8 +14,8 @@ skills_dir, repo, contract = sys.argv[1:4]
 c = yaml.safe_load(open(contract, encoding="utf-8"))
 names = c.get("reviewer_baselines") or []
 sec = c.get("security_doc") or ""
-base_roots = [os.path.join(skills_dir, "apt-devreviewer", "references"),
-              os.path.join(repo, "apt-devreviewer", "references")]
+base_roots = [os.path.join(skills_dir, "apt-de", "references"),
+              os.path.join(repo, "apt-de", "references")]
 
 for n in names:
     p = next((os.path.join(r, n + ".md") for r in base_roots
@@ -39,23 +39,23 @@ checklist = next((os.path.join(r, "CHECKLIST.md") for r in base_roots
                   if os.path.isfile(os.path.join(r, "CHECKLIST.md"))), None)
 print(("OK\t清单\tCHECKLIST.md" if checklist else "FAIL\t清单缺失\tCHECKLIST.md"))
 
-rv = os.path.join(skills_dir, "apt-devreviewer", "SKILL.md")
+rv = os.path.join(skills_dir, "apt-de", "SKILL.md")
 if not os.path.isfile(rv):
-    print("FAIL\treviewer 技能缺失\t%s" % rv)
+    print("FAIL\t自审技能缺失\t%s" % rv)
 else:
     t = open(rv, encoding="utf-8").read()
-    # 「可执行门」不是「正文里出现过这个词」：必须出现**调用形态**（同一行里 review-gate.sh 带 --root），
+    # 「可执行门」不是「正文里出现过这个词」：必须出现**调用形态**（同一行里 check-apt.sh 带 --root），
     # 以及本地 references/ 路径。2026-11-22 收紧：原实现只做子串匹配，删掉调用只留提及也能过。
-    gate_lines = [l for l in t.splitlines() if "review-gate.sh" in l]
+    gate_lines = [l for l in t.splitlines() if "check-apt.sh" in l]
     miss = []
     if not any("--root" in l for l in gate_lines):
-        miss.append("review-gate.sh --root 调用形态")
+        miss.append("check-apt.sh --root 调用形态")
     if "references/" not in t:
         miss.append("references/")
     if miss:
-        print("FAIL\treviewer 未接可执行门\t缺 %s" % "、".join(miss))
+        print("FAIL\t自审未接可执行门\t缺 %s" % "、".join(miss))
     else:
-        print("OK\t可执行门\treviewer 以 --root 调用 review-gate.sh + 本地 references/")
+        print("OK\t可执行门\tDE 自审以 --root 调用 check-apt.sh + 本地 references/")
 
 if sec:
     sp = os.path.join(repo, "apt-dir", sec)

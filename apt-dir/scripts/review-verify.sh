@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# review-verify.sh —— 把 apt-devreviewer/references/CHECKLIST.md 的 IR-1a~1g 自动化为一条命令。
+# review-verify.sh —— 把 apt-de/references/CHECKLIST.md 的 IR-1a~1g 自动化为一条命令。
 #
 # 用法：bash scripts/review-verify.sh [--root DIR] [--ticket FILE] [--verdict FILE] [--base REF]
 # 输出纪律：**只列失败项 + 末尾一行通过计数**，不逐条打印 OK。
@@ -88,7 +88,7 @@ for tpath in ticket_files():
     ticket_commit = cm.group(1).lower() if cm else ''
     vpath = verdict_for(key, body, name)
     if not vpath:
-        failures.append(f'FAIL IR-1c {name} 缺判词文件（{key}）')
+        failures.append(f'FAIL [A22] IR-1c {name} 缺判词文件（{key}）')
         total += 1
         continue
     doc = load_yaml(vpath)
@@ -127,21 +127,21 @@ for tpath in ticket_files():
             check('IR-1d', False, f'{vb} {v.get("ac", "?")} 缺证据路径')
             continue
         p = ev if os.path.isabs(ev) else os.path.join(root, ev)
-        check('IR-1d', os.path.exists(p), f'{vb} {v.get("ac", "?")} 证据路径不存在：{ev}')
+        check('IR-1d', os.path.exists(p), f'[A22] {vb} {v.get("ac", "?")} [A22] 证据路径不存在：{ev}')
 
     # IR-1e 集合统计护栏：票面每个 acNN 都要有判词 + finding_trace 三列齐备
     covered = {str(v.get('ac') or '').strip() for v in verdicts if isinstance(v, dict)}
     for ac in sorted(set(AC_RE.findall(body))):
-        check('IR-1e', ac in covered, f'{name} 票面引用 {ac}，{vb} 无对应判词（集合护栏失效）')
+        check('IR-1e', ac in covered, f'[A22] {name} 票面引用 {ac}，{vb} 无对应判词（[A22] 集合护栏失效）')
     trace = doc.get('finding_trace') or []
     check('IR-1e', isinstance(trace, list) and len(trace) > 0 and all(
         isinstance(x, dict) and all(str(x.get(f) or '').strip() for f in ('finding', 'action', 'status'))
-        for x in trace), f'{vb} finding_trace 条目缺 finding/action/status（集合护栏失效）')
+        for x in trace), f'[A22] {vb} finding_trace 条目缺 finding/action/status（[A22] 集合护栏失效）')
 
     # IR-1e2 分支基线落后一格
     rc, out = git('rev-list', '--count', 'HEAD..master')
     if rc == 0 and out.isdigit():
-        check('IR-1e2', int(out) == 0, f'{name} 分支基线落后 master {out} 笔（先 rebase 再判 PASS）')
+        check('IR-1e2', int(out) == 0, f'[A22] {name} 分支[A22] 基线落后 master {out} 笔（先 rebase 再判 PASS）')
 
     # IR-1f 否定式结论必须有证据支撑
     conclusion = str(doc.get('conclusion') or '').strip()
@@ -157,7 +157,7 @@ for tpath in ticket_files():
     # 复核补丁 2026-12-07：任一 verdict 非 PASS ⇒ conclusion 不得 PASS。
     if conclusion == 'PASS' and non_pass:
         check('IR-1g', False,
-              f'{vb} 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
+              f'[A22] {vb} [A22] 判词 INCONCLUSIVE/FAIL 但结论 PASS（任一非 PASS 不得写 PASS 结论）')
     elif conclusion == 'PASS':
         ok = bool(rcs) and all(r == 0 for r in rcs)
         check('IR-1g', ok, f'{vb} 结论=PASS 但门读数 rc={rcs} 不全为 0')

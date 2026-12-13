@@ -15,7 +15,7 @@
 │  │  └─ apt-te{1..N}     [subagent]   按 READY 计划执行并判 testplan 三态
 │  └─ apt-dm              [常驻 pane]  拆票 / worktree / 集成 / merge/push
 │     ├─ apt-de{1..N}     [subagent]   一票一 DE、一票一 commit，不自建 worktree
-│     ├─ apt-devreviewer{N}  [subagent]   未参与实现者，逐票给三态判词
+│     ├─ apt-de{N}  [subagent]   未参与实现者，逐票给三态判词
 │     └─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
 ```
 
@@ -26,11 +26,11 @@
 | 派发者 | 派发对象 |
 |---|---|
 | `apt-dir` | `apt-dm` / `apt-am`（调研线）/ `apt-pde` / `apt-tm` |
-| `apt-dm` | `apt-de` / `apt-devreviewer` / 实施期 `apt-ae` |
+| `apt-dm` | `apt-de` / `apt-de` / 实施期 `apt-ae` |
 | `apt-am` | `apt-ae`（调研线） |
 | `apt-tm` | `apt-te` |
 
-`apt-dir` 不直派 `apt-de` / `apt-devreviewer` / `apt-te`；`apt-dm` 不派 `apt-tm` / `apt-te`，与 TM 无消息边。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
+`apt-dir` 不直派 `apt-de` / `apt-de` / `apt-te`；`apt-dm` 不派 `apt-tm` / `apt-te`，与 TM 无消息边。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
 
 ## 主链
 
@@ -50,11 +50,11 @@
 | DIR | `{seq}.ac{NN}` / `{seq}.ac{NN}` | 逐条 AC 裁决；批准 SPEC，但不拥有 SPEC 正文 |
 | DM | `{seq}.tck{NN}` | 拆票、按 SPEC 集成、合流与 push；不判票 |
 | DE | `{seq}.tck{NN}` | 每票 commit + 测试证据；不判票 |
-| reviewer | 同一 SPEC 的票集合 | 每票 PASS/FAIL/INCONCLUSIVE；不改判、不判 AC |
+| DE 自审 | 同一 SPEC 的票集合 | 每票 PASS/FAIL/INCONCLUSIVE；不改判、不判 AC |
 | AM / AE | 需求级调研 / 单取证单元 | AM 写唯一调研报告；AE 只交证据件 |
 | PDE / TM / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TM 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
 
-SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 reviewer session 覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结并写进集成交付记录，不借重派偷换票集。
+SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 DE 自审 session（DM 派新）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结并写进集成交付记录，不借重派偷换票集。
 
 ## 唯一权威写者
 

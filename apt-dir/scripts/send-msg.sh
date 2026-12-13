@@ -52,7 +52,7 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 #   apt-dir ↔ apt-tm（2026-12-07 用户裁定：测试线整条归产品侧，DIR 派 TM、TM 回报 DIR）
 #   注意 apt-dm 与 apt-tm 之间**没有**消息边：测试结论只经 DIR 中转，DM 不直连 TM
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
-# 拒绝：越级（apt-dir→apt-de / apt-ae / apt-devreviewer 等执行层、执行层→apt-dir）、
+# 拒绝：越级（apt-dir→apt-de / apt-ae / apt-de 等执行层、执行层→apt-dir）、
 #       跨部门（apt-dm↔apt-am）、同角色自投。
 dir_ok() {
   local to="$1" from="$2" tb fb

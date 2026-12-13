@@ -16,7 +16,6 @@ INSTALL = REPO / "apt-dir/scripts/install-skills.sh"
 SEND = REPO / "apt-dir/scripts/send-msg.sh"
 TAKE = REPO / "apt-dir/scripts/msg-take.sh"
 DONE = REPO / "apt-dir/scripts/msg-done.sh"
-GATE = REPO / "apt-dir/scripts/review-gate.sh"
 WORKTREE = REPO / "apt-dir/scripts/worktree.sh"
 INIT = REPO / "apt-dir/scripts/init-project.sh"
 WRITE_SCOPE = REPO / "apt-dir/scripts/write-scope-guard.sh"
@@ -154,7 +153,7 @@ class AptRegressionTests(unittest.TestCase):
         # 2026-12-07：apt-tm 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
-            ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer"],
+            ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"],
         )
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
@@ -264,7 +263,7 @@ class AptRegressionTests(unittest.TestCase):
                 env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
             )
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
-            for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer", "apt-pde"):
+            for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-pde"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
             for r in ("apt-am", "apt-ae", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
@@ -277,7 +276,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-                      "apt-devreviewer", "apt-tm", "apt-te", "reverse-engineer-anything"):
+                      "apt-de", "apt-tm", "apt-te", "reverse-engineer-anything"):
                 self.assertTrue((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "full")
 
@@ -310,7 +309,7 @@ class AptRegressionTests(unittest.TestCase):
             added = run(*args, env=env)
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             for role in (
-                "apt-dir", "apt-dm", "apt-de", "apt-devreviewer",
+                "apt-dir", "apt-dm", "apt-de",
                 "apt-tm", "apt-am", "apt-ae", "reverse-engineer-anything",
             ):
                 self.assertTrue((skills / role).exists(), role)
@@ -321,7 +320,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer",
+                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de",
                  "apt-pde", "apt-am", "apt-ae"],
             )
 
@@ -341,7 +340,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer"],
+                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"],
             )
             self.assertTrue((skills / "apt-te" / "SKILL.md").is_file())
             self.assertTrue((skills / "apt-tm" / "SKILL.md").is_file())
@@ -372,14 +371,14 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(
             contract["profiles"]["full"]["roles"],
             ["apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-             "apt-devreviewer", "apt-tm", "apt-te"],
+             "apt-tm", "apt-te"],
         )
         self.assertIn("evidence", contract["profiles"]["full"]["artifacts"])
         self.assertEqual(contract["skills"]["apt-te"]["subagent_of"], "apt-tm")
         self.assertEqual(contract["skills"]["apt-te"]["dispatch"], "subagent")
         # 工单 04：TM/TE 均进 standard 本体。
         self.assertEqual(contract["profiles"]["standard"]["roles"],
-                         ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer"])
+                         ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"])
         self.assertEqual(
             contract["profile_addons"],
             {
@@ -480,7 +479,7 @@ class AptRegressionTests(unittest.TestCase):
         legal = check(
             "状态：REOPEN\n"
             + f"candidate_commit: {sha}\n"
-            + f"reopen_reason: reviewer 判 FAIL，判词见 review_commit {sha}\n"
+            + f"reopen_reason: DE 自审判 FAIL，判词见 review_commit {sha}\n"
         )
         self.assertEqual(legal.returncode, 0, legal.stdout + legal.stderr)
         self.assertIn("校验通过", legal.stdout)
@@ -528,11 +527,11 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(units["apt-dm"]["delivery_unit"], "spec")
         self.assertEqual(units["apt-de"]["primary"], ["{seq}.tck{NN}"])
         self.assertEqual(units["apt-de"]["commit_granularity"], "ticket")
-        self.assertEqual(units["apt-devreviewer"]["session_scope"], "spec_tickets")
-        self.assertEqual(units["apt-devreviewer"]["container_unit"], "{seq}.spc-*")
-        self.assertEqual(units["apt-devreviewer"]["verdict_unit"], "{seq}.tck{NN}")
+        self.assertEqual(units["apt-de"]["session_scope"], "spec_tickets")
+        self.assertEqual(units["apt-de"]["container_unit"], "{seq}.spc-*")
+        self.assertEqual(units["apt-de"]["verdict_unit"], "{seq}.tck{NN}")
         self.assertEqual(
-            set(units["apt-devreviewer"]["verdict_values"]),
+            set(units["apt-de"]["verdict_values"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
         self.assertEqual(delivery["name"], "spec")
@@ -541,10 +540,10 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(delivery["review_set"]["scope"], "all_tickets_under_spec")
         self.assertEqual(delivery["review_set"]["field"], "review_set")
         self.assertEqual(delivery["review_set"]["freeze"], "after_review_start")
-        self.assertEqual(delivery["reviewer"]["session"], "one_per_spec")
-        self.assertEqual(delivery["reviewer"]["verdict"], "per_ticket")
+        self.assertEqual(delivery["self_review"]["session"], "de_implement_per_ticket")
+        self.assertEqual(delivery["self_review"]["verdict"], "per_ticket")
         self.assertEqual(
-            set(delivery["reviewer"]["outcomes"]),
+            set(delivery["self_review"]["outcomes"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
         self.assertEqual(delivery["integration"]["branch"], "integration")
@@ -591,7 +590,6 @@ class AptRegressionTests(unittest.TestCase):
             REPO / "apt-dir/team/04-naming.md",
             REPO / "apt-dm/SKILL.md",
             REPO / "apt-de/SKILL.md",
-            REPO / "apt-devreviewer/SKILL.md",
         ]
         for path in docs:
             body = path.read_text(encoding="utf-8")
@@ -604,13 +602,16 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("角色主责颗粒", docs[0].read_text(encoding="utf-8"))
         self.assertIn("角色主责颗粒", docs[1].read_text(encoding="utf-8"))
         for path in docs[:4]:
-            self.assertIn("同一 SPEC", path.read_text(encoding="utf-8"), str(path))
+            # 06R 口径允许「同 SPEC」（07b-dispatch）与「同一 SPEC」两种等义写法。
+            self.assertRegex(path.read_text(encoding="utf-8"), r"同(?:一)? SPEC", str(path))
         self.assertIn("3 阶段", docs[1].read_text(encoding="utf-8"))
         self.assertNotIn("5 阶段", docs[1].read_text(encoding="utf-8"))
         for path in docs[:4]:
             body = path.read_text(encoding="utf-8")
             self.assertNotIn("reviewTask", body, str(path))
-            self.assertIn("reviewer", body, str(path))
+            # 06R 口径：04-naming 用「reviewer session」表述同一自审集合，
+            # 其余三份用「自审」；两种写法等价，仍要求四份都声明该机制。
+            self.assertTrue("自审" in body or "reviewer session" in body, str(path))
             self.assertIn("环境", body, str(path))
 
     def test_deprecated_tck_bundle_names_absent_from_live_tree(self):
@@ -689,7 +690,7 @@ class AptRegressionTests(unittest.TestCase):
         """命名子代理两侧同构：.claude/agents 与 .codebuddy/agents 都按契约 role_tools 铺到目标。
 
         典型失效：源模板在仓里、生成器也跑过，但安装器没铺——子代理机制在目标项目里静默缺席，
-        DM 只能退回一次性 subagent，工具面白名单（如 reviewer 无 Write）形同虚设。
+        DM 只能退回一次性 subagent，工具面白名单（如 DE 白名单只给必需工具）形同虚设。
         """
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
@@ -878,9 +879,9 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.strip(), want)
 
-    def test_reviewer_has_local_style_baselines(self):
+    def test_de_self_review_has_local_style_baselines(self):
         """规范基线必须离线可读、带来源与许可证；评审不再联网检索规范。"""
-        refs = REPO / "apt-devreviewer/references"
+        refs = REPO / "apt-de/references"
         for name in ("python", "java", "javascript", "typescript", "cpp"):
             with self.subTest(lang=name):
                 f = refs / f"{name}.md"
@@ -891,198 +892,19 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertRegex(head, r"获取日期: \d{4}-\d{2}-\d{2}")
                 self.assertIn("许可证:", head)
         self.assertTrue((refs / "CHECKLIST.md").is_file())
-        reviewer = (REPO / "apt-devreviewer/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("review-gate.sh", reviewer)
-        self.assertIn("references/", reviewer)
-        self.assertNotIn("联网核对编码规范", reviewer)
+        de = (REPO / "apt-de/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("check-apt.sh", de)
+        self.assertIn("references/", de)
+        self.assertNotIn("联网核对编码规范", de)
 
-    def test_review_gate_blocks_lint_failure(self):
-        """静态门是真实退出码：lint 失败必须判 FAIL，修好后必须判 PASS。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            # 门的默认 test 段是 `python3 -m pytest -q`；夹具里若没有可收集用例，
-            # pytest 返回 rc=5（no tests collected），strict 会把它算成「证据缺口」⇒ GATE FAIL。
-            # 放一个真会跑的最小用例，让「test 段能绿」这件事本身有证据（2026-11-21）。
-            (root / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
-            bindir = root / "bin"
-            bindir.mkdir()
-            for name, body in (("mypy", "exit 0"), ("pytest", "exit 0"),
-                               ("ruff", "echo 'E501 line too long'; exit 1")):
-                p = bindir / name
-                p.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-                p.chmod(0o755)
-            env = {"PATH": f"{bindir}:{os.environ.get('PATH', '')}"}
-            bad = run("bash", GATE, "--root", root, env=env)
-            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
-            self.assertIn("FAIL lint", bad.stdout)
-            self.assertIn("GATE FAIL", bad.stdout)
-
-            (bindir / "ruff").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            good = run("bash", GATE, "--root", root, env=env)
-            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
-            self.assertIn("GATE PASS", good.stdout)
-
-    def test_review_gate_override_runs_without_installed_default_tool(self):
-        """--cmd 是项目自定义命令，不能被“默认工具未安装”提前吞成 SKIP。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            bad = run("bash", GATE, "--root", root, "--cmd", "lint=false",
-                      "--cmd", "test=true")
-            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
-            self.assertRegex(bad.stdout, r"FAIL lint\s+false")
-            self.assertIn("GATE FAIL", bad.stdout)
-
-            good = run("bash", GATE, "--root", root, "--cmd", "typecheck=true",
-                       "--cmd", "lint=true", "--cmd", "test=true")
-            self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
-            self.assertRegex(good.stdout, r"PASS lint\s+true")
-            self.assertIn("GATE PASS", good.stdout)
-
-    def test_review_gate_reuses_only_exact_successful_test_results(self):
-        """成功测试可缓存；dirty tree、失败结果和工具漂移都必须重新执行。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            root = base / "repo"
-            bindir = base / "bin"
-            cache = base / "cache"
-            fail_cache = base / "fail-cache"
-            dirty_cache = base / "dirty-cache"
-            probe = base / "test-probe"
-            root.mkdir()
-            bindir.mkdir()
-            (root / "src").mkdir()
-            (root / "pom.xml").write_text(
-                "<project><modelVersion>4.0.0</modelVersion></project>\n",
-                encoding="utf-8",
-            )
-            (root / "src/Main.java").write_text("class Main {}\n", encoding="utf-8")
-            run("git", "init", "-q", ".", cwd=root)
-            run("git", "add", "pom.xml", "src/Main.java", cwd=root)
-            run(
-                "git", "-c", "user.email=t@t", "-c", "user.name=t",
-                "commit", "-q", "-m", "init", cwd=root,
-            )
-
-            fake_mvn = bindir / "mvn"
-            fake_mvn.write_text(
-                "#!/bin/sh\n"
-                "if [ \"${1:-}\" = \"--version\" ]; then echo 'fake-mvn 1'; exit 0; fi\n"
-                "case \" $* \" in\n"
-                "  *' test '*) printf x >> \"$CACHE_PROBE\"; exit \"${CACHE_RC:-0}\" ;;\n"
-                "  *) exit 0 ;;\n"
-                "esac\n",
-                encoding="utf-8",
-            )
-            fake_mvn.chmod(0o755)
-            for name in ("java", "javac", "gradle"):
-                tool = bindir / name
-                tool.write_text(
-                    "#!/bin/sh\n"
-                    "if [ \"${1:-}\" = \"--version\" ]; then echo 'fake-%s 1'; exit 0; fi\n"
-                    "exit 0\n" % name,
-                    encoding="utf-8",
-                )
-                tool.chmod(0o755)
-            env = {
-                "PATH": f"{bindir}:{os.environ.get('PATH', '')}",
-                "CACHE_PROBE": str(probe),
-            }
-            args = [
-                "bash", GATE, "--root", root, "--lang", "java",
-                "--no-strict", "--test-cache-dir", cache,
-            ]
-
-            first = run(*args, env=env)
-            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
-            self.assertIn("### TEST_CACHE result=miss", first.stdout)
-            self.assertIn("### TEST_CACHE stored", first.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "x")
-
-            second = run(*args, env=env)
-            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
-            self.assertIn("### TEST_CACHE result=hit", second.stdout)
-            self.assertIn("exact cache hit", second.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "x")
-
-            (root / "src/Main.java").write_text("class Main { int x; }\n", encoding="utf-8")
-            run("git", "add", "src/Main.java", cwd=root)
-            run(
-                "git", "-c", "user.email=t@t", "-c", "user.name=t",
-                "commit", "-q", "-m", "tree", cwd=root,
-            )
-            changed_tree = run(*args, env=env)
-            self.assertEqual(changed_tree.returncode, 0, changed_tree.stdout + changed_tree.stderr)
-            self.assertIn("### TEST_CACHE result=miss", changed_tree.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "xx")
-
-            fake_mvn.write_text(
-                "#!/bin/sh\n"
-                "if [ \"${1:-}\" = \"--version\" ]; then echo 'fake-mvn 2'; exit 0; fi\n"
-                "case \" $* \" in\n"
-                "  *' test '*) printf x >> \"$CACHE_PROBE\"; exit \"${CACHE_RC:-0}\" ;;\n"
-                "  *) exit 0 ;;\n"
-                "esac\n",
-                encoding="utf-8",
-            )
-            fake_mvn.chmod(0o755)
-            drifted_tool = run(*args, env=env)
-            self.assertEqual(drifted_tool.returncode, 0, drifted_tool.stdout + drifted_tool.stderr)
-            self.assertIn("### TEST_CACHE result=miss", drifted_tool.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "xxx")
-
-            fail_env = dict(env, CACHE_RC="1")
-            fail_args = [
-                "bash", GATE, "--root", root, "--lang", "java",
-                "--no-strict", "--test-cache-dir", fail_cache,
-            ]
-            failed_once = run(*fail_args, env=fail_env)
-            self.assertEqual(failed_once.returncode, 1, failed_once.stdout + failed_once.stderr)
-            self.assertIn("### TEST_CACHE not_stored reason=failure", failed_once.stdout)
-            failed_twice = run(*fail_args, env=fail_env)
-            self.assertEqual(failed_twice.returncode, 1, failed_twice.stdout + failed_twice.stderr)
-            self.assertIn("### TEST_CACHE result=miss", failed_twice.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "xxxxx")
-
-            (root / "src/Main.java").write_text("class Main { int y; }\n", encoding="utf-8")
-            dirty_args = [
-                "bash", GATE, "--root", root, "--lang", "java",
-                "--no-strict", "--test-cache-dir", dirty_cache,
-            ]
-            dirty = run(*dirty_args, env=env)
-            self.assertEqual(dirty.returncode, 0, dirty.stdout + dirty.stderr)
-            self.assertIn("### TEST_CACHE result=bypass reason=dirty_tree", dirty.stdout)
-            self.assertEqual(probe.read_text(encoding="utf-8"), "xxxxxx")
-
-    def test_review_gate_test_cache_rejects_inside_root_and_skips_overrides(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "repo"
-            cache = Path(tmp) / "cache"
-            root.mkdir()
-            run("git", "init", "-q", ".", cwd=root)
-            (root / "README.md").write_text("x\n", encoding="utf-8")
-            run("git", "add", "README.md", cwd=root)
-            run(
-                "git", "-c", "user.email=t@t", "-c", "user.name=t",
-                "commit", "-q", "-m", "init", cwd=root,
-            )
-
-            inside = run(
-                "bash", GATE, "--root", root, "--lang", "python",
-                "--no-strict", "--test-cache-dir", root / ".cache",
-            )
-            self.assertEqual(inside.returncode, 2, inside.stdout + inside.stderr)
-            self.assertIn("--test-cache-dir 必须在 --root 之外", inside.stderr)
-
-            override = run(
-                "bash", GATE, "--root", root, "--lang", "python",
-                "--no-strict", "--test-cache-dir", cache,
-                "--cmd", "typecheck=true", "--cmd", "lint=true", "--cmd", "test=true",
-            )
-            self.assertEqual(override.returncode, 0, override.stdout + override.stderr)
-            self.assertNotIn("### TEST_CACHE", override.stdout)
-            self.assertEqual(list(cache.iterdir()), [])
+    # ---- 06R 删除旧 review-gate.sh 三段式门专属用例（迁移说明）----
+    # 工单 06 已删 apt-dir/scripts/review-gate.sh，DE 自审判据改由 A21
+    # （checks/40-a21-review-verdict.sh）与 A22（scripts/review-verify.sh）承载。
+    # 原 test_review_gate_blocks_lint_failure / _override_runs_without_installed_default_tool /
+    # _reuses_only_exact_successful_test_results / _test_cache_rejects_inside_root_and_skips_overrides：
+    #  lint/typecheck/test 三段执行、--cmd 覆盖、TEST_CACHE 命中/失效/失败不缓存都是被删脚本的
+    #  私有实现，没有现存对等判据，整段删除；「无证据/非 PASS 不得判 PASS」的不变量由下方
+    #  test_a21_review_verdict_rejects_inconclusive_pass_conclusion 继续机检（见其迁移注释）。
 
     def test_init_project_creates_research_and_product_dirs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1176,11 +998,11 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(local_hooks(REPO).stdout, before)
 
     def test_role_read_docs_use_absolute_script_paths(self):
-        """reviewer / DE 在 worktree 里按文档执行命令；文档不得给相对脚本路径。"""
+        """DE 在 worktree 里按文档执行命令；文档不得给相对脚本路径。"""
         cases = {
             "apt-dir/team/02-runtime.md": ("harness-detect.sh", "runtime-detect.sh"),
-            "apt-dir/team/07-discipline.md": ("review-gate.sh",),
-            "apt-devreviewer/references/CHECKLIST.md": ("review-gate.sh",),
+            "apt-dir/team/07-discipline.md": ("check-apt.sh",),
+            "apt-de/references/CHECKLIST.md": ("check-apt.sh",),
         }
         for rel, names in cases.items():
             text = (REPO / rel).read_text(encoding="utf-8")
@@ -1252,145 +1074,18 @@ class AptRegressionTests(unittest.TestCase):
             "未登记进契约的脚本：%s" % sorted(on_disk - registered),
         )
 
-    def test_gate_reports_inconclusive_when_nothing_actually_ran(self):
-        """工具全缺 ⇒ 静态门必须报 INCONCLUSIVE（退出码 4），不得给空门 PASS。
+    # 06R 迁移说明：test_gate_reports_inconclusive_when_nothing_actually_ran 的
+    #  rc=4/INCONCLUSIVE 不变量已在 apt check 的 exit_codes 契约门覆盖（0/1/2/3/4/5），
+    #  旧 GATE 三段 SKIP 行为随 review-gate.sh 删除；test_gate_strict_turns_skip_into_failure
+    #  的 --strict/--no-strict 与 --json 字段同样是已删脚本私有行为，整段删除。
+    # GATE 探测与执行同解释器也是被删脚本的私有行为，整段删除（rc=2 假绿不得留）。
 
-        审计发现：此前三段全 SKIP 却输出 GATE PASS，等于「没跑过」被当成「跑过了」。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            # 干净的 PATH：确保 mypy/ruff/pytest 都找不到（未安装或被 PATH 屏蔽）。
-            env = {"PATH": "/usr/bin:/bin"}
-            for flag in ([], ["--strict"], ["--no-strict"]):
-                result = run("bash", GATE, "--root", root, *flag, env=env)
-                self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
-                self.assertIn("GATE INCONCLUSIVE", result.stdout)
-                self.assertNotIn("GATE PASS", result.stdout)
-
-    def test_gate_strict_turns_skip_into_failure(self):
-        """默认/--strict：一段真跑、其余 SKIP 必须 FAIL；--no-strict 仅兼容旧行为。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            bindir = root / "bin"
-            bindir.mkdir()
-            (bindir / "mypy").write_text("#!/bin/sh\nexit 0\n")
-            (bindir / "mypy").chmod(0o755)
-            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
-            for flag in ([], ["--strict"]):
-                result = run("bash", GATE, "--root", root, *flag, env=env)
-                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                self.assertIn("GATE FAIL", result.stdout)
-            legacy = run("bash", GATE, "--root", root, "--no-strict", env=env)
-            self.assertEqual(legacy.returncode, 0, legacy.stdout + legacy.stderr)
-            as_json = run("bash", GATE, "--root", root, "--json", env=env)
-            data = json.loads(as_json.stdout)
-            self.assertEqual(data["fails"], 0)
-            self.assertGreater(data["strict_skips"], 0)
-            self.assertEqual(data["ran"], 1)
-
-    def test_gate_probe_and_execution_use_same_interpreter(self):
-        """探测与执行必须一致：`pytest` 二进制存在但 python3 无该模块时不得假 FAIL。
-
-        审计发现：原先探测 `pytest` 二进制、执行 `python3 -m pytest` ——
-        二者指向不同解释器时会报 "No module named pytest" 假失败。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            bindir = root / "bin"
-            bindir.mkdir()
-            # 伪造一个 pytest 二进制，但它不是当前 python3 的模块 —— 正是原先假 FAIL 的场景。
-            (bindir / "pytest").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-            (bindir / "pytest").chmod(0o755)
-            env = {"PATH": f"{bindir}:/usr/bin:/bin"}
-            result = run("bash", GATE, "--root", root, env=env)
-            self.assertNotIn("No module named pytest", result.stdout + result.stderr)
-            self.assertNotIn("FAIL test", result.stdout)
-
-    def test_gate_detects_shebang_entry_without_extension(self):
-        """根目录只有一个 shebang-only 的无扩展名入口时，门必须认成 python 并**真跑**。
-
-        2026-11-26 实测缺陷：`detect_lang()` 只按 pyproject/setup.py/*.py 探测，`#!/usr/bin/env
-        python3` 的 `slugify` 判 unknown ⇒ 四段全 N/A ⇒ GATE INCONCLUSIVE（0 段真跑）。
-        而「入口无扩展名」是被审需求自己要求的形态，不能为凑门加 `.py` 后缀。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            entry = root / "slugify"
-            entry.write_text("#!/usr/bin/env python3\nprint('ok')\n", encoding="utf-8")
-            entry.chmod(0o755)
-            result = run("bash", GATE, "--root", root)
-            out = result.stdout + result.stderr
-            self.assertIn("PASS baseline", result.stdout, out)
-            self.assertNotIn("N/A typecheck", result.stdout, out)   # 认成 python 才会进本段
-            self.assertNotIn("语言未识别", result.stdout, out)
-            self.assertNotIn("GATE INCONCLUSIVE", result.stdout, out)
-
-    def test_gate_still_fails_shebang_entry_on_real_defect(self):
-        """负向：入口真有 lint 错时门必须 FAIL —— 不许只把 unknown 改成「空跑即 PASS」。
-
-        用 lint 不用 typecheck：typecheck 段可以被 `--cmd` 覆盖，真正在本缺陷路径上真跑的是
-        ruff 的 `--stdin-filename` 分支（曾把 rc 吞成 0 ⇒ 假绿，已被本用例咬住）。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            entry = root / "slugify"
-            entry.write_text("#!/usr/bin/env python3\nimport os\n", encoding="utf-8")   # F401 未使用
-            entry.chmod(0o755)
-            result = run("bash", GATE, "--root", root)
-            out = result.stdout + result.stderr
-            self.assertIn("lint", result.stdout, out)
-            self.assertTrue("FAIL lint" in result.stdout or "SKIP lint" in result.stdout, out)
-            if "SKIP lint" in result.stdout:          # 本机没 ruff：记 SKIP，不假 PASS
-                self.skipTest("本机无 ruff")
-            self.assertEqual(result.returncode, 1, out)
-            self.assertIn("GATE FAIL", result.stdout)
-
-    def test_gate_ignores_non_executable_and_extless_shebang_cases(self):
-        """探针只认『可执行 + 无扩展名 + #!』三条件同时成立，其余不许误判成 python。
-
-        非可执行的无扩展名文件、可执行但首行不是 #! 的文件都不能把仓判成 python；
-        可执行且 shebang 是 shell 的也不猜（宁可 unknown），免得让门对 shell 仓跑 mypy。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "notes").write_text("#!/usr/bin/env python3\n", encoding="utf-8")   # 无 x 位
-            sh = root / "run.sh"
-            sh.write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
-            sh.chmod(0o755)                                                           # 有扩展名
-            plain = root / "deploy"
-            plain.write_text("echo hi\n", encoding="utf-8")
-            plain.chmod(0o755)                                                        # 无 #!
-            result = run("bash", GATE, "--root", root, env={"PATH": "/usr/bin:/bin"})
-            self.assertIn("语言未识别", result.stdout, result.stdout + result.stderr)
-            self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
-
-    def test_gate_finds_baseline_in_copy_install_from_worktree_root(self):
-        """copy 模式安装 + worktree 根 ⇒ 基线必须被找到（曾静默 SKIP 掉 ⇒ 空门给绿）。
-
-        基线目录在 <install-root>/.codebuddy/skills/apt-devreviewer/references，
-        而评审的 --root 指向 worktree（不含技能目录）—— 两者不一致。
-        """
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / "copy-proj"
-            raw = run(
-                "bash", INSTALL, target, "--harness", "codebuddy", "--copy", "--profile", "full",
-                env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
-            )
-            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
-            run("git", "init", "-q", ".", cwd=target)
-            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
-                "commit", "--allow-empty", "-q", "-m", "init", cwd=target)
-            added = run("bash", WORKTREE, "add", "089.01", "--root", target, "--base", "HEAD")
-            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
-            wt = target / ".worktrees/089.01"
-            (wt / "a.py").write_text("x=1\n", encoding="utf-8")
-            result = run("bash", target / "apt-dir/scripts/review-gate.sh",
-                         "--root", wt)
-            self.assertIn("PASS baseline", result.stdout,
-                          "基线未找到：" + result.stdout + result.stderr)
+    # 06R 迁移说明：以下四个 shebang/基线用例（test_gate_detects_shebang_entry_without_extension、
+    # test_gate_still_fails_shebang_entry_on_real_defect、
+    # test_gate_ignores_non_executable_and_extless_shebang_cases、
+    # test_gate_finds_baseline_in_copy_install_from_worktree_root）测的是已删 review-gate.sh 的
+    # 语言探测与 lint 基线定位，没有现存对等判据；DE 自审留证要求迁移到 A21/A22（见下方
+    # test_a21_review_verdict_rejects_inconclusive_pass_conclusion 与 A22 判词校验），整段删除。
 
     def test_apt_paths_resolves_scripts_dir_inside_worktree(self):
         """worktree 内必须能解析出 apt 脚本目录（相对路径 apt-dir/ 在此必然失效）。
@@ -1419,33 +1114,9 @@ class AptRegressionTests(unittest.TestCase):
                 r = run("bash", str(Path(scripts) / probe), cwd=wt)
                 self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
 
-    def test_review_gate_worktree_without_paths_skips_test_stage(self):
-        """issue #2：worktree 无 --paths 时 SKIP test 段（strict 下算证据缺口），不误伤普通项目。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            run("git", "init", "-q", ".", cwd=root)
-            run("git", "-c", "user.email=t@t", "-c", "user.name=t",
-                "commit", "--allow-empty", "-q", "-m", "init", cwd=root)
-            added = run("bash", WORKTREE, "add", "089.01", "--root", root, "--base", "HEAD")
-            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
-            wt = root / ".worktrees/089.01"
-            (wt / "a.py").write_text("x=1\n", encoding="utf-8")
-            bindir = root / "bin"
-            bindir.mkdir()
-            for name, body in (("mypy", "exit 0"), ("pytest", "exit 0"),
-                               ("ruff", "exit 0")):
-                p = bindir / name
-                p.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-                p.chmod(0o755)
-            env = {"PATH": f"{bindir}:{os.environ.get('PATH', '')}"}
-            # 无 --paths：test 段 SKIP，严格档（默认）据此判 FAIL，且提示 --paths。
-            no_paths = run("bash", GATE, "--root", wt, env=env)
-            self.assertIn("SKIP test", no_paths.stdout)
-            self.assertIn("--paths", no_paths.stdout)
-            self.assertIn("GATE FAIL", no_paths.stdout)
-            # --cmd 显式覆盖仍优先（不被保护吞掉）。
-            override = run("bash", GATE, "--root", wt, "--cmd", "test=true", env=env)
-            self.assertIn("PASS test", override.stdout)
+    # 06R 迁移说明：test_review_gate_worktree_without_paths_skips_test_stage 测的
+    #  --paths/SKIP test 保护是被删 review-gate.sh 的私有实现；worktree 绝对路径解析仍由
+    #  test_apt_paths_resolves_scripts_dir_inside_worktree 覆盖，本用例整段删除。
 
     def test_role_skills_do_not_use_unresolvable_relative_script_path(self):
         """worktree 内的角色不得再用裸相对路径调脚本 —— 那必然失效。
@@ -1453,10 +1124,10 @@ class AptRegressionTests(unittest.TestCase):
         审计发现：所有角色 SKILL.md 让子代理跑相对路径 `apt-dir/scripts/*.sh`，
         而 DE 的工作目录是独立 checkout，里面没有 apt-dir/ ⇒ 开工第一条命令就失败。
 
-        判据只针对**在 worktree 内工作**的角色（de / reviewer）：它们的 CWD 不含 apt-dir/。
+        判据只针对**在 worktree 内工作**的角色（de）：它们的 CWD 不含 apt-dir/。
         apt-dm / apt-dir 等在项目根工作的角色，相对路径可用，不在此断言范围内。
         """
-        worktree_roles = ("apt-de", "apt-devreviewer")
+        worktree_roles = ("apt-de",)
         for role in worktree_roles:
             path = REPO / role / "SKILL.md"
             text = path.read_text(encoding="utf-8")
@@ -1767,7 +1438,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["tl_dispatcher"], "apt-dir")
         self.assertEqual(te["testplan_verdict_owner"], "apt-te")
         self.assertEqual(set(te["testplan_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
-        self.assertEqual(te["ticket_verdict_owner"], "apt-devreviewer")
+        self.assertEqual(te["ticket_verdict_owner"], "apt-de")
         self.assertEqual(set(te["ticket_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
         self.assertTrue(te["default_enabled"])
         self.assertEqual(flow["worktree_creator"], "apt-dm")
@@ -1813,7 +1484,7 @@ class AptRegressionTests(unittest.TestCase):
             ("apt-dm", "DE 不自建 worktree"),
             ("apt-dm", "gitlab"),
             ("apt-de", "测试结束"),
-            ("apt-devreviewer", "不得判 PASS"),
+            ("apt-de", "不得判 PASS"),
         ):
             self.assertIn(phrase, (REPO / role / "SKILL.md").read_text())
         self.assertIn(
@@ -1883,7 +1554,7 @@ class AptRegressionTests(unittest.TestCase):
         # 工单 04：TM/TE 均进 standard 本体（顺序按契约声明）。
         self.assertEqual(
             sorted(contract["profiles"]["standard"]["roles"]),
-            sorted(["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-devreviewer"]),
+            sorted(["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"]),
         )
         te = (REPO / "apt-te/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PASS", te)
@@ -1961,15 +1632,20 @@ class AptRegressionTests(unittest.TestCase):
             ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
             dirs_exist_ok=True,
         )
-        # 生产 apt-de/SKILL.md 为 3034 B，A3b 静态门限 3000 B；这是仓库当前的既有
-        # 不一致，与本例的 A3c 预算棘轮无关。只在 fixture 副本里删空行压到 <=3000 B，
-        # 既不改生产门限，也不削弱 A3c 对涨价授权的断言。
+        # 生产 apt-de/SKILL.md 为 3083 B，A3b 静态门限 3000 B；这是仓库当前的既有
+        # 不一致，与本例的 A3c 预算棘轮无关。06R 删掉了旧的「默认只做一张票」句，
+        # 改删当前文本里三处安全的同义冗余（开头地点状语重复 worktree、消息 PASS
+        # 与自审文件判词重复、职责 2 的「不改判据凑绿」与总述重复），把 fixture 副本
+        # 压到 <=3000 B；既不改生产 SKILL.md、也不削弱 A3c 对涨价授权的断言。
         fixture_de = root / "apt-de/SKILL.md"
         fixture_text = fixture_de.read_text(encoding="utf-8")
-        # fixture 与本例 A3c 无关：删去重复表达“一票做完即退出”的 42 B，留全部边界语义。
-        redundant = "默认只做一张票，做完即退出。"
-        self.assertIn(redundant, fixture_text)
-        fixture_text = fixture_text.replace(redundant, "", 1)
+        for redundant in (
+            "在分配的工作区内",
+            "消息/commit message 的 PASS 不算证据。",
+            "DE 不改判据凑绿。",
+        ):
+            self.assertIn(redundant, fixture_text)
+            fixture_text = fixture_text.replace(redundant, "", 1)
         fixture_de.write_text(fixture_text, encoding="utf-8")
         self.assertLessEqual(len(fixture_de.read_bytes()), 3000)
 
@@ -2536,20 +2212,10 @@ else:
             self.assertIn("inbox/*/", lines)
             self.assertNotIn("node_modulesinbox/*/", lines)
 
-    def test_gate_json_survives_pipe_in_command(self):
-        """--json 的字段分隔不能被命令里的管道切碎：曾抛 ValueError 且仍退出 0。"""
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "a.py").write_text("x=1\n", encoding="utf-8")
-            result = run("bash", GATE, "--root", root, "--lang", "python", "--json",
-                         "--cmd", "typecheck=true",
-                         "--cmd", "lint=echo hi | cat",
-                         "--cmd", "test=true")
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertNotIn("Traceback", result.stderr)
-            payload = json.loads(result.stdout)
-            self.assertEqual(payload["gate"], "PASS")
-            self.assertIn("echo hi | cat", [s["command"] for s in payload["stages"]])
+    # 06R 迁移说明：test_gate_json_survives_pipe_in_command 测的是被删 review-gate.sh
+    #  的 --json 输出分隔符；A21/A22 判词用 YAML 文件留证、分别由
+    #  test_a21_review_verdict_rejects_inconclusive_pass_conclusion 与 review-verify.sh 校验，
+    #  不再有此输出契约，整段删除。
 
     def test_git_hooks_backup_and_restore_existing_hookspath(self):
         """覆盖已有 core.hooksPath 前必须备份，--uninstall 恢复原值（husky 不能被顶掉后丢失）。"""
@@ -2691,9 +2357,9 @@ else:
                        "--no-artifact-check", "--with", "pde", env=env)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             user_agents = home / ".pi/agent/agents"
-            self.assertTrue((user_agents / "apt-devreviewer.md").is_symlink(), made.stdout)
-            self.assertIn("skills: apt-devreviewer",
-                          (user_agents / "apt-devreviewer.md").read_text(encoding="utf-8"))
+            self.assertTrue((user_agents / "apt-de.md").is_symlink(), made.stdout)
+            self.assertIn("skills: apt-de",
+                          (user_agents / "apt-de.md").read_text(encoding="utf-8"))
             self.assertFalse((home / ".pi/agents").exists(),
                              "用户级不得再落到死路径 ~/.pi/agents/")
 
@@ -2711,7 +2377,7 @@ else:
             )
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
 
-            roles = {"apt-dir", "apt-dm", "apt-de", "apt-devreviewer"}
+            roles = {"apt-dir", "apt-dm", "apt-de"}
             roots = {
                 ".agents/skills",       # codex / pi-coding-agent / opencode2
                 ".claude/skills",       # claudecode
@@ -2743,7 +2409,7 @@ else:
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
         # 2026-12-07 用户裁定：apt-tm 由子代理改常驻 pane（4 pane）。
         pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-tm"}
-        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-devreviewer", "apt-te"}
+        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-te"}
         skills = contract.get("skills") or {}
         self.assertEqual(set(skills), pane_roles | sub_roles)
         for role, spec in skills.items():
@@ -2760,7 +2426,7 @@ else:
             self.assertIn(target, body, role)
 
         team = (REPO / "apt-dir/team.md").read_text(encoding="utf-8")
-        for token in ("subagent", "terminal create", "apt-de", "apt-devreviewer", "apt-tm", "apt-te"):
+        for token in ("subagent", "terminal create", "apt-de", "apt-tm", "apt-te"):
             self.assertIn(token, team)
 
     def test_dispatch_wording_has_no_default_escape_hatch(self):
@@ -3077,7 +2743,7 @@ else:
                 review.write_text(
                     f'ticket: "008.tck01"\ncandidate_commit: "{sha}"\n'
                     'reviewer_context:\n  kind: fresh\n  dispatcher: apt-dm\n  parent_session: "s1"\n'
-                    'rubric_ref:\n  - "apt-devreviewer/references/CHECKLIST.md"\n'
+                    'rubric_ref:\n  - "apt-de/references/CHECKLIST.md"\n'
                     'finding_trace:\n  - finding: f1\n    action: a1\n    status: OPEN\n'
                     f'verdicts:\n  - ac: "008.ac01"\n    verdict: {verdict}\n'
                     '    evidence: e1.md\n'
@@ -3096,7 +2762,7 @@ else:
 
             r = setup(conclusion="INCONCLUSIVE")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("A21 review verdict：校验通过", r.stdout)
+            self.assertIn("A21 DE 自审证据：校验通过", r.stdout)
 
             r = setup(verdict="PASS", status="REVIEW")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

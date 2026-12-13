@@ -30,6 +30,6 @@ DIR 指派、SPEC 正文的验收判据与 `## 验证面`、审查过的 readine
 
 - 形态：常驻 pane（`run_id apt-tm`，pane 标题精确为 `apt-tm`），由 `apt-dir` 指派；`apt-te` 由本角色派发。边界见 `team/00-runtime-boundary.md`，pane 动作见 `10-pane-role.md`，派发细则见 `07b-dispatch.md`。
 - 只写 `docs/test/plan`、`docs/test/report`；不改产品代码、SPEC、工单或测试断言。
-- 不执行测试、不判 testplan 结果、不判票、不判合并或发布、不闭环 AC：merge/push/回滚/发布只归 `apt-dm`，逐票判词归 `apt-devreviewer`，AC 裁决归 DIR。
+- 不执行测试、不判 testplan 结果、不判票、不判合并或发布、不闭环 AC：merge/push/回滚/发布只归 `apt-dm`，逐票判词归 `apt-de`，AC 裁决归 DIR。
 - 设备窗口由本角色按资源占用编排分配；同一设备同一时刻只允许一个 TE。TE 只进各自集成 worktree，不让其自建或销毁 worktree。判定面缺失先立注入面/观测面票，不把「设备上没有该状态」写成已验证；环境起不来写 `[UNK]`，不得把没跑当通过。
 - 必用 `handoff` 交接测试策略与证据收口（产物落 `docs/handoff/`）；技能不可用标 `[SKILL_UNAVAILABLE]` 回报，不静默降级。原始证据须在票完成时由证据 commit 入库，工作区未跟踪文件不算完成证据；脚本用 `$APT_SCRIPTS` 绝对路径。

@@ -29,7 +29,7 @@ checks:
 
     sed -i ''s|verification_readiness_gate: 33-a14-verification-readiness.sh|verification_readiness_gate: 33-a14-does-not-exist.sh|'' apt-dir/apt_contract.yaml
 
-    sed -i ''s|gates: \[check, review-gate, assert-guard\]|gates: [check, no-such-gate, assert-guard]|'' apt-dir/apt_contract.yaml
+    sed -i ''s|gates: \[check, assert-guard\]|gates: [check, no-such-gate, assert-guard]|'' apt-dir/apt_contract.yaml
 
     # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
 
@@ -53,7 +53,7 @@ checks:
   - A3
   level: block
   desc: A3 产物目录 / 运行时目录
-  negative: mkdir -p docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/pd/acceptance && [ -d "$d" ] && rmdir "$d"
+  negative: 'mkdir -p docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} && d=docs/pd/acceptance && [ -d "$d" ] && rmdir "$d" && touch .apt-neg-marker'
   expect_token: 目录缺失 docs/pd/acceptance
   env: 'cat > .neg-drop.py <<''EOF''
 
@@ -94,8 +94,8 @@ checks:
   - A4
   level: block
   desc: A4 脚本齐备可执行 + 已废止不得回潮
-  negative: chmod -x apt-dir/scripts/review-gate.sh
-  expect_token: core_scripts 脚本缺失或不可执行 review-gate.sh
+  negative: chmod -x apt-dir/scripts/install-skills.sh
+  expect_token: core_scripts 脚本缺失或不可执行 install-skills.sh
 - file: 07-a5-harness.sh
   ids:
   - A5
@@ -169,7 +169,7 @@ checks:
   - A6h
   level: block
   desc: A6h 评审基线 / 可执行静态门 / 安全边界
-  negative: rm -f apt-devreviewer/references/cpp.md
+  negative: rm -f apt-de/references/cpp.md
   expect_token: 基线缺失：cpp.md
 - file: 16-a6i-workflow.sh
   ids:
@@ -297,7 +297,7 @@ checks:
   - A8
   level: block
   desc: A8 硬规则 → 执行者映射（确定性审计；无执行者 WARN 计 debt）＋ A8b 已移除角色残留扫描
-  negative: 'sed -i ''s/^      enforced_by: pi_coding_agent_tools$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
+  negative: 'sed -i ''s/^      enforced_by: evals$/      enforced_by: fantasy_kind/'' apt-dir/apt_contract.yaml'
   expect_token: 执行者类型非法：fantasy_kind
 - file: 25-ci-yaml.sh
   ids:
@@ -311,15 +311,15 @@ checks:
   - A6n
   level: block
   desc: A6n claudecode 命名子代理（.claude/agents）定义与契约 role_tools 精确一致
-  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-devreviewer.md'
-  expect_token: claude 命名子代理 apt-devreviewer：tools 与契约不一致
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, Write/'' apt-dir/harness/claudecode-agents/apt-de.md'
+  expect_token: claude 命名子代理 apt-de：tools 与契约不一致
 - file: 28-a6o-codebuddy-agents.sh
   ids:
   - A6o
   level: block
   desc: A6o codebuddy 命名子代理（.codebuddy/agents）定义与契约 role_tools 精确一致
-  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-devreviewer.md'
-  expect_token: cbc 命名子代理 apt-devreviewer：tools 与契约不一致
+  negative: 'sed -i ''s/^tools: .*/tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Write/'' apt-dir/harness/codebuddy-agents/apt-de.md'
+  expect_token: cbc 命名子代理 apt-de：tools 与契约不一致
 - file: 29-a-neg-tokens.sh
   ids:
   - A10
@@ -558,7 +558,7 @@ checks:
   - A4
   level: block
   desc: A4 负控：A15 门脚本回潮 ⇒ 红
-  negative: 'touch apt-dir/scripts/34-a15-change-control.sh
+  negative: 'mkdir -p apt-dir/scripts && touch apt-dir/scripts/34-a15-change-control.sh
 
     '
   expect_token: 已废止脚本回潮
@@ -567,7 +567,7 @@ checks:
   - A4
   level: block
   desc: A4 负控：A16 门脚本回潮 ⇒ 红
-  negative: 'touch apt-dir/scripts/35-a16-acceptance-criteria.sh
+  negative: 'mkdir -p apt-dir/scripts && touch apt-dir/scripts/35-a16-acceptance-criteria.sh
 
     '
   expect_token: 已废止脚本回潮
@@ -682,7 +682,7 @@ checks:
   ids:
   - A21
   level: block
-  desc: A21 review verdict 判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
+  desc: A21 DE 自审证据完整性：逐票判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
   negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
 
     T=docs/dev/tickets/007.tck01-demo-261207T2300-V1.md
@@ -691,7 +691,7 @@ checks:
 
     printf ''%s\n'' ''状态：REVIEW'' ''candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'' ''判据：007.ac01 007.ac02'' > "$T"
 
-    printf ''%s\n'' ''ticket: "007.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "补证据"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "e1.md"'' ''  - ac: "007.ac02"'' ''    verdict: PASS'' ''    evidence: "e2.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+    printf ''%s\n'' ''ticket: "007.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-de/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "补证据"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "e1.md"'' ''  - ac: "007.ac02"'' ''    verdict: PASS'' ''    evidence: "e2.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
 
     sed -i ''/ac: "007.ac02"/,+2d'' "$V"
 
@@ -705,11 +705,11 @@ checks:
 
     '
   expect_token:
-  - 无对应判词
-  - 判词全 PASS 但门读数 rc=1
-  - candidate_commit 与票面不一致
-  - reviewer_context=same-session
-  - finding_trace 条目缺「action」
+  - "[A21] 无对应判词"
+  - "[A21] 判词全 PASS 但门读数 rc=1"
+  - "[A21] candidate_commit 与票面不一致"
+  - "[A21] reviewer_context=same-session"
+  - "[A21] finding_trace 条目缺「action」"
 - file: 41-a22-review-verify.sh
   ids:
   - A22
@@ -737,13 +737,13 @@ checks:
 
     printf ''%s\n'' ''状态：REVIEW'' "candidate_commit: $SHA" ''判据：007.ac01 007.ac02'' > "$T"
 
-    printf ''%s\n'' ''ticket: "007.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "missing.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+    printf ''%s\n'' ''ticket: "007.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-de/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: RESOLVED'' ''verdicts:'' ''  - ac: "007.ac01"'' ''    verdict: PASS'' ''    evidence: "missing.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
 
     '
   expect_token:
-  - 证据路径不存在
-  - 集合护栏失效
-  - 基线落后 master
+  - "[A22] 证据路径不存在"
+  - "[A22] 集合护栏失效"
+  - "[A22] 基线落后 master"
 - file: 40-a21-review-verdict.sh
   ids:
   - A21
@@ -757,10 +757,10 @@ checks:
 
     printf ''%s\n'' ''状态：REVIEW'' ''candidate_commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'' ''判据：008.ac01'' > "$T"
 
-    printf ''%s\n'' ''ticket: "008.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+    printf ''%s\n'' ''ticket: "008.tck01"'' ''candidate_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'' ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-de/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
 
     '
-  expect_token: 判词 INCONCLUSIVE/FAIL 但结论 PASS
+  expect_token: "[A21] 判词 INCONCLUSIVE/FAIL 但结论 PASS"
 - file: 41-a22-review-verify.sh
   ids:
   - A22
@@ -780,7 +780,7 @@ checks:
 
     printf ''%s\n'' ''状态：REVIEW'' "candidate_commit: $SHA" ''判据：008.ac01'' > "$T"
 
-    printf ''%s\n'' ''ticket: "008.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-devreviewer/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
+    printf ''%s\n'' ''ticket: "008.tck01"'' "candidate_commit: \"$SHA\"" ''reviewer_context:'' ''  kind: fresh'' ''  dispatcher: apt-dm'' ''  parent_session: "s1"'' ''rubric_ref:'' ''  - "apt-de/references/CHECKLIST.md"'' ''finding_trace:'' ''  - finding: "f1"'' ''    action: "a1"'' ''    status: OPEN'' ''verdicts:'' ''  - ac: "008.ac01"'' ''    verdict: INCONCLUSIVE'' ''    evidence: "e1.md"'' ''gate_readings:'' ''  - cmd: "check-apt.sh"'' ''    rc: 0'' ''conclusion: PASS'' > "$V"
 
     '
-  expect_token: 判词 INCONCLUSIVE/FAIL 但结论 PASS
+  expect_token: "[A22] 判词 INCONCLUSIVE/FAIL 但结论 PASS"

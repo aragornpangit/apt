@@ -53,13 +53,13 @@ schema 见 `apt-dir/artifacts/review.schema.yaml`）。摘要、消息、commit 
 # 判词输入三件套（IR-1a~1g，已自动化）
 
 **一条命令跑完**：`bash "$APT_SCRIPTS/review-verify.sh" --root <项目根>`（输出只列失败项 + 通过计数）。
-门读数配套：`bash "$APT_SCRIPTS/review-gate.sh" --root <项目根> --diff-base <ref>`（自动推 `--paths`）。
+门读数配套：`bash "$APT_SCRIPTS/check-apt.sh" --root <项目根>`（静态门）；自审产物必含逐条 cmd 与 rc。
 两者都通过才写 PASS；任一 FAIL 只能写 TRACE-LOST / INCONCLUSIVE。
 
 | 项 | 机检内容（实现见 `apt-dir/scripts/review-verify.sh`） |
 |---|---|
 | IR-1a | candidate_commit 可达：`git cat-file -t` + `git merge-base --is-ancestor` 两条都要过 |
-| IR-1b | 交付区间非空：`git rev-list --count <base>..HEAD` > 0；**仅 `review-verify.sh --base REF` 时执行，A22 门链不覆盖**，需 reviewer 手动带 `--base` 跑 |
+| IR-1b | 交付区间非空：`git rev-list --count <base>..HEAD` > 0；**仅 `review-verify.sh --base REF` 时执行，A22 门链不覆盖**，需 DE 手动带 `--base` 跑 |
 | IR-1c | 门读数带命令：`gate_readings` 每条都含 `cmd` + `rc`，rc 显式取、不接管道 |
 | IR-1d | 证据路径存在：逐 AC 判词的 `evidence` 指向真实文件（替代已退役的 selfproof 工具） |
 | IR-1e | 集合护栏：票面每个 acNN 都有判词；`finding_trace` 三列齐备；短 sha 不与全长混比 |
