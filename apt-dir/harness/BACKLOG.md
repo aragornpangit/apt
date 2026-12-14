@@ -47,13 +47,23 @@ blind=1 —— 原因是多脚本命中时逐条 `ok` 而 `bad` 只出一条，v
 `orca-launch.sh` / `orca-pane-snapshot.sh` / `spawn-helper.sh` / `orca-fix-cli-impl.sh`。
 README 的「门禁类脚本」措辞可保持，因为私有码现在自带权威说明。
 
-## pi-coding-agent 派发没有平台原生通道（2026-11-22 实测 pi 1.5.2）
+## pi-coding-agent 派发没有平台原生通道 —— **已收口（2026-12-14 复测 pi 1.10.0 + pi-subagents 0.90.0）**
 
-pi 本版本无 `delegate` 工具、也不自动消费 `.pi/agents/*.md` 的 `inheritSkills/skills` frontmatter：
-子代理派发只能「另起 pi 进程 + `--no-skills --skill <白名单>` + 模板正文作 system prompt」
-（`harness/pi-coding-agent.md` 已按实测改写）。后果：pi-coding-agent 侧的派发是**调用方按规格手工执行**，漏注入白名单
-即静默降级为「技能不存在」。可选收口方向：给 pi-coding-agent 加一个薄封装脚本（读 `.pi/agents/<role>.md`
-的 frontmatter 自动拼 `--no-skills --skill …` 与 `-p`），把「规格」变成「可执行命令」。
+原结论（2026-11-22 实测 pi 1.5.2）：无 `delegate` 工具、不消费 `.pi/agents/*.md`，只能另起进程
+`--no-skills --skill <白名单>` + 模板正文作 system prompt，漏注入即静默降级为「技能不存在」。
+**该结论在 1.10.0 上已不成立**，实测推翻：
+
+- 装 `npm:pi-subagents` 后**有原生 `subagent` 工具**，并**直接消费项目 `.pi/agents/*.md`**：
+  在 `/tmp/pitest/.pi/agents/probe.md` 放一个 `name: probe` 的定义，主会话 `subagent({agent:"probe"})`
+  即派发成功（子代理执行 `echo PI_SUBAGENT_OK` 原样回报，Mission `f7587d61`，4.3s，配额 1/64）。
+  缺定义时的报错也很有用：会列出可用清单（builtin 13 / user agents / project agents）并指出最近的可替代 agent，
+  不是静默失败。
+- 因此「薄封装脚本」这个收口方向**不必做了** —— 规格已经是可执行能力，桥在扩展里。
+- 落点纪律不变（实测确认）：项目 `<root>/.pi/agents/`、用户 `~/.pi/agent/agents/`；**不扫** `~/.pi/agents/`。
+  本机 `~/.pi/agent/agents/` 现有 apt 的 5 个 agent 角色（ae/de/pde/reviewer/te），与契约一致
+  （dir/dm/am/tm 是 pane 角色，不需要子代理定义）。`gen-role-agents.sh --check` rc=0。
+- 保留仍需注意的点：扩展没装时会退回旧路径（另起 pi 进程 + 白名单），此时漏注入白名单仍是静默降级 ——
+  所以矩阵 `required_extensions` 仍要求 `npm:pi-subagents`，A17 门继续守它。
 
 ## REA 通道可达 ≠ 后端就绪（2026-11-22 实测）
 
