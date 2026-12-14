@@ -8,7 +8,13 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；完整需求先落 `docs/pd/acceptance/` 的 AC 并交用户确认，SPEC 正文含 `## 需求` 节。
 2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 SPEC 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿）并一票一 commit。首张 DE 开工后 AC 冻结。
-3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后，在该 SPEC 的 integration 分支上只跑一次完整集成门、一次 merge/push；ticket 从 `REVIEW` 统一转 `DONE`。
+3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后按四段次序收尾：**① SPEC 级终审** → **② merge** → **③ 合流后重跑门** → **④ push**（细节见下）。
+   - **① SPEC 级终审**：全票 `PASS` 后、merge 前，再派一次**未参与本 SPEC 任一票**的 reviewer，输入换成 `main...<集成分支>` 全量 diff 加 SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**这是流程一步、不设机检**（全量 diff 无法可靠机判）。
+   - **② merge**：DM 在该 SPEC 的 integration 分支（集成分支）上做一次 merge（不按单票 merge）。
+   - **③ 合流后重跑门**：merge 之后、push 之前，**必须在集成分支上重跑** `bash apt-dir/bin/apt verify --full <项目根>`（全部门 + 单测 + 负控，默认 strict 语义：应执行却 SKIP 是证据缺口）；SPEC 写了 `smoke:` 的一并执行该命令并核对期望退出码。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
+   - **④ push**：只推 GitLab 远程，一次 push；ticket 从 `REVIEW` 统一转 `DONE`。
+
+   为什么 ③ 不能省：全票 PASS 只证明各自票内的真值，跨票合并后的树是**新对象**——它可以编译失败、可以重复定义、可以让两条各自绿的判据互相抵消。只跑一次「合流前」的门等于用合流前的证据给合流后的树签收。
 
 非 PASS 时，DE 停止并保留既有判词。返工按下面的回路走，四步都要留痕：
 
@@ -45,7 +51,7 @@ evidence、review verdict、change-order 是控制产物，不是工作颗粒；
 ## 产物最小字段
 
 - SPEC：用户需求、调研引用、问题、场景、方案、用户故事、`{seq}.ac{NN}`、范围外、开放问题、用户批准版本与时间。
-- SPEC：已批准 SPEC（含需求正文）/调研引用、Proposal 取舍、方案、可测判据、测试接缝、`smoke`、范围外、依赖。
+- SPEC：已批准 SPEC（含需求正文）/调研引用、Proposal 取舍、方案、可测判据、测试接缝、`smoke`（**选填**：一条可执行集成命令 + 期望退出码，DM 在合流后、push 前执行；不写则记 `smoke: none` 并在 SPEC 里说明理由，由 reviewer 在终审时**显式接受**——「没写」不等于「不需要」）、范围外、依赖。
 - ticket：目标、输入、判据、判定面、文件边界、依赖、状态、验证、`gitlab_issue`；状态取值 `REVIEW` / `REOPEN` / `DONE` / `BLOCKED`（均由 `apt-dir/artifacts/ticket.schema.yaml` 的 `status_values` 强制）；`REVIEW` 记 `candidate_commit` / `review_commit` / `evidence_commit`，`REOPEN` 记失败候选 `candidate_commit` + `reopen_reason`（指回判词），`BLOCKED` 记 `reopen_reason`（阻塞源），`DONE` 补 `merge_commit` / `push_remote`；硬件另记设备与退出证据。
 - 验证计划：`seq`、`track`、`status`、SPEC 与 sha256、逐 AC 判定面、纵向交付链、SPEC sha256、WIP；device 轨再加设备矩阵与实验协议。
 

@@ -38,7 +38,7 @@
 用户 ↔ DIR：拟 AC → 用户逐条确认 →（按需 AM 调研）→ DIR 拟 SPEC → A16 → 用户批准 SPEC（含需求正文）
   → PDE 起草 SPEC → DIR 批准 SPEC → DIR 派 TM 出 readiness → DIR 批准 → A14
   → DM 按纵向交付链拆票 → DE 实现 → reviewer 逐票判词 →（device 轨）TM 派 TE 执行
-  → DM 按 SPEC 一次集成门 / 一次 merge/push → DIR 逐条签收 AC
+  → SPEC 级终审 → merge → 合流后重跑门（含 `smoke:`）→ push → DIR 逐条签收 AC
 ```
 
 AC 语义变化走 APPROVED change-order 并经 A15 放行。两道闸串行：SPEC 待 AC 稳定后由 DIR 批准，readiness 只能从已批准 SPEC 的 `## 验证面` 派生并由 DIR 批准，A14 在 readiness 批准后、首张 DE 派工前跑。失败恢复、评审阶梯与验收处置见 [`06-workflow.md`](06-workflow.md)。

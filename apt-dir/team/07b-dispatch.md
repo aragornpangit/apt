@@ -20,6 +20,13 @@
 
 **DE 模板（节选）**：单元 `实现 ticket <票号>`（默认一票一子代理；同 SPEC 微票另列，仍一票一 commit）；输入 SPEC、ticket 路径、判据；边界只改 ticket `touches` 内文件、不碰 GitLab、不 merge/push；验证 `implement` 单票闭环（内部 `tdd` 红绿 → 受影响测试 + 一条关键回归 → `code-review` 自审）后 commit，附命令 + 退出码；回报 SPEC 编号、功能分支、commit SHA、改动文件、判据读数、未决项。
 
+**两级评审（2026-12-04 用户裁定，2026-12-14 按当前布局落地）**：
+
+- **票级**：一票一派，输入是被审票的 commit + diff + 票面判据。
+- **SPEC 级终审**：全部票 `PASS` 后、merge 前，再派一次**未参与本 SPEC 任一票**的 reviewer，输入换成 `main...<集成分支>` 全量 diff + SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**这是流程一步、不设机检**（全量 diff 无法可靠机判）。
+- **合流后必须重跑**：DM merge 后在集成分支上重跑 `bash apt-dir/bin/apt verify --full <项目根>`（全部门 + 单测 + 负控；应执行却 SKIP 是证据缺口，不得拿 SKIP 凑绿），SPEC 写了 `smoke:` 的一并执行其命令与期望退出码；任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。次序见 [`06-workflow.md`](06-workflow.md) 第 3 步。
+- `tests/e2e/` **不设产出义务**（2026-12-04 用户裁定）：跨票集成由上面两项兼顾，不另立 e2e 用例目录，也不派任何测试线角色。
+
 **DE 自审判词模板（节选）**：单元 `每票在 implement 内跑 code-review 自审`（同 SPEC 的 `review_set` 评审开始后冻结，逐票独立判词）；输入 SPEC、票面 commit/diff/判据、候选树与测试证据；边界不 merge/push、不改判据；验证逐票 `check-apt.sh` + 关键/低成本影响面，留 rc 与判词产物 `docs/dev/reviews/`，全量套件每个 SPEC 的 integration 分支至多一次；回报每票 PASS/FAIL/INCONCLUSIVE + 证据路径、阻断项。`GATE INCONCLUSIVE`/无证据不得判 PASS；DM 不代写判词，DE 不改判据凑绿。重派口径（非 PASS、派新 DE 自审、核环境后重跑）见 [`06-workflow.md`](06-workflow.md)。
 
 **TE 模板（节选）**：输入必须是 `docs/test/plan/{seq}.tp{NN}-*.yaml` 的 READY `readiness` 节与 `plan.cases` 用例表、TM 分配的设备窗口与证据目录；边界按票面判据执行采集：只跑计划内命令、只写分配的证据目录，不改产品代码/测试/断言或 testplan；写入范围须对上契约 `role_write_scopes`，收尾前跑 `write-scope-guard.sh --role apt-te --root <WORKTREE> --base <EXPECTED_SHA> --extra <证据目录>`（rc=0 才算守住）；回报计划 ID、用例 ID、命令、退出码、证据路径、未执行项与 testplan 三态判词。派 TE 者写 `--settings .apt/role-settings/apt-te.json` 时引擎按 `Edit(...)` 规则拒绝越界写入，但 bash 重定向不过 Edit 权限面，故 guard 必跑。TM 与 DM 派单同样写明写入范围并按角色跑 guard。

@@ -10,8 +10,8 @@
    2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 SPEC 的评审集合。
    实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后将同一 SPEC 下的全部 ticket 交给
    **未参与该 SPEC 任一票实现**的 reviewer session；每票独立 PASS/FAIL/INCONCLUSIVE，ticket 评审始终必需，跨票架构/共享契约/
-   高风险 SPEC 再加 SPEC 级终审。每个 SPEC 在其 integration 分支上做一次全量集成门、一次合流确认、一次 push 和一份
-   集成交付记录；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
+   高风险 SPEC 再加 SPEC 级终审。每个 SPEC 在其 integration 分支上走 SPEC 级终审 → merge → **合流后重跑门** → 一次 push
+   （以合流后的树重跑，不用合流前的读数给合流后的树签收）；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
    仍归 DIR。
 3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 tm READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
