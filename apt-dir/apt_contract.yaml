@@ -257,8 +257,13 @@ role_permissions:
       gap: 平台层仍是工具级（pi-coding-agent/cbc 的 write 都是路径无关）；行为侧红线由 evals 覆盖
   apt-dm:
     - rule: merge/push 必须按授权范围执行
-      enforced_by: gate
-      check: "gate_exists: 16-a6i-workflow.sh"
+      # 2026-12-14 从 apt/audit-doc-consistency 移植（8eecb58）：原挂 gate_exists: 16-a6i-workflow.sh
+      # 是**假执行者** —— A6i 只做结构文本断言（查 SKILL.md 写了 merge_commit、契约
+      # push_policy.authority == apt-dm），它**不执行**「按授权范围 push」。DM 是常驻 pane，
+      # 没有子代理工具白名单载体，pi/cbc 的工具级 deny 表达不了「只许推授权分支」。
+      # 记 debt：收口前不得按「已保证」对外讲。
+      enforced_by: none
+      gap: 无引擎级执行者——DM 是常驻 pane，无子代理工具白名单载体；A6i 只做结构文本断言（查 SKILL.md 写了 merge_commit、契约 push_policy.authority），并不执行「按授权范围 push」，不得据此称已保证
     - rule: 只推项目远程（GitLab），不新增/不改远端
       enforced_by: gate
       check: "gate_exists: 16-a6i-workflow.sh"

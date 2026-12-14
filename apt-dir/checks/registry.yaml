@@ -204,6 +204,18 @@ checks:
   ids:
   - A6i
   level: block
+  desc: A6i 渠道计数一致性 —— 正文写错数字必须红（2026-11-30 审计，2026-12-14 移植）
+  # 独立条目而不是塞进上面那条的 env：上面那条的 `negative` 会 `pop workflow_contract`，
+  # 于是 A6i 的 `if chain:` 整块被跳过，渠道计数断言根本不会执行 —— 实测就是这样得到
+  # 「门红了但没命中声明标识」的 blind 判词。负控必须在断言真正会跑的那条路径上注入。
+  # 起因：文档写「8 渠道 / 通用 9 个」，契约是 10 通用 + 2 视觉；A6i 只逐 channel 查 token
+  # 出现、不查计数 ⇒ 三个数字各自漂移而门恒绿。
+  negative: 'sed -i ''s/覆盖契约 `research_channels` 全部渠道/覆盖 8 渠道/'' apt-am/SKILL.md'
+  expect_token: 渠道计数一致 apt-am
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
   desc: A6i profile_addons.tm 复活 ⇒ 红（B2b 新增，TM 只随 device 轨）
   negative: 'python3 - <<''PY''
 
