@@ -58,6 +58,24 @@ if [ -f "$SENDMSG" ]; then
 else
   bad "缺 send-msg.sh，门铃通道无法校验"
 fi
+
+# 运行适配器私有退出码必须自带「退出码」说明段（2026-11-22 审计遗留，2026-12-14 收口）。
+# 门禁类退出码由契约 `exit_codes` 统一；但运行适配器另有私有码 —— close-helper 的 rc=3
+# 「有未读回报不关」、ctx-budget 的 rc=5「已达动作线」、spawn-helper 的 rc=5「建了但解析不到
+# handle」——这些从契约表推不出来，不写头部就只能读源码猜。判据取「用了 exit 4/5 就必须有
+# 声明段」：只用 0/1/2/3 的与契约表一致，不强制重写。
+_nodecl=""
+for f in "$REPO"/apt-dir/scripts/*.sh; do
+  [ -f "$f" ] || continue
+  if grep -qE 'exit (4|5)\b' "$f" && ! grep -q '退出码' "$f"; then
+    _nodecl="${_nodecl:+$_nodecl,}$(basename "$f")"
+  fi
+done
+if [ -z "$_nodecl" ]; then
+  ok "运行适配器私有退出码均已声明（用 exit 4/5 的脚本头部须有「退出码」段）"
+else
+  bad "以下脚本用私有退出码 exit 4/5 但头部未声明含义：$_nodecl"
+fi
 DB="$(python3 -c 'import sys,yaml;d=yaml.safe_load(open(sys.argv[1],encoding="utf-8"));print((((d.get("runtimes") or {}).get("herdr") or {}).get("doorbell") or ""))' "$MATRIX_YAML" 2>/dev/null || true)"
 case "$DB" in
   *'agent prompt'*) ok "矩阵 runtimes.herdr.doorbell 指向 herdr agent prompt" ;;

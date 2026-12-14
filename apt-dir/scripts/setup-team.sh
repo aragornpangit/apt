@@ -6,6 +6,9 @@
 #   --reload       对已在跑的 pane 补发技能命令（重载技能，不重发启动命令；codex 在新会话重开）
 #   --harness      harness 名：codebuddy（默认）| pi-coding-agent | opencode2 | codex | claudecode | hermes（亦可 $APT_HARNESS；$APT_HARNESS_CMD 整体覆盖）
 #   需要环境变量 HERDR_ENV=1、HERDR_PANE_ID、HERDR_TAB_ID、HERDR_WORKSPACE_ID
+# 退出码：0 全部就绪（或 --dry-run 已输出计划）；2 用法/环境缺失（未知参数、缺 HERDR_* 、
+#          harness 名或启动命令无法解析）；4 平台动作失败（tab/pane 创建或解析不到目标 pane）。
+#          2 是「调用方写错」，4 是「平台没做到」—— 两者都不自动重试。
 set -eu
 DRY=0; START=1; FORCE=0; RELOAD=0; HARNESS_ARG=""
 while [ $# -gt 0 ]; do

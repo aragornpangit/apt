@@ -9,6 +9,9 @@
 # 结果：`orca agent hooks status` 报 Cannot find module './impl/format'（升级后必复发）。
 # 修法：把本机已安装的 jsonc-parser（同主版本 3.x）的 UMD impl/*.js 复制到 out/cli/impl/。
 # 幂等：目标文件已存在则跳过；不改 index.js、不改任何判据。
+# 退出码：0 已修好（--check 判定也走 0）；1 --check 判定仍缺子模块；2 用法；
+#          3 环境不符（找不到启动器 / artifact 目录无效）；4 源缺 impl 子模块或复制失败；
+#          5 已复制但回验仍失败。
 set -eu
 CHECK=0; ARTIFACT=""
 while [ $# -gt 0 ]; do

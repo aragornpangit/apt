@@ -139,6 +139,16 @@ checks:
   ids:
   - A5b
   level: block
+  desc: A5b 运行适配器私有退出码未声明 —— 必须红
+  negative: |
+    # 私有退出码声明负控（2026-11-22 审计遗留的收口锁）：删掉 setup-team.sh 的「退出码」段，
+    # 它用 exit 2/4，删后就必须报缺口而非静默通过。
+    sed -i '/^# 退出码：0 全部就绪/,+2d' apt-dir/scripts/setup-team.sh
+  expect_token: 头部未声明含义：setup-team.sh
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
   desc: A5b 矩阵把门铃写成敲键盘降级 —— 必须红
   negative: |
     # 矩阵负控（同上裁定）：doorbell 描述若仍宣称退回 pane send-text，与实现漂移。

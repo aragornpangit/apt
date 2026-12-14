@@ -34,6 +34,9 @@ done
 
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 MATRIX="$DIR/harness-matrix.sh"
+# 退出码：0 已创建/--dry-run 已打印；2 用法或参数非法；
+#          3 环境不满足（缺 harness-matrix.sh、无 orca CLI、矩阵缺 start_cmd）；
+#          4 terminal create 失败；5 已创建但解析不到可用终端。
 [ -x "$MATRIX" ] || { echo "orca-launch: 缺 harness-matrix.sh" >&2; exit 3; }
 
 if ! bash "$MATRIX" list | grep -qx "$HARNESS"; then

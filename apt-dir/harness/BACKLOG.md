@@ -30,13 +30,22 @@
 本节的第 1 档降为「可选并行手段」，不再是兜底。第三方网关（如 `unv-ty`）**永远达不到**该判据 ——
 prompt 走 `encrypted_content`，见 X3 行的根因证据；不要再拿第三方网关重测同一件事。
 
-## 运行适配器私有退出码未统一文档化（2026-11-22 审计遗留）
+## 运行适配器私有退出码未统一文档化 —— **已收口（2026-12-14）**
 
-门禁类脚本的退出码由契约 `exit_codes` 统一（0/1/2/3/4/5）。运行适配器另有私有码，
-但并非每个都写进了自己的 usage 头：`send-msg.sh`、`orca-resolve.sh`、`orca-reap.sh`、
-`setup-team.sh` 等至少一处 `exit 4/5` 未在头部声明含义。
-处置：逐脚本补 usage 头的「退出码」段（`board-append` / `monitor-tick` / `switch-model` 已有）；
-补完前不要把契约表当成全仓口径（README 已收窄为「门禁类脚本」）。
+门禁类脚本的退出码由契约 `exit_codes` 统一（0/1/2/3/4/5）。运行适配器另有私有码
+（`close-helper` 的 rc=3「有未读回报不关」、`ctx-budget` 的 rc=5「已达动作线」、
+`spawn-helper` 的 rc=5「建了但解析不到 handle」等），这些从契约表推不出来。
+
+收口方式：**不是逐个人补文档，而是加一道门**。A5b（`checks/08-a5b-platform.sh`）新增断言
+「凡脚本里出现 `exit 4` / `exit 5`，头部必须有『退出码』段」，判据取「用了私有码就必须声明」，
+只用 0/1/2/3 的与契约表一致、不强制重写。负控：删掉 `setup-team.sh` 的退出码段 ⇒ 必须红且命中
+`头部未声明含义：setup-team.sh`（该负控首次写成时红对了但**没命中 token**，run-negative 报
+blind=1 —— 原因是多脚本命中时逐条 `ok` 而 `bad` 只出一条，verify 的 token 匹配需要逐行；
+已把清单改成逗号连接一行，blind 归零）。
+
+本次补齐的 8 个脚本：`setup-team.sh` / `close-helper.sh` / `ctx-budget.sh` / `hermes-isolated.sh` /
+`orca-launch.sh` / `orca-pane-snapshot.sh` / `spawn-helper.sh` / `orca-fix-cli-impl.sh`。
+README 的「门禁类脚本」措辞可保持，因为私有码现在自带权威说明。
 
 ## pi-coding-agent 派发没有平台原生通道（2026-11-22 实测 pi 1.5.2）
 
