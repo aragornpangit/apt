@@ -82,4 +82,6 @@ SPEC 由 PDE 起草、DIR 批准，是跨角色技术契约，不归上述任一
 | 代码评审 | reviewer，不得评审自己参与的票 |
 | 设备窗口与资源锁 | TM 按资源占用编排；同一设备同一时刻一个 TE |
 
+**与设备 / 硬件相关的测试、验证、实验一律由 TM 团队负责**：TM 出计划、分配设备窗口与证据目录、派 TE 执行并收口报告。DIR（含 PDE）、DM、DE、reviewer、verify 一律**零设备接触**：不得自行做真机/开发板/相机的部署、调试、采集或实验，也不得索取设备句柄、屏幕或实时会话；只消费 TM 报告与证据。软件轨判据不因此转交，device 轨按 READY testplan 走。
+
 被派发角色只向派发者回报，结束即回收；按角色形态派发、不可用标 `[UNK]`，不得降级为 pane。用户可直接调用任意角色，独立使用时服从任务指定关系，不补建其余角色。运行时探测、寻址与回收只读 [`00-runtime-boundary.md`](00-runtime-boundary.md)；收件箱方向见 [`../ops/comms.md`](../ops/comms.md)；开发 worktree 纪律见 [`07-discipline.md`](07-discipline.md)。
