@@ -433,9 +433,14 @@ profile_addons:
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
-# explicit_only 的 6 个在上游正本带两道隐藏标记：SKILL.md 的 disable-model-invocation: true
+# explicit_only：上游正本带两道隐藏标记的（SKILL.md 的 disable-model-invocation: true
 # （codebuddy/claudecode/hermes/pi-coding-agent 不把它广告给模型）与 agents/openai.yaml 的
-# allow_implicit_invocation: false（仅 codex 读），必须指向已解锁副本。
+# allow_implicit_invocation: false（仅 codex 读）），必须指向已解锁副本。
+# 2026-12-14 修：此前 explicit_only 只列 6 项，而 names 已 13 项 —— `914f7f7` 把
+#   implement-spec 加进 names 与 role_skills[apt-dm] 却漏了这里，而 resolve_src() 只对
+#   explicit_only 生成解锁副本 ⇒ ~/.agents/skills-unlocked 永不建它、4 个 harness 落点
+#   MISS、thirdparty job 恒红（CI #399/#403 job 1868）、matrix 套件 apt-dm 两例 FAIL。
+#   故 implement-spec 必须列入（position 与 names 一致，便于两道清单对照巡检）。
 third_party_skills:
   # grilling 是 grill-me / grill-with-docs 的转发目标，domain-modeling 是 grill-with-docs 的第二个转发目标，
   # codebase-design 是 tdd 条件引用的词汇表，三者故一并铺齐。
@@ -445,7 +450,7 @@ third_party_skills:
   # 2026-12-09 追加 implement-spec（共 13 个）：DM 在 to-tickets 之后的可选编排技能——按任务图
   #   调度整份 SPEC 的派活；上游正文自己调 tdd/implement，不替代任何下位实施技能。
   names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, implement-spec, code-review, to-tickets, research, handoff]
-  explicit_only: [grill-me, grill-with-docs, to-spec, implement, to-tickets, handoff]
+  explicit_only: [grill-me, grill-with-docs, to-spec, implement, implement-spec, to-tickets, handoff]
 
   # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，
   # 与上面的「用户级安装」清单分开——names 由 install-third-party-skills.sh 从

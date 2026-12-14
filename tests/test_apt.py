@@ -228,6 +228,25 @@ class AptRegressionTests(unittest.TestCase):
             for name in names:
                 self.assertIn(name, text, f"{role}/SKILL.md 缺必用技能 {name}")
 
+    def test_third_party_explicit_only_and_role_skills_are_well_formed(self):
+        # 2026-12-14 回归锁（CI #399/#403 job 1868 根因）：`914f7f7` 把 `implement-spec` 加进
+        # `names` + `role_skills[apt-dm]`，却漏了 `explicit_only` —— 而
+        # scripts/install-third-party-skills.sh 的 resolve_src() **只对 explicit_only 生成解锁副本**，
+        # 于是 `~/.agents/skills-unlocked` 永不建它、4 个 harness 落点恒 MISS、thirdparty job 恒红，
+        # matrix 套件 `apt-dm × pi-coding-agent/codebuddy` 两例 FAIL。
+        # 这里只锁结构不锁清单：两道清单必须都是 `names` 的子集，且 role_skills（必用，缺了
+        # 做不了本职）也必须落在 `names` 里。**上游带隐藏标记的技能未进 explicit_only 仍无人拦**
+        # （上游正本不在仓内，无法机检），只能靠 tests/test_matrix_herdr_thirdparty.sh 的落点断言兜底。
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        tp = contract["third_party_skills"]
+        names = set(tp["names"])
+        explicit = set(tp["explicit_only"])
+        self.assertLessEqual(explicit, names, "explicit_only 含 names 未列的技能")
+        role_skills = {s for lst in (tp.get("role_skills") or {}).values() for s in (lst or [])}
+        # `rea` 是 MCP 配套的仓内 vendored 技能（third_party_skills.vendored），不走 names。
+        self.assertLessEqual(role_skills - {"rea"}, names,
+                             "role_skills 里的必用技能未进 names（永不落点）")
+
     def test_pi_agent_whitelist_doc_example_matches_template(self):
         # 2026-12-04：pi-coding-agent.md 里的白名单示例曾写成
         # `apt-de → apt-de, tdd, implement, code-review`，而模板（生成物）实际是
