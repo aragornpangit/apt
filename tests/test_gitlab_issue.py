@@ -190,14 +190,18 @@ class GitlabIssueTests(unittest.TestCase):
     def read_state(self, iid=5):
         return json.loads(self.state.read_text(encoding="utf-8"))["issues"][str(iid)]
 
-    def write_ticket(self, issue=None, url=None):
+    def write_ticket(self, issue=None, url=None, frontmatter_issue=None,
+                     gen_blocks=1):
         fm = ["---", "ticket: d2-test", "title: 测试票：gitlab-issue.sh 自证",
               "gitlab_project: %s" % PROJECT, "---", "", TICKET_BODY]
+        if frontmatter_issue is not None:
+            fm.insert(3, f"gitlab_issue: {frontmatter_issue}")
         text = "\n".join(fm)
         if issue is not None:
-            text += ("\n<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n"
-                     "gitlab_project: %s\ngitlab_issue: %s\ngitlab_issue_url: %s\n"
-                     "<!-- /gen:gitlab-issue -->\n" % (PROJECT, issue, url or ""))
+            for _ in range(gen_blocks):
+                text += ("\n<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n"
+                         "gitlab_project: %s\ngitlab_issue: %s\ngitlab_issue_url: %s\n"
+                         "<!-- /gen:gitlab-issue -->\n" % (PROJECT, issue, url or ""))
         self.ticket.write_text(text, encoding="utf-8")
 
     def run_script(self, *args):
@@ -391,6 +395,141 @@ class GitlabIssueTests(unittest.TestCase):
         self.assertIn("+ glab", result.stdout)
         self.assertEqual(self.calls(), [], "--dry-run 不得调用 glab（含 auth status）")
         self.assertEqual(sha256(self.ticket), before, "--dry-run 不写票面页脚")
+
+    # ==== d31：create 遇「票面已带号」不允许静默跳过却回显编号 ====
+    # 缺陷原形（2026-12-01 建 d29）：票面预填 `gitlab_issue: 185` ⇒ 整段创建被跳过，但脚本照旧
+    # 打 `ISSUE=185 URL=…/issues/185` 并写页脚，而远端当时没有 185；随后 d28 真创建占用了
+    # 185 ⇒ 编号错配。「静默跳过但回显成功」比报错更坏，所以默认必须 rc=2 且零创建。
+    def test_d31_1_create_with_existing_number_is_hard_failure(self):
+        self.seed_issue(labels=[])
+        self.write_ticket(issue=5, url=ISSUE_URL)     # 票面已带号（跑过一次 create 的形态）
+        before = sha256(self.ticket)
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root)
+
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("票面已带 gitlab_issue=5", result.stderr)
+        self.assertIn("--adopt-existing", result.stderr, "得告诉调用方出路怎么走")
+        self.assertNotIn("issue create", "\n".join(self.calls()),
+                         "零 glab issue create 调用 —— 静默跳过再回显编号正是本票的缺陷本身")
+        self.assertNotIn("ISSUE_VERIFIED", result.stdout, "失败路径不得回显任何验证结论")
+        self.assertEqual(sha256(self.ticket), before, f"票面字节不变（sha256 {before}）")
+
+    # d31-2：--adopt-existing + 远端 title 一致 ⇒ 沿用已有号，rc=0、ISSUE_VERIFIED=adopted
+    def test_d31_2_adopt_existing_with_matching_title(self):
+        self.seed_issue(labels=["apt:open"])          # 远端 title == 票面 title
+        self.write_ticket(issue=5, url=ISSUE_URL)
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root,
+                                 "--adopt-existing")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ISSUE=5", result.stdout)
+        self.assertIn("ISSUE_VERIFIED=adopted", result.stdout)
+        joined = "\n".join(self.calls())
+        self.assertIn("api projects/g%2Fp/issues/5", joined, "沿用前必须先远端取 title 比对")
+        self.assertNotIn("issue create", joined, "沿用路径不得再落一个新号")
+        text = self.ticket.read_text(encoding="utf-8")
+        self.assertEqual(text.count("gitlab_issue:"), 1, "页脚号只许有一处（grep -c 恒 1）")
+        self.assertEqual(text.count("<!-- gen:gitlab-issue"), 1, "gen 块不得重复追加")
+
+        # 幂等：再跑一趟仍旧一个块、仍旧 adopted、零创建、零变更
+        n = len(self.calls())
+        second = self.run_script("create", "--ticket", self.ticket, "--root", self.root,
+                                 "--adopt-existing")
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertEqual(second.stdout.count("ISSUE_VERIFIED=adopted"), 1)
+        self.assertEqual(self.mutations(since=n), [], "沿用的第二趟不得发任何变更调用")
+        text2 = self.ticket.read_text(encoding="utf-8")
+        self.assertEqual(text2.count("gitlab_issue:"), 1)
+        self.assertEqual(text2.count("<!-- gen:gitlab-issue"), 1)
+        self.assertEqual(text2, text, "已是目标态：票面字节不变")
+
+    # d31-3：--adopt-existing + 远端 title 不一致 ⇒ rc=4、零写入
+    def test_d31_3_adopt_existing_with_mismatched_title_fails(self):
+        self.seed_issue(title="别的票：标题对不上", labels=[])
+        self.write_ticket(issue=5, url=ISSUE_URL)
+        before = sha256(self.ticket)
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root,
+                                 "--adopt-existing")
+
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertIn("不一致", result.stderr)
+        self.assertNotIn("ISSUE_VERIFIED", result.stdout)
+        self.assertEqual(self.mutations(), [], "零变更调用")
+        self.assertEqual(sha256(self.ticket), before, "零写入：sha256 前后必须相同")
+
+    # d31-3b：--adopt-existing 但远端没这个号（404 / 非 JSON） ⇒ rc=4、零写入
+    def test_d31_3b_adopt_existing_when_issue_missing_fails(self):
+        self.state.write_text('{"web_url_mode": "normal", "issues": {}}', encoding="utf-8")
+        self.write_ticket(issue=5, url=ISSUE_URL)
+        before = sha256(self.ticket)
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root,
+                                 "--adopt-existing")
+
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertIn("取不到", result.stderr)
+        self.assertEqual(sha256(self.ticket), before, "取不到 title 一律不写页脚")
+
+    # d31-4：票面不带号 ⇒ 现行为不变（真创建 + 按 title 回查 iid + ISSUE_VERIFIED=created）
+    def test_d31_4_create_without_number_still_creates(self):
+        self.state.write_text('{"web_url_mode": "normal", "issues": {}}', encoding="utf-8")
+        self.write_ticket()                            # 无号、无页脚
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ISSUE=1", result.stdout)
+        self.assertIn("ISSUE_VERIFIED=created", result.stdout)
+        self.assertIn("URL=http://gitlab.local/g/p/-/issues/1", result.stdout)
+        joined = "\n".join(self.calls())
+        # 真创建路径的调用序列不得变：create → list（按 title 回查 iid）→ api（取 web_url）。
+        # 台账一行一次调用，但 --description 里带换行的正文会被写成多行 ⇒ 只数关键调用。
+        self.assertEqual(joined.count("issue create --repo"), 1, joined)
+        self.assertEqual(joined.count("issue list --repo"), 1, joined)
+        self.assertIn("api projects/g%2Fp/issues/1", joined)
+        self.assertLess(joined.index("issue create --repo"), joined.index("issue list --repo"))
+        self.assertLess(joined.index("issue list --repo"), joined.index("api projects/g%2Fp/issues/1"))
+        self.assertNotIn("--adopt-existing", joined, "不带号的路径不得读 adopt 分支")
+        text = self.ticket.read_text(encoding="utf-8")
+        self.assertEqual(text.count("gitlab_issue:"), 1)
+        self.assertIn("gitlab_issue_url: http://gitlab.local/g/p/-/issues/1", text)
+
+    # d31-5：历史遗留的重复 gen 块 ⇒ 收尾只留一个（号只一处），不追第二块
+    def test_d31_5_duplicate_gen_blocks_collapse_to_one(self):
+        self.seed_issue(labels=["apt:open"])
+        self.write_ticket(issue=5, url=ISSUE_URL, gen_blocks=2)
+        self.assertEqual(self.ticket.read_text(encoding="utf-8").count("gitlab_issue:"), 2)
+
+        result = self.run_script("state", "--ticket", self.ticket, "--to", "merged",
+                                 "--root", self.root)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = self.ticket.read_text(encoding="utf-8")
+        self.assertEqual(text.count("<!-- gen:gitlab-issue"), 1, "gen 块永不重复")
+        self.assertEqual(text.count("gitlab_issue:"), 1)
+        self.assertIn(f"gitlab_issue_url: {ISSUE_URL}", text)
+
+
+    # d31-6：d29 的真实形态 —— 号手填在 frontmatter（无 gen 块）⇒ 沿用后号只存一处
+    def test_d31_6_adopt_frontmatter_prefilled_number(self):
+        self.seed_issue(iid=186, labels=["apt:open"])   # d29 当时：远端 186 存在、title 对得上
+        self.write_ticket(frontmatter_issue=186)       # 无页脚：号只写在 frontmatter
+        self.assertEqual(self.ticket.read_text(encoding="utf-8").count("gitlab_issue:"), 1)
+
+        result = self.run_script("create", "--ticket", self.ticket, "--root", self.root,
+                                 "--adopt-existing")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ISSUE=186", result.stdout)
+        self.assertIn("ISSUE_VERIFIED=adopted", result.stdout)
+        text = self.ticket.read_text(encoding="utf-8")
+        self.assertEqual(text.count("gitlab_issue:"), 1,
+                         "frontmatter 的同值号行被 gen 块接管，不得留两份")
+        self.assertEqual(text.count("<!-- gen:gitlab-issue"), 1)
+        self.assertIn("gitlab_issue_url: http://gitlab.local/g/p/-/issues/186", text)
 
 
 if __name__ == "__main__":

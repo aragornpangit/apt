@@ -6,9 +6,18 @@
 # GitLab API 调用点，DM 每次手敲 glab 参数不可审计，也不好让门去校验。
 #
 # 用法：
-#   bash gitlab-issue.sh create --ticket <票路径> [--root <项目根>] [--milestone <名>] [--label <名>] [--dry-run]
+#   bash gitlab-issue.sh create --ticket <票路径> [--root <项目根>] [--milestone <名>] [--label <名>] [--adopt-existing] [--dry-run]
 #   bash gitlab-issue.sh state  --ticket <票路径> --to <review|merged|done|open> [--root <项目根>] [--dry-run]
 #   bash gitlab-issue.sh show   --ticket <票路径> [--root <项目根>]
+#
+# create 与「票面已带号」：票面**已经**有 `gitlab_issue:` 时，create **默认硬失败**（rc=2，
+# 零创建、票面一字节不改）。2026-12-01 建 d29 时预填了 `gitlab_issue: 185`，旧版静默跳过
+# 创建却回显 `ISSUE=185`、还写了页脚，而远端当时没有该号 —— 随后 d28 真创建占了 185，
+# 编号错配。「静默跳过但回显成功」比报错更坏，故默认必须硬失败。要沿用已有号必须显式
+# 加 `--adopt-existing`：脚本先 `glab api projects/<enc>/issues/<n>` 取远端 `title` 与票面
+# `title:` 比对，一致才走「写页脚/打标签」收尾（rc=0），不一致或取不到即 rc=4、零写入。
+# create 成功收尾总会多打一行 `ISSUE_VERIFIED=created|adopted`（紧跟 `ISSUE=`/`URL=`），
+# 让「这个号到底存不存在、是新建还是沿用」可机检。
 #
 # 票面 frontmatter 约定（create 成功后由脚本回写，幂等：已存在则只更新页脚块）：
 #   ---
@@ -33,11 +42,13 @@ set -eu
 DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 . "$DIR/lib-apt.sh"
 
-usage() { sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 die() { echo "gitlab-issue: $*" >&2; exit 2; }
 
 CMD="${1:-}"; [ -n "$CMD" ] || usage; shift || true
-TICKET=""; ROOT=""; MILESTONE=""; LABEL="apt"; TO=""; DRY=0
+TICKET=""; ROOT=""; MILESTONE=""; LABEL="apt"; TO=""; DRY=0; ADOPT=0
+# ISSUE_VERIFIED：create 路径的机读结论（created｜adopted），收尾必打。
+ISSUE_VERIFIED=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ticket) TICKET="${2:?missing --ticket value}"; shift ;;
@@ -45,6 +56,7 @@ while [ $# -gt 0 ]; do
     --milestone) MILESTONE="${2:?missing --milestone value}"; shift ;;
     --label)  LABEL="${2:?missing --label value}"; shift ;;
     --to)     TO="${2:?missing --to value}"; shift ;;
+    --adopt-existing) ADOPT=1 ;;
     --dry-run) DRY=1 ;;
     -h|--help) usage ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -202,6 +214,15 @@ case "$CMD" in
   *) usage ;;
 esac
 
+# create 遇「票面已带号」：默认硬失败（rc=2，**零** glab issue create、票面一字节不改）。
+# 旧行为是整段创建被跳过，但后续照旧 printf 'ISSUE=<n>' 并写页脚 ⇒ 调用者拿到「成功」，
+# 而那个号可能根本不属于本票（d29：回显 185，实际 185 被 d28 占了）。
+# 这里放在任何联网读写之前，让「用法错」能跟 glab 失败（rc=4）分开。
+if [ "$CMD" = create ] && [ -n "$ISSUE" ] && [ "$ADOPT" != 1 ]; then
+  echo "gitlab-issue: 票面已带 gitlab_issue=$ISSUE；create 不做创建（如要重建请先删该字段，或加 --adopt-existing）" >&2
+  exit 2
+fi
+
 run_glab() {
   if [ "$DRY" = 1 ]; then echo "+ glab $*"; return 0; fi
   "$GLAB_BIN" "$@"
@@ -271,6 +292,37 @@ rows=json.load(sys.stdin) or []
 hit=[r for r in rows if (r.get("title") or "").strip()==sys.argv[1]]
 print(hit[0]["iid"] if hit else "")' "$TITLE")"
   [ -n "$ISSUE" ] || { echo "gitlab-issue: 已建 issue 但回查 iid 失败（按标题 '$TITLE' 未命中）" >&2; exit 4; }
+  # 新号是本次真创建出来的（回查又按 title 精确命中） ⇒ created。
+  ISSUE_VERIFIED=created
+fi
+
+# --adopt-existing：票面已带号且调用者显式同意沿用 ⇒ 必须先拿远端 title 与票面 title 比对。
+# 没这一步，「沿用」就等于把票面写的号当真，而 d29 正是号码对不上。取不到（404、非 JSON、
+# 空 title）一律当失败：宁可不写页脚，也不留一个未校验的号。
+if [ "$CMD" = create ] && [ -n "$ISSUE" ] && [ "$ADOPT" = 1 ]; then
+  if [ "$DRY" = 1 ]; then
+    echo "+ glab api projects/$(url_enc "$PROJECT")/issues/$ISSUE   # --adopt-existing：取远端 title 与票面比对"
+    ISSUE_VERIFIED=adopted
+  else
+    RAW_ADOPT="$("$GLAB_BIN" api "projects/$(url_enc "$PROJECT")/issues/$ISSUE" 2>/dev/null || true)"
+    REMOTE_TITLE="$(printf '%s' "$RAW_ADOPT" | "$PY" -c 'import json,sys
+try: d = json.load(sys.stdin)
+except Exception: raise SystemExit(1)
+if not isinstance(d, dict): raise SystemExit(1)
+print((d.get("title") or "").strip())' || true)"
+    [ -n "$REMOTE_TITLE" ] || {
+      echo "gitlab-issue: --adopt-existing 取不到 issue #$ISSUE 的远端 title（glab api 失败或返回空）；不做任何写入" >&2
+      exit 4
+    }
+    [ "$REMOTE_TITLE" = "$TITLE" ] || {
+      echo "gitlab-issue: --adopt-existing 的远端 title 与票面 title 不一致（远端「$REMOTE_TITLE」≠ 票面「$TITLE」）；不做任何写入" >&2
+      exit 4
+    }
+    # 票面已登记过同一个号（gen 块/URL）也好、手填号首次收编也好，本趟都是「沿用已有号
+    # 且 title 已比对」⇒ 统一回 adopted。title-match 与 adopted 在 adopt 路径上同义，
+    # 两值并存只会让 grep 出歧义（派发判据 d31-2 点名要 adopted）。
+    ISSUE_VERIFIED=adopted
+  fi
 fi
 [ -n "$ISSUE" ] || die "state 需要票面已有 gitlab_issue:（先跑 create）"
 
@@ -339,14 +391,19 @@ fi
 # 回写票面页脚块（幂等）。两种走法：
 #   ① 已有 `gen:gitlab-issue` 块 ⇒ **只改 `gitlab_issue_url:` 那一行**，块内其它键与
 #      块外正文一个字节都不动（判据：刷新后 `diff` 只 1 增 1 删）；块里若缺这一行则补上。
-#   ② 无块（首次 create）⇒ 追加整块到文末。
+#      旧版重复追加遗留的第二个块删掉 —— 两个块各写一个号时机读会歧义。
+#   ② 无块（首次 create）⇒ 追加整块到文末；票面 frontmatter 里**与本块同值**的
+#      `gitlab_issue:`/`gitlab_issue_url:` 行删掉（例：d29 手填号后跑 --adopt-existing）——
+#      否则同一个号在票面上出现两次，`grep -c 'gitlab_issue:'` 就不再是 1。只删同值的行：
+#      值不同是真冲突，留着给人看。
 "$PY" - "$TICKET" "$ISSUE" "$URL" "$PROJECT" <<'PYW'
 import re, sys
 path, issue, url, project = sys.argv[1:5]
 text = open(path, encoding="utf-8").read()
 url_line = "gitlab_issue_url: %s" % url
 pat = re.compile(r"<!-- gen:gitlab-issue.*?<!-- /gen:gitlab-issue -->", re.S)
-m = pat.search(text)
+blocks = list(pat.finditer(text))
+m = blocks[0] if blocks else None
 if m:
     blk = m.group(0)
     # 只替换 URL 行（用 lambda 当替换值，避免 `\\1`/反斜杠转义坑）
@@ -354,15 +411,37 @@ if m:
     if not re.search(r"(?m)^gitlab_issue_url:", blk):
         new = blk.replace("<!-- /gen:gitlab-issue -->",
                           url_line + "\n<!-- /gen:gitlab-issue -->")
-    text = text[:m.start()] + new + text[m.end():]
+    # gen 块永不重复：第一个块就地改，其余**旧版重复追加遗留**的块删掉 ——
+    # 两个块各写一个号时，机读解析（取第一个）与肉眼看到的可能不是同一个号。
+    out = [text[:m.start()], new]
+    prev_end = m.end()
+    for extra in blocks[1:]:
+        out.append(text[prev_end:extra.start()])
+        prev_end = extra.end()
+    out.append(text[prev_end:])
+    text = "".join(out)
 else:
     block = "<!-- gen:gitlab-issue（由 gitlab-issue.sh 写入，勿手改） -->\n" \
             "gitlab_project: %s\ngitlab_issue: %s\n%s\n" \
             "<!-- /gen:gitlab-issue -->" % (project, issue, url_line)
+    # 脚本自己不得造重复：先删 frontmatter 里与本块同值的号/URL 行（手工预填号的形态）
+    dup = re.compile(r"(?m)^[ \t]*(gitlab_issue|gitlab_issue_url):[ \t]*([^\n]*)\n?")
+    def _drop(mo):
+        key, val = mo.group(1), mo.group(2).strip().strip("\"'")
+        return "" if val == (issue if key == "gitlab_issue" else url) else mo.group(0)
+    text = dup.sub(_drop, text)
     text = text.rstrip("\n") + "\n\n" + block + "\n"
 open(path, "w", encoding="utf-8").write(text)
 PYW
 printf 'ISSUE=%s\nURL=%s\nPROJECT=%s\n' "$ISSUE" "$URL" "$PROJECT"
+# 机读行必须紧跟 ISSUE=/URL=（调用者据此判断「这个号到底存不存在、怎么来的」）：
+#   created  本次真创建（票面原本不带号，建完又按 title 精确回查到 iid）
+#   adopted  --adopt-existing 校验通过（远端 title == 票面 title），沿用票面已带的号
+# 第三个词 `title-match` 不单独发：adopt 路径的 title 比对通过就是「沿用成功」，
+# 再分一个值出来只会让机检方要判两个词（且判据 d31-2 点名要 adopted）。
+if [ "$CMD" = create ] && [ -n "$ISSUE_VERIFIED" ]; then
+  printf 'ISSUE_VERIFIED=%s\n' "$ISSUE_VERIFIED"
+fi
 if [ "$CMD" = state ]; then
   printf 'ISSUE=%s STATE=%s ADDED=%s REMOVED=%s LABELS=%s\n' \
     "$ISSUE" "$TO" "$(count_csv "$ADDED")" "$(count_csv "$REMOVED")" "$FINAL_LABELS"
