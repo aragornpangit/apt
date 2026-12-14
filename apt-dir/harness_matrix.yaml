@@ -224,7 +224,7 @@ runtimes:
     kind: pane-runtime
     status: active
     comms: "herdr CLI + unix socket；apt_herdr_* 经 HERDR_SOCKET_PATH / HERDR_ENV 自愈"
-    doorbell: "herdr agent prompt（cbc/codebuddy pane 改走 pane send-text + send-keys enter）"
+    doorbell: "herdr agent prompt（唯一通道；拿不到 agent_prompted 即 rc=5 报未送达，不做敲键盘降级）"
     scripts_bound: "send-msg.sh / setup-team.sh / lib-apt.sh apt_herdr_*（msg-done.sh 只操作文件，不绑 herdr）"
 
 ades:

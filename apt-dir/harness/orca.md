@@ -25,7 +25,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 - **本机已打 Orca 本地补丁**：在 `orcad-artifacts/.../out/cli/index.js` 的 `YW={` 与 `orcad-server.js` 的 `yA={` 后各插入 `pi:"--approve",opencode:"--auto",`，使 `agent launch` 对全部 harness 走 yolo。原文件留 `.bak-apt-yolo` 备份，`node --check` 通过。**Orca 升级会覆盖，升级后需重打**；生效需重启运行时（`systemctl --user restart orca-serve`），重启会结束当前所有终端。
 - **handle 只归派发者**：创建返回的 handle 仅作当次回执和资源回收凭据，不向上级转交；后续发消息必须重新按 paneTitle(+worktree) 唯一解析，禁止复用台账或上次 handle。
 - **派生终端要回收**：`orca-launch.sh` 写入 `<项目根>/.apt/orca-terminals.tsv`，`orca-reap.sh [--role <name>] [--list|--dry-run]` 按台账关闭；手工起的终端用 `orca terminal close --terminal <handle>`。规则见 [`../team/07-discipline.md`](../team/07-discipline.md)「派生资源的生命周期」。
-- **投递三步（回执）**：`orca terminal send` 默认**不追加回车**，必须显式 `--enter`；一律用 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`，再复核提交回执（send-text → enter → 复核，见 [`../team/03-comms.md`](../team/03-comms.md)，对应 herdr 的 `pane send-text` + `pane send-keys enter` + `pane read`）。`--wait-submit` 只观察已接受的 prompt，超时返回 input-accepted 收据且**不重发**；传输歧义时用返回的 `--retry-request <id>` 原样重发，不要另拼文本。
+- **投递三步（回执）**：`orca terminal send` 默认**不追加回车**，必须显式 `--enter`；一律用 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`，再复核提交回执（见 [`../team/03-comms.md`](../team/03-comms.md)；herdr 侧对应的是 `herdr agent prompt --wait` 拿到 `agent_prompted` + `pane read`，不是敲键盘三步）。`--wait-submit` 只观察已接受的 prompt，超时返回 input-accepted 收据且**不重发**；传输歧义时用返回的 `--retry-request <id>` 原样重发，不要另拼文本。
 - 无依赖单元并行派发用 `orchestration task-create` / `dispatch` / `worker-start`；等待用 `terminal wait --for tui-idle`、`orchestration worker-read` / `ask`，避免无意义轮询。`worker-start` 失败（`selector_not_found` / 无匹配）时按 harness 原生 subagent 重派；**禁止**改用 `terminal create` / `agent launch` 起被派发角色（那是常驻 pane 的启动方式，不是派发方式）。
 - 子代理只向派发者回报：`orchestration reply` / `send` 指向派发者 handle，worker 完成走 `worker_done`；角色间互连仍按 [`../team.md`](../team.md) 禁止。
 - `orchestration task-list` 等命令从 CLI 裸调会报 `no_active_sender_terminal`，需 `--from <自身终端句柄>` 或在 Orca 终端内带 `ORCA_TERMINAL_HANDLE`。
@@ -35,7 +35,7 @@ Orca 是编排层（ADE），不是 harness：其中运行的仍是 [`../harness
 
 - `send-msg.sh` / `setup-team.sh` 与 `lib-apt.sh` 的 `apt_herdr_*` 只在 herdr 运行时可用；Orca 下用本文的 Orca 原生命令替代，不伪造多代理。`msg-done.sh` 只操作文件，两个平台都可用。
 - helper 分身**两个平台都支持**（`spawn-helper.sh` 按 `runtime-detect.sh` 选分支）：orca 侧用 `orca terminal create --title {角色}-helper` 起终端、三步投递、双台账登记，`close-helper.sh` 用 `terminal close` 回收并清注册表行。语义仍见 [`../ops/helper.md`](../ops/helper.md)：非角色、单向回报、四权不移交。
-- Orca 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担；herdr 门铃由 `send-msg.sh` + `apt_pane_by_label` 现查 `label → pane_id` 后 `pane send-text` + `send-keys enter` 承担。两者都发送后按三步复核提交，见 [`../ops/runtime.md`](../ops/runtime.md)。
+- Orca 门铃由 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15` + `orchestration inbox` 承担；herdr 门铃由 `send-msg.sh` + `apt_pane_by_label` 现查 `label → pane_id` 后走 `herdr agent prompt --wait` 承担（唯一通道，送达判据 `agent_prompted`；不退回敲终端）。两者都发送后按三步复核提交，见 [`../ops/runtime.md`](../ops/runtime.md)。
 - `file-claim.sh` 仍可用于同一 worktree 内多写者协调；跨 worktree 的隔离由 Orca 物理边界保证。
 
 ## 运行时稳态：寻址、实例隔离、回收（2026-11-16 实测）

@@ -26,4 +26,4 @@
 ## 门铃与首轮 prompt
 
 - 首轮 prompt 可用 `hermes chat -q '<text>'` 注入；apt pane 启动不假定首轮 prompt，按 `first_prompt: false` 先启动、就绪后再发 `/apt-*` 技能命令。
-- herdr 门铃优先走 `herdr agent prompt`；herdr 不认识该 agent 时退回 `pane send-text` + `pane send-keys enter`，发送后按 [`../team/03-comms.md`](../team/03-comms.md) 的三步复核。
+- herdr 门铃**只走** `herdr agent prompt`（2026-12-14 用户裁定，「Submit a prompt to an agent」），送达判据是拿到 `agent_prompted`；拿不到即 rc=5 报未送达，**不**退回 `pane send-text` + `pane send-keys enter`（那是敲终端，不是提交 prompt，且输入框被占时 Enter 会被吞）。herdr 不认识该 agent（`agent_not_found` / `agent_not_ready`）时先用 `herdr agent explain <pane>` 定位，再按 [`../ops/runtime.md`](../ops/runtime.md) 处置，仍按 [`../team/03-comms.md`](../team/03-comms.md) 的三步复核。

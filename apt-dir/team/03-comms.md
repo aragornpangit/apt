@@ -12,7 +12,7 @@
 
 ## 回执三步
 
-发送文本 → 显式提交回车 → 复核输入已被接受；缺一步视为未送达，不凭「写入终端」判断送达。平台命令只在实际使用时按 [`02-runtime.md`](02-runtime.md) 探测结果选取：herdr 走 `pane send-text` + `pane send-keys <pane> enter` + `pane read`；Orca 走 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`（`terminal send` 默认不追加回车）。
+发送文本 → 提交 → 复核提交已被接受；缺一步视为未送达，不凭「写入终端」判断送达。**herdr 的提交与复核是同一个动作**：`herdr agent prompt <pane> <text> --wait`（2026-12-14 用户裁定，唯一通道），拿到 `agent_prompted` 才算接受，配 `pane read` 看回复；不退回 `pane send-text` + `pane send-keys enter`（那是敲终端：不经过 agent 提交面，输入框被占时 Enter 会被吞）。Orca 走 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`（`terminal send` 默认不追加回车）。平台命令按 [`02-runtime.md`](02-runtime.md) 探测结果选取。
 
 ## 长回执与交接件
 

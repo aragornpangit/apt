@@ -20,6 +20,21 @@ herdr pane list | jq
 - **每次发送前重新现查** `label → pane_id`，仅本次有效，**不缓存**；命中不唯一或缺失即停并报告。
 - 脚本侧已内建该解析：`lib-apt.sh` 的 `apt_pane_by_label` / `apt_herdr_*`，`send-msg.sh` / `setup-team.sh` 即调用它；直接调用时不必手写 `jq`。
 
+**门铃提交（2026-12-14 用户裁定）**：解析出 `pane_id` 后用 `herdr agent prompt <pane> <text> --wait` 提交（CLI 自述即 "Submit a prompt to an agent"）。这是 herdr 上的**唯一**门铃通道：送达判据是返回 `agent_prompted`，拿不到即 `send-msg.sh` 退 rc=5 并明确报「消息已落盘、未送达」。
+
+不退回 `pane send-text` + `pane send-keys enter`：那是往终端里敲字，① 不经过 herdr 的 agent 提交面，拿不到可观测收据；② 输入框被占用时 Enter 会被吞（文本进去、回车没进）；③ 于是「命令没报错」被当成送达。`pane read` 仍用于**看回复**，不用于判断提交是否被接受。
+
+失败码与处置（不作退避重试）：
+
+| 输出 | 含义 | 处置 |
+|---|---|---|
+| `agent_not_found` | 该 pane 不是 herdr 认识的 agent | `herdr agent explain <pane>` 看识别结果；裸 shell 需重开为 agent pane |
+| `agent_not_ready` | 前台进程未被识别为 agent（cbc 常见） | 同上；`send-msg.sh` 会额外提示 `apt_pane_is_cbc` 命中 |
+| `agent_blocked` | agent 已阻塞，提交被拒 | 请用户先处理阻塞，不重投 |
+| `agent_prompt_stalled` | 已接受但未观测到 working/blocked | 复核 pane 输出（可能仍在跑上一个 turn） |
+
+等待上限用 `APT_DOORBELL_TIMEOUT_MS`（默认 15000）。
+
 部署完整团队（显式步骤，不是技能加载步骤）。常驻 pane 现有四个：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`（2026-12-07 起 TM 常驻；Standard 档可以不建 `apt-am`）：
 
 ```bash

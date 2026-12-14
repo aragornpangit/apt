@@ -2,7 +2,7 @@
 
 收件箱是可选运行适配器，只服务常驻 pane 的收发；普通子代理用原生返回通道，不必建收件箱。回报、交接、回执与观测通道的规则只在 [`../team/03-comms.md`](../team/03-comms.md)，本文不复述。
 
-正文写文件；门铃按当前运行平台现查：herdr 用 `herdr pane list | jq` 取 `label → pane_id`（`lib-apt.sh` 的 `apt_pane_by_label`），Orca 用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 取当次 handle。两者每次发送前现查、只本次有效、不缓存；撞名/缺失即停。Orca 身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)），herdr 见 [`runtime.md`](runtime.md)。
+正文写文件；门铃按当前运行平台现查：herdr 用 `herdr pane list | jq` 取 `label → pane_id`（`lib-apt.sh` 的 `apt_pane_by_label`），再用 **`herdr agent prompt <pane> <text> --wait`** 提交（2026-12-14 用户裁定：herdr 上这是唯一门铃通道，送达判据 `agent_prompted`）；Orca 用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 取当次 handle。两者每次发送前现查、只本次有效、不缓存；撞名/缺失即停。Orca 身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)），herdr 见 [`runtime.md`](runtime.md)。
 
 ## 允许方向（收件箱方向表）
 

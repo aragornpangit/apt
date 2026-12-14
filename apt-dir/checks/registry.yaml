@@ -117,6 +117,33 @@ checks:
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
   expect_token: 运行平台适配文档缺失或为空：orca.md
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b herdr 门铃唯一通道 —— 退回 pane send-text 敲键盘必须红
+  negative: |
+    # 门铃降级负控（2026-12-14 用户裁定：herdr 上就用 `herdr agent prompt` 提交 prompt）。
+    # 注入回旧行为：拿不到 agent_prompted 就退回 `pane send-text` + `send-keys enter`。
+    python3 - <<'PYIN'
+    import pathlib
+    p = pathlib.Path("apt-dir/scripts/send-msg.sh")
+    s = p.read_text()
+    old = '    echo "WARN: 定位用'
+    assert old in s, "锚点缺失"
+    inject = '    apt_herdr pane send-text "$pane" "$MSG"\n    apt_herdr pane send-keys "$pane" enter\n'
+    p.write_text(s.replace(old, inject + old, 1))
+    PYIN
+  expect_token: 门铃 send-msg.sh 仍存在 pane send-text / send-keys 降级
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b 矩阵把门铃写成敲键盘降级 —— 必须红
+  negative: |
+    # 矩阵负控（同上裁定）：doorbell 描述若仍宣称退回 pane send-text，与实现漂移。
+    sed -i 's|doorbell: "herdr agent prompt（唯一通道；拿不到 agent_prompted 即 rc=5 报未送达，不做敲键盘降级）"|doorbell: "herdr agent prompt，失败退回 pane send-text"|' apt-dir/harness_matrix.yaml
+  expect_token: 矩阵 runtimes.herdr.doorbell 仍宣称退回 pane send-text
 - file: 09-a6-loading.sh
   ids:
   - A6
