@@ -6,14 +6,15 @@
 
 | # | 项 | 判据 | 状态 |
 |---|---|---|---|
-| X3 | codex `spawn_agent` 载荷不送达（0.166 失败；**0.172.0 复测 4/4 仍失败**：每次 `Started` → `Finished waiting` → `No agents completed yet`，连 `echo` 探针回执都拿不到；`[features] multi_agent/multi_agent_v2` 与 `[agents] enabled` 均已开，非配置问题） | 用当前版本执行最小载荷派发→wait_agent→核对完整 prompt 与回报并留证据；通过前不改判 | **WATCH**（待上游修；当前记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行；兜底另见下方「codex 子代理兜底」一节） |
+| X3 | codex `spawn_agent` 载荷不送达 —— **根因已定位（2026-12-14，0.177.1）**：不是「没派发」，是**派发出去的 prompt 走 `encrypted_content` 通道**，第三方网关解不开，子代理只收到 `Payload:` 空壳。证据：子代理 rollout `~/.codex/sessions/2026/12/14/rollout-2026-12-14T16-13-49-01a2739d-782d-73d2-879e-ec60ebcc88cc.jsonl` 的 ordinal 10 —— `Message Type: NEW_TASK / Task name: /root/probe1 / Sender: /root / Payload:` 是明文 `input_text`，紧随一个 `type: encrypted_content`（152 字节密文），**明文里没有任务正文**；子代理随即回 `What would you like me to work on in /tmp/x3probe?`。同一份 rollout 的父会话侧任务正文也只出现在 `reasoning` 的密文块里。⇒ 走 ChatGPT 后端（能解密）可用，走任何第三方 `base_url` 必废；**不是配置开关问题**：`features.multi_agent_v2.encrypt_messages` / `.plaintext_messages` / `.disable_encryption` 三个猜测键全部报 `unknown configuration field`，`-c` 里没有对应字段，`wire_api = "chat"` 也已不再被支持（`set wire_api = "responses"`）。 | 用**官方 ChatGPT 后端 + v2 模型**执行最小载荷派发→`wait_agent`→核对完整 prompt 与回报并留证据；通过前不改判。第三方网关场景按「结构性不可用」处理，不要再花时间调 `-c` | **BLOCKED（上游通道能力缺失，非本仓代码）**：第三方网关下 `spawn_agent` 恒不可用，本 pane 代行或换 harness 承载（见下方三档兜底）；只有换回官方后端才值得重测 |
 | D1 | `DESIGN.md` §3 产物 schema 化（P2）：ticket、acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有 schema 与对应门；其余六类仍无 schema 与门校验；能力评测第 1 层现有 7 例（含 ticket 字段缺陷） | ① 每类产物一份 schema 到 `apt-dir/artifacts/`，字段分标识/内容/证据三类；② **新增真正读产物文件的门**，按 schema 校验必填并重放证据块（cmd/exit/sha），删一个必填字段必须红；③ 门落地后在 `run-capability-evals.sh` 补对应产物缺陷语料，恢复有区分度的 recall 度量 | **部分落地（2026-12-05）**：已落地 ticket（A12）、acceptance_criteria（A16）、verification_readiness（A14）、change_order（A15）、acceptance_disposition（A13）及 `ticket_missing_fields` 语料；剩余 SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与「证据块重放」PENDING（owner：DM 拆票→DE 实现→reviewer 独立验收） |
 | D2 | `role_permissions` 四条 debt 无执行者：`apt-ae` 不改产品代码（write 路径无关）、`apt-am` 不写产品代码（`enforced_by: none`）、`apt-de` 不得 push/merge 在 pi 侧无执行者（pi 只有工具名 deny，表达不了「bash 里禁某条命令」）、`apt-dm` merge/push 按授权范围执行（2026-11-30 审计：原挂 `gate_exists: 16-a6i-workflow.sh` 是**假执行者**——A6i 只做结构文本断言，不执行授权范围；2026-12-14 改 `none` 计入 debt） | ① AM 若未来上命名子代理，复用 `*_agent_tools` 执行者（与 claude/cbc 同构）；② DE pi 侧改可机检判据：CI 校验 push 来自允许分支/author，或 worktree 分支保护；③ DM 授权范围：CI 校验 push 来自允许分支/author + remote 白名单（与②同构）；④ 收口前不得按「已保证」对外讲，只按 debt 讲 | **DEBT**（已诚实登记在契约；owner：DIR 授权机制、DM 落地 CI 判据） |
 | D3 | `DESIGN.md` §7 `apt trace <ticket>` 生命周期可观测：全仓仅在该文档出现，无实现 | `apt trace <ticket>` 能从 git + artifacts 重建 ticket 当前卡点：worktree/branch → commits → review verdict → merge/push；不靠人工台账 | **PENDING**（设计项，未落地；owner：DM 拆票→DE 实现） |
 
 ## codex 子代理兜底：`codex exec` 非交互进程（2026-11-25 实测 codex-cli 0.172.0）
 
-`spawn_agent` 不通（X3）时的替代通路，**按优先级三档**：
+`spawn_agent` 不通（X3）时的替代通路，**按优先级三档**（三档的完整口径与代码已收进
+[`codex.md`](codex.md) 的「多 subagent」一节，此处只留判据与状态）：
 
 1. **`codex exec` 一次性进程** —— 实测可用：`codex exec --dangerously-bypass-approvals-and-sandbox -C <worktree> '<prompt>'`
    能执行命令并把 stdout 带回（最小探针 `echo SUB_OK` 于 1.6s 内返回），技能按项目目录 `.agents/skills/` 正常加载。
@@ -25,7 +26,9 @@
 2. **主 pane 自代** —— 记 `[SUBAGENT_UNAVAILABLE]`，零新增机制，代价是并行度归零；多单元任务串行执行。
 3. **换 harness 承载该角色** —— claude（`Agent`，`.claude/agents/<role>.md` 命名子代理，`subagent_type` 直接写角色名）、codebuddy（`Agent`，`.codebuddy/agents/<role>.md` 命名子代理，`type` 直接写角色名；未铺时退回 `general-purpose` + prompt 点名）、pi（`subagent` + `.pi/agents/<role>.md` 命名子代理）三家子代理均已实测跑通闭环，可作为结构性规避。
 
-收口判据：X3 主判据（原生 `spawn_agent` 闭环）通过后，本节的第 1 档降为「可选并行手段」，不再是兜底。
+收口判据：X3 主判据（原生 `spawn_agent` 闭环**且载荷明文送达**）在**官方 ChatGPT 后端**上通过后，
+本节的第 1 档降为「可选并行手段」，不再是兜底。第三方网关（如 `unv-ty`）**永远达不到**该判据 ——
+prompt 走 `encrypted_content`，见 X3 行的根因证据；不要再拿第三方网关重测同一件事。
 
 ## 运行适配器私有退出码未统一文档化（2026-11-22 审计遗留）
 
