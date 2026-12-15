@@ -36,7 +36,7 @@ fields:
 # 没有取值集合 —— 写「状态：OPEN」既不触发任何条件、也不报错，等于失败回路无落点。
 # 四态的语义与流转见 team/06-workflow.md「评审与交付」段；门 31-a11 读本字段强制。
 #   REVIEW  = 已实施、待评审（评审期间的常态）
-#   REOPEN  = 评审判 FAIL 后的返工态，由 DM 置、DE 修完回 REVIEW
+#   REOPEN  = 评审判 FAIL 后的返工态，由 DE 收到修复派单后置（2026-12-14 置态下放）、修完回 REVIEW
 #   BLOCKED = 被外部条件挡住（设备/依赖/上游），原因字段必填
 #   DONE    = 整捆集成成功并 push 后的终态
 status_values: [REVIEW, REOPEN, DONE, BLOCKED]

@@ -27,6 +27,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# 退出码：0 已落盘快照；1 依赖或平台不可用（无 orca / 无 jq / terminal list 失败）；
+#          2 用法非法或当前没有终端可快照；5 落盘失败（.apt 不可写/写文件报错）。
 command -v orca >/dev/null 2>&1 || { echo "orca-pane-snapshot: orca 不在 PATH" >&2; exit 1; }
 command -v jq   >/dev/null 2>&1 || { echo "orca-pane-snapshot: jq 不在 PATH" >&2; exit 1; }
 

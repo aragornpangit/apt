@@ -21,6 +21,8 @@
 #   --harness：显式指定并覆盖继承结果；不传时按「Orca agentIdentity ⇒ harness-detect ⇒ 注册表 ⇒ codebuddy」继承本体
 #   幂等：paneTitle {派生者 pane 名}-helper 已存在 ⇒ echo 已存在 exit 0
 #   需要 HERDR_ENV=1、HERDR_PANE_ID（在派生者 pane 内执行）
+# 退出码：0 已开或幂等命中（helper 已存在）；2 用法/角色非法/平台判不出或裸跑；
+#          3 平台 CLI 缺失；4 split / terminal create 失败；5 已创建但解析不到 handle。
 set -eu
 ROLE="${1:?usage: spawn-helper.sh <apt-dir|apt-dm|apt-am> [任务文本] [--dry-run] [--no-start]}"
 shift || true

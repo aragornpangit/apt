@@ -117,6 +117,43 @@ checks:
   desc: A5b 运行平台矩阵完整性
   negative: rm -f apt-dir/harness/orca.md
   expect_token: 运行平台适配文档缺失或为空：orca.md
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b herdr 门铃唯一通道 —— 退回 pane send-text 敲键盘必须红
+  negative: |
+    # 门铃降级负控（2026-12-14 用户裁定：herdr 上就用 `herdr agent prompt` 提交 prompt）。
+    # 注入回旧行为：拿不到 agent_prompted 就退回 `pane send-text` + `send-keys enter`。
+    python3 - <<'PYIN'
+    import pathlib
+    p = pathlib.Path("apt-dir/scripts/send-msg.sh")
+    s = p.read_text()
+    old = '    echo "WARN: 定位用'
+    assert old in s, "锚点缺失"
+    inject = '    apt_herdr pane send-text "$pane" "$MSG"\n    apt_herdr pane send-keys "$pane" enter\n'
+    p.write_text(s.replace(old, inject + old, 1))
+    PYIN
+  expect_token: 门铃 send-msg.sh 仍存在 pane send-text / send-keys 降级
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b 运行适配器私有退出码未声明 —— 必须红
+  negative: |
+    # 私有退出码声明负控（2026-11-22 审计遗留的收口锁）：删掉 setup-team.sh 的「退出码」段，
+    # 它用 exit 2/4，删后就必须报缺口而非静默通过。
+    sed -i '/^# 退出码：0 全部就绪/,+2d' apt-dir/scripts/setup-team.sh
+  expect_token: 头部未声明含义：setup-team.sh
+- file: 08-a5b-platform.sh
+  ids:
+  - A5b
+  level: block
+  desc: A5b 矩阵把门铃写成敲键盘降级 —— 必须红
+  negative: |
+    # 矩阵负控（同上裁定）：doorbell 描述若仍宣称退回 pane send-text，与实现漂移。
+    sed -i 's|doorbell: "herdr agent prompt（唯一通道；拿不到 agent_prompted 即 rc=5 报未送达，不做敲键盘降级）"|doorbell: "herdr agent prompt，失败退回 pane send-text"|' apt-dir/harness_matrix.yaml
+  expect_token: 矩阵 runtimes.herdr.doorbell 仍宣称退回 pane send-text
 - file: 09-a6-loading.sh
   ids:
   - A6
@@ -153,9 +190,9 @@ checks:
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
-  negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md
+  negative: sed -i 's/必用 `research`/必用 `xx`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md
   expect_token:
-  - 角色 apt-ae：必用声明行缺 research,rea
+  - 角色 apt-ae：必用声明行缺 research
   - 角色 apt-dir：必用声明行缺 grilling
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
@@ -204,6 +241,18 @@ checks:
   ids:
   - A6i
   level: block
+  desc: A6i 渠道计数一致性 —— 正文写错数字必须红（2026-11-30 审计，2026-12-14 移植）
+  # 独立条目而不是塞进上面那条的 env：上面那条的 `negative` 会 `pop workflow_contract`，
+  # 于是 A6i 的 `if chain:` 整块被跳过，渠道计数断言根本不会执行 —— 实测就是这样得到
+  # 「门红了但没命中声明标识」的 blind 判词。负控必须在断言真正会跑的那条路径上注入。
+  # 起因：文档写「8 渠道 / 通用 9 个」，契约是 10 通用 + 2 视觉；A6i 只逐 channel 查 token
+  # 出现、不查计数 ⇒ 三个数字各自漂移而门恒绿。
+  negative: 'sed -i ''s/覆盖契约 `research_channels` 全部渠道/覆盖 8 渠道/'' apt-am/SKILL.md'
+  expect_token: 渠道计数一致 apt-am
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
   desc: A6i profile_addons.tm 复活 ⇒ 红（B2b 新增，TM 只随 device 轨）
   negative: 'python3 - <<''PY''
 
@@ -242,9 +291,9 @@ checks:
   ids:
   - A6m
   level: block
-  desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
-  negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
-  expect_token: used_by 里的 apt-zzz 不是契约角色
+  desc: A6m 仓内 vendored 三方技能对齐 + REA 解耦护栏（契约 → 磁盘 → 安装器 → 模板）
+  negative: 'sed -i ''s/^mcp_channels: {}$/mcp_channels:\n  apt-ae: rea/'' apt-dir/apt_contract.yaml'
+  expect_token: 契约 mcp_channels 重新引入 REA
 - file: 90-structure.sh
   ids:
   - A6d
@@ -612,6 +661,13 @@ checks:
 
     '
   expect_token: SPEC 归 PDE 且 DIR 不代拟
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：权限面落点改成 user ⇒ 红（2026-12-14 补，原为 dead key）
+  negative: 'sed -i ''s/^enforcement_scope: project/enforcement_scope: user/'' apt-dir/apt_contract.yaml'
+  expect_token: 权限面落项目级
 - file: 36-a17-billion-context.sh
   ids:
   - A17

@@ -152,7 +152,7 @@ def cbc_block():
     for role in sorted(r for r in shapes if (shapes[r] or {}).get("dispatch") == "subagent"):
         lines.append("| `%s` | `%s` | `%s` |" % (role, cbc_tools(role), cbc_deny(role) or "（无）"))
     lines.append("")
-    lines.append("（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP 如 REA 由 `.mcp.json` 注册，不进 `--tools`。"
+    lines.append("（`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP server 由各 harness 的 MCP 配置文件注册，不进 `--tools`。"
                  "`--disallowedTools` 是**引擎级**拒绝：实测 `Bash(git push:*)` 直接报 deny rule，命令根本跑不出去。）")
     lines.append("<!-- /gen:role-tools:codebuddy -->")
     return "\n".join(lines)

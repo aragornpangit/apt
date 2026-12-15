@@ -29,7 +29,7 @@
 路径 deny 是**弱强制**：子代理没有 per-agent 路径权限面（命名子代理模板的 `tools:` 只有工具名），
 所以只能放进 `--settings` 指向的每角色文件；不带 `--settings` 启动的会话没有这层，且 bash 重定向
 （`echo x > docs/pd/y`）不过 `Edit` 权限面。收尾复核用 `write-scope-guard.sh --role <role>`（按契约
-`role_write_scopes` 断言 diff 路径，`--extra` 可追加 DM 派单时分配的证据目录），rc=0 才算守住。
+`role_write_scopes` 断言 diff 路径，`--extra` 可追加派单时分配的目录），rc=0 才算守住。2026-12-14 起 DE/PDE/DM/AM/DIR 也已声明写作用域（此前只有 TM/TE，其余角色跑 guard 直接报「未声明」）；DE 的产品代码范围用 `--extra <票面 touches>` 传入。
 
 派发 Agent 时的参数（`--tools` / `--disallowedTools`）由契约生成，见 [`../harness/codebuddy.md`](../harness/codebuddy.md) 的生成块。
 自证：`bash tests/test_project_permissions.sh`（含「用户级未被写入」断言）。

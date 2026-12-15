@@ -6,7 +6,7 @@
 #
 # 形状：
 #   顶层      seq / status / version / track / readiness / plan
-#   readiness 节：DE 派工前定稿、经 DIR 批准、由 A14 校验（第 1 节）
+#   readiness 节：DE 派工前定稿（TM 设计，DIR 不再审批）、由 A14 校验（第 1 节）
 #   plan 节：开发线全 DONE 后补写，V1→V2 升版（第 2 节）；用例表只在计划里，
 #            不另建用例文件
 # 单一来源：必填字段与状态口径来自契约 verification_readiness；本文件描述 YAML 形状。

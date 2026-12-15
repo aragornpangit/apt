@@ -117,6 +117,9 @@ no_second_approval = no_second_approval and "批准" not in director
 if "apt-pde" in installed:
     no_second_approval = no_second_approval and not any(t in pde for t in ("DIR 批准 SPEC", "批准 readiness"))
 checks.append(("SPEC 无 DIR 二次批准", no_second_approval))
+# 2026-12-14：enforcement_scope 此前是 dead key（全仓只有安装器注释提到），改成 user
+# 并在用户级写权限文件不会被任何门发现。这里把契约值钉成 project。
+checks.append(("权限面落项目级", contract.get("enforcement_scope") == "project"))
 # 档位单一（工单 04）：TM/TE 已进 standard 本体，旧 te/device 装配键不得复活。
 _addons = contract.get("profile_addons") or {}
 _std = set(contract.get("profiles", {}).get("standard", {}).get("roles") or [])
@@ -224,6 +227,8 @@ if "apt-tm" in installed:
         ("tm 由 DIR 指派", "apt-dir" in tm
          and (contract.get("verification_readiness") or {}).get("dispatcher") == "apt-dir"),
         ("tm 自主派 TE", "apt-te" in tm),
+        # 2026-12-14 用户裁定：DM ↔ TM 消息边放开（只放开消息边，DM 仍不派 TM）。
+        ("DM↔TM 消息边已放开", flow.get("direct_dm_tm_allowed") is True),
     ]
 
 # ---- ②c 回报对象（2026-12-07 用户裁定 B）：TM 常驻后汇报线变了，但角色正文是从历史 apt-tm
@@ -231,7 +236,7 @@ if "apt-tm" in installed:
 # 契约写 dispatcher=apt-tm。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
 # 这里只断言**方向**，不锁整句：正文必须点名其真实派发者与回报对象。
 # 单线原则：TM 的派发者是 DIR（2026-12-07 用户裁定「测试线整条归产品侧」）；
-# DM 与 TM 之间不再有消息边，DM 只经 DIR 拿到测试结论。
+# 2026-12-14 用户裁定放开 direct_dm_tm_allowed：DM ↔ TM 有消息边（派发边不变）。
 _comms_path = os.path.join(os.path.dirname(contract_path), "ops", "comms.md")
 try:
     comms_doc = open(_comms_path, encoding="utf-8").read()
@@ -293,6 +298,16 @@ if "apt-te" in installed:
 if chain:
     chans = flow.get("research_channels") or []
     checks.append(("调研渠道已声明", bool(flow.get("research_channels_required")) and len(chans) >= 6))
+    # 计数一致性（2026-11-30 审计，2026-12-14 从 apt/audit-doc-consistency 移植）：
+    # 此前文档写「通用 9 个」「8 渠道」，契约是 10 通用 + 2 视觉，A6i 逐 channel 只查 token
+    # 出现、不查计数 ⇒ 三个数字各自漂移无人发现。凡正文出现 "N 渠道" / "N 个渠道" /
+    # "通用 N 个"，N 必须等于契约通用渠道数；不写数字（指向契约）也 OK —— 指向契约是最稳写法。
+    general_n = len([ch for ch in chans if isinstance(ch, dict) and "when" not in ch])
+    for role in ("apt-am", "apt-dir", "apt-dm"):
+        body = roles.get(role, "")
+        for m in re.finditer(r"(\d+)\s*(?:个)?渠道|通用\s*(\d+)\s*个", body):
+            n = int(m.group(1) or m.group(2))
+            checks.append(("渠道计数一致 %s" % role, n == general_n))
     for ch in chans:
         if not isinstance(ch, dict):
             checks.append(("调研渠道条目非法", False)); continue

@@ -184,19 +184,18 @@ while IFS=$'\t' read -r kind value; do
 done <<< "$ROLE_PLAN"
 [ -n "$SKILLS" ] || { echo "install-skills: 契约 profiles.$PROFILE.roles + addons 为空或缺失" >&2; exit 3; }
 # 随仓分发的第三方 vendored 技能（契约 third_party_skills.vendored[].path，单一来源）。
-# 只在启用 apt-ae 的档（full）安装：REA 是 AE 的取证回退，standard 档不装。
-# 用 awk 直接读契约，不引入新的 python3 依赖。
+# 2026-12-14 REA 已彻底解耦，契约 vendored 为空表；本段保留通用分发逻辑，将来登记
+# 其它自包含技能时仍按「契约 → 磁盘 → 落点」走。用 awk 直接读契约，不引入新依赖。
 VENDORED=""
 VENDORED_ALL="$(awk '
   /^  vendored:/ { inv=1; next }
   inv && /^  [a-zA-Z_]+:/ { inv=0 }
   inv && /^[[:space:]]+path:/ { print $2 }
 ' "$REPO/apt-dir/apt_contract.yaml")"
+# 本档不装时清理上一档残留（例如将来加了随角色裁剪的 vendored 技能）。
+VENDORED="$VENDORED_ALL"
 SKILLS_SP=" $(printf '%s' "$SKILLS" | tr '\n' ' ') "
 role_selected() { case "$SKILLS_SP" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
-case "$SKILLS_SP" in
-  *" apt-ae "*) VENDORED="$VENDORED_ALL" ;;
-esac
 # 档位标记在下面 apt-dir/ 重建完成后写（copy 模式会 rm -rf 整个 apt-dir/，
 # 早写会被抹掉 —— 实测标准档安装后 .apt-profile 消失 ⇒ check-apt 当全量口径判，误报缺角色）。
 ALL_ROLES="$(awk '
@@ -524,6 +523,15 @@ PYPERM
 if [ "$USER_LAYOUT" = 0 ]; then
   # 门与 perm_render 内部的 picked 现在用同一个 harness_in 判据（P1-1），不再各写一套。
   harness_in codebuddy claudecode && perm_render
+fi
+# 2026-12-14：权限面在部分 harness 上没有引擎级执行者，安装时必须说清，不能让用户
+# 以为「四权/写作用域」有引擎保障。pi-coding-agent 的 harness_deny_map 为 null ——
+# 只有工具名 deny（--exclude-tools），无法表达「bash 里禁 git push/merge」；
+# 路径 deny 也只在以 --settings 启动的会话生效，bash 重定向绕过 Edit 权限面。
+if harness_in pi-coding-agent; then
+  echo "注意：pi-coding-agent 上权限面为弱强制 —— 契约 role_denied_commands（如 git push/merge）" >&2
+  echo "      无引擎级执行者（harness_deny_map.pi-coding-agent=null），路径 deny 仅在 --settings" >&2
+  echo "      会话生效且 bash 重定向可绕过；请靠纪律 + write-scope-guard.sh 收尾复核。" >&2
 fi
 
 echo "installed ($MODE, --harness $HARNESS) into $TARGET"

@@ -2,7 +2,7 @@
 
 收件箱是可选运行适配器，只服务常驻 pane 的收发；普通子代理用原生返回通道，不必建收件箱。回报、交接、回执与观测通道的规则只在 [`../team/03-comms.md`](../team/03-comms.md)，本文不复述。
 
-正文写文件；门铃按当前运行平台现查：herdr 用 `herdr pane list | jq` 取 `label → pane_id`（`lib-apt.sh` 的 `apt_pane_by_label`），Orca 用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 取当次 handle。两者每次发送前现查、只本次有效、不缓存；撞名/缺失即停。Orca 身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)），herdr 见 [`runtime.md`](runtime.md)。
+正文写文件；门铃按当前运行平台现查：herdr 用 `herdr pane list | jq` 取 `label → pane_id`（`lib-apt.sh` 的 `apt_pane_by_label`），再用 **`herdr agent prompt <pane> <text> --wait`** 提交（2026-12-14 用户裁定：herdr 上这是唯一门铃通道，送达判据 `agent_prompted`）；Orca 用 `orca-resolve.sh` 按 paneTitle(+可选 worktree) 取当次 handle。两者每次发送前现查、只本次有效、不缓存；撞名/缺失即停。Orca 身份连续性另验 `orcaSessionId` 与 places（见 [`../harness/orca.md`](../harness/orca.md)），herdr 见 [`runtime.md`](runtime.md)。
 
 ## 允许方向（收件箱方向表）
 
@@ -10,9 +10,10 @@
 |---|---|
 | `apt-dir` | `apt-dm` / `apt-am` / `apt-tm` |
 | `apt-dm` / `apt-am` / `apt-tm` | `apt-dir` |
+| `apt-dm` ↔ `apt-tm` | 双向直连（2026-12-14 放开 `direct_dm_tm_allowed`；派发边不变） |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-tm`（TM）有收件箱且 `apt-dir ↔ apt-tm` 是双向边：DIR 派 TM（readiness 何时启动、测试报告何时写、TE 何时开跑），TM 回测试报告路径、缺口票号与 AC 证据；`apt-dm` 与 TM 之间不设消息边，测试结论经 DIR 中转（历史锚点 `fa2dc46^`：`test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）。`apt-te` 没有收件箱，走 TM 的原生返回通道；`apt-dm` 派出的 `apt-ae` 也不走收件箱，由 DM 汇总收口。独立角色或裁剪拓扑由项目消息机制定义，不套用此表。
+`apt-tm`（TM）有收件箱且 `apt-dir ↔ apt-tm` 是双向边：DIR 派 TM（readiness 何时启动、测试报告何时写、TE 何时开跑），TM 回测试报告路径、缺口票号与 AC 证据。**2026-12-14 用户裁定放开 `direct_dm_tm_allowed`**：`apt-dm ↔ apt-tm` 也是双向边，测试结论与 readiness 缺口可直达 DM，不再强制经 DIR 中转（历史锚点 `fa2dc46^` 曾记 `direct_dm_tm_allowed: false`，本轮推翻）。**只放开消息边**：DM 仍不派 TM、TM 仍由 DIR 派。`apt-te` 没有收件箱，走 TM 的原生返回通道；`apt-dm` 派出的 `apt-ae` 也不走收件箱，由 DM 汇总收口。独立角色或裁剪拓扑由项目消息机制定义，不套用此表。
 
 `send-msg.sh` 是该方向表的唯一实现，非法方向返回 2 且不写消息。句柄归属按 [`../team/03-comms.md`](../team/03-comms.md) 执行，本文不复述。
 

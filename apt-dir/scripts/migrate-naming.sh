@@ -6,7 +6,8 @@
 #   bash migrate-naming.sh --help
 #
 # 迁移的旧 → 新（时间戳统一 YYMMDD-HHMM / YYMMDDHHMM -> YYMMDDTHHMM）：
-#   {seq}-prd-{slug}-…-V{N}.md              -> {seq}.ac{NN}-{slug}-…-V{N}.md       docs/pd/spec/
+#   {seq}-prd-{slug}-…-V{N}.md / prd{seq}-…（旧时间戳）-> prd{seq}-{slug}-…-V{N}.md  docs/pd/prd/
+#       ↑ PRD 交付件已于 6e090a2 退役，历史件只做命名归一、不转 SPEC（2026-12-14 裁决）
 #   {seq}-spec-{slug}-…-V{N}.md             -> {seq}.spc-{slug}-…-V{N}.md      docs/pd/spec/
 #   {seq}.{NN}-ticket-{slug}-…-V{N}.md      -> {seq}.tck{NN}-{slug}-…         docs/dev/tickets/
 #   {seq}-ticket-{slug}-…-V{N}.md           -> {seq}.tck{NN}-{slug}-…         （无父 SPEC，NN 自动分配）
@@ -58,7 +59,14 @@ apply = apply_s == "1"
 do_refs = refs_s == "1"
 
 DOCS = os.path.join(root, "docs")
-DIR_SPEC = os.path.join(DOCS, "pd", "prd")
+# 2026-12-14 修：此前 DIR_SPEC 连续赋了两次值（先 pd/prd 再被 pd/spec 覆盖），
+# 于是 prd 分支实际扫的是 docs/pd/spec —— docs/pd/prd 里的历史 PRD 件永远扫不到，
+# 反倒在 spec 目录里刷出一堆 "SKIP prd ...（未识别的命名）"。两个目录必须分开。
+#
+# PRD 迁往目标（planM 裁决，随 plans 2026-12-14）：PRD 交付件已于 6e090a2 退役
+# （需求正文并入 SPEC）。历史 PRD 件**不删、不改写成 SPEC**，只做命名归一到历史
+# 兼容名 prd{seq}-…（时间戳 YYMMDDTHHMM），原地留在 docs/pd/prd/。
+DIR_PRD = os.path.join(DOCS, "pd", "prd")
 DIR_SPEC = os.path.join(DOCS, "pd", "spec")
 DIR_TICKET = os.path.join(DOCS, "dev", "tickets")
 DIR_ANALYST = os.path.join(DOCS, "analysisDpt")
@@ -111,7 +119,7 @@ def spec_name(g):
 
 
 for kind, d, old_prefix, pre_re, mk, canon_re in (
-    ("prd", DIR_SPEC, "prd", r"^prd(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
+    ("prd", DIR_PRD, "prd", r"^prd(?P<seq>\d+)-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
      prd_name, r"^prd\d+-.+-%s-V\d+\.md$"),
     ("spec", DIR_SPEC, "spec", r"^(?P<seq>\d+)\.spc-(?P<slug>.+)-%s-V(?P<v>\d+)\.md$",
      spec_name, r"^\d+\.spc-.+-%s-V\d+\.md$"),

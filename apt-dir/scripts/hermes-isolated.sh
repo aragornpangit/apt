@@ -17,6 +17,7 @@
 #   ls "$HERMES_HOME"/state.db 应在本实例首次运行后新生成；原 ~/.hermes/state.db mtime 不再变
 #
 # rc：0=已 exec 或 dry-run 成功｜2=用法错｜3=源 home 不可读且要求播种｜4=hermes 不在 PATH
+# 退出码：0 已就绪；2 用法；3 目标目录不可建或播种失败；4 本机无 hermes 可执行文件。
 set -u
 
 if [ $# -lt 1 ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then

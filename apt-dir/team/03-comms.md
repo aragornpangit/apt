@@ -4,15 +4,15 @@
 
 ## 单线回报
 
-直接子代理只通过派发者提供的原生返回通道向**派发者**回报结果、证据与未决项；跨域问题由共同协调者收口。角色间互连、越级与跨部门直连一律禁止，该禁令与拓扑、角色组合和是否启用收件箱无关。阻塞与能力缺失沿同一方向回报，回报包含目标、结论、产物、证据和未决项。
+直接子代理只通过派发者提供的原生返回通道向**派发者**回报结果、证据与未决项；跨域问题由共同协调者收口。角色间互连、越级与跨部门直连一律禁止（唯一例外是 [`../ops/comms.md`](../ops/comms.md)「允许方向」表列出的边，含 2026-12-14 放开的 `apt-dm ↔ apt-tm`），该禁令与拓扑、角色组合和是否启用收件箱无关。阻塞与能力缺失沿同一方向回报，回报包含目标、结论、产物、证据和未决项。
 
-**观测通道沿汇报线逐层持有**：下级 pane / terminal 句柄与实时屏幕只归其直接派发者（`apt-dir` → `apt-dm` / `apt-am` / `apt-tm`；`apt-dm` → `apt-de` / `apt-de` / 其派出的 `apt-ae`；`apt-tm` → `apt-te`；`apt-am` → `apt-ae`），不得索取、转交或越级读取。上级核验只用可复核产物（commit SHA、diff、测试输出、日志路径）；集成 ref 只经工单 commit/push 交接，不开放任何原生、收件箱或 Orca 横向直连。
+**观测通道沿汇报线逐层持有**：下级 pane / terminal 句柄与实时屏幕只归其直接派发者（`apt-dir` → `apt-dm` / `apt-am` / `apt-tm`；`apt-dm` → `apt-de` / 其派出的 `apt-ae`；`apt-tm` → `apt-te`；`apt-am` → `apt-ae`），不得索取、转交或越级读取。上级核验只用可复核产物（commit SHA、diff、测试输出、日志路径）；集成 ref 只经工单 commit/push 交接，不开放任何原生、收件箱或 Orca 横向直连。
 
-现有裁定的消息边：DM 可直接派 AE 做一次性取证（派生者汇总、管生命周期，该线 AE 由 DM 收口，不走 AM 报告）；测试线整条归产品侧（DIR 派 TM，TM 向 DIR 回报并自主派 TE，DM 与 TM 之间无消息边，测试结论经 DIR 中转）。历史锚点见 [`../ops/comms.md`](../ops/comms.md)。
+现有裁定的消息边：DM 可直接派 AE 做一次性取证（派生者汇总、管生命周期，该线 AE 由 DM 收口，不走 AM 报告）；测试线整条归产品侧（DIR 派 TM，TM 向 DIR 回报并自主派 TE）；2026-12-14 用户裁定放开 `direct_dm_tm_allowed` —— **DM ↔ TM 有消息边**，测试结论与 readiness 缺口可直达 DM，不强制经 DIR 中转（派发边不变：DM 仍不派 TM、TM 仍由 DIR 派）。历史锚点见 [`../ops/comms.md`](../ops/comms.md)。
 
 ## 回执三步
 
-发送文本 → 显式提交回车 → 复核输入已被接受；缺一步视为未送达，不凭「写入终端」判断送达。平台命令只在实际使用时按 [`02-runtime.md`](02-runtime.md) 探测结果选取：herdr 走 `pane send-text` + `pane send-keys <pane> enter` + `pane read`；Orca 走 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`（`terminal send` 默认不追加回车）。
+发送文本 → 提交 → 复核提交已被接受；缺一步视为未送达，不凭「写入终端」判断送达。**herdr 的提交与复核是同一个动作**：`herdr agent prompt <pane> <text> --wait`（2026-12-14 用户裁定，唯一通道），拿到 `agent_prompted` 才算接受，配 `pane read` 看回复；不退回 `pane send-text` + `pane send-keys enter`（那是敲终端：不经过 agent 提交面，输入框被占时 Enter 会被吞）。Orca 走 `orca terminal send --terminal <id> --text '<msg>' --enter --wait-submit 15`（`terminal send` 默认不追加回车）。平台命令按 [`02-runtime.md`](02-runtime.md) 探测结果选取。
 
 ## 长回执与交接件
 

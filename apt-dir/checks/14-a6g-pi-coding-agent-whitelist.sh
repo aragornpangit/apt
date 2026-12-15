@@ -29,11 +29,11 @@ for fn in sorted(os.listdir(tdir)):
         print("FAIL\t%s\t缺 frontmatter" % role); continue
     line = next((l for l in m.group(1).splitlines() if l.strip().startswith("skills:")), "")
     listed = [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip()] if line else []
-    # 只校验契约 names 里的技能：rea 之类未纳入安装清单的条目不在白名单要求内。
+    # 只校验契约 names 里的技能：未纳入安装清单的条目不在白名单要求内。
     want = [role] + [n for n in rs.get(role, []) if n in names]
     miss = [n for n in want if n not in listed]
     # 反向：白名单里出现解析不到的条目（既不是角色名、也不在安装清单 names 里）⇒ 该条目在子代理
-    # 侧静默失效，属于「写了等于没写」（2026-11-22 实测：apt-ae 曾把 MCP 通道 `rea` 写进 skills）。
+    # 侧静默失效，属于「写了等于没写」（2026-11-22 实测：apt-ae 曾把 MCP 通道写进 skills）。
     # 可解析集合 = 用户级安装清单 names ∪ 仓内 vendored 技能 ∪ 全部角色名（2026-11-22：
     # 漏掉 vendored 会把 reverse-engineer-anything 误报成死条目）。
     vend = [v.get("name") for v in (tp.get("vendored") or []) if isinstance(v, dict)]

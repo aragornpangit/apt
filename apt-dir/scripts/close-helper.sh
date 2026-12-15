@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 本体角色用：任务完成后回收 helper pane（只关 helper pane，不影响派生者 pane 与所在 tab；非创建者不得代关）
 # 用法：bash close-helper.sh <apt-dir|apt-dm|apt-am> [--force] [--dry-run]
+# 退出码：0 已关/无可关（--dry-run 也算 0）；2 用法或角色非法；
+#          3 有未读未收口的 helper 回报、拒绝关闭（--force 才越过）；4 平台关闭动作失败。
 #   收件箱安检：只把 ^[0-9]+-{角色}-helper2{角色}- 方向的消息（含 .doing/）算该 helper 的未读/未收口
 set -eu
 ROLE="${1:?usage: close-helper.sh <apt-dir|apt-dm|apt-am> [--force] [--dry-run]}"

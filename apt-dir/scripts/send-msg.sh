@@ -6,6 +6,10 @@
 #     默认档 / 项目根目录树写 path:<项目根>。herdr 通道同样只认该工作树内的 pane。
 #   --root DIR：覆盖项目根（默认 apt_root()）。哨兵 monitor-tick.sh 带 --root 指向别处时用它，
 #     否则消息会被投进 git 主树的收件箱 —— 与调用方以为的位置不一致（2026-12-07 加）。
+#   环境变量 APT_DOORBELL_TIMEOUT_MS（默认 15000）：herdr `agent prompt --wait` 的等待上限。
+#   herdr 门铃的**唯一通道**是 `herdr agent prompt`（2026-12-14 用户裁定）；送达判据是拿到
+#   `agent_prompted`，拿不到即 exit 5 并声明「未送达」，消息留在盘上。不退回 pane send-text、
+#   不做退避重试、不静默降级。
 #   from ∈ apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper|monitor；to ∈ apt-dir|apt-dm|apt-am|apt-tm
 #   （helper 无自己的 inbox、不接受输入框内容）
 #   monitor=哨兵专用发方（monitor-tick.sh 的 ROLE_BACKLOG 落箱）：单向写箱、不按门铃，方向码 monitor2<角色>#   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
@@ -47,13 +51,14 @@ esac
 # 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apt-dir-pi-coding-agent 会被截成 apt）。
 role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再各脚本各写一遍）
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
-#   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
-#   apt-am → apt-dir
+#   apt-dir → apt-dm / apt-am / apt-tm        apt-dm → apt-dir / apt-tm
+#   apt-am → apt-dir                          apt-tm → apt-dir / apt-dm
 #   apt-dir ↔ apt-tm（2026-12-07 用户裁定：测试线整条归产品侧，DIR 派 TM、TM 回报 DIR）
-#   注意 apt-dm 与 apt-tm 之间**没有**消息边：测试结论只经 DIR 中转，DM 不直连 TM
+#   apt-dm ↔ apt-tm（2026-12-14 用户裁定：direct_dm_tm_allowed 放开 —— 测试结论与
+#     readiness 缺口可直达 DM，不再强制经 DIR 中转；**派发边不变**：DM 仍不派 TM、TM 仍由 DIR 派）
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
 # 拒绝：越级（apt-dir→apt-de / apt-ae / apt-de 等执行层、执行层→apt-dir）、
-#       跨部门（apt-dm↔apt-am）、同角色自投。
+#       跨部门（apt-dm↔apt-am、apt-am↔apt-tm）、同角色自投。
 dir_ok() {
   local to="$1" from="$2" tb fb
   tb="$(role_base "$to")"
@@ -73,10 +78,11 @@ dir_ok() {
     apt-dir)
       case "$tb" in apt-dm|apt-am|apt-tm) return 0 ;; esac ;;
     apt-dm)
-      case "$tb" in apt-dir) return 0 ;; esac ;;
+      # 2026-12-14 用户裁定：direct_dm_tm_allowed 放开，DM 可直连 TM（派发边不变）。
+      case "$tb" in apt-dir|apt-tm) return 0 ;; esac ;;
     apt-tm)
-      # TM 的派发者与回报对象都是 DIR（2026-12-07 用户裁定：测试线归产品侧）。
-      case "$tb" in apt-dir) return 0 ;; esac ;;
+      # TM 的派发者与回报对象仍是 DIR；2026-12-14 起另可直连 DM（消息边，非派发边）。
+      case "$tb" in apt-dir|apt-dm) return 0 ;; esac ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac
@@ -93,7 +99,7 @@ case "$FROM" in
   *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper|monitor)" >&2; exit 2; } ;;esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir|apt-tm；apt-tm→apt-dm|apt-dir；apt-am→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am|apt-tm；apt-dm→apt-dir|apt-tm；apt-tm→apt-dir|apt-dm；apt-am→apt-dir；{角色}-helper→本体）" >&2
   exit 2
 fi
 [ -n "$WT_OPT" ] || {
@@ -212,19 +218,36 @@ if [ "$WT_PATH" != "$ROOT" ]; then
   esac
 fi
 # 用 apt_herdr（认 $APT_HERDR_SOCKET_PATH）—— apt_pane_by_label 跨 session 命中时已把该变量修正
-# cbc / codebuddy pane：`agent prompt` 报 agent_not_ready，直接把门铃文本送进输入框并回车，
-# 跳过这次必然失败的尝试（判据只读目标 pane 的 argv，不读发方会话的 harness 标记）。
-if apt_pane_is_cbc "$pane"; then
-  apt_herdr pane send-text "$pane" "$MSG"
-  apt_herdr pane send-keys "$pane" enter
-else
-  out="$(apt_herdr agent prompt "$pane" "$MSG" 2>&1 || true)"
-  case "$out" in
-    *agent_prompted*) ;;
-    *)
-      apt_herdr pane send-text "$pane" "$MSG"
-      apt_herdr pane send-keys "$pane" enter
-      ;;
-  esac
-fi
+#
+# **herdr 门铃的唯一通道是 `herdr agent prompt`**（用户裁定 2026-12-14：harness 跑在 herdr 上
+# 就用 `herdr agent prompt` 提交 prompt，即 CLI 自己描述的 "Submit a prompt to an agent"）。
+#
+# 为什么不再退回 `pane send-text` + `pane send-keys enter`：那是「往终端里敲字」，
+# ① 不经过 herdr 的 agent 提交面，拿不到 `agent_prompted` 这类可观测收据；
+# ② 输入框被占用时 Enter 会被吞（文本进去、回车没进），落成「看起来发了」；
+# ③ 于是调用方只能凭「命令没报错」猜送达 —— 正是团队纪律禁止的那种猜。
+# 现在一律用 agent prompt：`--wait` 等一个真实状态观测（idle/done/blocked），
+# 拿到 `agent_prompted` 才算提交被接受；失败就 rc=5 报未送达，消息留在盘上，不假称已通知。
+#
+# 失败时的已知类别（照抄 herdr 自己的错误码，便于定位而非改写措辞）：
+#   agent_not_found      —— 目标不是 herdr 认识的 agent（pane 里是裸 shell？）
+#   agent_not_ready      —— pane 前台进程没被识别成 agent（如 cbc；先 `herdr agent explain <pane>`）
+#   agent_blocked        —— agent 已阻塞，提交被拒（先请用户处理，不重投）
+#   agent_prompt_stalled —— 已接受但没有观测到 working/blocked（复核 pane 输出）
+# 这四类都不是「重敲一遍可能就好了」，所以不做退避重试、不静默降级。
+out="$(apt_herdr agent prompt "$pane" "$MSG" --wait --timeout "${APT_DOORBELL_TIMEOUT_MS:-15000}" 2>&1 || true)"
+case "$out" in
+  *agent_prompted*)
+    echo "doorbell(herdr) -> $pane" >&2 ;;
+  *)
+    echo "WARN: herdr agent prompt 未接受（pane=$pane）；消息已落盘 $NAME，未送达" >&2
+    printf '%s\n' "$out" | head -3 >&2
+    # agent_not_ready 的最常见因就是 pane 前台是 cbc/codebuddy（herdr 未识别为 agent）。
+    # 这里只**多给一个定位事实**，不改行为：仍然不退回敲键盘、不重试。
+    if apt_pane_is_cbc "$pane"; then
+      echo "WARN: 该 pane 前台进程是 codebuddy/cbc（apt_pane_is_cbc 命中）——herdr 对它的 agent 识别常报 agent_not_ready。" >&2
+    fi
+    echo "WARN: 定位用 \`herdr agent explain $pane\`；该 pane 的前台进程须被 herdr 识别为 agent。" >&2
+    echo "$NAME"; exit 5 ;;
+esac
 echo "$NAME"

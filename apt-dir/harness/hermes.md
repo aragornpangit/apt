@@ -9,7 +9,7 @@
   ```bash
   for d in ~/.agents/skills/apt-*; do ln -sfn "$d" ~/.hermes/skills/"$(basename "$d")"; done
   ```
-  验证：任意目录执行 `hermes skills list | grep apt-` 应看到 9 个（`Source=local`）。软链指向 `~/.agents/skills` 的整目录软链，最终解析到技能仓，改仓即生效，不必重装。项目级落点仍按 `install-skills.sh` 铺设，两者不冲突（同名时项目级优先）。
+  验证：任意目录执行 `hermes skills list | grep apt-` 应看到 8 个（`Source=local`）。软链指向 `~/.agents/skills` 的整目录软链，最终解析到技能仓，改仓即生效，不必重装。项目级落点仍按 `install-skills.sh` 铺设，两者不冲突（同名时项目级优先）。
 - **第三方技能同样要铺到 `~/.hermes/skills`**：`~/.hermes/skills` 就是矩阵里 hermes 的 `skills.dir_user`，所以 `bash scripts/install-third-party-skills.sh` 会自动覆盖它（13 个技能，幂等；`--check` 校验可读性与 explicit-only 解锁）。漏铺的后果是 `apt-de` 在 hermes 里拿不到 `tdd` / `implement` / `code-review`，只能标 `[SKILL_UNAVAILABLE]` 降级。
 - 技能调用为 `/<技能名>`；`hermes skills list` 查看已安装技能，`hermes chat -s <技能名>` 可在启动时预加载。
 - 启动命令 `bili hermes -- hermes chat --yolo` 是 yolo（免逐次审批）档，与其余 harness 一致；需要收窄时用保留 `bili hermes --` 前缀的 `APT_HARNESS_CMD` 显式覆盖并说明原因。`--yolo` 不替代 `hermes skills trust`：项目技能仍需先信任才加载。
@@ -26,4 +26,4 @@
 ## 门铃与首轮 prompt
 
 - 首轮 prompt 可用 `hermes chat -q '<text>'` 注入；apt pane 启动不假定首轮 prompt，按 `first_prompt: false` 先启动、就绪后再发 `/apt-*` 技能命令。
-- herdr 门铃优先走 `herdr agent prompt`；herdr 不认识该 agent 时退回 `pane send-text` + `pane send-keys enter`，发送后按 [`../team/03-comms.md`](../team/03-comms.md) 的三步复核。
+- herdr 门铃**只走** `herdr agent prompt`（2026-12-14 用户裁定，「Submit a prompt to an agent」），送达判据是拿到 `agent_prompted`；拿不到即 rc=5 报未送达，**不**退回 `pane send-text` + `pane send-keys enter`（那是敲终端，不是提交 prompt，且输入框被占时 Enter 会被吞）。herdr 不认识该 agent（`agent_not_found` / `agent_not_ready`）时先用 `herdr agent explain <pane>` 定位，再按 [`../ops/runtime.md`](../ops/runtime.md) 处置，仍按 [`../team/03-comms.md`](../team/03-comms.md) 的三步复核。
