@@ -10,9 +10,10 @@
 |---|---|
 | `apt-dir` | `apt-dm` / `apt-am` / `apt-tm` |
 | `apt-dm` / `apt-am` / `apt-tm` | `apt-dir` |
+| `apt-dm` ↔ `apt-tm` | 双向直连（2026-12-14 放开 `direct_dm_tm_allowed`；派发边不变） |
 | `{角色}-helper` | 本体（单向，无门铃） |
 
-`apt-tm`（TM）有收件箱且 `apt-dir ↔ apt-tm` 是双向边：DIR 派 TM（readiness 何时启动、测试报告何时写、TE 何时开跑），TM 回测试报告路径、缺口票号与 AC 证据；`apt-dm` 与 TM 之间不设消息边，测试结论经 DIR 中转（历史锚点 `fa2dc46^`：`test_contract.line_dispatcher: apt-dir`、`direct_dm_tm_allowed: false`）。`apt-te` 没有收件箱，走 TM 的原生返回通道；`apt-dm` 派出的 `apt-ae` 也不走收件箱，由 DM 汇总收口。独立角色或裁剪拓扑由项目消息机制定义，不套用此表。
+`apt-tm`（TM）有收件箱且 `apt-dir ↔ apt-tm` 是双向边：DIR 派 TM（readiness 何时启动、测试报告何时写、TE 何时开跑），TM 回测试报告路径、缺口票号与 AC 证据。**2026-12-14 用户裁定放开 `direct_dm_tm_allowed`**：`apt-dm ↔ apt-tm` 也是双向边，测试结论与 readiness 缺口可直达 DM，不再强制经 DIR 中转（历史锚点 `fa2dc46^` 曾记 `direct_dm_tm_allowed: false`，本轮推翻）。**只放开消息边**：DM 仍不派 TM、TM 仍由 DIR 派。`apt-te` 没有收件箱，走 TM 的原生返回通道；`apt-dm` 派出的 `apt-ae` 也不走收件箱，由 DM 汇总收口。独立角色或裁剪拓扑由项目消息机制定义，不套用此表。
 
 `send-msg.sh` 是该方向表的唯一实现，非法方向返回 2 且不写消息。句柄归属按 [`../team/03-comms.md`](../team/03-comms.md) 执行，本文不复述。
 

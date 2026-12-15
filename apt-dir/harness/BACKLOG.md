@@ -7,7 +7,7 @@
 | # | 项 | 判据 | 状态 |
 |---|---|---|---|
 | X3 | codex `spawn_agent` 载荷不送达 —— **根因已定位（2026-12-14，0.177.1）**：不是「没派发」，是**派发出去的 prompt 走 `encrypted_content` 通道**，第三方网关解不开，子代理只收到 `Payload:` 空壳。证据：子代理 rollout `~/.codex/sessions/2026/12/14/rollout-2026-12-14T16-13-49-01a2739d-782d-73d2-879e-ec60ebcc88cc.jsonl` 的 ordinal 10 —— `Message Type: NEW_TASK / Task name: /root/probe1 / Sender: /root / Payload:` 是明文 `input_text`，紧随一个 `type: encrypted_content`（152 字节密文），**明文里没有任务正文**；子代理随即回 `What would you like me to work on in /tmp/x3probe?`。同一份 rollout 的父会话侧任务正文也只出现在 `reasoning` 的密文块里。⇒ 走 ChatGPT 后端（能解密）可用，走任何第三方 `base_url` 必废；**不是配置开关问题**：`features.multi_agent_v2.encrypt_messages` / `.plaintext_messages` / `.disable_encryption` 三个猜测键全部报 `unknown configuration field`，`-c` 里没有对应字段，`wire_api = "chat"` 也已不再被支持（`set wire_api = "responses"`）。 | 用**官方 ChatGPT 后端 + v2 模型**执行最小载荷派发→`wait_agent`→核对完整 prompt 与回报并留证据；通过前不改判。第三方网关场景按「结构性不可用」处理，不要再花时间调 `-c` | **BLOCKED（上游通道能力缺失，非本仓代码）**：第三方网关下 `spawn_agent` 恒不可用，本 pane 代行或换 harness 承载（见下方三档兜底）；只有换回官方后端才值得重测 |
-| D1 | `DESIGN.md` §3 产物 schema 化（P2）：ticket、acceptance_criteria、verification_readiness、change_order、acceptance_disposition 已有 schema 与对应门；其余六类仍无 schema 与门校验；能力评测第 1 层现有 7 例（含 ticket 字段缺陷） | ① 每类产物一份 schema 到 `apt-dir/artifacts/`，字段分标识/内容/证据三类；② **新增真正读产物文件的门**，按 schema 校验必填并重放证据块（cmd/exit/sha），删一个必填字段必须红；③ 门落地后在 `run-capability-evals.sh` 补对应产物缺陷语料，恢复有区分度的 recall 度量 | **部分落地（2026-12-05）**：已落地 ticket（A12）、acceptance_criteria（A16）、verification_readiness（A14）、change_order（A15）、acceptance_disposition（A13）及 `ticket_missing_fields` 语料；剩余 SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与「证据块重放」PENDING（owner：DM 拆票→DE 实现→reviewer 独立验收） |
+| D1 | `DESIGN.md` §3 产物 schema 化（P2）：ticket、verification_readiness、acceptance_disposition 已有 schema 与对应门；其余类仍无 schema 与门校验；能力评测第 1 层现有 7 例（含 ticket 字段缺陷） | ① 每类产物一份 schema 到 `apt-dir/artifacts/`，字段分标识/内容/证据三类；② **新增真正读产物文件的门**，按 schema 校验必填并重放证据块（cmd/exit/sha），删一个必填字段必须红；③ 门落地后在 `run-capability-evals.sh` 补对应产物缺陷语料，恢复有区分度的 recall 度量 | **部分落地（2026-12-05）**：已落地 ticket（A12）、verification_readiness（A14）、acceptance_disposition（A13）及 `ticket_missing_fields` 语料（A15/A16 与 change_order/acceptance_criteria 已随 8.0.0 删除）；剩余 SPEC/REVIEW/HANDOFF/TEST-REPORT/RESEARCH 与「证据块重放」PENDING（owner：DM 拆票→DE 实现→DE 自审独立验收） |
 | D2 | `role_permissions` 四条 debt 无执行者：`apt-ae` 不改产品代码（write 路径无关）、`apt-am` 不写产品代码（`enforced_by: none`）、`apt-de` 不得 push/merge 在 pi 侧无执行者（pi 只有工具名 deny，表达不了「bash 里禁某条命令」）、`apt-dm` merge/push 按授权范围执行（2026-11-30 审计：原挂 `gate_exists: 16-a6i-workflow.sh` 是**假执行者**——A6i 只做结构文本断言，不执行授权范围；2026-12-14 改 `none` 计入 debt） | ① AM 若未来上命名子代理，复用 `*_agent_tools` 执行者（与 claude/cbc 同构）；② DE pi 侧改可机检判据：CI 校验 push 来自允许分支/author，或 worktree 分支保护；③ DM 授权范围：CI 校验 push 来自允许分支/author + remote 白名单（与②同构）；④ 收口前不得按「已保证」对外讲，只按 debt 讲 | **DEBT**（已诚实登记在契约；owner：DIR 授权机制、DM 落地 CI 判据） |
 | D3 | `DESIGN.md` §7 `apt trace <ticket>` 生命周期可观测：全仓仅在该文档出现，无实现 | `apt trace <ticket>` 能从 git + artifacts 重建 ticket 当前卡点：worktree/branch → commits → review verdict → merge/push；不靠人工台账 | **PENDING**（设计项，未落地；owner：DM 拆票→DE 实现） |
 
@@ -60,18 +60,18 @@ README 的「门禁类脚本」措辞可保持，因为私有码现在自带权�
   不是静默失败。
 - 因此「薄封装脚本」这个收口方向**不必做了** —— 规格已经是可执行能力，桥在扩展里。
 - 落点纪律不变（实测确认）：项目 `<root>/.pi/agents/`、用户 `~/.pi/agent/agents/`；**不扫** `~/.pi/agents/`。
-  本机 `~/.pi/agent/agents/` 现有 apt 的 5 个 agent 角色（ae/de/pde/reviewer/te），与契约一致
+  本机 `~/.pi/agent/agents/` 现有 apt 的 4 个 agent 角色（ae/de/pde/te），与契约一致
   （dir/dm/am/tm 是 pane 角色，不需要子代理定义）。`gen-role-agents.sh --check` rc=0。
 - 保留仍需注意的点：扩展没装时会退回旧路径（另起 pi 进程 + 白名单），此时漏注入白名单仍是静默降级 ——
   所以矩阵 `required_extensions` 仍要求 `npm:pi-subagents`，A17 门继续守它。
 
-## REA 通道可达 ≠ 后端就绪（2026-11-22 实测）
+## REA 通道可达 ≠ 后端就绪（2026-11-22 实测；2026-12-14 REA 已解耦，仅留历史判据）
 
-pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；但该机的 REA **分析后端**未配置：
+历史实测：pi-coding-agent 侧 `mcp:rea` 修好后，AE 子代理能用 255 个 `mcp__rea__*` 工具；但该机 REA **分析后端**未配置：
 `binary_session` 报告 ghidra/ida/kuna `not_configured`、hopper 可执行文件缺失（`/opt/hopper/bin/Hopper`），
 `list_documents` / `binary_overview` 均为 `target_required`（需先 `open_binary`）。
-即：通道与工具面已就绪，真实取证要先装/指一个分析后端，否则 AE 只能做静态文件级取证（`inspect_binary` 等）。
-建议在 AE 的验收标准里区分「通道可达」与「后端可用」，别把后者当前者的前置。
+2026-12-14 用户裁定彻底解耦 REA（第三方网关下子代理被拒绝启动 + 后端长期不可用），
+目录、契约、模板与安装链已全部移除；本节只作历史记录，不是待办。
 
 ## `tdd` 引用的 `codebase-design` 不在任何落点 —— **已收口（2026-11-22 定案，2026-12-14 复核五落点全在）**
 

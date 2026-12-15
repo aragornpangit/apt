@@ -13,7 +13,6 @@
 #   ④ pi-coding-agent：子代理模板 skills: 白名单必须覆盖 role_skills（pane 角色无模板 ⇒ N/A）
 #   ⑤ herdr：能寻址 pane；若本机真有该 harness 的 pane，harness-detect 必须判出同名
 #      （没有该 harness 的真实 pane ⇒ SKIP，不假装通过）
-#   ⑥ rea 是 REA MCP（不在用户级技能清单）：只验项目级 vendored 离线回退在；MCP 注册状态标 UNKNOWN
 #
 # 用法：bash tests/test_matrix_herdr_thirdparty.sh [--tsv <路径>] [--harnesses "pi-coding-agent codebuddy"]
 # 退出码：0 = 无 FAIL；1 = 有 FAIL；2 = 用法错；3 = 缺依赖（python3+PyYAML / 矩阵）
@@ -71,6 +70,9 @@ for role, skills in (t.get('role_skills') or {}).items():
 print('names\t-\t%s' % ','.join(t.get('names') or []))
 print('explicit\t-\t%s' % ','.join(t.get('explicit_only') or []))
 print('vendored\t-\t%s' % ','.join(v.get('name', '') for v in (t.get('vendored') or [])))
+# 2026-12-14：MCP 通道（硬依赖）才要求模板 tools 选中 mcp:<名>；REA 已解耦，当前为空。
+for role, ch in (c.get('mcp_channels') or {}).items():
+    print('mcp\t%s\t%s' % (role, ','.join([ch] if isinstance(ch, str) else (ch or []))))
 PY
 )"
 [ -n "$CONTRACT_TSV" ] || { echo "契约 third_party_skills 解析失败" >&2; exit 3; }
@@ -130,23 +132,6 @@ for h in $HARNESSES; do
     IFS=',' read -r -a want <<< "$need"
     for s in "${want[@]:-}"; do
       [ -n "$s" ] || continue
-      if [ "$s" = "rea" ]; then
-        # 离线回退：仓内 vendored 技能必须随项目铺到落点（MCP 不可用时直读它）
-        found=0
-        for d in $PROJ_DIRS; do [ -f "$PROJ/$d/reverse-engineer-anything/SKILL.md" ] && found=1; done
-        [ "$found" = 1 ] || bad="${bad}REA-VENDORED-MISSING "
-        # MCP 注册态：REA 是 MCP（不是用户级技能目录），查各 client 的配置里有没有 rea server。
-        # 注册了但起不来（Node 版本等）在这里看不出来，用 client 自己的 `mcp list` 才验得到，故只报「配置已声明」。
-        clients=""
-        grep -qs '"rea"' "$HOME/.pi/agent/mcp.json" && clients="$clients pi-coding-agent"
-        grep -qs '"rea"' "$HOME/.codebuddy/.mcp.json" && clients="$clients cbc"
-        grep -qs '"rea"' "$HOME/.claude.json" && clients="$clients claudecode"
-        grep -qs 'rea' "$HOME/.codex/config.toml" && clients="$clients codex"
-        grep -qs 'rea' "$HOME/.config/opencode/opencode.json" && clients="$clients opencode2"
-        if [ -n "$clients" ]; then notes="${notes}rea=MCP已声明:$clients ";
-        else bad="${bad}REA-MCP-NOT-REGISTERED "; notes="${notes}rea=仅 vendored 回退 "; fi
-        continue
-      fi
       hit=0
       for ud in $USER_DIRS; do
         f="$HOME/$ud/$s/SKILL.md"
@@ -170,9 +155,17 @@ for h in $HARNESSES; do
             *",$s,"*)
               case ",$(echo "$wl" | tr -d ' ')," in *",$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_WHITELIST_MISS:$s " ;; esac ;;
             *)
-              # 不在安装清单里的必用项是 **MCP 通道**（如 rea）：它只能写在 tools: 上以 mcp:<名> 选中。
-              # 写进 skills: 白名单解析不到任何东西（2026-11-22 实测：apt-ae 曾这样，子代理零 mcp 工具）。
-              case ",$(echo "$tm" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_MCP_UNSELECTED:$s " ;; esac ;;
+              # 不在安装清单里的必用项必须是契约 mcp_channels 登记的 MCP 通道，
+              # 它只能写在 tools: 上以 mcp:<名> 选中（写进 skills 白名单解析不到）。
+              # 2026-12-14：REA 已从 apt-ae 彻底解耦，契约 mcp_channels 为空。
+              # 单分支：登记了的 MCP 要求 tools 选中；未登记的必用技能直接判违规，
+              # 不得静默放行（原两分支重复且 hard 为空时全跳过）。
+              hard="$(ks mcp "$role" | tr -d ' ')"
+              case ",$hard," in *",$s,"*)
+                case ",$(echo "$tm" | tr -d ' ')," in *",mcp:$s,"*) ;; *) bad="${bad}PI_CODING_AGENT_MCP_UNSELECTED:$s " ;; esac ;;
+              *) bad="${bad}UNDECLARED_REQUIRED_SKILL:$s " ;;
+              esac
+              ;;
           esac
         done
       else

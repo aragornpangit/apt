@@ -9,8 +9,7 @@ echo "== A6f) 角色必用第三方技能（B 增强版，硬 FAIL） =="
 # 与 A6e（落点、只 WARN）互补：A6e 管「技能在不在机器里」，A6f 管「角色有没有被明确要求用」。
 #
 # 匹配口径（2026-11-17 修）：原先用 `name not in text` 裸子串 —— 任何提及都算通过，
-# 否定句（「本角色不需要 code-review」）照样 PASS；且 `rea` 会被 `research`／`already`
-# 等词顺带满足。现改为：取「必用」声明**子句**（到第一个全角括号前）里的反引号 token
+# 否定句（「本角色不需要 code-review」）照样 PASS；且 `research` 会被 `already` 等词顺带满足。现改为：取「必用」声明**子句**（到第一个全角括号前）里的反引号 token
 # 集合，按集合成员精确比对 —— 否定句不在该子句，同一行后半句的提及也不能顶替声明。
 A6F_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$APT_PROFILE" <<'PYSK'
 import os, re, sys, yaml

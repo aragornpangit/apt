@@ -117,6 +117,9 @@ no_second_approval = no_second_approval and "批准" not in director
 if "apt-pde" in installed:
     no_second_approval = no_second_approval and not any(t in pde for t in ("DIR 批准 SPEC", "批准 readiness"))
 checks.append(("SPEC 无 DIR 二次批准", no_second_approval))
+# 2026-12-14：enforcement_scope 此前是 dead key（全仓只有安装器注释提到），改成 user
+# 并在用户级写权限文件不会被任何门发现。这里把契约值钉成 project。
+checks.append(("权限面落项目级", contract.get("enforcement_scope") == "project"))
 # 档位单一（工单 04）：TM/TE 已进 standard 本体，旧 te/device 装配键不得复活。
 _addons = contract.get("profile_addons") or {}
 _std = set(contract.get("profiles", {}).get("standard", {}).get("roles") or [])
@@ -224,6 +227,8 @@ if "apt-tm" in installed:
         ("tm 由 DIR 指派", "apt-dir" in tm
          and (contract.get("verification_readiness") or {}).get("dispatcher") == "apt-dir"),
         ("tm 自主派 TE", "apt-te" in tm),
+        # 2026-12-14 用户裁定：DM ↔ TM 消息边放开（只放开消息边，DM 仍不派 TM）。
+        ("DM↔TM 消息边已放开", flow.get("direct_dm_tm_allowed") is True),
     ]
 
 # ---- ②c 回报对象（2026-12-07 用户裁定 B）：TM 常驻后汇报线变了，但角色正文是从历史 apt-tm
@@ -231,7 +236,7 @@ if "apt-tm" in installed:
 # 契约写 dispatcher=apt-tm。两种写法都不会被任何门抓到（当时 A6i 无回报对象断言）。
 # 这里只断言**方向**，不锁整句：正文必须点名其真实派发者与回报对象。
 # 单线原则：TM 的派发者是 DIR（2026-12-07 用户裁定「测试线整条归产品侧」）；
-# DM 与 TM 之间不再有消息边，DM 只经 DIR 拿到测试结论。
+# 2026-12-14 用户裁定放开 direct_dm_tm_allowed：DM ↔ TM 有消息边（派发边不变）。
 _comms_path = os.path.join(os.path.dirname(contract_path), "ops", "comms.md")
 try:
     comms_doc = open(_comms_path, encoding="utf-8").read()

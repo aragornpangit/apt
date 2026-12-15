@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.0.0
-date: "2026-12-10"
+version: 9.1.0
+date: "2026-12-14"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -33,13 +33,13 @@ hermes_index:
   apt-te: 测试执行工程师。执行 READY 测试计划并判 PASS/FAIL/INCONCLUSIVE。
 
 # pi-coding-agent 浓缩副本必须与正典共有的判据句（A6c 硬门）。副本是 pi-coding-agent 实际执行的正文：
-# 2026-11-21 实测漂移——ae 副本把 REA 归属写成「由 AM 协调 clone/link」（正典是「只归 AE」），
-# DE 副本丢掉「GATE INCONCLUSIVE 不得判 PASS」。这些句子在 pi-coding-agent 侧决定行为，丢了就是另一套流程。
+# 2026-12-14：原「只归 AE」（REA 归属）判据随 REA 解耦删除，改用仍然成立的不变量。
+# DE 副本曾丢掉「GATE INCONCLUSIVE 不得判 PASS」；这些句子在 pi-coding-agent 侧决定行为，丢了就是另一套流程。
 # 每句都要求「正典有 ∧ 副本有」：正典删句也会红，防止只改一边。
 pi_coding_agent_invariants:
   apt-ae:
-    - 只归 AE
     - 一手来源
+    - 只向派发者回报
   apt-de:
     - 无证据不判 PASS
     - 不改判据凑绿
@@ -87,7 +87,7 @@ harness_permission_files:
     role_settings_dir: .apt/role-settings
     launch_flag: --settings
     # 子代理工具面另有载体（2026-11-25 实测）：`.claude/agents/<role>.md` 的 `tools:` 是引擎级白名单，
-    # 没列的工具子代理根本调不出来（reviewer 不给 Write ⇒ 回执 tools-used 里就没有 Write）。
+    # 没列的工具子代理根本调不出来（如某角色不给 Write ⇒ 回执 tools-used 里就没有 Write）。
     note: 命名子代理工具面见 .claude/agents/<role>.md（由契约 role_tools 生成）
   pi-coding-agent:
     project_settings: null                        # pi-coding-agent 无命令级权限文件；角色白名单走 agent 定义
@@ -120,15 +120,17 @@ harness_permission_files:
 # 命名子代理的 `tools:` 由此**生成**（scripts/gen-role-agents.sh），cbc 的 `--tools` 亦从此读。
 # 原则：只读角色不给 edit/write；写手给 write（仅 de 给 edit）。MCP 通道不是技能，
 # 只能挂在 tools 上（`mcp:<server>`）——写进 `skills:` 白名单解析不到（实测踩过）。
+# 2026-12-14：apt-ae 已彻底解耦 REA（不再硬选也不再声明可选通道），见 CHANGELOG。
 role_tools:
   apt-pde: "read, grep, find, ls, bash, write, contact_supervisor"
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
-  apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"   # + mcp:rea（见 mcp_channels）
+  apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"
   apt-te: "read, grep, find, ls, bash, write, contact_supervisor"
 
-# 角色必用的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
-mcp_channels:
-  apt-ae: rea
+# 角色依赖的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
+# 2026-12-14：原 apt-ae 的 REA 通道因第三方网关下子代理被拒绝启动而彻底移除；
+# 若将来接入某个确有需要的 MCP，再按角色登记（写好经 `gen-role-agents.sh --write` 重生成模板）。
+mcp_channels: {}
 
 # pi-coding-agent 工具名 → 各 harness 内置工具名（生成派发命令用）。null = 该 harness 无对应工具（丢弃）。
 # 只有 harness 真的提供该工具时才映射；不要为了"看起来齐"而编名字（cbc 的工具名来自实测清单）。
@@ -142,7 +144,6 @@ harness_tool_aliases:
     edit: Edit
     write: Write
     contact_supervisor: null   # pi-subagents 专有工具；cbc Agent 用最终回报代替
-    "mcp:rea": null            # MCP 由 .mcp.json 注册，不走 --tools
   # claudecode（2026-11-25 实测）：`.claude/agents/<role>.md` 的 tools 行写**内置工具名**。
   # 无 LS（Read/Glob 覆盖）；contact_supervisor 是 pi 专有；MCP 走 .mcp.json，不写进 tools。
   claudecode:
@@ -154,7 +155,6 @@ harness_tool_aliases:
     edit: Edit
     write: Write
     contact_supervisor: null
-    "mcp:rea": null
 # 每个 harness 的角色启动必须额外带的工具：技能调用（Skill）+ 工具发现（ToolSearch）。
 # 漏带 Skill ⇒ 角色"能读技能但调不动"，这是实测过的能力缺口。
 # claude 有内置技能发现，不需要 ToolSearch。
@@ -195,6 +195,15 @@ harness_deny_map:
 role_write_scopes:
   apt-tm: [docs/test/plan, docs/test/report]
   apt-te: [docs/dev/evidence]
+  # 2026-12-14 补：此前只有 TM/TE 有写作用域，DE/PDE/DM/AM/DIR 的产物目录只靠纪律，
+  # write-scope-guard 对它们直接报「未声明」⇒ 等于没有 diff 级判据。
+  # DE 的产品代码范围项目结构未知，由 DM 派单时用 `--extra <票面 touches>` 传入；
+  # DE 另写自审判词（docs/dev/reviews）与票面状态（2026-12-14 置态下放）。
+  apt-de: [docs/dev/reviews, docs/dev/tickets]
+  apt-pde: [docs/pd/spec]
+  apt-dm: [docs/dev/tickets, docs/handoff]
+  apt-am: [docs/analysisDpt]
+  apt-dir: [docs/pd/acceptance]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
 role_write_denies:
@@ -227,9 +236,6 @@ role_permissions:
     - rule: 只做取证：不改产品代码
       enforced_by: none
       gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码
-    - rule: REA 取证通道只归 AE，其它角色不引用
-      enforced_by: gate
-      check: "gate_exists: 14-a6g-pi-coding-agent-whitelist.sh"
   apt-de:
     - rule: 无自审证据不得判 PASS（DE implement 必跑 code-review 并留 rc 与产物）
       enforced_by: gate
@@ -295,7 +301,6 @@ role_permissions:
 # pi-coding-agent 白名单附加项：角色正文引用、但不在 role_skills 里的技能。pi-coding-agent 子代理只认得白名单，
 # 漏列 = 不知道该技能存在（2026-11-22：de 的 tdd→codebase-design 踩过）。
 pi_coding_agent_extra_skills:
-  apt-ae: [reverse-engineer-anything]
   apt-de: [codebase-design]
 
 version_sources:
@@ -457,24 +462,10 @@ third_party_skills:
   names: [grill-me, grill-with-docs, grilling, domain-modeling, to-spec, tdd, codebase-design, implement, implement-spec, code-review, to-tickets, research, handoff]
   explicit_only: [grill-me, grill-with-docs, to-spec, implement, implement-spec, to-tickets, handoff]
 
-  # 仓内 vendored 第三方技能（2026-11-19）：正文与 references/ 随仓分发、自包含，
-  # 与上面的「用户级安装」清单分开——names 由 install-third-party-skills.sh 从
-  # ~/.agents/skills/mattpocock-skills 铺到各 harness 用户级目录；vendored 由
-  # install-skills.sh 随 apt 技能一起铺到目标项目的技能发现目录。
-  # 之所以单列：rea 是 REA MCP 的配套技能，上游不在 mattpocock 仓，
-  # 且 apt-ae 取证要在无外网 clone 的机器上也能读到（离线可读 = 与 reviewer 基线同一原则）。
-  vendored:
-    - name: reverse-engineer-anything
-      path: reverse-engineer-anything
-      used_by: [apt-ae]
-      upstream: https://github.com/morluto/rea
-      upstream_ref: 519547d022819d8065457483d143c7268c77e17a
-      upstream_version: "63"
-      package: rea-agents 6.9.0
-      license: MIT
-      fetched: "2026-11-19"
-      # 正文逐字复制，只有 references/ 与 LICENSE 一并带上；不改写、不裁剪。
-      verbatim: true
+  # 仓内 vendored 第三方技能：2026-11-19~2026-12-14 曾有 REA 配套技能 reverse-engineer-anything，
+  # 2026-12-14 用户裁定彻底解耦 REA（第三方网关下子代理被拒绝启动，且上游分析后端长期不可用），
+  # 目录、安装链、门与测试已一并移除。当前无 vendored 技能；此键保留空表作为将来同类技能的登记位。
+  vendored: []
 
   # B 增强版「硬保证层」：角色 → 必用技能，单一来源。
   # A6f 正向机检与 tests/ 从此读，不在脚本里写死角色映射；每个角色 SKILL.md 必须含
@@ -490,7 +481,8 @@ third_party_skills:
     # 定期验证 + commit）；tdd 仍保留为必用下位技能 —— implement 的「where possible」不能由
     # DE 自行放宽成「不可能」，红绿循环是硬纪律。
     apt-de: [implement, tdd]
-    apt-ae: [research, rea]
+    # 2026-12-14：REA 已彻底解耦，apt-ae 必用层只剩 research（渠道取证/一手来源/证据分级）。
+    apt-ae: [research]
     apt-am: []
     apt-tm: [handoff]
 
@@ -530,7 +522,6 @@ third_party_skills:
 
   # 上游来源：bootstrap 显式获取；普通安装与检查不隐式联网。
   source_url: "https://github.com/mattpocock/skills.git"
-  rea_source_url: "https://github.com/morluto/rea.git"
 
 # 自审规范基线：apt-de/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
 # 基线由仓级脚本 scripts/fetch-style-baselines.sh 抓取；评审只读本地副本，不联网检索。
@@ -616,7 +607,10 @@ workflow_contract:
       - "TE 只执行已验证的计划，不设计用例、不改测试"
       - "同一设备同一时刻只允许一个 TE；设备窗口由 TM 按资源占用编排，是资源判据不是权限"
       - "TE 只写分配的证据目录；按测试计划给 PASS/FAIL/INCONCLUSIVE，判词只对计划、不判 ticket"
-      - "TM 由 DIR 派发、对 DIR 回报；DM 不派 TM、不直连 TM（2026-12-07 用户裁定：测试线归产品侧）"
+      - "TM 由 DIR 派发、对 DIR 回报；DM 不派 TM（派发边不变），但 DM ↔ TM 有消息边（2026-12-14 用户裁定：direct_dm_tm_allowed 放开，测试结论与 readiness 缺口可直达 DM）"
+  # 2026-12-14 用户裁定：DM ↔ TM 消息边放开（测试结论不再强制经 DIR 中转）。
+  # 只放开**消息边**：DM 仍不派 TM、TM 仍由 DIR 派（派发边见 test_execution.dispatcher_owner）。
+  direct_dm_tm_allowed: true
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
   te_worktree_creator: apt-tm   # 集成验证 worktree（2026-12-07 用户裁定：TM 自主派 TE，TM 归 DIR）
@@ -968,8 +962,8 @@ optional_scripts:
   - orca-reap.sh
   - orca-resolve.sh
   # 本机维护工具（2026-12-04 定位澄清）：下面两个脚本修/查本机 Orca artifact 与 CLI 实现，
-  # 硬编码 $HOME/.config/orca 路径，随技能安装**不分发**（install-skills.sh 只装 assert-guard
-  # 与 assert-guard）。登记在此仅为 A4 身份与回收闭环，不是产品运行前置；使用见 harness/orca.md。
+  # 硬编码 $HOME/.config/orca 路径，随技能安装**不分发**（安装器白名单只含产品运行所需脚本，
+  # 不含这两个本机维护工具）。登记在此仅为 A4 身份与回收闭环，不是产品运行前置；使用见 harness/orca.md。
   - orca-fix-cli-impl.sh
   - orca-yolo-check.sh
   # Orca 运行时工具件（2026-11-17）：巡检快照 / 上下文预算 / Hermes 实例隔离。
@@ -1023,10 +1017,6 @@ closure_budgets:
     apt-ae:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
-      - reverse-engineer-anything/SKILL.md
-      - apt-dir/ops/optional-skills.md
-      - apt-dir/team/07b-dispatch.md
-    # AE 的 REA 是「结论依赖已发布二进制/固件时才读」的离线回退，不是必读。
 
 # 门目录（2026-11-21 P1）：检查逻辑从 scripts/check-apt.sh 单体拆到 checks/，一项一个文件。
 # 单一来源 = checks/registry.yaml（id → 文件 / 级别 / 负控）。

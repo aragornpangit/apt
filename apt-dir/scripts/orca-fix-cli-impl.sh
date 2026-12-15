@@ -45,8 +45,7 @@ if [ "$need" = 0 ]; then
   echo "已修好，无需动作：$ARTIFACT/out/cli/impl"
 else
   SRC=""
-  for c in "$HOME/.local/lib/node_modules/rea-agents/node_modules/jsonc-parser/lib/umd/impl" \
-           "$HOME"/.nvm/versions/node/*/lib/node_modules/*/node_modules/jsonc-parser/lib/umd/impl \
+  for c in "$HOME"/.nvm/versions/node/*/lib/node_modules/*/node_modules/jsonc-parser/lib/umd/impl \
            /usr/lib/node_modules/*/node_modules/jsonc-parser/lib/umd/impl; do
     [ -f "$c/format.js" ] && { SRC="$c"; break; }
   done

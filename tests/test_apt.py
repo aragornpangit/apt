@@ -243,8 +243,7 @@ class AptRegressionTests(unittest.TestCase):
         explicit = set(tp["explicit_only"])
         self.assertLessEqual(explicit, names, "explicit_only 含 names 未列的技能")
         role_skills = {s for lst in (tp.get("role_skills") or {}).values() for s in (lst or [])}
-        # `rea` 是 MCP 配套的仓内 vendored 技能（third_party_skills.vendored），不走 names。
-        self.assertLessEqual(role_skills - {"rea"}, names,
+        self.assertLessEqual(role_skills, names,
                              "role_skills 里的必用技能未进 names（永不落点）")
 
     def test_pi_agent_whitelist_doc_example_matches_template(self):
@@ -298,7 +297,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), "ALL_PASS")
 
     def test_install_profiles_ship_their_role_sets(self):
-        """standard 装 5 角色（2026-12-07 起含常驻 TM）；full 装完整角色集，含 TE 与 REA。"""
+        """standard 装 5 角色（2026-12-07 起含常驻 TM）；full 装完整角色集，含 TE。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
             skills = target / ".codebuddy/skills"
@@ -310,7 +309,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
             for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-pde"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
-            for r in ("apt-am", "apt-ae", "reverse-engineer-anything"):
+            for r in ("apt-am", "apt-ae", "reverse-engineer-anything"):  # REA 目录已彻底移除
                 self.assertFalse((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "standard")
             self.assertEqual((target / "apt-dir/.apt-addons").read_text().strip(), "pde")
@@ -321,7 +320,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-                      "apt-de", "apt-tm", "apt-te", "reverse-engineer-anything"):
+                      "apt-de", "apt-tm", "apt-te"):
                 self.assertTrue((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "full")
 
@@ -333,7 +332,7 @@ class AptRegressionTests(unittest.TestCase):
             # A6i PDE 侧断言按档跳过，安装应绿，不能拿旧无条件断言当红例。
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             # apt-tm 自 2026-12-07 起属 standard 本体，回退档位时不得被清掉。
-            for r in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
+            for r in ("apt-am", "apt-ae", "apt-pde"):
                 self.assertFalse((skills / r).exists(), r)
             self.assertTrue((skills / "apt-tm" / "SKILL.md").is_file())
             self.assertTrue((skills / "apt-te" / "SKILL.md").is_file())
@@ -354,7 +353,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
             for role in (
                 "apt-dir", "apt-dm", "apt-de",
-                "apt-tm", "apt-am", "apt-ae", "reverse-engineer-anything",
+                "apt-tm", "apt-am", "apt-ae",
             ):
                 self.assertTrue((skills / role).exists(), role)
             self.assertTrue((skills / "apt-pde").exists())
@@ -375,7 +374,7 @@ class AptRegressionTests(unittest.TestCase):
                 "--harness", "codebuddy", env=env,
             )
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
-            for role in ("apt-am", "apt-ae", "apt-pde", "reverse-engineer-anything"):
+            for role in ("apt-am", "apt-ae", "apt-pde"):
                 self.assertFalse((skills / role).exists(), role)
             self.assertEqual(
                 (target / "apt-dir/.apt-addons").read_text().replace(",", " ").split(),
@@ -679,52 +678,52 @@ class AptRegressionTests(unittest.TestCase):
             for old in deprecated:
                 self.assertNotIn(old, body, f"{path}: deprecated term {old}")
 
-    def test_vendored_skills_align_contract_disk_and_installer(self):
-        """仓内 vendored 第三方技能必须三处对齐：契约 ∈ 磁盘 ∈ 安装器。
+    def test_rea_fully_decoupled_from_apt_ae(self):
+        """2026-12-14 用户裁定：apt-ae 彻底解耦 REA。
 
-        典型失效（本次新增的反向锁）：`apt-ae` 正文引用
-        `../reverse-engineer-anything/SKILL.md` 作为 `rea` 不可用时的直读回退，
-        但目标项目根本没铺这个目录 —— 引用悬空、AE 静默降级，且机检不会报错（A2 只遍历角色）。
+        锁五个面：① 契约无 mcp_channels / vendored REA 残留；② 仓内无 vendored 目录；
+        ③ 角色 SKILL.md 无 rea / reverse-engineer 引用；④ pi 子代理白名单无 reverse-engineer-anything；
+        ⑤ full 安装不铺 REA 目录。任一回流即红。
         """
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
         )
-        vendored = (contract.get("third_party_skills") or {}).get("vendored") or []
-        self.assertTrue(vendored, "契约 third_party_skills.vendored 为空")
-        installer = (REPO / "apt-dir/scripts/install-skills.sh").read_text(encoding="utf-8")
-        self.assertIn("VENDORED", installer)
-        for item in vendored:
-            name = item["name"]
-            rel = item.get("path") or name
-            src = REPO / rel
-            self.assertTrue((src / "SKILL.md").is_file(), rel)
-            text = (src / "SKILL.md").read_text(encoding="utf-8")
-            front = re.match(r"\A---\s*\n(.*?)\n---", text, re.S)
-            self.assertIsNotNone(front, "%s 缺 frontmatter" % rel)
-            names = [ln.strip() for ln in front.group(1).splitlines() if ln.strip().startswith("name:")]
-            self.assertEqual(names, ["name: %s" % name], "目录名与 frontmatter name 不一致")
-            self.assertTrue(list((src / "references").glob("*.md")), "%s 缺 references/*.md" % rel)
-            self.assertTrue((src / "LICENSE").is_file(), "%s 缺 LICENSE" % rel)
-            for role in item.get("used_by") or []:
-                self.assertIn(role, contract["skills"])
-                self.assertIn(
-                    "../%s/SKILL.md" % rel,
-                    (REPO / role / "SKILL.md").read_text(encoding="utf-8"),
-                    "%s 未给出可解析的仓内路径" % role,
-                )
+        tp = contract.get("third_party_skills") or {}
+        self.assertEqual(tp.get("vendored") or [], [], "契约 vendored 应为空（REA 已移除）")
+        self.assertEqual(contract.get("mcp_channels") or {}, {}, "mcp_channels 应为空")
+        self.assertNotIn("mcp_channels_optional", contract, "可选 MCP 通道块不应残留")
+        self.assertNotIn("rea_source_url", tp, "契约 rea_source_url 应删除")
+        self.assertEqual(
+            tp.get("role_skills", {}).get("apt-ae"), ["research"],
+            "apt-ae 必用技能应只剩 research",
+        )
+        self.assertNotIn(
+            "reverse-engineer-anything",
+            (contract.get("pi_coding_agent_extra_skills") or {}).get("apt-ae", []),
+        )
+        # 磁盘面：仓根不得有 vendored 目录。
+        self.assertFalse((REPO / "reverse-engineer-anything").exists(), "REA vendored 目录回流")
+        # 角色正文与子代理模板不得再引用 REA。
+        for rel in ("apt-ae/SKILL.md", "apt-am/SKILL.md",
+                    "apt-dir/harness/pi-coding-agent-agents/apt-ae.md",
+                    "apt-dir/harness/claudecode-agents/apt-ae.md",
+                    "apt-dir/harness/codebuddy-agents/apt-ae.md"):
+            text = (REPO / rel).read_text(encoding="utf-8").lower()
+            self.assertNotIn("reverse-engineer-anything", text, rel)
+            self.assertNotIn("`rea`", text, rel)
+            if rel.endswith("pi-coding-agent-agents/apt-ae.md"):
+                self.assertNotIn("mcp:rea", text, rel)
+        # 安装面：full 档不铺 REA 目录。
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / "vendored-project"
+            target = Path(tmp) / "no-rea-project"
             raw = run(
                 "bash", INSTALL, target, "--harness", "codebuddy", "--profile", "full",
                 env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
             )
             self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
             skills = target / ".codebuddy/skills"
-            rel = vendored[0].get("path") or vendored[0]["name"]
-            self.assertTrue((skills / rel / "SKILL.md").is_file(), "%s 未随安装铺到目标" % rel)
-            # 角色正文里的相对引用必须在落点解析成功（与 A7 同口径）
-            for role in vendored[0].get("used_by") or []:
-                self.assertTrue((skills / role / ".." / rel / "SKILL.md").resolve().is_file())
+            self.assertFalse((skills / "reverse-engineer-anything").exists())
+            self.assertTrue((skills / "apt-ae" / "SKILL.md").is_file())
 
     def test_named_agents_materialize_for_claudecode_and_codebuddy(self):
         """命名子代理两侧同构：.claude/agents 与 .codebuddy/agents 都按契约 role_tools 铺到目标。
@@ -845,11 +844,9 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
                 self.assertIn("bad role: apt-te", bad.stdout + bad.stderr)
 
-    def test_message_direction_dir_and_tl_are_linked_only_to_each_other(self):
-        """2026-12-07 用户裁定：测试线整条归产品侧。
-
-        DIR ↔ TM 双向（派发与回报同一条线）；DM 与 TM 之间没有消息边，测试结论经 DIR 中转。
-        """
+    def test_message_direction_dir_tm_and_dm_tm_are_linked(self):
+        """DIR ↔ TM 双向（2026-12-07：测试线归产品侧）；DM ↔ TM 双向（2026-12-14 放开
+        direct_dm_tm_allowed，测试结论可直达 DM）；AM 仍不直连 TM。派发边不变。"""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             body = root / "body.md"
@@ -860,6 +857,11 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertEqual(ok.returncode, 0, f"{frm}->{to} " + ok.stdout + ok.stderr)
                 self.assertEqual(ok.stdout.strip(), "OK")
             for to, frm in (("apt-dm", "apt-tm"), ("apt-tm", "apt-dm")):
+                ok = run("bash", SEND, to, frm, "report", body,
+                         "--worktree", f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(ok.returncode, 0, f"{frm}->{to} " + ok.stdout + ok.stderr)
+                self.assertEqual(ok.stdout.strip(), "OK")
+            for to, frm in (("apt-am", "apt-tm"), ("apt-tm", "apt-am")):
                 bad = run("bash", SEND, to, frm, "report", body,
                           "--worktree", f"path:{root}", "--check-dir", cwd=root)
                 self.assertEqual(bad.returncode, 2, f"{frm}->{to} " + bad.stdout + bad.stderr)
@@ -1184,7 +1186,7 @@ class AptRegressionTests(unittest.TestCase):
         """A6f 必须按「必用声明行」判定，不能被任意提及（含否定句）顶替。
 
         审计发现：原先 `name not in text` 是裸子串匹配 —— 写「本角色不需要
-        code-review」照样 PASS；且 `rea` 会被 `research` 顺带满足。
+        code-review」照样 PASS；且 `research` 会被 `already` 顺带满足。
         """
         contract = yaml.safe_load(
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
@@ -1672,17 +1674,19 @@ class AptRegressionTests(unittest.TestCase):
             ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
             dirs_exist_ok=True,
         )
-        # 生产 apt-de/SKILL.md 为 3083 B，A3b 静态门限 3000 B；这是仓库当前的既有
-        # 不一致，与本例的 A3c 预算棘轮无关。06R 删掉了旧的「默认只做一张票」句，
-        # 改删当前文本里三处安全的同义冗余（开头地点状语重复 worktree、消息 PASS
-        # 与自审文件判词重复、职责 2 的「不改判据凑绿」与总述重复），把 fixture 副本
-        # 压到 <=3000 B；既不改生产 SKILL.md、也不削弱 A3c 对涨价授权的断言。
+        # 生产 apt-de/SKILL.md 大于 A3b 静态门限 3000 B；这是仓库当前的既有不一致，
+        # 与本例的 A3c 预算棘轮无关。删当前文本里三处安全的同义冗余（消息 PASS 与
+        # 自审文件判词重复、职责 2 的「不改判据凑绿」与总述重复、工具映射句尾的
+        # 「项目配置优先」），把 fixture 副本压到 <=3000 B；既不改生产 SKILL.md、
+        # 也不削弱 A3c 对涨价授权的断言。
+        # 2026-12-14：原先第一条删的是「开头地点状语重复 worktree」，该冗余已在生产
+        # SKILL.md 修掉（改为「在派发的 worktree 内按 DM 的 SPEC 判据实施」），故换一条。
         fixture_de = root / "apt-de/SKILL.md"
         fixture_text = fixture_de.read_text(encoding="utf-8")
         for redundant in (
-            "在分配的工作区内",
             "消息/commit message 的 PASS 不算证据。",
             "DE 不改判据凑绿。",
+            "项目配置优先。",
         ):
             self.assertIn(redundant, fixture_text)
             fixture_text = fixture_text.replace(redundant, "", 1)
@@ -1930,8 +1934,8 @@ class AptRegressionTests(unittest.TestCase):
             user_oc = run("bash", matrix, "install-dirs-user-for", "opencode2")
             self.assertEqual(set(user_oc.stdout.split()), {".agents/skills", ".opencode/skills"})
 
-    def test_third_party_bootstrap_offline_and_rea_discoverable(self):
-        """bootstrap 用本地 fixture 验证解锁、链接和 REA 真正技能目录，不访问网络。"""
+    def test_third_party_bootstrap_offline_and_unlocked(self):
+        """bootstrap 用本地 fixture 验证解锁副本生成，不访问网络（REA 已解耦）。"""
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"
             contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
@@ -1947,16 +1951,9 @@ class AptRegressionTests(unittest.TestCase):
                 if name in explicit:
                     (d / "agents").mkdir()
                     (d / "agents/openai.yaml").write_text("policy:\n  allow_implicit_invocation: false\n")
-            rea = home / ".agents/skills/rea"
-            (rea / ".git").mkdir(parents=True)
-            skill = rea / ".agents/skills/reverse-engineer-anything"
-            skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n")
-
             env = {"HOME": str(home)}
             made = run("bash", THIRD_PARTY, "--bootstrap", "--harness", "codebuddy", env=env)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
-            self.assertTrue((home / ".agents/skills/reverse-engineer-anything/SKILL.md").is_file())
             for name in explicit:
                 unlocked = (home / ".agents/skills-unlocked" / name / "SKILL.md").read_text()
                 self.assertNotIn("disable-model-invocation: true", unlocked)
@@ -2429,12 +2426,6 @@ else:
                 d = matt / "skills/engineering" / name
                 d.mkdir(parents=True)
                 (d / "SKILL.md").write_text(f"---\nname: {name}\n---\n# {name}\n", encoding="utf-8")
-            rea = home / ".agents/skills/rea"
-            (rea / ".git").mkdir(parents=True)
-            rea_skill = rea / ".agents/skills/reverse-engineer-anything"
-            rea_skill.mkdir(parents=True)
-            (rea_skill / "SKILL.md").write_text("---\nname: reverse-engineer-anything\n---\n",
-                                                encoding="utf-8")
             # 旧版遗留：同一技能被链到 pi-coding-agent 的私有用户目录
             legacy = home / ".pi/agent/skills"
             legacy.mkdir(parents=True)

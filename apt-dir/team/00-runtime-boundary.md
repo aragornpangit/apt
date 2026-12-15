@@ -9,7 +9,7 @@
   （herdr / orca / none）。成员一律以 `apt-dir/harness_matrix.yaml` 的 `harnesses:` / `runtimes:` /
   `ades:` 为准，**不在文档里写死数量**。除这两次探测外不运行任何初始化脚本。
 - 判不出就**报告派发者**并标 `[UNK]`：不猜默认值、不降级。
-- **两个脚本一律用绝对路径**。相对路径 `apt-dir/scripts/...` 只在项目根成立；DE / reviewer 的
+- **两个脚本一律用绝对路径**。相对路径 `apt-dir/scripts/...` 只在项目根成立；DE / DE 自审的
   工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，没有 `apt-dir/`），相对路径必失效。
 - `$APT_SCRIPTS` 来源二选一：派发 prompt 里 `worktree.sh add` 打印的 `APT_SCRIPTS=`；或自行跑
   `bash <任意能定位到的>/apt-paths.sh`（输出 `APT_ROOT` / `APT_SCRIPTS` / `APT_SKILLS`）。
@@ -20,7 +20,7 @@
   `paneTitle`；Orca 会话身份另看 `orcaSessionId`），**不以 tab 为判据**；判为 herdr / orca 时把 pane
   级名字改为本角色名。每次发送前对当前平台**实时现查当次地址**（herdr `pane_id`、Orca terminal
   `handle`），仅本次有效、不缓存，命中不唯一即停。
-- **被派发角色**（pde / de / ae / reviewer / te）：`run_id` 形如 `apt-de{n}` 的**子代理**。`apt-tm` 自 2026-12-07 起是常驻 pane（`run_id apt-tm`）。
+- **被派发角色**（pde / de / ae / te）：`run_id` 形如 `apt-de{n}` 的**子代理**。`apt-tm` 自 2026-12-07 起是常驻 pane（`run_id apt-tm`）。
   **不建 pane**（禁 `orca terminal create` / `orca agent launch` / `herdr pane create`），
   **不自我派生同名 agent**，只向派发者回报，结束即回收。
 - **派发只走 subagent**（`team.md` 原则 8）：一律用 harness 原生 subagent 或命名 agent；不可用标

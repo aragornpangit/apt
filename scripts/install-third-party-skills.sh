@@ -14,18 +14,14 @@ UNLOCKED="$HOME_DIR/.agents/skills-unlocked"
 SRC_ROOT="$HOME_DIR/.agents/skills-src"
 MATT_ROOT="$SRC_ROOT/mattpocock-skills"
 CANONICAL="$MATT_ROOT/skills"
-REA_ROOT="$SRC_ROOT/rea"
 LEGACY_MATT_ROOT="$HOME_DIR/.agents/skills/mattpocock-skills"   # 旧位置（扫描根内），启动时迁移
-LEGACY_REA_ROOT="$HOME_DIR/.agents/skills/rea"
-REA_SKILL_SRC="$REA_ROOT/.agents/skills/reverse-engineer-anything"
-REA_LINK="$HOME_DIR/.agents/skills/reverse-engineer-anything"
 
 usage() {
   printf '%s\n' \
     "Usage: $0 [--bootstrap] [--dry-run|--check] [--harness all|pi-coding-agent,codex,...] [--prune-broken]" \
-    "  --bootstrap     显式 clone mattpocock/REA、生成 explicit-only 解锁副本并链接" \
+    "  --bootstrap     显式 clone mattpocock、生成 explicit-only 解锁副本" \
     "  --dry-run       只打印动作，不联网、不写文件" \
-    "  --check         只读校验全部落点、解锁来源和 REA 可发现性" \
+    "  --check         只读校验全部落点、解锁来源" \
     "  --harness       只处理指定 harness（默认 all）" \
     "  --prune-broken  删除落点内断链的 apt-* 软链"
 }
@@ -72,14 +68,7 @@ c = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
 print((c.get("third_party_skills") or {}).get("source_url") or "https://github.com/mattpocock/skills.git")
 PY
 )"
-DEFAULT_REA_URL="$("$PY" - "$CONTRACT" <<'PY'
-import sys, yaml
-c = yaml.safe_load(open(sys.argv[1], encoding="utf-8"))
-print((c.get("third_party_skills") or {}).get("rea_source_url") or "https://github.com/morluto/rea.git")
-PY
-)"
 MATT_URL="${APT_MATTPOCOCK_SOURCE_URL:-$DEFAULT_MATT_URL}"
-REA_URL="${APT_REA_SOURCE_URL:-$DEFAULT_REA_URL}"
 [ -n "$NAMES" ] || { echo "契约 third_party_skills.names 为空" >&2; exit 3; }
 
 if [ "$HARNESS" = all ]; then HS="$(bash "$MATRIX" list)"; else HS="$(printf '%s' "$HARNESS" | tr ',' '\n')"; fi
@@ -118,7 +107,7 @@ resolve_src() {
 migrate_sources() {
   [ "$MODE" = check ] && return 0
   local pair old new
-  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT" "$LEGACY_REA_ROOT:$REA_ROOT"; do
+  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT"; do
     old="${pair%%:*}"; new="${pair#*:}"
     [ -e "$old" ] || continue
     if [ "$MODE" = dry ]; then echo "  would move $old -> $new"; continue; fi
@@ -162,26 +151,9 @@ PY
   echo "UNLOCKED $n"
 }
 
-ensure_rea_link() {
-  [ -f "$REA_SKILL_SRC/SKILL.md" ] || { echo "REA 真正技能目录缺失：$REA_SKILL_SRC" >&2; return 1; }
-  # 落点做成自包含副本（不是指向根外的软链）：软链指向技能根之外会被 hermes 的
-  # skills_guard 判 symlink_escape，指向根内的源克隆又会与上游正本撞名。
-  if [ -L "$REA_LINK" ] && [ "$MODE" = check ]; then
-    echo "FAIL REA 落点是软链（应为自包含副本）：$REA_LINK" >&2; return 1
-  fi
-  if [ "$MODE" = dry ]; then echo "  would copy $REA_SKILL_SRC -> $REA_LINK"; return 0; fi
-  if [ -d "$REA_LINK" ] && [ ! -L "$REA_LINK" ] && cmp -s "$REA_LINK/SKILL.md" "$REA_SKILL_SRC/SKILL.md"; then
-    echo "OK REA 已是自包含副本：$REA_LINK"; return 0
-  fi
-  rm -rf -- "$REA_LINK"; mkdir -p "$(dirname "$REA_LINK")"
-  cp -a "$REA_SKILL_SRC" "$REA_LINK"; echo "COPY REA -> $REA_LINK（自包含）"
-}
-
 if [ "$BOOTSTRAP" = 1 ] && [ "$MODE" = dry ]; then
   echo "would clone $MATT_URL -> $MATT_ROOT (if missing)"
-  echo "would clone $REA_URL -> $REA_ROOT (if missing)"
   for n in $EXPLICIT; do echo "would generate $UNLOCKED/$n"; done
-  echo "would link $REA_LINK -> $REA_SKILL_SRC"
   exit 0
 fi
 
@@ -189,29 +161,24 @@ if [ "$BOOTSTRAP" = 1 ]; then
   migrate_sources
   command -v git >/dev/null 2>&1 || { echo "bootstrap 需要 git" >&2; exit 3; }
   fetch_repo "$MATT_URL" "$MATT_ROOT"
-  fetch_repo "$REA_URL" "$REA_ROOT"
   # 先验证完整上游，再写解锁副本，避免半套安装。
   for n in $NAMES; do canonical_src "$n" >/dev/null || { echo "上游技能缺失：$n" >&2; exit 3; }; done
-  [ -f "$REA_SKILL_SRC/SKILL.md" ] || { echo "REA 技能缺失：$REA_SKILL_SRC" >&2; exit 3; }
   mkdir -p "$UNLOCKED"
   for n in $EXPLICIT; do src="$(canonical_src "$n")"; unlock_copy "$n" "$src"; done
 fi
 
 migrate_sources
 
-# --check 对 REA 只读；link/bootstrap 建立真正技能目录的可发现链接。
+# --check 只读校验源克隆位置；其它模式先迁移旧位置的源克隆。
 if [ "$MODE" = check ]; then
   bad=0
   # 源克隆还在扫描根里 ⇒ 直接点出来并给可执行解法（这是本项要防的回归）。
-  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT" "$LEGACY_REA_ROOT:$REA_ROOT"; do
+  for pair in "$LEGACY_MATT_ROOT:$MATT_ROOT"; do
     old="${pair%%:*}"; new="${pair#*:}"
     if [ -e "$old" ] && [ ! -e "$new" ]; then
-      echo "FAIL 源克隆仍在技能扫描根内：$old（先跑 --bootstrap 或 --link 迁移到 $new）" >&2; bad=1
+      echo "FAIL 源克隆仍在技能扫描根内：$old（先跑 --bootstrap 迁移到 $new）" >&2; bad=1
     fi
   done
-  if [ ! -f "$REA_LINK/SKILL.md" ]; then echo "MISS REA $REA_LINK/SKILL.md"; bad=1; else echo "OK REA $REA_LINK"; fi
-else
-  ensure_rea_link
 fi
 
 skill_hidden() {
@@ -235,7 +202,7 @@ prune_legacy_pi_coding_agent_links() {
     case "$real" in
       # 迁移前铺的旧链指向 LEGACY_MATT_ROOT（源搬走后成为断链）；新的指向 MATT_ROOT/UNLOCKED。
       # 断链一并清掉：它加载不到任何技能，留着只会让客户端报 name collision。
-      "$MATT_ROOT"/*|"$UNLOCKED"/*|"$LEGACY_MATT_ROOT"/*|"$LEGACY_REA_ROOT"/*) ;;
+      "$MATT_ROOT"/*|"$UNLOCKED"/*|"$LEGACY_MATT_ROOT"/*) ;;
       *) [ -e "$dir/$n" ] && continue ;;
     esac
     if [ "$MODE" = dry ]; then

@@ -783,7 +783,10 @@ for role in sorted(rp):
                 continue
             runner = os.path.join(repo, "scripts", "run-behavior-evals.sh")
             txt = open(runner, encoding="utf-8").read() if os.path.isfile(runner) else ""
-            if ("need_case %s" % name) not in txt and ("%s" % name) not in txt:
+            # 2026-12-14 修：原判据 `and ("%s" % name) not in txt` 是恒假兜底
+            # （用例名必然出现在 CASES/need_case 文本中），使这条 FAIL 永远不触发，
+            # A8 对 evals 执行者的核验是死的。改为只认精确锚点 need_case <name>。
+            if ("need_case %s" % name) not in txt:
                 print("FAIL\t%s\t行为用例 %s 不存在于 scripts/run-behavior-evals.sh" % (label, name)); continue
         elif chk.startswith("script_registered:"):
             name = chk.split(":", 1)[1].strip()

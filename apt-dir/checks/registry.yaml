@@ -190,9 +190,9 @@ checks:
   - A6f
   level: block
   desc: A6f 角色必用第三方技能（硬 FAIL）
-  negative: sed -i 's/必用 `research` 与 `rea`/必用 `xx` 与 `yy`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md
+  negative: sed -i 's/必用 `research`/必用 `xx`/' apt-ae/SKILL.md && sed -i 's/必用 `grilling` 问穿需求/必用 `zzz` 问穿需求/' apt-dir/SKILL.md
   expect_token:
-  - 角色 apt-ae：必用声明行缺 research,rea
+  - 角色 apt-ae：必用声明行缺 research
   - 角色 apt-dir：必用声明行缺 grilling
 - file: 14-a6g-pi-coding-agent-whitelist.sh
   ids:
@@ -291,9 +291,9 @@ checks:
   ids:
   - A6m
   level: block
-  desc: A6m 仓内 vendored 三方技能（契约 → 磁盘 → 安装器三处对齐）
-  negative: 'sed -i ''s/used_by: \[apt-ae\]/used_by: [apt-zzz]/'' apt-dir/apt_contract.yaml'
-  expect_token: used_by 里的 apt-zzz 不是契约角色
+  desc: A6m 仓内 vendored 三方技能对齐 + REA 解耦护栏（契约 → 磁盘 → 安装器 → 模板）
+  negative: 'sed -i ''s/^mcp_channels: {}$/mcp_channels:\n  apt-ae: rea/'' apt-dir/apt_contract.yaml'
+  expect_token: 契约 mcp_channels 重新引入 REA
 - file: 90-structure.sh
   ids:
   - A6d
@@ -661,6 +661,13 @@ checks:
 
     '
   expect_token: SPEC 归 PDE 且 DIR 不代拟
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：权限面落点改成 user ⇒ 红（2026-12-14 补，原为 dead key）
+  negative: 'sed -i ''s/^enforcement_scope: project/enforcement_scope: user/'' apt-dir/apt_contract.yaml'
+  expect_token: 权限面落项目级
 - file: 36-a17-billion-context.sh
   ids:
   - A17

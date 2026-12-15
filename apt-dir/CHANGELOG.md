@@ -1,6 +1,21 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `9.0.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.1.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+
+## 9.1.0 · 2026-12-14（BREAKING：apt-ae 彻底解耦 REA）
+
+- 用户裁定：删除 apt-ae 对 REA（reverse-engineer-anything / `mcp:rea`）的全部依赖，使 toolkit 在第三方网关与未注册 MCP 的机器上也能稳定使用。此前 rea 先被降为可选通道（模板不硬选），但本机实测仍因 `pi-subagents` 对「选中的 MCP 工具名不存在」直接拒绝启动子代理，且分析后端 ghidra/ida/kuna 长期不可用，保留价值低、破坏性高。
+- 契约：`third_party_skills.role_skills.apt-ae` 只留 `research`；`vendored` 清空；`mcp_channels` / `mcp_channels_optional` 删除 rea；`pi_coding_agent_extra_skills.apt-ae` 删除；`rea_source_url` 删除；A6c `pi_coding_agent_invariants.apt-ae` 的「只归 AE」判据替换为「一手来源 / 只向派发者回报」。
+- 磁盘：`reverse-engineer-anything/`（SKILL.md + 8 份 references + LICENSE）删除；`THIRD_PARTY_NOTICES.md` 同步移除条目。
+- 安装链：`install-third-party-skills.sh` 删除 REA 的 clone/link/check/bootstrap 全链（`REA_ROOT` / `LEGACY_REA_ROOT` / `REA_LINK` / `ensure_rea_link` / `APT_REA_SOURCE_URL`）；`install-skills.sh` 的 vendored 分发段保留为通用逻辑（契约空表即不铺）。
+- 角色与模板：`apt-ae/SKILL.md`、`apt-am/SKILL.md`、三套 harness 的 apt-ae 子代理模板、`team/07b-dispatch.md`、`ops/optional-skills.md`、四个 harness 文档删除 REA 引用；pi 模板白名单从 `apt-ae, research, reverse-engineer-anything` 收窄为 `apt-ae, research`。
+- 门与测试：A6m 从「三处对齐」升级为「通用对齐 + 禁止 REA 回流」护栏（契约 / 磁盘 / 模板四处），负控改为「把 `mcp_channels` 改回 rea 必须红」；A6f 负控样本去掉 rea；`test_vendored_skills_align_contract_disk_and_installer` 换成 `test_rea_fully_decoupled_from_apt_ae`（五面锁：契约 / 磁盘 / 角色正文 / 模板白名单 / 安装落点）；matrix 与 bootstrap 用例删除 REA 专用断言；`orca-fix-cli-impl.sh` 删除 rea-agents 路径来源。
+- 迁移：无需用户操作；升级后 `apt install` 不再铺该目录，用户级 `~/.agents/skills/reverse-engineer-anything` 若仍存在属宿主安装态，A6m 会点名但不自动删（避免越权删用户文件）。
+- **用户裁定：放开 `direct_dm_tm_allowed`（同轮追加）**：DM ↔ TM 消息边放开，测试结论与 readiness 缺口可直达 DM，不再强制经 DIR 中转；**只放开消息边，派发边不变**（DM 仍不派 TM、TM 仍由 DIR 派）。落点：`send-msg.sh` 的 `dir_ok()`（DM↔TM 双向）、A6b 四条 `dir_case` 由 2 改 0、`tests/test_apt.py` 方向用例改为断言放通（并补 AM↔TM 仍拒）、契约 `workflow_contract.direct_dm_tm_allowed: true` + 规则文本、`ops/comms.md` 方向表新增一行、`team/03-comms.md` 总禁令加例外、`team/01-org.md` 派发边说明、`apt-dm/SKILL.md` 禁令去掉「不直连」。A6i 新增 `DM↔TM 消息边已放开` 断言。
+- **用户裁定：SPEC 写权统一为 PDE 单一落盘（同轮追加）**：SPEC 整份（`## 需求` 需求正文 + `## 验收判据` + `## 验证面` + 技术契约）由 PDE 用 `to-spec` 单一落盘；DIR 只用 grilling 收束需求输入并逐条确认 AC，不写 SPEC 正文、不二次审批；需求正文最终批准权仍在用户。落点：`team/01-org.md` 写者表两行并一行、拓扑与主链措辞、`apt-dir/SKILL.md` description/职责/输出、`team/07-discipline.md` 第 6 条、`apt-pde/SKILL.md` 标「单一写者」。契约 `spec_owner: apt-pde` 原本已正确，未改。
+- **P1 流程去冗余（同轮追加）**：① **SPEC 级终审条件化**——契约 `final_review` 本就 `default: none`，但 `06-workflow.md` / `07b-dispatch.md` / `apt-dm` 写成固定一步，矛盾且多跑一趟；现统一为「仅命中 `cross_ticket_architecture` / `shared_contract` / `high_risk` 才执行」。② **返工「DM 置态」下放**——原四步回路里 DM 要读判词正文代写 `reopen_reason`；现改为三步：DM 只派 DE 修复（附判词路径），票面 `REOPEN` + `reopen_reason` 由 DE 落，票回 `REVIEW` 后 DM 才派新 DE 自审 session。同步 `07-discipline.md`、`ticket.schema.yaml` 注释、`01-org.md` 工单写者口径、`apt-de`/`apt-dm` 正文。③ **INCONCLUSIVE 优先原 session 续跑**——补齐条件后先让原 DE 自审 session 重判，原 session 已回收/上下文不可续才派新 session。④ `smoke: none` 的接受者由「终审 session」改为「DM 在合流后重跑门时显式接受」（终审默认不跑，原口径会落空）。
+- **P2 权限面补齐（同轮追加）**：① `role_write_scopes` 补 `apt-de`（reviews + tickets，产品代码范围由派单 `--extra <票面 touches>` 传入）/ `apt-pde` / `apt-dm` / `apt-am` / `apt-dir`——此前只有 TM/TE 有写作用域，其余角色跑 `write-scope-guard.sh` 直接报「未声明」，等于没有 diff 级判据；`07b-dispatch.md` DE 模板补收尾跑 guard 的义务。② `enforcement_scope` 此前是 dead key（全仓只有安装器注释提到），A6i 新增 `权限面落项目级` 断言并补负控样本（改成 `user` 必须红）。③ 安装器在选中 `pi-coding-agent` 时显式提示权限面为弱强制（`harness_deny_map.pi-coding-agent=null`，命令 deny 无引擎级执行者、路径 deny 仅 `--settings` 会话生效且 bash 重定向可绕过）。
+- 读数：`apt verify` ALL_PASS；`run-negative` ok=69 fail=0 blind=0；`check-closure` CLOSURE_ALL_PASS；`test_matrix_herdr_thirdparty.sh` PASS=8 SKIP=8 FAIL=0。
 
 ## 9.0.0 · 2026-12-10（BREAKING：TL 改名 + TL/TE 收窄到 device 轨）
 

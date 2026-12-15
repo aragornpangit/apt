@@ -13,12 +13,11 @@
 | SPEC | `{seq}.ac{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/spec/` |
 | 验收标准（AC 前置） | `{seq}.acc-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/pd/acceptance/` |
 | SPEC | `{seq}.spc-{slug}-{YYMMDD}T{HHMM}-V{N}.md` | `docs/pd/spec/` |
-| AC/SPEC 变更单 | `{seq}.chg{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/dev/changes/` |
 | 测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表） | `{seq}.tp{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.yaml` | `docs/test/plan/` |
 | 测试报告 | `{seq}.tr{NN}-{slug}-{YYMMDD}T{HHMM}.md` | `docs/test/report/` |
 
-- SPEC 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `{seq}.ac{NN}`，不拆 SPEC）；DIR 起草 SPEC 并记录用户批准的版本与时间，PDE 起草 SPEC、DIR 批准。
-- 验收判据 `{seq}.ac{NN}`：先在 acceptance_criteria 中交用户逐条确认，再写入 SPEC；在同一 `{seq}` 自增不重用。SPEC 判据逐条回指；SPEC 的 sha256 与 testplan 判定面必须双向一致，语义变化走 `{seq}.chgNN`。
+- SPEC 与 SPEC 共用同一 `{seq}`（一个需求对应一个 SPEC；需求太大就拆成多条 `{seq}.ac{NN}`，不拆 SPEC）；DIR 记录用户批准的版本与时间，PDE 落 SPEC 技术契约（单一写者，DIR 不二次审批）。
+- 验收判据 `{seq}.ac{NN}`：先在 acceptance_criteria 中交用户逐条确认，再写入 SPEC；在同一 `{seq}` 自增不重用。SPEC 判据逐条回指；SPEC 的 sha256 与 testplan 判定面必须双向一致，语义变化走 SPEC `-V{N+1}`。
 
 ## 调研（AM）
 
@@ -42,8 +41,8 @@
 交付粒度是 **SPEC**：同一 SPEC 下的全部 ticket 构成评审集合 `review_set`。评审开始后集合冻结；改变集合即视为新的交付状态。SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是业务验收单元，不能新增或改写 `{seq}.ac{NN}`。
 
 - 每张 ticket 仍有独立的 `{seq}.tck{NN}`、`candidate_commit`、`review_commit`、`merge_commit`；同一 SPEC 共享一次 `push_remote` 目标，交付不另立记录件。
-- 一个 SPEC 只派一个 reviewer session，session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 session；任一票仍非 PASS 时该 SPEC 不得完成。
-- 证据、review verdict、change-order 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 容器。
+- 一个 SPEC 只派一个 DE 自审 session，session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 session；任一票仍非 PASS 时该 SPEC 不得完成。
+- 证据、review verdict 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 容器。
 
 ## 证据与续接
 
@@ -54,14 +53,14 @@
 
 ## 保留字
 
-- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `chg` / `tp` / `tr`；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
+- 仅 `ev` / `ac` / `acc` / `tck` / `ana` / `spc` / `tp` / `tr`（`chg` 变更单已废）；带字母的段永不作票号。`NN` 从 01 起、同空间自增、作废不回收。
 - 历史沿革：`tp` / `tc` / `tr` 曾随测试线 2026-11-26 移出而退役。2026-12-07 `apt-tm` 升为常驻 pane 并接回测试线编排后，`tp` / `tr` 重新启用；`tc`（独立用例文件）同日再退役——用例表并入计划正文，计划是用例的唯一索引，不再一用例一文件。同日 `vrg` 也退役：readiness 并入 testplan 的第 1 节，不再有独立的验证就绪矩阵文件（`docs/dev/verification/` 一并退役），testplan 因此带 `-V{N}` 升版段——补用例时 V1→V2。角色名 2026-12-10 由旧长名改为短名 `apt-tm`，旧名进契约 `naming.legacy_role_names`，安装器据此清理旧目录（不留别名、不留软链）。
 
 ## 序号空间（两套，别混）
 
 | 空间 | 形式 | 谁分配 | 范围 |
 |---|---|---|---|
-| 需求序号 | `{seq}.ac{NN}`、`{seq}.acc`、`{seq}.spc`、`{seq}.tp{NN}`、`{seq}.chg{NN}`、`{seq}.tck{NN}`、`{seq}.ac{NN}`、`{seq}.ana{NN}`、`{seq}.ev{NN}` | 人工按本文件 | 全项目自增，跨目录同号即同一需求 |
+| 需求序号 | `{seq}.ac{NN}`、`{seq}.acc`、`{seq}.spc`、`{seq}.tp{NN}`、`{seq}.tck{NN}`、`{seq}.ac{NN}`、`{seq}.ana{NN}`、`{seq}.ev{NN}` | 人工按本文件 | 全项目自增，跨目录同号即同一需求 |
 | 公告板序号 | `#000123` | `board-append.sh` | 全项目连续 |
 
 - 两者不得互相顶替：`#000123` 永远不是票号，`089.tck02` 永远不是板序号；板序号空洞或重号即缺陷，`board-verify.sh` 必须报 `SEQ-GAP` / `SEQ-DUP`。收件箱见 [`../ops/comms.md`](../ops/comms.md)，机检见 [`09-check.md`](09-check.md)。

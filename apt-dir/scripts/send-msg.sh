@@ -51,13 +51,14 @@ esac
 # 角色名本身含连字符，故用正则锚定基底，不按首个 '-' 截断（否则 apt-dir-pi-coding-agent 会被截成 apt）。
 role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再各脚本各写一遍）
 # 方向白名单 —— 与 `ops/comms.md`「允许方向」表一一对应，本函数是该表的唯一实现。
-#   apt-dir → apt-dm / apt-am                apt-dm → apt-dir
-#   apt-am → apt-dir
+#   apt-dir → apt-dm / apt-am / apt-tm        apt-dm → apt-dir / apt-tm
+#   apt-am → apt-dir                          apt-tm → apt-dir / apt-dm
 #   apt-dir ↔ apt-tm（2026-12-07 用户裁定：测试线整条归产品侧，DIR 派 TM、TM 回报 DIR）
-#   注意 apt-dm 与 apt-tm 之间**没有**消息边：测试结论只经 DIR 中转，DM 不直连 TM
+#   apt-dm ↔ apt-tm（2026-12-14 用户裁定：direct_dm_tm_allowed 放开 —— 测试结论与
+#     readiness 缺口可直达 DM，不再强制经 DIR 中转；**派发边不变**：DM 仍不派 TM、TM 仍由 DIR 派）
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
 # 拒绝：越级（apt-dir→apt-de / apt-ae / apt-de 等执行层、执行层→apt-dir）、
-#       跨部门（apt-dm↔apt-am）、同角色自投。
+#       跨部门（apt-dm↔apt-am、apt-am↔apt-tm）、同角色自投。
 dir_ok() {
   local to="$1" from="$2" tb fb
   tb="$(role_base "$to")"
@@ -77,10 +78,11 @@ dir_ok() {
     apt-dir)
       case "$tb" in apt-dm|apt-am|apt-tm) return 0 ;; esac ;;
     apt-dm)
-      case "$tb" in apt-dir) return 0 ;; esac ;;
+      # 2026-12-14 用户裁定：direct_dm_tm_allowed 放开，DM 可直连 TM（派发边不变）。
+      case "$tb" in apt-dir|apt-tm) return 0 ;; esac ;;
     apt-tm)
-      # TM 的派发者与回报对象都是 DIR（2026-12-07 用户裁定：测试线归产品侧）。
-      case "$tb" in apt-dir) return 0 ;; esac ;;
+      # TM 的派发者与回报对象仍是 DIR；2026-12-14 起另可直连 DM（消息边，非派发边）。
+      case "$tb" in apt-dir|apt-dm) return 0 ;; esac ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
   esac
@@ -97,7 +99,7 @@ case "$FROM" in
   *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper|monitor)" >&2; exit 2; } ;;esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am；apt-dm→apt-dir|apt-tm；apt-tm→apt-dm|apt-dir；apt-am→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am|apt-tm；apt-dm→apt-dir|apt-tm；apt-tm→apt-dir|apt-dm；apt-am→apt-dir；{角色}-helper→本体）" >&2
   exit 2
 fi
 [ -n "$WT_OPT" ] || {

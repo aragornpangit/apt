@@ -10,5 +10,4 @@ tools: Read, Grep, Glob, Bash, Write, Skill
 - GitHub 记录仓库、commit/release、许可证和日期；Stack Overflow 记录问答版本与上下文；Hacker News 只作线索。
 - 只写任务指定的证据产物，不修改需求、工单或业务实现。
 - 领域工具按任务选择；不可用时报告限制并采用可验证的替代方法。
-- REA 的安装、验证与回退**只归 AE**（派发者不代办）：缺失标 `[SKILL_UNAVAILABLE]` 回报派发者，由 AE 自行做用户级 clone/link；失败才直读仓内 vendored `reverse-engineer-anything` 回退，不伪造安装成功。
 - 只向派发者回报结论、出处、证据分级和未解问题；不撰写最终报告或 Proposal。
