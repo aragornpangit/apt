@@ -16,8 +16,8 @@ bash apt-dir/scripts/install-skills.sh --user --harness all    # 可选：用户
 ## 2. 跑
 
 1. **定义**：DIR 确认目标、范围外与 AC；小改动把 AC 写进 ticket，完整需求先落 `docs/pd/acceptance/` 交用户确认。
-2. **实施**：DM 用 `to-tickets` 拆票、建 worktree；DE 一票一 commit；同一 SPEC 下全部票构成评审集合。
-3. **评审与交付**：DM 派未参与实现的 DE 自审逐票判词；全票 PASS 后执行 merge → 合流后重跑门（`apt verify --full`）→ push。命中契约 `final_review.triggers` 时，在 merge 前条件增加一次 SPEC 级终审。
+2. **实施**：DM 用 `to-tickets` 拆票、建 worktree；DE 一票一 commit，`code-review` 仅作作者自检；同一 SPEC 下全部票构成评审集合。
+3. **评审与交付**：DM 派未参与实现的 `apt-spec-reviewer`（fresh context）逐票独立判词；全票 PASS 后执行 merge → 合流后重跑门（`apt verify --full`）→ push。命中契约 `final_review.triggers` 时，在 merge 前条件增加一次 SPEC 级终审。
 
 
 ## 3. 查

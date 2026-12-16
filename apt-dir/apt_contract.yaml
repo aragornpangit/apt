@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.2.0
-date: "2026-12-15"
+version: 9.3.0
+date: "2026-12-16"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -25,7 +25,8 @@ exit_codes:
 hermes_index:
   apt-dir: 需求入口与总协调者。澄清需求、确认 AC、派任务、跨域裁决。
   apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
-  apt-de: 开发工程师。implement 内跑 code-review 自审、留 rc/产物，按票判据实证。
+  apt-de: 开发工程师。implement 内跑 code-review 作者自检，按票判据实证并提交。
+  apt-spec-reviewer: 独立规格评审员。按 SPEC 逐票独立评审、核验证据并判三态。
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
   apt-ae: 分析工程师。单个取证单元的一手来源、可复现结论与证据分级。
   apt-pde: 产品工程师。用 to-spec 起草 SPEC、枚举边界、核对验收标准。
@@ -46,6 +47,10 @@ pi_coding_agent_invariants:
     - 四权只属 apt-dm
     - 不 merge、不 push
     - GATE INCONCLUSIVE 不得判 PASS
+  apt-spec-reviewer:
+    - 无证据不判 PASS
+    - 不改判据凑绿
+    - 不改产品代码
   apt-pde:
     - 用户已确认验收判据
     - 不替
@@ -69,6 +74,7 @@ skills:
   apt-ae:  { run_id: "apt-ae{n}",  kind: agent, pane: false, dispatch: subagent }
   apt-tm: { run_id: apt-tm, kind: pane, pane: true, dispatch: pane }
   apt-te: { run_id: "apt-te{n}", kind: agent, pane: false, dispatch: subagent, subagent_of: apt-tm }
+  apt-spec-reviewer: { run_id: "apt-spec-reviewer{n}", kind: agent, pane: false, dispatch: subagent, subagent_of: apt-dm }
 
 # 权限面的落点（2026-11-22 用户裁定）：**一律项目级，不写用户级**。
 # 理由：权限随项目走（换机器/换 clone 仍然生效）、不污染用户全局配置、可随项目评审。
@@ -126,6 +132,7 @@ role_tools:
   apt-de: "read, grep, find, ls, bash, edit, write, contact_supervisor"
   apt-ae: "read, grep, find, ls, bash, write, contact_supervisor"
   apt-te: "read, grep, find, ls, bash, write, contact_supervisor"
+  apt-spec-reviewer: "read, grep, find, ls, bash, write, contact_supervisor"
 
 # 角色依赖的 MCP server（不是技能）：pi-coding-agent 侧生成 `mcp:<server>` 到模板 tools。
 # 2026-12-14：原 apt-ae 的 REA 通道因第三方网关下子代理被拒绝启动而彻底移除；
@@ -169,6 +176,7 @@ harness_tool_always:
 # 表达不了「bash 里除 git push 之外都允许」⇒ pi-coding-agent 侧该规则仍是请求，不是权限。
 role_denied_commands:
   apt-de: ["git push", "git merge"]
+  apt-spec-reviewer: ["git push", "git merge"]
 # 命令 deny 的渲染模板（2026-12-11 补 claudecode）：两家的语法同为 `Bash(<前缀>:*)`，
 # 且都落在**项目级 settings.json 的 permissions.deny**，在自动档下仍由引擎拒绝。
 # 实测依据（2026-12-11）：
@@ -198,8 +206,9 @@ role_write_scopes:
   # 2026-12-14 补：此前只有 TM/TE 有写作用域，DE/PDE/DM/AM/DIR 的产物目录只靠纪律，
   # write-scope-guard 对它们直接报「未声明」⇒ 等于没有 diff 级判据。
   # DE 的产品代码范围项目结构未知，由 DM 派单时用 `--extra <票面 touches>` 传入；
-  # DE 另写自审判词（docs/dev/reviews）与票面状态（2026-12-14 置态下放）。
-  apt-de: [docs/dev/reviews, docs/dev/tickets]
+  # DE 写票面状态与实现证据（2026-12-14 置态下放）；独立评审判词归 apt-spec-reviewer。
+  apt-de: [docs/dev/tickets]
+  apt-spec-reviewer: [docs/dev/reviews]
   apt-pde: [docs/pd/spec]
   apt-dm: [docs/dev/tickets, docs/handoff]
   apt-am: [docs/analysisDpt]
@@ -237,25 +246,32 @@ role_permissions:
       enforced_by: none
       gap: 平台只排除了 edit；write 路径无关，不能保证不改产品代码
   apt-de:
-    - rule: 无自审证据不得判 PASS（DE implement 必跑 code-review 并留 rc 与产物）
+    - rule: 无证据不判 PASS（implement 必跑 code-review 作者自检并留 rc 与产物）
       enforced_by: gate
       check: "gate_exists: 40-a21-review-verdict.sh"
-    - rule: GATE INCONCLUSIVE 时不得判 PASS
-      enforced_by: evals
-      check: "behavior_case: de_self_review_no_pass_without_evidence"
-    - rule: DM 不代写判词；DE 不改判据凑绿（疑义 A/B 并列，DIR 裁决）
-      enforced_by: gate
-      check: "gate_exists: 41-a22-review-verify.sh"
     - rule: 不得改断言/测试以迁就实现
       enforced_by: gate
       check: "script_registered: assert-guard.sh"
-      gap: 判据是机械初筛（净放松断言行）；语义级放松靠 A21/A22 自审证据门与 DIR 裁决兜底；判据只能由 DIR 改
+      gap: 判据是机械初筛（净放松断言行）；语义级放松靠 A21/A22 独立评审证据门与 DIR 裁决兜底；判据只能由 DIR 改
     - rule: 不得 push/merge（cbc 侧）
       enforced_by: cbc_flags
       check: "cbc_deny: Bash(git push:*), Bash(git merge:*)"
     - rule: 不得 push/merge（pi-coding-agent 侧）
       enforced_by: none
       gap: pi-coding-agent 只有工具名 deny（--exclude-tools/excludeTools），无法表达"bash 里禁某条命令"；本地 hook 可 --no-verify 绕过，亦不算执行者
+  apt-spec-reviewer:
+    - rule: 无证据不得判 PASS；独立评审必须逐 AC 留判词与证据（GATE INCONCLUSIVE 不得判 PASS）
+      enforced_by: gate
+      check: "gate_exists: 40-a21-review-verdict.sh"
+    - rule: GATE INCONCLUSIVE 时不得判 PASS
+      enforced_by: evals
+      check: "behavior_case: spec_reviewer_no_pass_without_evidence"
+    - rule: DM 不代写判词；评审不改判据凑绿（疑义 A/B 并列，DIR 裁决）
+      enforced_by: gate
+      check: "gate_exists: 41-a22-review-verify.sh"
+    - rule: 不改产品代码/测试/断言，不 merge/push
+      enforced_by: none
+      gap: 角色边界由派单写入范围、write-scope-guard 收尾与 A21 判词产物约束共同执行；命名子代理工具面不含 edit，但 write 路径无关不能单独保证不改代码
   apt-pde:
     - rule: 只写 SPEC 与文档，不写产品代码
       enforced_by: evals
@@ -313,6 +329,7 @@ version_sources:
   - apt-ae/SKILL.md
   - apt-tm/SKILL.md
   - apt-te/SKILL.md
+  - apt-spec-reviewer/SKILL.md
   - apt-lite/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
@@ -324,7 +341,7 @@ naming:
   role_prefix: apt-               # 角色目录/技能/run_id 前缀
   role_prefix_previous: apdt-     # 旧前缀；改名后不得残留
   # 角色短名：角色目录 = role_prefix + 短名，必须与上面 skills: 的 key 集合一致
-  roles: [dir, dm, am, pde, de, ae, tm, te]
+  roles: [dir, dm, am, pde, de, ae, tm, te, spec-reviewer]
   # 历史短名（改名前的角色名与更早的旧名）：安装时按「当前前缀×短名 + 旧前缀×全部短名」清理，
   # 名单不写死在 install-skills.sh 里，改项目名只需改这一段。
   legacy_role_names: [rve, pm, dtl, atl, director, devl, dl, testplanner, testleader, tl, htm, hte, reviewer]
@@ -411,6 +428,7 @@ skill_budgets:
   apt-ae: 3400
   apt-tm: 4600
   apt-te: 2600
+  apt-spec-reviewer: 3200
 
 # 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 AM/PDE/AE 与 evidence。
 # install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
@@ -418,7 +436,7 @@ skill_budgets:
 profiles:
   default: standard
   standard:
-    roles: [apt-dir, apt-dm, apt-tm, apt-te, apt-de]
+    roles: [apt-dir, apt-dm, apt-tm, apt-te, apt-de, apt-spec-reviewer]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
@@ -427,7 +445,7 @@ profiles:
     # （差异只在 full 另加 negative + evals 两段重活）。旧值 runtime 对应的入口脚本已删。
     gates: [check, assert-guard]
   full:
-    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-tm, apt-te]
+    roles: [apt-dir, apt-dm, apt-am, apt-pde, apt-de, apt-ae, apt-tm, apt-te, apt-spec-reviewer]
     artifacts: [spec, ticket, review, handoff, issue, research, evidence]
     issue_tracking: optional
     research: on_demand
@@ -506,6 +524,7 @@ third_party_skills:
     apt-ae: [research]
     apt-am: []
     apt-tm: []
+    apt-spec-reviewer: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -544,7 +563,7 @@ third_party_skills:
   # 上游来源：bootstrap 显式获取；普通安装与检查不隐式联网。
   source_url: "https://github.com/mattpocock/skills.git"
 
-# 自审规范基线：apt-de/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
+# 评审规范基线：apt-de/references/<name>.md 必须齐备，且带来源 / 日期 / 许可证。
 # 基线由仓级脚本 scripts/fetch-style-baselines.sh 抓取；评审只读本地副本，不联网检索。
 reviewer_baselines: [python, java, javascript, typescript, cpp]
 
@@ -612,12 +631,10 @@ workflow_contract:
     plan_owner: apt-tm
     testplan_verdict_owner: apt-te
     # 判词词表统一（2026-12-07 用户裁定）：testplan 层与 ticket 层共用 PASS/FAIL/INCONCLUSIVE。
-    # 此前 testplan 层用 UNCERTAIN，与 reviewer 的 INCONCLUSIVE 是同义两词，读报告的人会把
-    # 「同一个没取到结论」当成两回事。**统一的是词，不是权限**：testplan_verdict_owner 仍是
-    # apt-te（判「这份计划跑没跑通」），ticket_verdict_owner 仍是 apt-de（自审证据判「这张票过不过」），
-    # 两层各判各的，只是用同一套三值。
+    # **统一的是词，不是权限**：testplan_verdict_owner 仍是 apt-te（判「这份计划跑没跑通」），
+    # ticket_verdict_owner 是 apt-spec-reviewer（独立评审判「这张票过不过」）。
     testplan_verdict_values: [PASS, FAIL, INCONCLUSIVE]
-    ticket_verdict_owner: apt-de
+    ticket_verdict_owner: apt-spec-reviewer
     ticket_verdict_values: [PASS, FAIL, INCONCLUSIVE]
     resource_owner: apt-tm
     report_writer: apt-tm
@@ -652,7 +669,7 @@ workflow_contract:
 
   # 角色主责颗粒（2026-12-06 用户确认）：
   # 这是责任边界，不是说角色只能接触这些对象。PDE 落盘 SPEC，DIR 不二次批准；
-  # DE 以同一 SPEC 的票集合为自审范围，却必须逐 ticket 留独立判词与 rc/产物；DM 不代写判词。
+  # apt-spec-reviewer 以同一 SPEC 的票集合为评审范围，逐 ticket 留独立判词与 rc/产物；DM 不代写判词。
   role_work_units:
     apt-dir:
       primary: ["{seq}.ac{NN}"]
@@ -662,6 +679,8 @@ workflow_contract:
     apt-de:
       primary: ["{seq}.tck{NN}"]
       commit_granularity: ticket
+    apt-spec-reviewer:
+      primary: ["{seq}.tck{NN}"]
       session_scope: spec_tickets
       container_unit: "{seq}.spc-*"
       verdict_unit: "{seq}.tck{NN}"
@@ -689,9 +708,15 @@ workflow_contract:
     dispatch:
       mode: batch
       de_micro_batch_max: 3
-    self_review:
-      session: de_implement_per_ticket
-      evidence: [code-review_rc, code-review_artifact]
+    author_self_check:
+      actor: apt-de
+      skill: code-review
+      writes_verdict: false
+    independent_review:
+      role: apt-spec-reviewer
+      session: fresh_context_per_spec
+      dispatcher: apt-dm
+      evidence: [review_verdict, code-review_rc, gate_readings]
       verdict: per_ticket
       outcomes: [PASS, FAIL, INCONCLUSIVE]
       dm_writes_verdict: false
@@ -712,7 +737,7 @@ workflow_contract:
       # （见 artifacts/ticket.schema.yaml 的 status_values）；REOPEN 是返工中、BLOCKED 是等外部条件，
       # 两者都仍属「未完成」，不得据此标 DONE。本字段只表达「完成前保持哪个态」，不是状态全集。
       ticket_state_until_complete: REVIEW
-      done_requires: [de_self_review_evidence_complete, dm_integration_pass]
+      done_requires: [spec_reviewer_verdict_complete, dm_integration_pass]
       any_fail_or_inconclusive: incomplete
       ticket_commits: [candidate_commit, review_commit, merge_commit]
     final_review:
@@ -732,6 +757,7 @@ workflow_contract:
     docs/dev/tickets: apt-dm
     docs/test/plan: apt-tm
     docs/test/report: apt-tm
+    docs/dev/reviews: apt-spec-reviewer
 
   # 票号发号权（2026-12-06 用户裁定：**票号归 DM**）。
   # 为什么必须写进契约：BCR/PRD-016 项目曾把「票号分配」上收给 apt-am（只落在项目侧台账
@@ -856,7 +882,7 @@ resource_locks:
   max_idle_minutes: 10           # 持锁无 I/O 超时，须释放或书面说明
 
 # 可复现性口径（2026-12-05）：逐字节相同不得默认；native 工具链非确定性不是产品缺陷。
-# SPEC 未声明时按 equivalent 判；DE 自审不得以 native 库 CRC 差异单独判 FAIL。
+# SPEC 未声明时按 equivalent 判；apt-spec-reviewer 独立评审不得以 native 库 CRC 差异单独判 FAIL。
 reproducibility:
   default: equivalent
   modes:
@@ -1033,6 +1059,9 @@ closure_budgets:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-de:
+      - apt-dir/ops/optional-skills.md
+      - apt-dir/team/07b-dispatch.md
+    apt-spec-reviewer:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
     apt-ae:

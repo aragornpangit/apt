@@ -1,6 +1,6 @@
 ---
 name: apt-lite
-version: 9.2.0
+version: 9.3.0
 description: 单 agent 快速档。何时使用：单人、小改动（≤5 文件）直接实现并验证，不需要多角色与流程时。边界：不做 SPEC/工单/交接件/多角色编排；不默认 push。
 ---
 

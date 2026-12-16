@@ -40,7 +40,7 @@
 交付粒度是 **SPEC**：同一 SPEC 下的全部 ticket 构成评审集合 `review_set`。评审开始后集合冻结；改变集合即视为新的交付状态。SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是业务验收单元，不能新增或改写 `{seq}.ac{NN}`。
 
 - 每张 ticket 仍有独立的 `{seq}.tck{NN}`、`candidate_commit`、`review_commit`、`merge_commit`；同一 SPEC 共享一次 `push_remote` 目标，交付不另立记录件。
-- 一个 SPEC 只派一个 DE 自审 session，session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 session；任一票仍非 PASS 时该 SPEC 不得完成。
+- 一个 SPEC 只派一个 `apt-spec-reviewer` session（fresh context，未参与实现），session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 `apt-spec-reviewer` session；任一票仍非 PASS 时该 SPEC 不得完成。
 - 证据、review verdict 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 容器。
 
 ## 证据与续接

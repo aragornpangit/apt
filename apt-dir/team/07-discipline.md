@@ -4,11 +4,11 @@
 
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
-1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
+1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后作者自检）在自己 worktree 的功能分支上实施、测试、自检并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
 2. `apt-dm`（经理）：按 [`06-workflow.md`](06-workflow.md) 的 3 阶段和条件分支实施；DM 不派 TM。用 `to-tickets`
    拆票并批量派 `apt-de`，同轮 2–3 个无依赖、文件不重叠的微票可同 DE，但仍一票一 commit、一票一证据。
    实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后，把同一 SPEC 的全部票交给未参与实现的
-   DE 自审 session 逐票判定；非 PASS 时保留原判词，DM 核环境后派新 session。收尾只认 `06-workflow.md`
+   `apt-spec-reviewer`（fresh context）逐票判定；非 PASS 时保留原判词，DM 核环境后派新 `apt-spec-reviewer` session。收尾只认 `06-workflow.md`
    的条件终审、merge、合流后重跑门和一次 push。
 3. `apt-te`（受限执行者）：按 TM READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
@@ -16,7 +16,7 @@
 
 断言/测试文件的**净放松**（删断言行多于加，或整文件删除）由 `apt-dir/scripts/assert-guard.sh` 在 CI 判红：
 `bash apt-dir/scripts/assert-guard.sh --base <上游分支>`；确需放松时在提交信息里写 `AUTHORIZED-BY: apt-de`。
-这是机械初筛（按断言行计数，不做语义分析），语义级放松仍由 DE 自审兜底。
+这是机械初筛（按断言行计数，不做语义分析），语义级放松仍由 `apt-spec-reviewer` 独立评审兜底。
 
 ## 并行与派发
 
@@ -25,7 +25,7 @@
 3. 派发写清输入、边界、产物、判据、回报和必要的时间预算；新工作单元使用新上下文。
 4. 谁派发谁汇总；子代理只向派发者回报，不越级传递未经核验的结论。
 5. 需要等待时使用平台原生通知或等待原语，避免无意义轮询。
-6. 开发线内部（`apt-dm` ↔ `apt-de` 及其 `apt-de` 子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
+6. 开发线内部（`apt-dm` ↔ `apt-de` / `apt-spec-reviewer` 及其子代理）的派单、工作安排、进度与结果回报由开发线自行闭环，不需 `apt-dir` 确认；只有需求 / SPEC 或验收口径变化、以及跨域冲突才上交（见 [`01-org.md`](01-org.md)）。
 
 ## 资源锁（执行期独占，分析期释放）
 
@@ -54,28 +54,28 @@
 
 1. 交付粒度是 SPEC：同一 SPEC 下的全部 ticket 构成评审集合（`review_set`），写进票面/SPEC 的 `review_set` 字段。
    SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是验收颗粒；不得借合批新增、合并或改写 `{seq}.ac{NN}`。
-2. 同一 SPEC 同一时刻只有一个活动 DE 自审 session；任务派给未参与该 SPEC 任一票实现的 DE，
-   该 DE 可一次读该 SPEC 下的全部票，
+2. 同一 SPEC 同一时刻只有一个活动 `apt-spec-reviewer` session；任务派给未参与该 SPEC 任一票实现的 `apt-spec-reviewer`（fresh context），
+   该 session 可一次读该 SPEC 下的全部票，
    但每票必须独立 PASS/FAIL/INCONCLUSIVE 和独立证据，不能用一条批次判词代替逐票判词。
 3. 证据型单元的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并为同一 SPEC 的评审集合。
-4. 评审开始后 SPEC 的 `review_set` 冻结；遇到非 PASS 停止当前 DE 自审 session，
+4. 评审开始后 SPEC 的 `review_set` 冻结；遇到非 PASS 停止当前 `apt-spec-reviewer` session，
    由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
    任一票仍 FAIL/INCONCLUSIVE 时该 SPEC 不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
-   ticket 在 DE 自审判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 SPEC
+   ticket 在 `apt-spec-reviewer` 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 SPEC
    完成合流与一次 push 后，才统一标 `DONE`。每票保留独立 `candidate_commit` /
    `review_commit` / `merge_commit`，同一 SPEC 共享推送目标。
    判 `FAIL` 的票走返工回路（`team/06-workflow.md` 非 PASS 段）：DM 派 DE 修复（派单附判词路径）→ DE 置
    `REOPEN` 并写 `reopen_reason` 指回判词、在原 worktree 修复并更新 `candidate_commit` → 票回 `REVIEW` →
-   DM 派新 DE 自审 session 重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为评审集合变更，按冻结规则处理。
-   判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后**优先让原 DE 自审 session 续跑重判**，
+   DM 派新 `apt-spec-reviewer` session 重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为评审集合变更，按冻结规则处理。
+   判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后**优先让原 `apt-spec-reviewer` session 续跑重判**，
    原 session 已回收或上下文不可续时才派新 session。
 5. 验收阶段新增范围默认进入下一个 SPEC 批次；当前单元只关闭已有验证债，除非有 DIR 批准的
    SPEC `-V{N+1}`。
 6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。
-7. 测试按阶梯执行：DE 跑受影响测试 + 一条关键回归；DE 自审 session 跑静态门 + 票面/影响测试；
+7. 测试按阶梯执行：DE 跑受影响测试 + 一条关键回归；`apt-spec-reviewer` 跑静态门 + 票面/影响测试；
    每个 SPEC 在其 integration 分支上只跑一次完整集成套件。仅 exact `tree SHA + command + tool versions + config hash`
    的成功结果可复用，失败、override、INCONCLUSIVE 和工具/config 漂移不得复用。
-8. DE 自审的 PASS 只是独立证据结论；用户确认 AC 语义，DIR 对每条 `{seq}.ac{NN}` 的最终
+8. `apt-spec-reviewer` 的 PASS 只是独立证据结论；用户确认 AC 语义，DIR 对每条 `{seq}.ac{NN}` 的最终
    PASS/风险接受/延期/返工负责；直通 PASS 用交付记录闭环，只有异常或审计需要时落处置表。
 
 ## 派生资源的生命周期
@@ -97,7 +97,7 @@
 1. **测试结束必须退出**：正常完成、测试失败、超时或主动放弃，都要停止设备上由本单元启动的应用、服务、脚本或后台测试进程；不得以“测试已经通过”为由留在前台运行。
 2. **只退自己启动的实例**：记录设备标识、应用或包名、进程或服务名、启动方式和启动时间；不关闭无关应用，不用宽泛匹配批量停止设备进程。
 3. **保留可复核证据**：在退出前后记录必要状态；报告中写清退出命令或操作、退出结果和退出后的设备状态。退出失败要说明原因、当前残留状态和需要谁处理。
-4. **测试与评审都覆盖**：DE 在测试完成时执行退出并回报；Reviewer 将“设备上程序已退出”列入测试收尾检查。该要求适用于真机、模拟器和远程设备。
+4. **测试与评审都覆盖**：DE 在测试完成时执行退出并回报；`apt-spec-reviewer` 将“设备上程序已退出”列入测试收尾检查。该要求适用于真机、模拟器和远程设备。
 5. **设备写操作获批**：安装、卸载、启动和停止应用前遵循项目授权；设备共享时先确认所有权，并在测试结束后完成资源回收。
 
 ## 评审与证据

@@ -743,7 +743,7 @@ checks:
   ids:
   - A21
   level: block
-  desc: A21 DE 自审证据完整性：逐票判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
+  desc: A21 apt-spec-reviewer 独立评审证据完整性：逐票判词产物（REVIEW 必须有判词；DONE 前逐 AC 全 PASS 且 candidate_commit 与票面一致）
   negative: 'mkdir -p docs/dev/tickets docs/dev/reviews
 
     T=docs/dev/tickets/007.tck01-demo-261207T2300-V1.md

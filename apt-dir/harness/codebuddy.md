@@ -20,6 +20,7 @@
 | `apt-ae` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
 | `apt-de` | `Read,Grep,Glob,Bash,Edit,Write,Skill,ToolSearch` | `Bash(git push:*),Bash(git merge:*)` |
 | `apt-pde` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
+| `apt-spec-reviewer` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `Bash(git push:*),Bash(git merge:*)` |
 | `apt-te` | `Read,Grep,Glob,Bash,Write,Skill,ToolSearch` | `（无）` |
 
 （`Skill` 用来调用技能、`ToolSearch` 用来发现工具；MCP server 由各 harness 的 MCP 配置文件注册，不进 `--tools`。`--disallowedTools` 是**引擎级**拒绝：实测 `Bash(git push:*)` 直接报 deny rule，命令根本跑不出去。）

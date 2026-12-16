@@ -179,7 +179,7 @@ class AptRegressionTests(unittest.TestCase):
         # 2026-12-07：apt-tm 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
-            ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"],
+            ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"],
         )
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
@@ -199,7 +199,7 @@ class AptRegressionTests(unittest.TestCase):
         )["skills"]
         entries = sorted(REPO / role / "SKILL.md" for role in declared)
         self.assertEqual(len(entries), len(declared))
-        self.assertLessEqual(sum(len(p.read_text().splitlines()) for p in entries), 270)
+        self.assertLessEqual(sum(len(p.read_text().splitlines()) for p in entries), 300)
         self.assertLessEqual(len((REPO / "apt-dir/SKILL.md").read_text().splitlines()), 32)
         # 两轴探测允许「本文件写了」或「指到边界文档」两种载体。指针是指向细则的指针，不是
         # 让模型自己去猜：被指的那份文档必须真写着两个脚本名，否则等于什么都没要求。
@@ -377,7 +377,7 @@ class AptRegressionTests(unittest.TestCase):
                 env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
             )
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
-            for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-pde"):
+            for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer", "apt-pde"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
             for r in ("apt-am", "apt-ae", "reverse-engineer-anything"):  # REA 目录已彻底移除
                 self.assertFalse((skills / r).exists(), r)
@@ -390,7 +390,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
             for r in ("apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-                      "apt-de", "apt-tm", "apt-te"):
+                      "apt-spec-reviewer", "apt-tm", "apt-te"):
                 self.assertTrue((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "full")
 
@@ -433,7 +433,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de",
+                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer",
                  "apt-pde", "apt-am", "apt-ae"],
             )
 
@@ -452,7 +452,7 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"],
+                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"],
             )
             self.assertTrue((skills / "apt-te" / "SKILL.md").is_file())
             self.assertTrue((skills / "apt-tm" / "SKILL.md").is_file())
@@ -483,14 +483,14 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(
             contract["profiles"]["full"]["roles"],
             ["apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
-             "apt-tm", "apt-te"],
+             "apt-tm", "apt-te", "apt-spec-reviewer"],
         )
         self.assertIn("evidence", contract["profiles"]["full"]["artifacts"])
         self.assertEqual(contract["skills"]["apt-te"]["subagent_of"], "apt-tm")
         self.assertEqual(contract["skills"]["apt-te"]["dispatch"], "subagent")
         # 工单 04：TM/TE 均进 standard 本体。
         self.assertEqual(contract["profiles"]["standard"]["roles"],
-                         ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"])
+                         ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"])
         self.assertEqual(
             contract["profile_addons"],
             {
@@ -591,7 +591,7 @@ class AptRegressionTests(unittest.TestCase):
         legal = check(
             "状态：REOPEN\n"
             + f"candidate_commit: {sha}\n"
-            + f"reopen_reason: DE 自审判 FAIL，判词见 review_commit {sha}\n"
+            + f"reopen_reason: apt-spec-reviewer 判 FAIL，判词见 review_commit {sha}\n"
         )
         self.assertEqual(legal.returncode, 0, legal.stdout + legal.stderr)
         self.assertIn("校验通过", legal.stdout)
@@ -640,11 +640,12 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(units["apt-dm"]["delivery_unit"], "spec")
         self.assertEqual(units["apt-de"]["primary"], ["{seq}.tck{NN}"])
         self.assertEqual(units["apt-de"]["commit_granularity"], "ticket")
-        self.assertEqual(units["apt-de"]["session_scope"], "spec_tickets")
-        self.assertEqual(units["apt-de"]["container_unit"], "{seq}.spc-*")
-        self.assertEqual(units["apt-de"]["verdict_unit"], "{seq}.tck{NN}")
+        self.assertEqual(units["apt-spec-reviewer"]["primary"], ["{seq}.tck{NN}"])
+        self.assertEqual(units["apt-spec-reviewer"]["session_scope"], "spec_tickets")
+        self.assertEqual(units["apt-spec-reviewer"]["container_unit"], "{seq}.spc-*")
+        self.assertEqual(units["apt-spec-reviewer"]["verdict_unit"], "{seq}.tck{NN}")
         self.assertEqual(
-            set(units["apt-de"]["verdict_values"]),
+            set(units["apt-spec-reviewer"]["verdict_values"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
         self.assertEqual(delivery["name"], "spec")
@@ -653,10 +654,14 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(delivery["review_set"]["scope"], "all_tickets_under_spec")
         self.assertEqual(delivery["review_set"]["field"], "review_set")
         self.assertEqual(delivery["review_set"]["freeze"], "after_review_start")
-        self.assertEqual(delivery["self_review"]["session"], "de_implement_per_ticket")
-        self.assertEqual(delivery["self_review"]["verdict"], "per_ticket")
+        self.assertEqual(delivery["author_self_check"]["actor"], "apt-de")
+        self.assertFalse(delivery["author_self_check"]["writes_verdict"])
+        self.assertEqual(delivery["independent_review"]["role"], "apt-spec-reviewer")
+        self.assertEqual(delivery["independent_review"]["dispatcher"], "apt-dm")
+        self.assertEqual(delivery["independent_review"]["session"], "fresh_context_per_spec")
+        self.assertEqual(delivery["independent_review"]["verdict"], "per_ticket")
         self.assertEqual(
-            set(delivery["self_review"]["outcomes"]),
+            set(delivery["independent_review"]["outcomes"]),
             {"PASS", "FAIL", "INCONCLUSIVE"},
         )
         self.assertEqual(delivery["integration"]["branch"], "integration")
@@ -700,6 +705,7 @@ class AptRegressionTests(unittest.TestCase):
             REPO / "apt-dir/team/04-naming.md",
             REPO / "apt-dm/SKILL.md",
             REPO / "apt-de/SKILL.md",
+            REPO / "apt-spec-reviewer/SKILL.md",
         ]
         for path in docs:
             body = path.read_text(encoding="utf-8")
@@ -719,9 +725,8 @@ class AptRegressionTests(unittest.TestCase):
         for path in docs[:4]:
             body = path.read_text(encoding="utf-8")
             self.assertNotIn("reviewTask", body, str(path))
-            # 06R 口径：04-naming 用「reviewer session」表述同一自审集合，
-            # 其余三份用「自审」；两种写法等价，仍要求四份都声明该机制。
-            self.assertTrue("自审" in body or "reviewer session" in body, str(path))
+            # 四份正典都必须声明独立评审角色 apt-spec-reviewer 与重派前的环境核对。
+            self.assertIn("apt-spec-reviewer", body, str(path))
             self.assertIn("环境", body, str(path))
 
     def test_deprecated_tck_bundle_names_absent_from_live_tree(self):
@@ -1035,7 +1040,7 @@ class AptRegressionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.strip(), want)
 
-    def test_de_self_review_has_local_style_baselines(self):
+    def test_review_has_local_style_baselines(self):
         """规范基线必须离线可读、带来源与许可证；评审不再联网检索规范。"""
         refs = REPO / "apt-de/references"
         for name in ("python", "java", "javascript", "typescript", "cpp"):
@@ -1054,7 +1059,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("联网核对编码规范", de)
 
     # ---- 06R 删除旧 review-gate.sh 三段式门专属用例（迁移说明）----
-    # 工单 06 已删 apt-dir/scripts/review-gate.sh，DE 自审判据改由 A21
+    # 工单 06 已删 apt-dir/scripts/review-gate.sh，独立评审判据改由 A21
     # （checks/40-a21-review-verdict.sh）与 A22（scripts/review-verify.sh）承载。
     # 原 test_review_gate_blocks_lint_failure / _override_runs_without_installed_default_tool /
     # _reuses_only_exact_successful_test_results / _test_cache_rejects_inside_root_and_skips_overrides：
@@ -1240,7 +1245,7 @@ class AptRegressionTests(unittest.TestCase):
     # test_gate_still_fails_shebang_entry_on_real_defect、
     # test_gate_ignores_non_executable_and_extless_shebang_cases、
     # test_gate_finds_baseline_in_copy_install_from_worktree_root）测的是已删 review-gate.sh 的
-    # 语言探测与 lint 基线定位，没有现存对等判据；DE 自审留证要求迁移到 A21/A22（见下方
+    # 语言探测与 lint 基线定位，没有现存对等判据；独立评审留证要求迁移到 A21/A22（见下方
     # test_a21_review_verdict_rejects_inconclusive_pass_conclusion 与 A22 判词校验），整段删除。
 
     def test_apt_paths_resolves_scripts_dir_inside_worktree(self):
@@ -1593,7 +1598,7 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["tl_dispatcher"], "apt-dir")
         self.assertEqual(te["testplan_verdict_owner"], "apt-te")
         self.assertEqual(set(te["testplan_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
-        self.assertEqual(te["ticket_verdict_owner"], "apt-de")
+        self.assertEqual(te["ticket_verdict_owner"], "apt-spec-reviewer")
         self.assertEqual(set(te["ticket_verdict_values"]), {"PASS", "FAIL", "INCONCLUSIVE"})
         self.assertTrue(te["default_enabled"])
         self.assertEqual(flow["worktree_creator"], "apt-dm")
@@ -1709,7 +1714,7 @@ class AptRegressionTests(unittest.TestCase):
         # 工单 04：TM/TE 均进 standard 本体（顺序按契约声明）。
         self.assertEqual(
             sorted(contract["profiles"]["standard"]["roles"]),
-            sorted(["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de"]),
+            sorted(["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"]),
         )
         te = (REPO / "apt-te/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PASS", te)
@@ -2644,7 +2649,7 @@ else:
             (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8"))
         # 2026-12-07 用户裁定：apt-tm 由子代理改常驻 pane（4 pane）。
         pane_roles = {"apt-dir", "apt-dm", "apt-am", "apt-tm"}
-        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-te"}
+        sub_roles = {"apt-pde", "apt-de", "apt-ae", "apt-te", "apt-spec-reviewer"}
         skills = contract.get("skills") or {}
         self.assertEqual(set(skills), pane_roles | sub_roles)
         for role, spec in skills.items():
@@ -2654,6 +2659,7 @@ else:
 
         # 派发角色必须在自己的 SKILL.md 里写清禁令（模型只读这一份就开始派单）
         for role, target in (("apt-dir", "apt-dm"), ("apt-dm", "apt-de"),
+                             ("apt-dm", "apt-spec-reviewer"),
                              ("apt-dir", "apt-tm"), ("apt-am", "apt-ae")):
             body = (REPO / role / "SKILL.md").read_text(encoding="utf-8")
             self.assertIn("subagent", body, role)
@@ -2661,7 +2667,7 @@ else:
             self.assertIn(target, body, role)
 
         team = (REPO / "apt-dir/team.md").read_text(encoding="utf-8")
-        for token in ("subagent", "terminal create", "apt-de", "apt-tm", "apt-te"):
+        for token in ("subagent", "terminal create", "apt-de", "apt-spec-reviewer", "apt-tm", "apt-te"):
             self.assertIn(token, team)
 
     def test_dispatch_wording_has_no_default_escape_hatch(self):
@@ -2997,7 +3003,7 @@ else:
 
             r = setup(conclusion="INCONCLUSIVE")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("A21 DE 自审证据：校验通过", r.stdout)
+            self.assertIn("A21 apt-spec-reviewer 独立评审证据：校验通过", r.stdout)
 
             r = setup(verdict="PASS", status="REVIEW")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

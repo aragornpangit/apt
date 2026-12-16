@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # B7 commit ①：评审范围是「同一 SPEC 的票集合」，逐票判词不因删 bundle 而改变。
-# A21 —— review verdict 产物化（效率审计 P1-1，2026-12-07）。
+# A21 —— apt-spec-reviewer 独立评审判词产物化（效率审计 P1-1，2026-12-07）。
 #
 # 判据（字段/文件名/判词取值都从 artifacts/review.schema.yaml 读，门里不写死）：
 #   - ticket 处于 REVIEW 态 ⇒ 必须有同 {seq}.tck{NN} 的判词文件；
@@ -10,7 +10,7 @@
 set -u
 . "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/_lib.sh"
 echo
-echo "== A21) DE 自审证据完整性：逐票判词产物 =="
+echo "== A21) apt-spec-reviewer 独立评审证据完整性：逐票判词产物 =="
 
 SCHEMA="$REPO/apt-dir/artifacts/review.schema.yaml"
 [ -f "$SCHEMA" ] || { bad "A21 缺 review schema：$SCHEMA"; exit 3; }
@@ -19,7 +19,7 @@ shopt -s nullglob
 tickets=("$TICKET_DIR"/*.md)
 shopt -u nullglob
 if [ "${#tickets[@]}" = 0 ]; then
-  ok "A21 DE 自审证据：无 ticket 产物，SKIP"
+  ok "A21 apt-spec-reviewer 独立评审证据：无 ticket 产物，SKIP"
   exit 0
 fi
 
@@ -167,13 +167,13 @@ for p in ticket_paths:
             bad(f'{name} 转 DONE 前结论非 PASS：{txt(doc.get("conclusion"))}')
 
 if fail == 0:
-    print(f'OK A21 DE 自审证据：{len(ticket_paths)} 份 ticket 中 REVIEW/DONE 态判词齐备')
+    print(f'OK A21 apt-spec-reviewer 独立评审证据：{len(ticket_paths)} 份 ticket 中 REVIEW/DONE 态判词齐备')
 sys.exit(fail)
 PY
 rc=$?
 if [ "$rc" = 0 ]; then
-  ok "A21 DE 自审证据：校验通过"
+  ok "A21 apt-spec-reviewer 独立评审证据：校验通过"
 else
-  bad "A21 DE 自审证据：判词缺失或不一致（见上）"
+  bad "A21 apt-spec-reviewer 独立评审证据：判词缺失或不一致（见上）"
 fi
 exit "$rc"

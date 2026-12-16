@@ -15,29 +15,29 @@
 │  │  └─ apt-te{1..N}     [subagent]   按 READY 计划执行并判 testplan 三态
 │  └─ apt-dm              [常驻 pane]  拆票 / worktree / 集成 / merge/push
 │     ├─ apt-de{1..N}     [subagent]   一票一 DE、一票一 commit，不自建 worktree
-│     └─ apt-de{N}  [subagent]   未参与实现者，逐票给三态判词（同角色池，异 session）
-│     ├─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
+│     ├─ apt-spec-reviewer{1..N} [subagent] 未参与实现、fresh context，逐票给三态判词
+│     └─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
 ```
 
-档位以契约 `profiles` 为准：Lite 只含单 agent 技能；Standard 默认 `dir / dm / tm / te / de`，其余按需；Full 追加 AM/PDE/AE 与 evidence。Standard/Full 均含 TE。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
+档位以契约 `profiles` 为准：Lite 只含单 agent 技能；Standard 默认 `dir / dm / tm / te / de / spec-reviewer`，其余按需；Full 追加 AM/PDE/AE 与 evidence。Standard/Full 均含 TE。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
 
 ## 派发边
 
 | 派发者 | 派发对象 |
 |---|---|
 | `apt-dir` | `apt-dm` / `apt-am`（调研线）/ `apt-pde` / `apt-tm` |
-| `apt-dm` | `apt-de{1..N}`（含未参与实现的自审 session）/ 实施期 `apt-ae` |
+| `apt-dm` | `apt-de{1..N}` / `apt-spec-reviewer{1..N}`（独立评审，fresh context）/ 实施期 `apt-ae` |
 | `apt-am` | `apt-ae`（调研线） |
 | `apt-tm` | `apt-te` |
 
-`apt-dir` 不直派 `apt-de` / `apt-te`；`apt-dm` 不派 `apt-tm` / `apt-te`（派发边不变），但 `apt-dm ↔ apt-tm` **有消息边**（2026-12-14 放开 `direct_dm_tm_allowed`：测试结论与 readiness 缺口直达，不经 DIR 中转）。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
+`apt-dir` 不直派 `apt-de` / `apt-te` / `apt-spec-reviewer`；`apt-dm` 不派 `apt-tm` / `apt-te`（派发边不变），但 `apt-dm ↔ apt-tm` **有消息边**（2026-12-14 放开 `direct_dm_tm_allowed`：测试结论与 readiness 缺口直达，不经 DIR 中转）。观测通道沿上述派发边逐层持有，规则见 [`03-comms.md`](03-comms.md)。
 
 ## 主链
 
 ```text
 用户 ↔ DIR：拟 AC → 用户逐条确认 →（按需 AM 调研）→ 需求正文（用户批准）
   → PDE 落 SPEC（含需求正文与技术契约）→ TM 设计 readiness → A14
-  → DM 按纵向交付链拆票 → DE 实现 → 未参与实现的 DE 自审逐票判词 →（device 轨）TM 派 TE 执行
+  → DM 按纵向交付链拆票 → DE 实现（code-review 作者自检）→ apt-spec-reviewer 独立评审逐票判词 →（device 轨）TM 派 TE 执行
   →（按契约 `final_review.triggers` 触发）SPEC 级终审 → merge → 合流后重跑门（含 `smoke:`）→ push → DIR 逐条签收 AC
 ```
 
@@ -49,12 +49,12 @@ AC 语义变化走 SPEC `-V{N+1}`。两道闸串行：SPEC 待 AC 稳定后由 P
 |---|---|---|
 | DIR | `{seq}.ac{NN}` / 用户批准的需求正文签收 | 逐条 AC 裁决；不拥有也不批准 SPEC 正文 |
 | DM | `{seq}.tck{NN}` | 拆票、按 SPEC 集成、合流与 push；不判票 |
-| DE | `{seq}.tck{NN}` | 每票 commit + 测试证据；不判票 |
-| DE 自审 | 同一 SPEC 的票集合 | 每票 PASS/FAIL/INCONCLUSIVE；不改判、不判 AC |
+| DE | `{seq}.tck{NN}` | 每票 commit + 作者自检/测试证据；不判票 |
+| apt-spec-reviewer | 同一 SPEC 的票集合 | 每票 PASS/FAIL/INCONCLUSIVE；不改判、不判 AC |
 | AM / AE | 需求级调研 / 单取证单元 | AM 写唯一调研报告；AE 只交证据件 |
 | PDE / TM / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TM 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
 
-SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 DE 自审 session（DM 派新）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后重派，原判词保留。`review_set` 在评审开始时冻结，不借重派偷换票集。
+SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 `apt-spec-reviewer` session（DM 派新，fresh context）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后派新 session，原判词保留。`review_set` 在评审开始时冻结，不借重派偷换票集。
 
 ## 唯一权威写者
 
@@ -65,9 +65,10 @@ SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主�
 | `docs/test/plan/` 测试计划 | TM |
 | `docs/test/report/` 测试报告 | TM |
 | `docs/dev/tickets/` 工单 | DM 发号与创建；票面状态与 commit 字段由 DE 按判词流转 |
+| `docs/dev/reviews/` 逐票独立评审判词 | `apt-spec-reviewer`（DM 派发，fresh context） |
 | `docs/analysisDpt/` 调研报告与 Proposal | AM |
 | `docs/dev/evidence/` 指定子目录 | TE（TM 分配）；设备窗口与锁归 TM |
-| 验收处置表 | DM 单写；DIR 裁决，DE 自审核证据 |
+| 验收处置表 | DM 单写；DIR 裁决，`apt-spec-reviewer` 核证据 |
 
 `docs/handoff/` 与 `docs/dev/evidence/` 是共享物理目录，不等于共享文件权威；同类文件的唯一写者仍按上表与 [`05-dirs.md`](05-dirs.md) 判定。
 
@@ -77,7 +78,7 @@ SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主�
 |---|---|
 | AC 最终裁决 / 用户批准的需求正文签收 | DIR；需求正文最终批准归用户；SPEC/readiness 不由 DIR 审批 |
 | merge / push / 回滚 / 发布 | DM，且需项目授权；四权不移交 DE / helper / DIR |
-| 代码评审 | 未参与该票实现的 DE 自审 session，不得评审自己参与的票 |
+| 代码评审 | `apt-spec-reviewer`（未参与该 SPEC 任一票实现，fresh context）；作者 DE 的 `code-review` 只是作者自检，不产生权威判词 |
 | 设备窗口与资源锁 | TM 按资源占用编排；同一设备同一时刻一个 TE |
 
 **与设备 / 硬件相关的测试、验证、实验一律由 TM 团队负责**：TM 出计划、分配设备窗口与证据目录、派 TE 执行并收口报告。DIR（含 PDE）、DM、DE、verify 一律**零设备接触**：不得自行做真机/开发板/相机的部署、调试、采集或实验，也不得索取设备句柄、屏幕或实时会话；只消费 TM 报告与证据。软件轨判据不因此转交，device 轨按 READY testplan 走。

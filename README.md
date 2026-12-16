@@ -2,13 +2,13 @@
 
 **APT（A Product-team Toolkit，原名 APDT）—— 多角色软件交付技能包。**
 
-Standard 默认分 3 阶段：**定义**（DIR 确认 AC，PDE 按需落 SPEC）→ **实施**（DM 拆票，DE 一票一 commit）→ **评审交付**（DE 自审、DM 合流与推送）。调研和设备执行是阶段内条件动作。工作流只认 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
+Standard 默认分 3 阶段：**定义**（DIR 确认 AC，PDE 按需落 SPEC）→ **实施**（DM 拆票，DE 一票一 commit、code-review 作者自检）→ **评审交付**（`apt-spec-reviewer` 独立评审、DM 合流与推送）。调研和设备执行是阶段内条件动作。工作流只认 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
 
 ## 安装
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/te/de
+bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/te/de/spec-reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --profile lite # 单 agent 小改快路径
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 完整角色集 + evidence
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde

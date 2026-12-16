@@ -1,5 +1,5 @@
 # review verdict schema（2026-12-07，效率审计 P1-1）。
-# 单一来源：reviewer 每票一份判词文件，字段与文件名模式只在这里写；
+# 单一来源：apt-spec-reviewer 每票一份独立评审判词文件，字段与文件名模式只在这里写；
 # A21（40-a21-review-verdict.sh）读本文件校验真实产物，门里不写死字段名。
 type: review-verdict
 dir: docs/dev/reviews

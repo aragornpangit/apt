@@ -41,7 +41,7 @@ print(("OK\t清单\tCHECKLIST.md" if checklist else "FAIL\t清单缺失\tCHECKLI
 
 rv = os.path.join(skills_dir, "apt-de", "SKILL.md")
 if not os.path.isfile(rv):
-    print("FAIL\t自审技能缺失\t%s" % rv)
+    print("FAIL\tDE 自检技能缺失\t%s" % rv)
 else:
     t = open(rv, encoding="utf-8").read()
     # 「可执行门」不是「正文里出现过这个词」：必须出现**调用形态**（同一行里 check-apt.sh 带 --root），
@@ -53,9 +53,9 @@ else:
     if "references/" not in t:
         miss.append("references/")
     if miss:
-        print("FAIL\t自审未接可执行门\t缺 %s" % "、".join(miss))
+        print("FAIL\tDE 自检未接可执行门\t缺 %s" % "、".join(miss))
     else:
-        print("OK\t可执行门\tDE 自审以 --root 调用 check-apt.sh + 本地 references/")
+        print("OK\t可执行门\tDE 作者自检以 --root 调用 check-apt.sh + 本地 references/")
 
 if sec:
     sp = os.path.join(repo, "apt-dir", sec)

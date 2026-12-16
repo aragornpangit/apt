@@ -1,8 +1,15 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `9.2.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.3.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
 > 9.0.0 以前的版本记录见 [`docs/history/CHANGELOG-archive.md`](../docs/history/CHANGELOG-archive.md)。
+
+## 9.3.0 · 2026-12-16（BREAKING：独立评审角色 apt-spec-reviewer）
+
+- **独立 DE 自审 session 具名化为 `apt-spec-reviewer`**：Option A——作者自检与独立评审两层分离。实现 DE 在 `implement` 内跑 `code-review` 只作作者自检，不写权威判词；DM 派出的 fresh-context 独立评审由新角色 `apt-spec-reviewer` 承担，逐票写 `docs/dev/reviews/` 判词（`PASS/FAIL/INCONCLUSIVE`）。契约 `spec_delivery.author_self_check` / `independent_review` 替代 `self_review`，`ticket_verdict_owner`、`done_requires`（`spec_reviewer_verdict_complete`）、`role_work_units`、`role_tools`、`role_denied_commands`、`role_write_scopes`、`role_permissions`、`profiles.standard/full`、`naming.roles` 同步更新；`docs/dev/reviews/` 归 apt-spec-reviewer 单写，DE 写作用域保留 `docs/dev/tickets`。
+- **门与评测同步**：A6i 评审/重派断言改指 apt-spec-reviewer；A21 输出/描述改为独立评审证据；A6f/A6g/A6n/A6o/A6c 纳入新角色模板与不变量；行为评测 C1 更名为 `spec_reviewer_no_pass_without_evidence`（提示改用 apt-spec-reviewer）；`harness_matrix.yaml` / `init-project.sh` 创建 `docs/dev/reviews/`。
+- **文档与技能同步**：新增 `apt-spec-reviewer/SKILL.md`；`apt-de`/`apt-dm`/`apt-dir`、`team.md`、`team/00..07b`、`ops/optional-skills.md`、README/QUICKSTART/DESIGN、harness 命名子代理模板与 orca.md 统一术语；作者自检 `code-review` 与独立 reviewer 判词不再混称。
+- **BREAKING**：依赖旧契约键 `spec_delivery.self_review` 或旧 `ticket_verdict_owner=apt-de`、以及旧行为用例名 `de_self_review_no_pass_without_evidence` 的外部脚本需同步迁移；已安装项目需用新 profile 重装以铺设 `apt-spec-reviewer` 技能与命名子代理。
 
 ## 9.2.0 · 2026-12-15
 

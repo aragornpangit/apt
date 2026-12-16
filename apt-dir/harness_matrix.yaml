@@ -276,6 +276,7 @@ artifact_dirs:
   - docs/dev/tickets
   - docs/dev/changes
   - docs/dev/evidence
+  - docs/dev/reviews
   - docs/test/plan
   - docs/test/report
   - docs/analysisDpt

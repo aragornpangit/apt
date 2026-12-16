@@ -1,4 +1,4 @@
-# DE 每票一份自审判词：复制到 docs/dev/reviews/{seq}.tck{NN}.review-{YYMMDD}T{HHMM}-V{N}.yaml
+# apt-spec-reviewer 每票一份独立评审判词：复制到 docs/dev/reviews/{seq}.tck{NN}.review-{YYMMDD}T{HHMM}-V{N}.yaml
 # A21 要求：REVIEW 态必须有本文件；转 DONE 前逐 AC 判词必须全 PASS，
 # 且 candidate_commit 必须与票面一致。门读数每条都要带 cmd 与 rc（禁止只写数字）。
 ticket: "007.tck01"

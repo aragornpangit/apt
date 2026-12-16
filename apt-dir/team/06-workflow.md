@@ -1,30 +1,30 @@
 # 通用工作流
 
-主链：**用户 ↔ DIR → DM → DE / DE → DM 交付**；测试线旁挂 **DIR → TM（tm）→ TE**，DIR 拿到 TM 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
+主链：**用户 ↔ DIR → DM → DE（code-review 作者自检）/ apt-spec-reviewer（独立评审判词）→ DM 交付**；测试线旁挂 **DIR → TM（tm）→ TE**，DIR 拿到 TM 的测试报告后才签收 AC。按任务插入 AM、PDE；不为常规工作串完整团队。
 
 ## 默认路径（3 阶段）
 
 Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，不占流程节点。
 
 1. **定义**：DIR 确认目标、范围外与验收口径。小改动把 AC 写进 ticket；完整需求先落 `docs/pd/acceptance/` 的 AC 并交用户确认，SPEC 正文含 `## 需求` 节。
-2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 SPEC 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿）并一票一 commit。
-3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与实现的 DE 自审 session 逐票判 `PASS/FAIL/INCONCLUSIVE`。全票 PASS 后按四段次序收尾：**①（条件）SPEC 级终审** → **② merge** → **③ 合流后重跑门** → **④ push**（细节见下）。
-   - **① SPEC 级终审（条件步骤）**：契约 `spec_delivery.final_review` 默认 `none`，只有命中触发条件（`cross_ticket_architecture` 跨票架构 / `shared_contract` 共享契约 / `high_risk` 高风险）才执行——全票 `PASS` 后、merge 前派一次**未参与本 SPEC 任一票**的 DE 自审 session（与票级自审同角色池、不同 session），输入换成 `main...<集成分支>` 全量 diff 加 SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**不设机检**（全量 diff 无法可靠机判）。未命中触发条件时跳过本步，直接进 ②。
+2. **实施**：DM 用 `to-tickets` 拆到 `docs/dev/tickets/`，整份 SPEC 多票时接着用 `implement-spec` 按 task graph / frontier 编排派活（每票仍由 DM 以显式 `--base` 建 worktree、按 SPEC 集成，merge/push 只归 DM）；DE 以 `implement` 作单票闭环（内部按 `tdd` 红绿，末段 `code-review` 仅作作者自检并留 rc/证据）并一票一 commit；作者自检不写权威判词。
+3. **评审与交付**：DM 以同一 SPEC 下的全部 ticket 为评审集合（`review_set`），派一个未参与该 SPEC 任一票实现的 `apt-spec-reviewer`（fresh context）逐票判 `PASS/FAIL/INCONCLUSIVE` 并把权威判词写入 `docs/dev/reviews/`；DE 的 `code-review` 只是作者自检。全票 PASS 后按四段次序收尾：**①（条件）SPEC 级终审** → **② merge** → **③ 合流后重跑门** → **④ push**（细节见下）。
+   - **① SPEC 级终审（条件步骤）**：契约 `spec_delivery.final_review` 默认 `none`，只有命中触发条件（`cross_ticket_architecture` 跨票架构 / `shared_contract` 共享契约 / `high_risk` 高风险）才执行——全票 `PASS` 后、merge 前派一次新的 `apt-spec-reviewer` session（fresh context，未参与本 SPEC 任一票），输入换成 `main...<集成分支>` 全量 diff 加 SPEC，只查三件：架构与 SPEC 一致、跨票重复实现、`{seq}.ac{NN}` 判据覆盖。终审不改代码，发现问题退回责任票。**不设机检**（全量 diff 无法可靠机判）。未命中触发条件时跳过本步，直接进 ②。
    - **② merge**：DM 在该 SPEC 的 integration 分支（集成分支）上做一次 merge（不按单票 merge）。
    - **③ 合流后重跑门**：merge 之后、push 之前，**必须在集成分支上重跑** `bash apt-dir/bin/apt verify --full <项目根>`（全部门 + 单测 + 负控，默认 strict 语义：应执行却 SKIP 是证据缺口）；SPEC 写了 `smoke:` 的一并执行该命令并核对期望退出码。任一段 FAIL 就不得 push（`revert` 是四权之一，不自动执行，由 DM 按授权处置）。
    - **④ push**：只推 GitLab 远程，一次 push；ticket 从 `REVIEW` 统一转 `DONE`。
 
    为什么 ③ 不能省：全票 PASS 只证明各自票内的真值，跨票合并后的树是**新对象**——它可以编译失败、可以重复定义、可以让两条各自绿的判据互相抵消。只跑一次「合流前」的门等于用合流前的证据给合流后的树签收。
 
-非 PASS 时，DE 自审停止并保留既有判词。返工按下面的回路走，三步都要留痕（**票面置态下放给 DE**，DM 不再读判词正文代写）：
+非 PASS 时，`apt-spec-reviewer` 停止并保留既有判词。返工按下面的回路走，三步都要留痕（**票面置态下放给 DE**，DM 不再读判词正文代写）：
 
 1. **DM 派 DE 修复**：判 `FAIL` 的票由 DM 派 DE（原 DE 新 session 或新 DE），仍在原 worktree 与原功能分支上改，一票一 commit；派单附判词路径。
 2. **DE 置态并修复**：DE 收到修复派单后把票置 `REOPEN` 并写 `reopen_reason` 指回该条判词（`review_commit` 或 `evid` 路径）；修完更新 `candidate_commit`，把票改回 `REVIEW`。DE 不判自己修得对不对，也不得把票直接推进到 `DONE`。
-3. **DM 才派新 DE 自审**：票回到 `REVIEW` 后 DM 派新的 DE 自审 session（仍未参与该 SPEC 任一票实现者）重判；上一轮判词保留，不覆盖、不回写。
+3. **DM 才派新 apt-spec-reviewer**：票回到 `REVIEW` 后 DM 派新的 `apt-spec-reviewer` session（fresh context，仍未参与该 SPEC 任一票实现）重判；上一轮判词保留，不覆盖、不回写。
 
-判 `INCONCLUSIVE` 的票不置 `REOPEN`——那是环境/证据问题，不是实现缺陷：DM 先核 `candidate_commit`、环境/设备/依赖与证据完整性，补齐条件后**优先让原 DE 自审 session 续跑重判**；原 session 已回收或上下文不可续时，才派新 session。
+判 `INCONCLUSIVE` 的票不置 `REOPEN`——那是环境/证据问题，不是实现缺陷：DM 先核 `candidate_commit`、环境/设备/依赖与证据完整性，补齐条件后**优先让原 `apt-spec-reviewer` session 续跑重判**；原 session 已回收或上下文不可续时，才派新 `apt-spec-reviewer` session。
 
-**DE 判词不得被 DM 改判；返工也不得由 DM 代 DE 提交**——DM 只有提交权，没有写权。改 SPEC 的评审集合即进入新的交付状态。
+**`apt-spec-reviewer` 判词不得被 DM 改判；返工也不得由 DM 代 DE 提交**——DM 只有提交权，没有写权。改 SPEC 的评审集合即进入新的交付状态。
 
 ## device 轨（review_deliver 内的条件分支，不是阶段）
 
@@ -34,9 +34,9 @@ Standard 只保留三个执行阶段。档位与 `--with` 选择属于安装，�
 
 工作颗粒固定为 **`{seq}.ac{NN}`、SPEC、ticket**。三者分别承载验收原子、产品目标与技术契约、实现判词；集成、测试、合流、push 与回滚的粒度是 SPEC（同一 SPEC 下的全部 ticket）。
 
-角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并签收用户批准的需求正文；DM 管 `{seq}.tck{NN}`，交付粒度为 SPEC；DE 管单张 `{seq}.tck{NN}`；DE 自审 session 以同一 SPEC 的票集合为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 落盘，不属于上述任一角色的主责颗粒。
+角色主责颗粒：DIR 管 `{seq}.ac{NN}` 的最终闭环并签收用户批准的需求正文；DM 管 `{seq}.tck{NN}`，交付粒度为 SPEC；DE 管单张 `{seq}.tck{NN}`；`apt-spec-reviewer` 以同一 SPEC 的票集合为范围、以 `{seq}.tck{NN}` 为判词颗粒。SPEC 由 PDE 落盘，不属于上述任一角色的主责颗粒。
 
-evidence、review verdict 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 `review_set` 冻结，变更即产生新的交付状态。
+evidence、review verdict 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 的版本化容器。评审开始后 `review_set` 冻结，变更即产生新的交付状态。权威 review verdict 由 `apt-spec-reviewer` 单写；作者 DE 的 `code-review` 自检不占 `docs/dev/reviews/`。
 
 ## 验收处置（条件化）
 

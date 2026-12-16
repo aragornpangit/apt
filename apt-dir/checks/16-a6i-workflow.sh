@@ -36,7 +36,7 @@ def text(role):
 
 # 2026-11-26：TM 移出；2026-12-05：TE 恢复为 testplan 执行者；Standard/Full 均内置。
 roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm",
-                              "apt-de", "apt-tm", "apt-te")}
+                              "apt-de", "apt-tm", "apt-te", "apt-spec-reviewer")}
 am, ae, director, pde, dm = (roles[k] for k in ("apt-am", "apt-ae", "apt-dir", "apt-pde", "apt-dm"))
 research_dir = flow.get("research_dir", "")
 proposal = flow.get("research_report_heading", "")
@@ -177,7 +177,7 @@ checks.append(("命名文档 docs/test", (
 if flow.get("hardware_exit_required_after_test"):
     discipline = open(os.path.join(os.path.dirname(contract_path), "team", "07-discipline.md"), encoding="utf-8").read()
     implementer = roles["apt-de"]
-    reviewer = roles["apt-de"]
+    reviewer = roles["apt-spec-reviewer"]
     checks.append(("硬件测试退出", all(
         covered(body, key)
         for body, key in (
@@ -204,7 +204,7 @@ except OSError:
 dir_forbidden = ["apt-de", "apt-dm", "apt-te"]
 dir_ban = covered(director, "no_direct_dispatch") and all(t in director for t in dir_forbidden)
 team_ban = covered(team_md, "no_direct_dispatch") and all(t in team_md for t in dir_forbidden)
-dm_dispatch_roles = ["apt-de"]
+dm_dispatch_roles = ["apt-de", "apt-spec-reviewer"]
 dm_owns_dev = all(t in dm for t in [*dm_dispatch_roles, "派发"])
 # DIR 必须认 TM 为派发对象：断言 DIR 正文与团队规范都点名 apt-tm 属 DIR 侧。
 dir_owns_tl = "apt-tm" in director
@@ -272,8 +272,8 @@ if "apt-te" in installed:
          execution.get("testplan_verdict_owner") == "apt-te"
          and set(execution.get("testplan_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}
          and all(v in te for v in ("PASS", "FAIL", "INCONCLUSIVE"))),
-        ("DE 保留票级自审判词",
-         execution.get("ticket_verdict_owner") == "apt-de"
+        ("apt-spec-reviewer 独立票级判词",
+         execution.get("ticket_verdict_owner") == "apt-spec-reviewer"
          and set(execution.get("ticket_verdict_values") or []) == {"PASS", "FAIL", "INCONCLUSIVE"}),
         # 两层判词自 2026-12-07 起同值（用户裁定：TE 的 UNCERTAIN 统一为 INCONCLUSIVE）。
         # 同值最容易让读者把「TE 判了 INCONCLUSIVE」当成「reviewer 判了 INCONCLUSIVE」，
@@ -339,7 +339,8 @@ execution_paths = flow.get("execution_paths") or {}
 review_set = delivery_spec.get("review_set") or {}
 
 dispatch = delivery_spec.get("dispatch") or {}
-reviewer_policy = delivery_spec.get("self_review") or {}
+author_policy = delivery_spec.get("author_self_check") or {}
+reviewer_policy = delivery_spec.get("independent_review") or {}
 integration = delivery_spec.get("integration") or {}
 delivery = delivery_spec.get("delivery") or {}
 final_review = delivery_spec.get("final_review") or {}
@@ -382,7 +383,7 @@ def helper_capacity_para(body):
             continue
         return True
     return False
-role_docs = (dm, roles["apt-de"], roles["apt-de"])
+role_docs = (dm, roles["apt-de"], roles["apt-spec-reviewer"])
 checks += [
     ("执行路径 Standard 3 阶段", (execution_paths.get("standard") or {}).get("phases") ==
      ["define", "build", "review_deliver"]),
@@ -401,7 +402,11 @@ checks += [
      and review_set.get("change") == "new_delivery_state"),
     ("SPEC 批量派工", dispatch.get("mode") == "batch"
      and dispatch.get("de_micro_batch_max") == 3),
-    ("SPEC 单 DE 自审 session/票", reviewer_policy.get("session") == "de_implement_per_ticket"
+    ("SPEC 作者自检与独立评审分离", author_policy.get("actor") == "apt-de"
+     and author_policy.get("writes_verdict") is False
+     and reviewer_policy.get("role") == "apt-spec-reviewer"
+     and reviewer_policy.get("dispatcher") == "apt-dm"),
+    ("SPEC 单 apt-spec-reviewer session/票", reviewer_policy.get("session") == "fresh_context_per_spec"
      and reviewer_policy.get("dm_writes_verdict") is False
      and reviewer_policy.get("de_changes_criteria") is False),
     ("SPEC 每票独立判词", reviewer_policy.get("verdict") == "per_ticket"
@@ -421,7 +426,7 @@ checks += [
      and "integration_record" not in naming
      and not any("integration" in str(v) for v in naming.values())),
     ("SPEC 状态时序", delivery.get("ticket_state_until_complete") == "REVIEW"
-     and set(delivery.get("done_requires") or []) == {"de_self_review_evidence_complete", "dm_integration_pass"}
+     and set(delivery.get("done_requires") or []) == {"spec_reviewer_verdict_complete", "dm_integration_pass"}
      and delivery.get("any_fail_or_inconclusive") == "incomplete"
      and set(delivery.get("ticket_commits") or []) == {
          "candidate_commit", "review_commit", "merge_commit"}),
@@ -442,20 +447,20 @@ checks += [
     ("角色主责颗粒 DE", (work_units.get("apt-de") or {}).get("primary") ==
      ["{seq}.tck{NN}"]
      and (work_units.get("apt-de") or {}).get("commit_granularity") == "ticket"),
-    ("角色主责颗粒 DE 自审", (work_units.get("apt-de") or {}).get("session_scope") ==
+    ("角色主责颗粒 apt-spec-reviewer", (work_units.get("apt-spec-reviewer") or {}).get("session_scope") ==
      "spec_tickets"
-     and (work_units.get("apt-de") or {}).get("container_unit") ==
+     and (work_units.get("apt-spec-reviewer") or {}).get("container_unit") ==
      "{seq}.spc-*"
-     and (work_units.get("apt-de") or {}).get("verdict_unit") == "{seq}.tck{NN}"
-     and set((work_units.get("apt-de") or {}).get("verdict_values") or []) ==
+     and (work_units.get("apt-spec-reviewer") or {}).get("verdict_unit") == "{seq}.tck{NN}"
+     and set((work_units.get("apt-spec-reviewer") or {}).get("verdict_values") or []) ==
      {"PASS", "FAIL", "INCONCLUSIVE"}),
     ("角色主责颗粒文档", all("角色主责颗粒" in body for body in (org_doc, wf))),
     ("SPEC 粒度角色文档", all(
-        "SPEC" in body and "自审" in body and "tckBundle" not in body
+        "SPEC" in body and "apt-spec-reviewer" in body and "tckBundle" not in body
         for body in role_docs)),
-    ("DE 自审重派文档", all(
-        "派新" in body and "自审" in body and "环境" in body
-        for body in (wf, dispatch_doc, dm, roles["apt-de"]))),
+    ("独立评审重派文档", all(
+        "派新" in body and "apt-spec-reviewer" in body and "环境" in body
+        for body in (wf, dispatch_doc, dm, roles["apt-spec-reviewer"]))),
     ("流程阶段文档", "3 阶段" in wf and "完整模式" not in wf and "5 阶段" not in wf),
     ("SPEC 粒度工作流文档", "SPEC" in wf
      and "integration" in wf and "集成交付记录" not in wf

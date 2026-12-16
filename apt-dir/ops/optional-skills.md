@@ -7,7 +7,8 @@
 | `apt-dir` | `grilling`（需要澄清时必用；`grill-me`、`grill-with-docs` 按需；`handoff` 仅用户显式触发） | 需求问穿、方案与文档交叉拷问、同角色跨 session 续接 |
 | `apt-pde` | `to-spec` | SPEC 落笔 |
 | `apt-dm` | `to-tickets`、`implement-spec`（`handoff` 仅用户显式触发） | 评估输入并拆成多张 ticket；`implement-spec` 在 to-tickets 之后按 task graph / frontier 编排整份 SPEC 的派活（merge/push 仍归 DM）；上下文将满时由同角色在后续 session 续接 |
-| `apt-de` | `implement`、`tdd`、`code-review` | `implement` 单票完整闭环（内部调 `tdd` 红绿 + 末尾 `code-review` 自审 + commit）；`tdd` 下位必用，红绿循环不得跳过；自审判词落 `docs/dev/reviews/` |
+| `apt-de` | `implement`、`tdd`、`code-review` | `implement` 单票完整闭环（内部调 `tdd` 红绿 + 末尾 `code-review` 作作者自检 + commit）；`tdd` 下位必用，红绿循环不得跳过；作者自检 rc/证据随票面回报，不写权威判词 |
+| `apt-spec-reviewer` | 无必用（`handoff` 仅用户显式触发） | 按 SPEC 逐票独立评审、核验证据与门读数并写 `docs/dev/reviews/` 权威判词（`PASS/FAIL/INCONCLUSIVE`） |
 | `apt-ae` | `research` | 按渠道一手取证、证据分级；领域工具按任务选择，不可用时标 `[SKILL_UNAVAILABLE]` 并采用可验证替代方法 |
 | `apt-tm` | 无必用（`handoff` 仅在用户显式触发同角色跨 session 时使用） | readiness matrix、设备矩阵、纵向交付链、测试计划与报告 |
 | `apt-te` | 无第三方必用（TM/TE 均在 Standard） | 按 READY 计划执行，给 testplan `PASS/FAIL/INCONCLUSIVE` 判词 |

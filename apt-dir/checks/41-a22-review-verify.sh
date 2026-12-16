@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A22 —— review-verify 机检入口（O2 负控宿主，2026-12-07）。
+# A22 —— apt-spec-reviewer 独立评审的 review-verify 机检入口（O2 负控宿主，2026-12-07）。
 # A21 已由 O1 的 verdict 产物门占用；本门只负责把 CHECKLIST IR-1a~1g 的
 # 自动化脚本 review-verify.sh 接进门链，使负控能进 run-negative.sh 语料。
 set -u

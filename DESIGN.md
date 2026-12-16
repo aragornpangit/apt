@@ -21,11 +21,11 @@
 
 ## 2. 角色形态
 
-形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TM 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / TE 是单任务子代理（含未参与实现的 DE 自审 session），派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
+形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TM 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / TE / apt-spec-reviewer 是单任务子代理，派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
 
-三个档位共用同一套安装选择，不占流程节点：`lite` 只装单 agent 技能与断言守卫；`standard`（DIR / DM / TM / TE / DE）是默认面，`profile_addons` 允许叠加 `pde/am/ae/research`；`full` 是完整角色集。Standard/Full 的执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
+三个档位共用同一套安装选择，不占流程节点：`lite` 只装单 agent 技能与断言守卫；`standard`（DIR / DM / TM / TE / DE / apt-spec-reviewer）是默认面，`profile_addons` 允许叠加 `pde/am/ae/research`；`full` 是完整角色集。Standard/Full 的执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
 
-工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 DE 自审 session 逐票判词；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
+工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 `apt-spec-reviewer`（fresh context）逐票判词；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
 
 ## 3. 产物契约
 
@@ -48,7 +48,7 @@ apt-dir/checks/run-negative.sh        负控独立入口
 
 ## 6. 证据经济
 
-每个产物的可重放块是命令 + 退出码 + SHA 三元组，门重放一次并记录；报告口径为「结论 + 证据路径/SHA + 残余」。测试按阶梯：DE 跑受影响测试 + 一条关键回归，DE 自审 session 跑静态门 + 票面/影响面测试，每个 SPEC 在其 integration 分支上只跑一次完整套件。只有 exact `tree SHA + command + tool versions + config hash` 的成功结果可复用；失败、override、INCONCLUSIVE 与工具/config 漂移不得命中。评审按风险分层：票级独立评审始终必需，跨票架构 / 共享契约 / 高风险 SPEC 再加一次 SPEC 级终审。
+每个产物的可重放块是命令 + 退出码 + SHA 三元组，门重放一次并记录；报告口径为「结论 + 证据路径/SHA + 残余」。测试按阶梯：DE 跑受影响测试 + 一条关键回归，`apt-spec-reviewer` 跑静态门 + 票面/影响面测试，每个 SPEC 在其 integration 分支上只跑一次完整套件。只有 exact `tree SHA + command + tool versions + config hash` 的成功结果可复用；失败、override、INCONCLUSIVE 与工具/config 漂移不得命中。评审按风险分层：票级独立评审始终必需，跨票架构 / 共享契约 / 高风险 SPEC 再加一次 SPEC 级终审。
 
 ## 7. 演进规则
 
