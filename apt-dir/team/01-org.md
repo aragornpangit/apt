@@ -15,18 +15,18 @@
 │  │  └─ apt-te{1..N}     [subagent]   按 READY 计划执行并判 testplan 三态
 │  └─ apt-dm              [常驻 pane]  拆票 / worktree / 集成 / merge/push
 │     ├─ apt-de{1..N}     [subagent]   一票一 DE、一票一 commit，不自建 worktree
-│     ├─ apt-spec-reviewer{1..N} [subagent] 未参与实现、fresh context，逐票给三态判词
+│     ├─ apt-spec-reviewer{1..N} [subagent] 初判 fresh context 未参与实现，逐票给三态判词
 │     └─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
 ```
 
-档位以契约 `profiles` 为准：Lite 只含单 agent 技能；Standard 默认 `dir / dm / tm / te / de / spec-reviewer`，其余按需；Full 追加 AM/PDE/AE 与 evidence。Standard/Full 均含 TE。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
+档位以契约 `profiles` 为准：Lite 只含单 agent 技能；Standard 默认 `dir / dm / de / spec-reviewer` 四个核心角色，按需用 `--with` 叠加 `pde / am / ae / research / device`（device = TM+TE）；Full 是完整角色集，含 AM/PDE/AE/TM/TE 与 evidence。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
 
 ## 派发边
 
 | 派发者 | 派发对象 |
 |---|---|
 | `apt-dir` | `apt-dm` / `apt-am`（调研线）/ `apt-pde` / `apt-tm` |
-| `apt-dm` | `apt-de{1..N}` / `apt-spec-reviewer{1..N}`（独立评审，fresh context）/ 实施期 `apt-ae` |
+| `apt-dm` | `apt-de{1..N}` / `apt-spec-reviewer{1..N}`（独立评审；初判 fresh context，返工重判复用原 session）/ 实施期 `apt-ae` |
 | `apt-am` | `apt-ae`（调研线） |
 | `apt-tm` | `apt-te` |
 
@@ -54,7 +54,7 @@ AC 语义变化走 SPEC `-V{N+1}`。两道闸串行：SPEC 待 AC 稳定后由 P
 | AM / AE | 需求级调研 / 单取证单元 | AM 写唯一调研报告；AE 只交证据件 |
 | PDE / TM / TE | SPEC 草案 / device 轨 testplan 与测试报告 / READY 计划执行 | PDE 不批准；TM 不执行、不判票、不闭环 AC；TE 只判 testplan 三态 |
 
-SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 `apt-spec-reviewer` session（DM 派新，fresh context）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 停 session、DM 核环境后派新 session，原判词保留。`review_set` 在评审开始时冻结，不借重派偷换票集。
+SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主责颗粒。一个 `apt-spec-reviewer` session（DM 派发，初判 fresh context）覆盖同一 SPEC 下全部 ticket，判词颗粒是 ticket；非 PASS 时保留原判词：`FAIL` 修复后优先复用原 session 重判，`INCONCLUSIVE` 由 DM 核环境/证据后续跑；原 session 已回收或上下文不可续时才派新 session。`review_set` 在评审开始时冻结，不借重派偷换票集。
 
 ## 唯一权威写者
 
@@ -65,7 +65,7 @@ SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主�
 | `docs/test/plan/` 测试计划 | TM |
 | `docs/test/report/` 测试报告 | TM |
 | `docs/dev/tickets/` 工单 | DM 发号与创建；票面状态与 commit 字段由 DE 按判词流转 |
-| `docs/dev/reviews/` 逐票独立评审判词 | `apt-spec-reviewer`（DM 派发，fresh context） |
+| `docs/dev/reviews/` 逐票独立评审判词 | `apt-spec-reviewer`（DM 派发；初判 fresh context，返工重判复用原 session） |
 | `docs/analysisDpt/` 调研报告与 Proposal | AM |
 | `docs/dev/evidence/` 指定子目录 | TE（TM 分配）；设备窗口与锁归 TM |
 | 验收处置表 | DM 单写；DIR 裁决，`apt-spec-reviewer` 核证据 |
@@ -78,7 +78,7 @@ SPEC 由 PDE 落盘，是跨角色技术契约，不归上述任一角色的主�
 |---|---|
 | AC 最终裁决 / 用户批准的需求正文签收 | DIR；需求正文最终批准归用户；SPEC/readiness 不由 DIR 审批 |
 | merge / push / 回滚 / 发布 | DM，且需项目授权；四权不移交 DE / helper / DIR |
-| 代码评审 | `apt-spec-reviewer`（未参与该 SPEC 任一票实现，fresh context）；作者 DE 的 `code-review` 只是作者自检，不产生权威判词 |
+| 代码评审 | `apt-spec-reviewer`（未参与该 SPEC 任一票实现；初判 fresh context，返工重判复用原 session）；作者 DE 的 `code-review` 只是作者自检，不产生权威判词 |
 | 设备窗口与资源锁 | TM 按资源占用编排；同一设备同一时刻一个 TE |
 
 **与设备 / 硬件相关的测试、验证、实验一律由 TM 团队负责**：TM 出计划、分配设备窗口与证据目录、派 TE 执行并收口报告。DIR（含 PDE）、DM、DE、verify 一律**零设备接触**：不得自行做真机/开发板/相机的部署、调试、采集或实验，也不得索取设备句柄、屏幕或实时会话；只消费 TM 报告与证据。软件轨判据不因此转交，device 轨按 READY testplan 走。

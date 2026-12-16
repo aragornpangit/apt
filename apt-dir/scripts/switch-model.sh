@@ -102,7 +102,8 @@ mkdir -p "$(dirname "$CFG")" || exit 4
 [ -f "$CFG" ] || : > "$CFG"
 cp -a "$CFG" "$CFG.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
 
-CFG="$CFG" FMT="$FMT" KEY="$KEY" MODEL="$MODEL" python3 - <<'PY' || exit 4
+PY="$(bash "$SELF_DIR/apt-python.sh" --need yaml --fallback python3 2>/dev/null || true)"
+CFG="$CFG" FMT="$FMT" KEY="$KEY" MODEL="$MODEL" "$PY" - <<'PY' || exit 4
 import json,os,sys
 cfg=os.environ['CFG']; fmt=os.environ['FMT']; key=os.environ['KEY']; model=os.environ['MODEL']
 def setpath(d,key,val):

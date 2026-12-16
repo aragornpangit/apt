@@ -33,11 +33,12 @@ if [ -f "$WORKDIR/apt-dir/apt_contract.yaml" ]; then
 else
   CONTRACT="${APT_CONTRACT_YAML:-$PACK/apt-dir/apt_contract.yaml}"
 fi
-PY=""
-for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
-  command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1 && { PY="$c"; break; }
-done
-[ -n "$PY" ] || { echo "assert-guard: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
+if [ -f "$PACK/apt-dir/scripts/apt-python.sh" ]; then
+  PY="$(bash "$PACK/apt-dir/scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
+else
+  PY="${APT_PYTHON:-python3}"
+fi
+[ -n "$PY" ] && "$PY" -c 'import yaml' >/dev/null 2>&1 || { echo "assert-guard: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 "$PY" - "$CONTRACT" "$BASE" "$HEAD" "$PATHS" "$TRAILER" "$QUIET" "$WORKDIR" <<'PYG'
 import os, re, subprocess, sys, yaml
 

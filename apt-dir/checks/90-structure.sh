@@ -13,7 +13,13 @@ echo
 echo "===== A. 结构断言 ====="
 
 echo "== A1) 版本同号（apt_contract.yaml.version = 全部 version_sources） =="
-ver="$(python3 -c 'import os,yaml;print(yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"))["version"])')"
+# 2026-12-16 再瘦身：一次 python 读 version + version_sources（原先起两次）。
+A1_META="$(python3 -c 'import os,yaml
+c = yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"], encoding="utf-8"))
+print(c["version"])
+for x in c["version_sources"]: print(x)' 2>/dev/null)" || A1_META=""
+ver="$(printf '%s\n' "$A1_META" | sed -n 1p)"
+A1_SRCS="$(printf '%s\n' "$A1_META" | sed -n '2,$p')"
 echo "契约版本：$ver"
 while IFS= read -r f; do
   [ -n "$f" ] || continue
@@ -36,7 +42,7 @@ while IFS= read -r f; do
     *) got="$(sed -n 's/^version: *//p' "$path" | head -1)" ;;
   esac
   if [ "$got" = "$ver" ]; then ok "版本同号 $f ($got)"; else bad "[STRUCTURE] 版本不同号 $f：$got ≠ $ver"; fi
-done < <(python3 -c 'import os,yaml;[print(x) for x in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"))["version_sources"]]')
+done <<< "$A1_SRCS"
 }
 
 a2_check() {
@@ -44,52 +50,64 @@ a2_check() {
 # 切片自 check-apt.sh 81-112（2026-11-21 P1 门拆分；语义未改）
 echo
 echo "== A2) 技能 frontmatter 与声明清单 =="
-while IFS= read -r skill; do
-  skill="${skill% }"; [ -n "$skill" ] || continue
-  f="$SKILLS_DIR/$skill/SKILL.md"
-  if [ ! -f "$f" ]; then bad "[STRUCTURE] 技能缺失 $skill（$f）"; continue; fi
-  err="$(python3 - "$f" "$skill" "$CONTRACT_YAML" <<'PYFM'
-import re, sys, yaml
-path, want, contract_path = sys.argv[1:4]
-text = open(path, encoding="utf-8").read()
-m = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
-if not m:
-    print("缺少合法 frontmatter")
+# 2026-12-16 再瘦身：所有已装技能一次 python 校验（原先每个技能起一个 python 解析契约 ≈ 9×0.16s）。
+A2_OUT="$(python3 - "$SKILLS_DIR" "$CONTRACT_YAML" "$APT_PROFILE" "$APT_ROLES" <<'PYFM'
+import os, re, sys, yaml
+skills_dir, contract_path, profile, roles_arg = sys.argv[1:5]
+c = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
+explicit = (roles_arg or "").replace(",", " ").split()
+p = (profile or "").strip()
+if explicit:
+    roles = list(dict.fromkeys(explicit))
+elif not p:
+    roles = list((c.get("skills") or {}).keys())
 else:
-    try:
-        data = yaml.safe_load(m.group(1)) or {}
-    except Exception as exc:
-        print(f"frontmatter YAML 错误：{exc}")
+    roles = ((c.get("profiles") or {}).get(p) or {}).get("roles") or []
+hi_all = c.get("hermes_index") or {}
+for skill in roles:
+    path = os.path.join(skills_dir, skill, "SKILL.md")
+    if not os.path.isfile(path):
+        print("FAIL\t%s\t技能缺失 %s（%s）" % (skill, skill, path)); continue
+    text = open(path, encoding="utf-8").read()
+    m = re.match(r"\A---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
+    if not m:
+        err = "缺少合法 frontmatter"
     else:
-        errors = []
-        if data.get("name") != want:
-            errors.append(f"name={data.get('name')!r}，应为 {want!r}")
-        if not isinstance(data.get("version"), (str, int, float)):
-            errors.append("version 缺失或类型错误")
-        desc = data.get("description")
-        if not isinstance(desc, str) or not desc.strip():
-            errors.append("description 缺失或为空")
-        else:
-            # 触发面（2026-11-22 加）：Claude 等按 description 选技能，缺「何时使用」就不只是信息少，
-            # 而是会选错/不选；同时别为了下游短索引去削正典（短索引在契约 hermes_index）。
-            if "何时使用" not in desc:
-                errors.append("description 缺「何时使用」触发句")
-            if len(desc) > 250:
-                errors.append(f"description 过长（{len(desc)} 字符 > 250）")
         try:
-            contract = yaml.safe_load(open(contract_path, encoding="utf-8")) or {}
-        except Exception:
-            contract = {}
-        hi = (contract.get("hermes_index") or {}).get(want)
-        if not isinstance(hi, str) or not hi.strip():
-            errors.append("契约 hermes_index 缺该角色的短索引")
-        elif len(hi) > 60:
-            errors.append(f"hermes_index 超 60 字符（{len(hi)}）")
-        print("；".join(errors))
+            data = yaml.safe_load(m.group(1)) or {}
+        except Exception as exc:
+            err = f"frontmatter YAML 错误：{exc}"
+        else:
+            errors = []
+            if data.get("name") != skill:
+                errors.append(f"name={data.get('name')!r}，应为 {skill!r}")
+            if not isinstance(data.get("version"), (str, int, float)):
+                errors.append("version 缺失或类型错误")
+            desc = data.get("description")
+            if not isinstance(desc, str) or not desc.strip():
+                errors.append("description 缺失或为空")
+            else:
+                if "何时使用" not in desc:
+                    errors.append("description 缺「何时使用」触发句")
+                if len(desc) > 250:
+                    errors.append(f"description 过长（{len(desc)} 字符 > 250）")
+            hi = hi_all.get(skill)
+            if not isinstance(hi, str) or not hi.strip():
+                errors.append("契约 hermes_index 缺该角色的短索引")
+            elif len(hi) > 60:
+                errors.append(f"hermes_index 超 60 字符（{len(hi)}）")
+            err = "；".join(errors)
+    if err:
+        print("FAIL\t%s\t%s" % (skill, err))
+    else:
+        print("OK\t%s frontmatter" % skill)
 PYFM
 )"
-  if [ -z "$err" ]; then ok "技能 $skill frontmatter"; else bad "[STRUCTURE] 技能 $skill：$err"; fi
-done < <(apt_installed_roles)
+if [ -z "$A2_OUT" ]; then bad "[STRUCTURE] A2 检查未产出结果（Python 解析段异常/契约损坏）"; return "$fail"; fi
+while IFS=$'\t' read -r st a b; do
+  [ -n "${st:-}" ] || continue
+  if [ "$st" = OK ]; then ok "技能 $a"; else bad "[STRUCTURE] 技能 $a：$b"; fi
+done <<< "$A2_OUT"
 }
 
 a2b_check() {
@@ -356,43 +374,51 @@ if [ "$REPO_MODE" = 1 ]; then
 else
   OPS_SRC="$ROOT/apt-dir/ops"
 fi
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  if [ -f "$OPS_SRC/$f" ]; then ok "操作手册 $f"; else bad "[STRUCTURE] 操作手册缺失 $f"; fi
-done < <(python3 -c 'import os,yaml;[print(x) for x in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("ops_docs",[])]')
-while IFS=$'\t' read -r skill budget; do
-  [ -n "$skill" ] || continue
-  f="$SKILLS_DIR/$skill/SKILL.md"
-  [ -f "$f" ] || continue
-  size="$(wc -c < "$f")"
-  # 输出余量：预算棘轮（26-a3c，涨价须 AUTHORIZED-BY）会让预算实质冻结，压力必须每次可见，
-  # 而不是等改动时才发现。
-  head=$((budget - size)); pct=$(( size * 100 / budget ))
-  if [ "$size" -le "$budget" ]; then
-    if [ "$head" -le 32 ]; then
-      echo "WARN 技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%) —— 涨预算要 AUTHORIZED-BY，改前先瘦身"
-    else
-      ok "技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%)"
-    fi
-  else
-    bad "[STRUCTURE] 技能超预算 $skill ($size > $budget B)"
-  fi
-done < <(python3 -c 'import os,yaml;[print(k+"\t"+str(v)) for k,v in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("skill_budgets",{}).items()]')
-# Lite 档预算（2026-12-15）：apt-lite 不是角色，预算登记在 lite_skill.budget，
-# 不进 skill_budgets（否则 A3c 棘轮把它当角色涨价）；由本门直接控上限。
-while IFS=$'\t' read -r lskill lbudget lrel; do
-  [ -n "$lskill" ] || continue
-  # lite 不是 Standard/Full 角色；只有 lite 档或维护仓全量模式才要求该技能落盘。
-  [ -z "${APT_PROFILE:-}" ] || [ "$APT_PROFILE" = "lite" ] || continue
-  lf="$SKILLS_DIR/$lrel/SKILL.md"
-  [ -f "$lf" ] || { bad "[STRUCTURE] lite 技能缺失 $lskill（$lf）"; continue; }
-  lsize="$(wc -c < "$lf")"
-  if [ "$lsize" -le "$lbudget" ]; then
-    ok "技能预算 $lskill ($lsize <= $lbudget B，lite)"
-  else
-    bad "[STRUCTURE] 技能超预算 $lskill ($lsize > $lbudget B，lite)"
-  fi
-done < <(python3 -c 'import os,yaml;c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")) or {};l=c.get("lite_skill") or {};print(str(l.get("name",""))+"\t"+str(l.get("budget",0))+"\t"+str(l.get("path","")))')
+# 2026-12-16 再瘦身：ops_docs / skill_budgets / lite_skill 一次 python 取齐（原先 3 次解析契约）。
+A3B_META="$(python3 - "${APT_CONTRACT_YAML:-$CONTRACT_YAML}" "$CONTRACT_YAML" <<'PYB'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+for x in c.get("ops_docs", []): print("OPS\t" + str(x))
+for k, v in (c.get("skill_budgets", {}) or {}).items(): print("BUD\t" + str(k) + "\t" + str(v))
+l = c.get("lite_skill") or {}
+print("LITE\t" + str(l.get("name", "")) + "\t" + str(l.get("budget", 0)) + "\t" + str(l.get("path", "")))
+PYB
+)"
+while IFS=$'\t' read -r kind a b c; do
+  [ -n "${kind:-}" ] || continue
+  case "$kind" in
+    OPS)
+      if [ -f "$OPS_SRC/$a" ]; then ok "操作手册 $a"; else bad "[STRUCTURE] 操作手册缺失 $a"; fi ;;
+    BUD)
+      skill="$a"; budget="$b"
+      f="$SKILLS_DIR/$skill/SKILL.md"
+      [ -f "$f" ] || continue
+      size="$(wc -c < "$f")"
+      head=$((budget - size)); pct=$(( size * 100 / budget ))
+      if [ "$size" -le "$budget" ]; then
+        if [ "$head" -le 32 ]; then
+          echo "WARN 技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%) —— 涨预算要 AUTHORIZED-BY，改前先瘦身"
+        else
+          ok "技能预算 $skill ($size <= $budget B，余 $head B / ${pct}%)"
+        fi
+      else
+        bad "[STRUCTURE] 技能超预算 $skill ($size > $budget B)"
+      fi ;;
+    LITE)
+      lskill="$a"; lbudget="$b"; lrel="$c"
+      [ -n "$lskill" ] || continue
+      # lite 不是 Standard/Full 角色；只有 lite 档或维护仓全量模式才要求该技能落盘。
+      [ -z "${APT_PROFILE:-}" ] || [ "$APT_PROFILE" = "lite" ] || continue
+      lf="$SKILLS_DIR/$lrel/SKILL.md"
+      [ -f "$lf" ] || { bad "[STRUCTURE] lite 技能缺失 $lskill（$lf）"; continue; }
+      lsize="$(wc -c < "$lf")"
+      if [ "$lsize" -le "$lbudget" ]; then
+        ok "技能预算 $lskill ($lsize <= $lbudget B，lite)"
+      else
+        bad "[STRUCTURE] 技能超预算 $lskill ($lsize > $lbudget B，lite)"
+      fi ;;
+  esac
+done <<< "$A3B_META"
 }
 
 a3c_check() {
@@ -527,22 +553,30 @@ a4_check() {
 # 切片自 check-apt.sh 199-217（2026-11-21 P1 门拆分；语义未改）
 echo
 echo "== A4) 主流程 / 可选适配器脚本齐备且可执行 + 已废止脚本不得回潮 =="
+# 2026-12-16 提速：契约只解析一次（原先对每个脚本各起一个 python3，53 文件 × ~0.15s ≈ 8s）。
+A4_LAYERS="$(python3 -c 'import os,yaml;c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"));[print(k+"\t"+x) for k in ("core_scripts","optional_scripts") for x in (c.get(k) or [])];[print("FORBIDDEN\t"+x) for x in (c.get("forbidden_scripts") or [])]')"
+A4_REGISTERED="$(printf '%s\n' "$A4_LAYERS" | awk -F'\t' '$1!="FORBIDDEN"{print $2}')"
+# 一次构建「已登记」集合（原先每个磁盘脚本各起 1 次 grep ≈ 50 次子进程）。
+declare -A A4_REG=()
+while IFS= read -r _s; do [ -n "$_s" ] && A4_REG["$_s"]=1; done <<< "$A4_REGISTERED"
 while IFS=$'\t' read -r layer s; do
   [ -n "$s" ] || continue
+  [ "$layer" = FORBIDDEN ] && continue
   f="$SCRIPT_DIR/$s"
   if [ -x "$f" ]; then ok "$layer 脚本可执行 $s"; else bad "[STRUCTURE] $layer 脚本缺失或不可执行 $s"; fi
-done < <(python3 -c 'import os,yaml;c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"));[print(k+"\t"+x) for k in ("core_scripts","optional_scripts") for x in (c.get(k) or [])]')
+done <<< "$A4_LAYERS"
 while IFS= read -r s; do
   [ -n "$s" ] || continue
   f="$SCRIPT_DIR/$s"
-  if [ -e "$f" ] && ! grep -qxF "  - $s" <(python3 -c 'import os,yaml;c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"));[print("  - "+x) for k in ("core_scripts","optional_scripts") for x in (c.get(k) or [])]'); then
+  if [ -e "$f" ] && [ -z "${A4_REG[$s]:-}" ]; then
     bad "[STRUCTURE] 脚本未登记分层 $s"
   fi
 done < <(find "$SCRIPT_DIR" -maxdepth 1 -type f -name '*.sh' -printf '%f\n' | sort)
-while IFS= read -r s; do
+while IFS=$'\t' read -r layer s; do
+  [ "$layer" = FORBIDDEN ] || continue
   [ -n "$s" ] || continue
   if [ -e "$SCRIPT_DIR/$s" ]; then bad "[STRUCTURE] 已废止脚本回潮 $s"; else ok "已废止脚本未回潮 $s"; fi
-done < <(python3 -c 'import os,yaml;[print(x) for x in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8"))["forbidden_scripts"]]')
+done <<< "$A4_LAYERS"
 }
 
 a6d_a7_check() {

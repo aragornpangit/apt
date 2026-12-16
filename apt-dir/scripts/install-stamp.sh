@@ -61,12 +61,7 @@ ROOT="$(cd -P "$ROOT" && pwd -P)"
 STAMP="$ROOT/apt-dir/.apt-install.json"
 CONTRACT="$ROOT/apt-dir/apt_contract.yaml"
 
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
+PY="$(bash "$SELF_DIR/apt-python.sh" --need yaml 2>/dev/null || true)"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
   echo "install-stamp: 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON）" >&2
   exit 3

@@ -36,6 +36,7 @@ policy = contract.get('verification_readiness') or {}
 placeholders = {'', '-', 'TBD', '待填', 'N/A', 'n/a'}
 def valid(v): return isinstance(v, list) and bool(v) or (not isinstance(v, list) and str(v or '').strip() not in placeholders)
 fail = 0
+first_track = ''
 def bad(m):
     global fail
     print('FAIL\t' + m); fail = 1
@@ -91,6 +92,8 @@ for sp in spec_paths:
     if not isinstance(v, dict):
         bad(f'{name} verification 块必须是 mapping'); continue
     vtrack = str(v.get('track') or '').strip()
+    if not first_track and vtrack:
+        first_track = vtrack
     if vtrack not in ('software', 'device'):
         bad(f'{name} verification.track 必填且须 software|device：{vtrack!r}')
     # spec/spec_sha256 不再要求（自己引用自己无意义）
@@ -130,23 +133,20 @@ for sp in spec_paths:
                 bad(f'{name} verification.surfaces[{i}] state 仍缺失：{sc}')
         for ac in sorted(confirmed - seen):
             bad(f'{name} verification 漏已确认判据判定面：{ac}')
+print('TRACK=' + first_track)
 print('SPEC_VERIFY_DONE' if fail == 0 else 'SPEC_VERIFY_FAIL')
 sys.exit(fail)
 PYSPEC
 )"
-echo "$SPEC_CHECK" | grep -v '^SPEC_VERIFY_DONE$' | sed 's/^FAIL\t/FAIL A14 /' >&2
+# 2026-12-16 再瘦身：track 由 PYSPEC 一并带出（原先 bash 再 sed 重扫一遍 SPEC yaml 块）。
+echo "$SPEC_CHECK" | grep -v -E '^(SPEC_VERIFY_DONE|TRACK=)' | sed 's/^FAIL\t/FAIL A14 /' >&2
 SPEC_RC=0; echo "$SPEC_CHECK" | grep -q '^SPEC_VERIFY_FAIL$' && SPEC_RC=1
+SPEC_TRACK="$(printf '%s\n' "$SPEC_CHECK" | sed -n 's/^TRACK=//p' | head -1)"
 if [ "$SPEC_RC" = 1 ]; then
   bad "A14 SPEC verification 校验失败（见上）"
   exit 1
 fi
 # D1：device 轨仍要求 testplan 存在；只有 software 轨允许无 testplan。
-SPEC_TRACK=""
-for _sf in "$ROOT"/docs/pd/spec/*.spc-*.md; do
-  [ -f "$_sf" ] || continue
-  SPEC_TRACK="$(sed -n '/^```yaml/,/^```/p' "$_sf" | sed -n 's/^[[:space:]]*track:[[:space:]]*//p' | head -1)"
-  [ -n "$SPEC_TRACK" ] && break
-done
 if [ "${#files[@]}" = 0 ] && [ "$SPEC_RC" = 0 ]; then
   if [ "$SPEC_TRACK" = "device" ]; then
     bad "A14 device 轨缺 testplan 产物（docs/test/plan/*.tp*.yaml）"

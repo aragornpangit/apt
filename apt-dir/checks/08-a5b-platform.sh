@@ -4,7 +4,26 @@
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 echo
 echo "== A5b) harness 运行平台矩阵完整性（runtimes: / ades:，成员带 kind） =="
-PLAT="$(bash "$MATRIX" platform-list 2>/dev/null || true)"
+# 一次 python 解析矩阵（runtimes/ades 成员、harness 名单、平台 status、doorbell）；
+# 原先 platform-list/list/get + 三次 python ≈ 4 个子进程。
+A5B_ONE="$(python3 - "$MATRIX_YAML" <<'PYA'
+import sys, yaml
+m = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+def clean(v):
+    return str(v).replace("\x1f", " ").replace("\x1e", " ")
+for sec in ("runtimes", "ades"):
+    for name, node in (m.get(sec) or {}).items():
+        kind = (node or {}).get("kind", "")
+        print("PLAT\t" + clean(sec + "/" + str(name)) + "\t" + clean(kind))
+for h in (m.get("harnesses") or {}):
+    print("HARNESS\t" + clean(h))
+for p in ("herdr", "orca"):
+    st = (((m.get("runtimes") or {}).get(p) or {}).get("status")) or (((m.get("ades") or {}).get(p) or {}).get("status")) or ""
+    print("STATUS\t" + p + "\t" + clean(st))
+print("DOORBELL\t" + clean((((m.get("runtimes") or {}).get("herdr") or {}).get("doorbell") or "")))
+PYA
+)"
+PLAT="$(printf '%s\n' "$A5B_ONE" | sed -n 's/^PLAT\t//p')"
 if [ -z "$PLAT" ]; then
   bad "platform-list 无输出（矩阵缺 runtimes: / ades: 段）"
 else
@@ -21,19 +40,29 @@ else
   done
 fi
 # 两轴分离：运行平台成员不得混进 harnesses 的 list
+HARNESS_LIST="$(printf '%s\n' "$A5B_ONE" | sed -n 's/^HARNESS\t//p')"
 for p in herdr orca; do
-  if bash "$MATRIX" list | grep -qx "$p"; then bad "运行平台成员 $p 混入 harnesses 列表"; else ok "运行平台成员 $p 未混入 harnesses"; fi
+  if printf '%s\n' "$HARNESS_LIST" | grep -qx "$p"; then bad "运行平台成员 $p 混入 harnesses 列表"; else ok "运行平台成员 $p 未混入 harnesses"; fi
 done
 # 两平台都必须是已启用状态（不得被标成 disabled 而实际仍有文档/脚本宣称可用）
-for p in herdr orca; do
-  st="$(bash "$MATRIX" get "runtimes.$p" status 2>/dev/null || bash "$MATRIX" get "ades.$p" status 2>/dev/null || true)"
+while IFS=$'\t' read -r p st; do
+  [ -n "$p" ] || continue
   if [ "$st" = "active" ]; then ok "运行平台 $p status=active"; else bad "运行平台 $p status 应为 active（实得 [$st]）"; fi
-done
+done < <(printf '%s\n' "$A5B_ONE" | sed -n 's/^STATUS\t//p')
+# platform_docs 单独解析契约（矩阵已在 A5B_ONE 一次取齐）。
+A5B_META="$(python3 - "$CONTRACT_YAML" <<'PYM'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+for x in c.get("platform_docs") or []:
+    print("DOC\t" + str(x))
+PYM
+)"
 # 运行平台适配文档（platform_docs）存在性
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  if [ -s "$REPO/apt-dir/harness/$f" ]; then ok "运行平台适配文档 $f"; else bad "运行平台适配文档缺失或为空：$f"; fi
-done < <(python3 -c 'import os,yaml;[print(x) for x in (yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("platform_docs") or [])]')
+while IFS=$'\t' read -r kind val; do
+  [ "${kind:-}" = DOC ] || continue
+  [ -n "$val" ] || continue
+  if [ -s "$REPO/apt-dir/harness/$val" ]; then ok "运行平台适配文档 $val"; else bad "运行平台适配文档缺失或为空：$val"; fi
+done <<< "$A5B_META"
 
 # herdr 门铃唯一通道（2026-12-14 用户裁定：harness 跑在 herdr 上就用 `herdr agent prompt`，
 # 即 CLI 自己描述的 "Submit a prompt to an agent"）。此前 send-msg.sh 在拿不到 agent_prompted
@@ -76,7 +105,7 @@ if [ -z "$_nodecl" ]; then
 else
   bad "以下脚本用私有退出码 exit 4/5 但头部未声明含义：$_nodecl"
 fi
-DB="$(python3 -c 'import sys,yaml;d=yaml.safe_load(open(sys.argv[1],encoding="utf-8"));print((((d.get("runtimes") or {}).get("herdr") or {}).get("doorbell") or ""))' "$MATRIX_YAML" 2>/dev/null || true)"
+DB="$(printf '%s\n' "$A5B_ONE" | sed -n 's/^DOORBELL\t//p' | head -1)"
 case "$DB" in
   *'agent prompt'*) ok "矩阵 runtimes.herdr.doorbell 指向 herdr agent prompt" ;;
   *) bad "矩阵 runtimes.herdr.doorbell 应指向 herdr agent prompt（实得 [$DB]）" ;;

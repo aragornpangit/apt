@@ -6,10 +6,8 @@
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后作者自检）在自己 worktree 的功能分支上实施、测试、自检并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
 2. `apt-dm`（经理）：按 [`06-workflow.md`](06-workflow.md) 的 3 阶段和条件分支实施；DM 不派 TM。用 `to-tickets`
-   拆票并批量派 `apt-de`，同轮 2–3 个无依赖、文件不重叠的微票可同 DE，但仍一票一 commit、一票一证据。
-   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后，把同一 SPEC 的全部票交给未参与实现的
-   `apt-spec-reviewer`（fresh context）逐票判定；非 PASS 时保留原判词，DM 核环境后派新 `apt-spec-reviewer` session。收尾只认 `06-workflow.md`
-   的条件终审、merge、合流后重跑门和一次 push。
+   拆票并批量派 `apt-de`（同轮 2–3 个无依赖、文件不重叠的微票可同 DE，仍一票一 commit、一票一证据）；
+   实施期需调研时派 `apt-ae` 并管理其生命周期。评审与收尾（含返工重判的 session 复用）只认 `06-workflow.md`。
 3. `apt-te`（受限执行者）：按 TM READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
@@ -54,21 +52,10 @@
 
 1. 交付粒度是 SPEC：同一 SPEC 下的全部 ticket 构成评审集合（`review_set`），写进票面/SPEC 的 `review_set` 字段。
    SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是验收颗粒；不得借合批新增、合并或改写 `{seq}.ac{NN}`。
-2. 同一 SPEC 同一时刻只有一个活动 `apt-spec-reviewer` session；任务派给未参与该 SPEC 任一票实现的 `apt-spec-reviewer`（fresh context），
-   该 session 可一次读该 SPEC 下的全部票，
-   但每票必须独立 PASS/FAIL/INCONCLUSIVE 和独立证据，不能用一条批次判词代替逐票判词。
+2. 同一 SPEC 同一时刻只有一个活动 `apt-spec-reviewer` session：初判 fresh context、未参与该 SPEC 任一票实现；返工重判优先复用原 session（`same-session` + `reused_from`）。该 session 可一次读该 SPEC 下全部票，但每票必须独立 PASS/FAIL/INCONCLUSIVE 和独立证据，不能用一条批次判词代替逐票判词（派/重派条件见 [`06-workflow.md`](06-workflow.md) 非 PASS 段）。
 3. 证据型单元的评审对象是「同一采集窗口 + 同一基线 + 同一脚本」；跨窗口 / 跨基线不得合并为同一 SPEC 的评审集合。
-4. 评审开始后 SPEC 的 `review_set` 冻结；遇到非 PASS 停止当前 `apt-spec-reviewer` session，
-   由 DM 核对 candidate commit、环境/设备/依赖条件与证据完整性，保留既有判词后派新 session。
-   任一票仍 FAIL/INCONCLUSIVE 时该 SPEC 不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
-   ticket 在 `apt-spec-reviewer` 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 SPEC
-   完成合流与一次 push 后，才统一标 `DONE`。每票保留独立 `candidate_commit` /
-   `review_commit` / `merge_commit`，同一 SPEC 共享推送目标。
-   判 `FAIL` 的票走返工回路（`team/06-workflow.md` 非 PASS 段）：DM 派 DE 修复（派单附判词路径）→ DE 置
-   `REOPEN` 并写 `reopen_reason` 指回判词、在原 worktree 修复并更新 `candidate_commit` → 票回 `REVIEW` →
-   DM 派新 `apt-spec-reviewer` session 重判。**上一轮判词保留，不因返工而删除或覆盖**；`REOPEN → REVIEW` 视为评审集合变更，按冻结规则处理。
-   判 `INCONCLUSIVE` 不置 `REOPEN`：那是环境/证据问题，补齐条件后**优先让原 `apt-spec-reviewer` session 续跑重判**，
-   原 session 已回收或上下文不可续时才派新 session。
+4. 评审开始后 SPEC 的 `review_set` 冻结；遇到非 PASS 保留既有判词（不覆盖），由 DM 核对环境/设备/依赖与证据完整性。`FAIL` 走返工回路（`REOPEN` → 原 worktree 修复并更新 `candidate_commit` → `REVIEW` → 优先复用原 `apt-spec-reviewer` session 重判）；`INCONCLUSIVE` 不置 `REOPEN`，补齐条件后优先让原 session 续跑，原 session 已回收或不可续才派新 session（完整步骤见 [`06-workflow.md`](06-workflow.md) 非 PASS 段）。任一票仍 FAIL/INCONCLUSIVE 时该 SPEC 不得完成；DM 不得改判，也不能借重组任务改变冻结的 ticket 集合。
+   ticket 在 `apt-spec-reviewer` 判词和 DM 集成门通过前保持 `REVIEW`（非 `DONE` 即未完成）；一个 SPEC 完成合流与一次 push 后才统一标 `DONE`。每票保留独立 `candidate_commit` / `review_commit` / `merge_commit`，同一 SPEC 共享推送目标。
 5. 验收阶段新增范围默认进入下一个 SPEC 批次；当前单元只关闭已有验证债，除非有 DIR 批准的
    SPEC `-V{N+1}`。
 6. 原始证据必须在票完成时随 `evidence_commit` 入库；工作区未跟踪文件不能作为完成证据。
@@ -104,7 +91,7 @@
 
 1. 实现与独立评审分离；评审只依据 ticket 票面判据、变更和可复现证据。
 2. 每条判据都有明确结论（含 INCONCLUSIVE）与证据；无证据、证据过期或范围不符不能判 PASS。
-3. **评审顺序固定**：先取本地规范基线（`apt-de/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再跑 `$APT_SCRIPTS/check-apt.sh`（规范基线 → 类型检查 → lint → 测试，逐段退出码），最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
+3. **评审顺序固定**：先取本地规范基线（`apt-de/references/` 的 `CHECKLIST.md` 与对应语言原文，不联网检索规范），再核对静态门读数（规范基线 → 类型检查 → lint → 测试，逐段退出码）：DE 的 `gate_readings` 已带 `cmd`+`rc` 且全绿时不重复跑同一静态门，只抽核证据路径；缺失、失败或低成本项才跑 `$APT_SCRIPTS/check-apt.sh` 复核。最后做功能检查；静态门任一段 FAIL 直接退回，不进入功能验收。
    - **静态门的退出码是结论的一部分**（2026-11-17 修）：`GATE PASS`=0 / `GATE FAIL`=1 / `GATE INCONCLUSIVE`=4。
      INCONCLUSIVE 表示「一段可执行检查都没真跑过」（工具全缺、目录不对、语言未识别）——
      这是**证据缺口，不是通过**；评审不得据此判 PASS，必须回报局限或用 `--cmd` 补上项目实际命令后重跑。

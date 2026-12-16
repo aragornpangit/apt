@@ -120,12 +120,14 @@ checks.append(("SPEC 无 DIR 二次批准", no_second_approval))
 # 2026-12-14：enforcement_scope 此前是 dead key（全仓只有安装器注释提到），改成 user
 # 并在用户级写权限文件不会被任何门发现。这里把契约值钉成 project。
 checks.append(("权限面落项目级", contract.get("enforcement_scope") == "project"))
-# 档位单一（工单 04）：TM/TE 已进 standard 本体，旧 te/device 装配键不得复活。
+# 档位单一（2026-12-16 瘦身）：standard 只留核心 4 角色（dir/dm/de/spec-reviewer），
+# TM/TE 归 device add-on；旧 tl/testleader/te 装配键不得复活。
 _addons = contract.get("profile_addons") or {}
 _std = set(contract.get("profiles", {}).get("standard", {}).get("roles") or [])
-checks.append(("档位单一_TM_TE默认安装",
-               not any(k in _addons for k in ("tl", "testleader", "te", "device"))
-               and {"apt-tm", "apt-te"}.issubset(_std)))
+checks.append(("档位单一_核心四角色与device附加",
+               not any(k in _addons for k in ("tl", "testleader", "te"))
+               and _std == {"apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"}
+               and list(_addons.get("device") or []) == ["apt-tm", "apt-te"]))
 _te_skill = (contract.get("skills") or {}).get("apt-te") or {}
 checks.append(("TE 从属 TM",
                _te_skill.get("subagent_of") == "apt-tm"
@@ -406,7 +408,9 @@ checks += [
      and author_policy.get("writes_verdict") is False
      and reviewer_policy.get("role") == "apt-spec-reviewer"
      and reviewer_policy.get("dispatcher") == "apt-dm"),
-    ("SPEC 单 apt-spec-reviewer session/票", reviewer_policy.get("session") == "fresh_context_per_spec"
+    ("SPEC 单 apt-spec-reviewer session/票",
+     reviewer_policy.get("session") == "fresh_initial_reuse_for_rework"
+     and reviewer_policy.get("rework_context") == "same_session_reuse"
      and reviewer_policy.get("dm_writes_verdict") is False
      and reviewer_policy.get("de_changes_criteria") is False),
     ("SPEC 每票独立判词", reviewer_policy.get("verdict") == "per_ticket"
@@ -459,7 +463,7 @@ checks += [
         "SPEC" in body and "apt-spec-reviewer" in body and "tckBundle" not in body
         for body in role_docs)),
     ("独立评审重派文档", all(
-        "派新" in body and "apt-spec-reviewer" in body and "环境" in body
+        covered(body, "rerun_condition") and "apt-spec-reviewer" in body and "环境" in body
         for body in (wf, dispatch_doc, dm, roles["apt-spec-reviewer"]))),
     ("流程阶段文档", "3 阶段" in wf and "完整模式" not in wf and "5 阶段" not in wf),
     ("SPEC 粒度工作流文档", "SPEC" in wf

@@ -23,9 +23,9 @@
 
 形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TM 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / TE / apt-spec-reviewer 是单任务子代理，派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
 
-三个档位共用同一套安装选择，不占流程节点：`lite` 只装单 agent 技能与断言守卫；`standard`（DIR / DM / TM / TE / DE / apt-spec-reviewer）是默认面，`profile_addons` 允许叠加 `pde/am/ae/research`；`full` 是完整角色集。Standard/Full 的执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
+三个档位共用同一套安装选择，不占流程节点：`lite` 只装单 agent 技能与断言守卫；`standard`（DIR / DM / DE / apt-spec-reviewer）是默认面，`profile_addons` 允许叠加 `pde/am/ae/research/device`（device = TM+TE）；`full` 是完整角色集。Standard/Full 的执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
 
-工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 `apt-spec-reviewer`（fresh context）逐票判词；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
+工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 `apt-spec-reviewer` 逐票判词（初判 fresh context，返工重判复用原 session 并另存判词）；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
 
 ## 3. 产物契约
 

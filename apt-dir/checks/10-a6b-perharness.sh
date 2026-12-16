@@ -6,19 +6,33 @@ echo
 echo "== A6b) 按 harness 加载（一份共性 + 每 harness 一份差异） =="
 HARNESS_DIR="$REPO/apt-dir/harness"
 HARNESS_MATRIX="$MATRIX_YAML"
+# 2026-12-16 再瘦身：一次 python 取齐契约/矩阵的 5 组元数据（原先 6 次 python + 2 次
+# harness-matrix.sh 子进程，每次解析一遍 yaml）。
+META="$(python3 - "$CONTRACT_YAML" "$HARNESS_MATRIX" <<'PYM'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+m = yaml.safe_load(open(sys.argv[2], encoding="utf-8")) or {}
+d = c.get("harness_docs") or {}
+names = [d.get("readme"), d.get("common")] + list(d.get("per_harness") or [])
+print("HARNESS_FILES\t" + " ".join(n for n in names if n))
+print("WANT_AG\t" + " ".join(sorted(r for r, v in (c.get("skills") or {}).items() if (v or {}).get("dispatch") == "subagent")))
+print("DECLARED\t" + " ".join(sorted(x[:-3] for x in (d.get("per_harness") or []) if x.endswith(".md"))))
+hs = m.get("harnesses") or {}
+print("MATRIX_KEYS\t" + " ".join(sorted(hs.keys())))
+for h in ("codex", "claudecode"):
+    print("START_CMD_%s\t%s" % (h.upper(), (hs.get(h) or {}).get("start_cmd") or ""))
+PYM
+)"
+META_GET() { printf '%s\n' "$META" | sed -n "s/^$1	//p" | head -1; }
 if [ -d "$HARNESS_DIR" ]; then
-  for f in $(python3 -c '
-import os,yaml
-d=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("harness_docs") or {}
-names=[d.get("readme"), d.get("common")] + list(d.get("per_harness") or [])
-print(" ".join(n for n in names if n))'); do
+  for f in $(META_GET HARNESS_FILES); do
     if [ -s "$HARNESS_DIR/$f" ]; then ok "harness 文件 $f"; else bad "harness 文件缺失或为空：$f"; fi
   done
 else
   bad "缺 harness 目录：$HARNESS_DIR"
 fi
 # 危险沙箱只能显式 opt-in，不能成为默认启动条件。
-CODEX_CMD="$(bash "$SCRIPT_DIR/harness-matrix.sh" get codex start_cmd 2>/dev/null || true)"
+CODEX_CMD="$(META_GET START_CMD_CODEX)"
 case "$CODEX_CMD" in
   *danger-full-access*) bad "codex 默认启动不得包含 danger-full-access" ;;
   *) ok "codex 默认启动不含 danger-full-access" ;;
@@ -28,7 +42,7 @@ esac
 # 子代理继承父会话档位（Claude Code 2.1.330 实测）——主会话 bypassPermissions ⇒ 子代理同档。
 # 因此只要 start_cmd 在 yolo，APT 派出的全部 subagent 自动在 yolo；这条断言防止
 # start_cmd 被改成非 yolo 后无人察觉（子代理会退回逐次审批，表现为「脚本超时/命令失败」）。
-CLAUDE_CMD="$(bash "$SCRIPT_DIR/harness-matrix.sh" get claudecode start_cmd 2>/dev/null || true)"
+CLAUDE_CMD="$(META_GET START_CMD_CLAUDECODE)"
 case "$CLAUDE_CMD" in
   *--dangerously-skip-permissions*|*--permission-mode*bypassPermissions*) ok "claudecode start_cmd 在 yolo 档（子代理继承同档）" ;;
   *) bad "claudecode start_cmd 不在 yolo 档：$CLAUDE_CMD（子代理会退回逐次审批）" ;;
@@ -45,10 +59,7 @@ fi
 # install-skills.sh 铺到 <target>/.pi/agents/；frontmatter 由 scripts/gen-role-agents.sh 从契约生成。
 PI_AG="$HARNESS_DIR/pi-coding-agent-agents"
 if [ -d "$PI_AG" ]; then
-  WANT_AG="$(python3 -c '
-import os,yaml
-c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")) or {}
-print(" ".join(sorted(r for r,v in (c.get("skills") or {}).items() if (v or {}).get("dispatch")=="subagent")))')"
+  WANT_AG="$(META_GET WANT_AG)"
   [ -n "$WANT_AG" ] || { bad "A6b 检查未产出结果（契约 skills 解析段异常/损坏）"; exit "$fail"; }
   for r in $WANT_AG; do
     if [ -s "$PI_AG/$r.md" ]; then ok "pi-coding-agent agent 定义 $r.md"; else bad "pi-coding-agent agent 定义缺失或为空：$r.md（契约标了 dispatch: subagent）"; fi
@@ -70,13 +81,8 @@ fi
 if grep -q '\.pi/agents' "$SCRIPT_DIR/install-skills.sh"; then ok "install-skills.sh 铺 .pi/agents"; else bad "install-skills.sh 未铺 .pi/agents"; fi
 
 # harness 名集合：契约 per_harness ↔ 矩阵 key（两处必须一一对应）
-declared="$(python3 -c '
-import os,yaml
-d=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("harness_docs") or {}
-print(" ".join(sorted(x[:-3] for x in (d.get("per_harness") or []) if x.endswith(".md"))))')"
-from_matrix="$(python3 -c '
-import sys,yaml
-print(" ".join(sorted((yaml.safe_load(open(sys.argv[1],encoding="utf-8")).get("harnesses") or {}).keys())))' "$HARNESS_MATRIX")"
+declared="$(META_GET DECLARED)"
+from_matrix="$(META_GET MATRIX_KEYS)"
 if [ "$declared" = "$from_matrix" ]; then ok "harness 差异文件与矩阵 key 一致（$declared）"; else bad "harness 差异文件与矩阵 key 不一致：契约=[$declared] 矩阵=[$from_matrix]"; fi
 # 技能加载不要求 harness 检测；仅适配器自身需要自测。
 # 检测脚本自测：六 harness + 未知（未知必须 rc=1，不得沉默默认）
@@ -89,9 +95,9 @@ detect_case() {
   return 0
 }
 if [ -x "$DETECT" ]; then
-  while IFS= read -r h; do
-    [ -n "$h" ] && detect_case "$h" "$h"
-  done < <(python3 -c 'import sys,yaml; print("\n".join((yaml.safe_load(open(sys.argv[1],encoding="utf-8")).get("harnesses") or {}).keys()))' "$HARNESS_MATRIX")
+  for h in $(META_GET MATRIX_KEYS); do
+    detect_case "$h" "$h"
+  done
   detect_case "node /x/bin/cbc -c" codebuddy
   unknown_out="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" APT_PANE_ARGV="/usr/bin/vim" APT_DETECT_NO_PARENT=1 bash "$DETECT" 2>/dev/null)"; unknown_rc=$?
   if [ "$unknown_out" = "unknown" ] && [ "$unknown_rc" = 1 ]; then ok "harness-detect: 判不出 ⇒ unknown（rc=1）"; else bad "harness-detect: 判不出时应输出 unknown 且 rc=1（实得 out=$unknown_out rc=$unknown_rc）"; fi

@@ -34,13 +34,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$TSV" ] || TSV="${TMPDIR:-/tmp}/apt-herdr-roles-$(date +%Y%m%d-%H%M%S).tsv"
 
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-[ -n "$PY" ] || { echo "缺 python3+PyYAML（apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
+PY="$(bash "$S/apt-python.sh" --need yaml 2>/dev/null || true)"
+[ -n "$PY" ] && "$PY" -c 'import yaml' >/dev/null 2>&1 || { echo "缺 python3+PyYAML（apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 
 # 本机是否准备过第三方技能源：没准备过就 SKIP 整轮（缺的不是代码，是这台机器的安装态；
 # 先跑 scripts/install-third-party-skills.sh --bootstrap）。装了就必须过，缺一个角色技能就 FAIL。

@@ -3,11 +3,14 @@
 # 且 candidate_commit 必须与票面一致。门读数每条都要带 cmd 与 rc（禁止只写数字）。
 ticket: "007.tck01"
 candidate_commit: "0000000000000000000000000000000000000000"
-# fresh-context 证明：派发者/父会话标识；same-session ⇒ A21 FAIL（不许自己审自己）
+# 独立性证明：初判 kind: fresh（未参与实现）；返工重判可 kind: same-session，
+# 但须在 reviewer_context 加 reused_from: "<上一版判词路径>"，且 dispatcher 必须 apt-dm。
 reviewer_context:
   kind: fresh
   dispatcher: apt-dm
   parent_session: "dm-session-261207T2300"
+# 返工复用原 session 时取消下行注释并填上一版判词路径：
+#  reused_from: "docs/dev/reviews/007.tck01.review-261207T2300-V1.yaml"
 # 判据指针：CHECKLIST.md + 票面判据（两者缺一不可）
 rubric_ref:
   - "apt-de/references/CHECKLIST.md"

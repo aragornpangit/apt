@@ -39,16 +39,17 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+SELF_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 if [ -z "$ROOT" ]; then
-  SELF_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
   # shellcheck disable=SC1091
   . "$SELF_DIR/lib-apt.sh"
   ROOT="$(apt_root)"
 fi
 ROOT="$(cd -P "$ROOT" 2>/dev/null && pwd -P)" || { echo "migrate-naming: 项目根不存在" >&2; exit 2; }
-command -v python3 >/dev/null 2>&1 || { echo "migrate-naming: 需要 python3" >&2; exit 3; }
+PY="$(bash "$SELF_DIR/apt-python.sh" --need plain 2>/dev/null || true)"
+[ -n "$PY" ] && command -v "$PY" >/dev/null 2>&1 || { echo "migrate-naming: 需要 python3" >&2; exit 3; }
 
-exec python3 - "$ROOT" "$APPLY" "$REFS" <<'PY'
+exec "$PY" - "$ROOT" "$APPLY" "$REFS" <<'PY'
 import os
 import re
 import subprocess
