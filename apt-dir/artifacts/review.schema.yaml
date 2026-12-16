@@ -24,7 +24,10 @@ gate_reading_required:
   - rc
 # 2026-12-07 增补（analyst EGM 裁决）：fresh-context 机检 + 判据指针 + 追溯矩阵。
 # 不引入多阶段独立报告文件 —— apt reviewer 是单角色单判词，只把追溯矩阵作为本文件的字段。
+# 2026-12-16 瘦身：初判 kind=fresh；返工重判可复用原 session（kind=same-session），
+# 但必须带 reused_from（上一版判词路径）且 dispatcher=apt-dm。
 reviewer_context_required: [kind, dispatcher, parent_session]
 reviewer_context_kinds: [fresh, same-session]
+rework_context_required: [reused_from]
 finding_trace_required: [finding, action, status]
 finding_status_values: [OPEN, RESOLVED, DEFERRED]

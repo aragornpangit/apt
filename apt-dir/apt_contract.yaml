@@ -2,7 +2,7 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.3.0
+version: 9.4.0
 date: "2026-12-16"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
@@ -420,23 +420,25 @@ platform_docs:
 # 技能预算：每个角色 SKILL.md 的字节上限（机检 A3b 控上限，A3c 控棘轮）。
 # 2026-12-01 瘦身：预算整体下调，用上限逼后续不再膨胀；涨价仍须 AUTHORIZED-BY。
 skill_budgets:
-  apt-dir: 4200
+  apt-dir: 3800
   apt-dm: 4500
-  apt-am: 4700
+  apt-am: 4200
   apt-pde: 2500
   apt-de: 3100
-  apt-ae: 3400
-  apt-tm: 4600
+  apt-ae: 3200
+  apt-tm: 4500
   apt-te: 2600
-  apt-spec-reviewer: 3200
+  apt-spec-reviewer: 3100
 
 # 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 AM/PDE/AE 与 evidence。
 # install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
-# Standard 已内置 TM/TE；可 --with 追加正交能力；issue/handoff 始终按需，不是 Full 的隐含前置。
+# Standard = 四个核心角色；TM/TE 经 --with device 叠加，其余正交能力按需 --with；issue/handoff 始终按需，不是 Full 的隐含前置。
 profiles:
   default: standard
   standard:
-    roles: [apt-dir, apt-dm, apt-tm, apt-te, apt-de, apt-spec-reviewer]
+    # 2026-12-16 瘦身：standard 只保留 4 个核心角色（需求/拆票/实施/独立评审）；
+    # TM/TE 移出标准本体，设备轨经 `--with device` 叠加（原先 TM/TE 常驻带来的串行往返被去掉）。
+    roles: [apt-dir, apt-dm, apt-de, apt-spec-reviewer]
     artifacts: [spec, ticket, review]
     issue_tracking: optional
     research: optional
@@ -474,12 +476,13 @@ lite_skill:
 
 # 正交能力（2026-12-06）：基础档位之上按需组合，install-skills.sh --with 读取。
 # research 是便捷组合；单角色能力默认只装该角色，不把其它职责一起带进来。
-# TM/TE 已在 standard 本体，不再有独立 te/device 装配档。
+# device（2026-12-16）：TM/TE 成组装配，只有一个 device 键，不再有独立 tl/testleader/te 键。
 profile_addons:
   pde: [apt-pde]
   am: [apt-am]
   ae: [apt-ae]
   research: [apt-am, apt-ae]
+  device: [apt-tm, apt-te]
 
 # 可选第三方技能点名表（见 ops/optional-skills.md）。落点由 harness_matrix.yaml
 # 的 skills.dir_user 推导，由 install-third-party-skills.sh 铺设。
@@ -627,7 +630,7 @@ workflow_contract:
     role: apt-te
     dispatcher: apt-tm
     dispatcher_owner: apt-dir
-    included_in_profile: standard
+    included_in_profile: device
     plan_owner: apt-tm
     testplan_verdict_owner: apt-te
     # 判词词表统一（2026-12-07 用户裁定）：testplan 层与 ticket 层共用 PASS/FAIL/INCONCLUSIVE。
@@ -714,7 +717,11 @@ workflow_contract:
       writes_verdict: false
     independent_review:
       role: apt-spec-reviewer
-      session: fresh_context_per_spec
+      # 2026-12-16 返工重判复用同一 session：初判必须 fresh context（未参与实现）；
+      # 返工后优先复用原 apt-spec-reviewer session 重判（判词仍按版本号另存，不覆盖旧判词），
+      # 原 session 已回收或上下文不可续时才派新 session。
+      session: fresh_initial_reuse_for_rework
+      rework_context: same_session_reuse
       dispatcher: apt-dm
       evidence: [review_verdict, code-review_rc, gate_readings]
       verdict: per_ticket
@@ -795,7 +802,7 @@ workflow_contract:
     helper_capacity: [容量不足, 容量不够, 负载过高, 工作量大]
     helper_must_spawn: [派生 helper, 派生同角色 helper, 扩容器, 扩容]
     role_owner_marker: [角色主责颗粒, 主责颗粒, 责任颗粒]
-    rerun_condition: [派新, 重派, 重新派, 新 session]
+    rerun_condition: [派新, 重派, 重新派, 新 session, 复用, 同 session, 同一 session, 续跑]
     environment_cause: [环境, 证据不足, 依赖缺失]
 
 # 验收处置（2026-12-06 瘦身）：直通 PASS 不另写处置表，交付以工单 commit 与 push 闭环。
@@ -1036,22 +1043,28 @@ closure_budgets:
   # 2026-12-02 再瘦身：07-discipline 拆分（钩子/严重度/superpowers 下沉 07b）、
   #   helper / 02-runtime 降为 on-demand ⇒ dir 299→223 / dm 185→162 / ae 100→83 / pde 89→72。
   # 上限不动；实际读数以 check-closure.sh --verbose 为准。
-  pane_max: 300         # 实测（2026-12-02）：dir 223 / dm 162 / am 130
-  subagent_max: 400     # 实测（2026-12-02）：de 99 / pde 72 / ae 83；06R reviewer 退役后重测待补
+  pane_max: 200         # 2026-12-16 瘦身：共享团队文档改 on-demand，必读只留本职 SKILL + 边界
+  subagent_max: 200     # 2026-12-16 瘦身：上一版 400 → 200（must-read 实测 ≤110）
   on_demand:
     # 下列是「要动手时才翻」的手册/模板，不是角色开工的必读：
     #   ops/optional-skills.md = 第三方技能点名表（缺失/调用时查）
     #   team/07b-dispatch.md   = 分平台派发与调用模板（真派发时查）
     #   ops/helper.md          = helper 分身适配器（仅启用时读）
     #   team/02-runtime.md     = 平台适配细则（仅需要平台能力时读）
+    #   team/01-org.md / 03-comms.md / 04-naming.md = 查拓扑/回报/命名时再翻
     # 声明为 on_demand 的角色在 SKILL.md 里仍保留引用路径（门要求），但不计入 must-read。
     apt-dir:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/team/01-org.md
+      - apt-dir/team/03-comms.md
+      - apt-dir/team/04-naming.md
     apt-dm:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
       - apt-dir/ops/helper.md
+      - apt-dir/team/01-org.md
+      - apt-dir/team/03-comms.md
     apt-am:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
@@ -1064,9 +1077,11 @@ closure_budgets:
     apt-spec-reviewer:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/team/01-org.md
     apt-ae:
       - apt-dir/ops/optional-skills.md
       - apt-dir/team/07b-dispatch.md
+      - apt-dir/team/01-org.md
 
 # 门目录（2026-11-21 P1）：检查逻辑从 scripts/check-apt.sh 单体拆到 checks/，一项一个文件。
 # 单一来源 = checks/registry.yaml（id → 文件 / 级别 / 负控）。

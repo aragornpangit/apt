@@ -55,6 +55,7 @@ schema 见 `apt-dir/artifacts/review.schema.yaml`）。摘要、消息、commit 
 **一条命令跑完**：`bash "$APT_SCRIPTS/review-verify.sh" --root <项目根>`（输出只列失败项 + 通过计数）。
 门读数配套：`bash "$APT_SCRIPTS/check-apt.sh" --root <项目根>`（静态门）；自审产物必含逐条 cmd 与 rc。
 两者都通过才写 PASS；任一 FAIL 只能写 TRACE-LOST / INCONCLUSIVE。
+独立评审对已带 `cmd`+`rc` 且全绿的 DE `gate_readings` 不重复跑同一静态门，只抽核证据路径；缺失、失败或低成本项才复核。
 
 | 项 | 机检内容（实现见 `apt-dir/scripts/review-verify.sh`） |
 |---|---|

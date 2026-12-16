@@ -35,7 +35,7 @@ herdr pane list | jq
 
 等待上限用 `APT_DOORBELL_TIMEOUT_MS`（默认 15000）。
 
-部署完整团队（显式步骤，不是技能加载步骤）。常驻 pane 现有四个：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`（2026-12-07 起 TM 常驻；Standard 档可以不建 `apt-am`）：
+部署完整团队（显式步骤，不是技能加载步骤）。常驻 pane 现有四个：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm`（Standard 档可以不建 `apt-am`；TM 随 device 附加件或 Full 启用）：
 
 ```bash
 bash apt-dir/scripts/setup-team.sh --harness <name>

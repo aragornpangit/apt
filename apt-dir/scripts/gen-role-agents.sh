@@ -26,12 +26,9 @@ CBC_AGENT_SUBDIR="$(sed -n 's/^[[:space:]]*codebuddy_agents_dir:[[:space:]]*\([^
 CBC_AGENT_SUBDIR="${CBC_AGENT_SUBDIR:-codebuddy-agents}"   # 契约缺该键时用同一默认（--check 会报 DRIFT 提示补齐）
 OUTDIR_CBC="$REPO/apt-dir/harness/$CBC_AGENT_SUBDIR"
 
-# 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
-PY=""
-for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
-  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-done
-[ -n "$PY" ] || { echo "gen-role-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
+# 解释器解析走单一来源 apt-python.sh。
+PY="$(bash "$REPO/apt-dir/scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
+[ -n "$PY" ] && "$PY" -c 'import yaml' >/dev/null 2>&1 || { echo "gen-role-agents: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 
 "$PY" - "$MODE" "$CONTRACT" "$OUTDIR" "$CBC_DOC" "$OUTDIR_CLAUDE" "$OUTDIR_CBC" <<'PYGEN'
 import os, re, sys, yaml

@@ -38,6 +38,7 @@ vr = [str(x) for x in (schema.get('verdict_required') or [])]
 gr = [str(x) for x in (schema.get('gate_reading_required') or [])]
 ctx_required = [str(x) for x in (schema.get('reviewer_context_required') or [])]
 ctx_kinds = set(str(x) for x in (schema.get('reviewer_context_kinds') or []))
+rework_fields = [str(x) for x in (schema.get('rework_context_required') or [])]
 ft_required = [str(x) for x in (schema.get('finding_trace_required') or [])]
 ft_status = set(str(x) for x in (schema.get('finding_status_values') or []))
 fail = 0
@@ -99,10 +100,17 @@ for p in ticket_paths:
         for field in ctx_required:
             if not txt(ctx.get(field)):
                 bad(f'{vname} reviewer_context 缺「{field}」')
-        if txt(ctx.get('kind')) not in ctx_kinds:
-            bad(f'{vname} reviewer_context.kind 非法：{txt(ctx.get("kind"))}')
-        if txt(ctx.get('kind')) == 'same-session':
-            bad(f'[A21] {vname} [A21] reviewer_context=same-session（同上下文评审，不能证明独立）')
+        kind = txt(ctx.get('kind'))
+        if kind not in ctx_kinds:
+            bad(f'{vname} reviewer_context.kind 非法：{kind}')
+        # 2026-12-16 瘦身：初判必须 fresh；返工重判允许复用原 session（same-session），
+        # 但必须带 reused_from（指向上一版判词路径）并由 apt-dm 派发，不能是作者自审。
+        if kind == 'same-session':
+            missing = [f for f in rework_fields if not txt(ctx.get(f))]
+            if txt(ctx.get('dispatcher')) != 'apt-dm':
+                bad(f'[A21] {vname} [A21] reviewer_context=same-session 须由 apt-dm 派发（实得 {txt(ctx.get("dispatcher")) or "缺"}）')
+            elif missing:
+                bad(f'[A21] {vname} [A21] reviewer_context=same-session 仅限返工复用，且缺「{"、".join(missing)}」')
     refs = doc.get('rubric_ref') or []
     if not isinstance(refs, list) or not refs:
         bad(f'[A21] {vname} rubric_ref 为空（须指向 CHECKLIST.md + 票面判据）')

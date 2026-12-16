@@ -40,13 +40,13 @@
 交付粒度是 **SPEC**：同一 SPEC 下的全部 ticket 构成评审集合 `review_set`。评审开始后集合冻结；改变集合即视为新的交付状态。SPEC 是集成、全量测试、合流、push 与回滚的粒度，不是业务验收单元，不能新增或改写 `{seq}.ac{NN}`。
 
 - 每张 ticket 仍有独立的 `{seq}.tck{NN}`、`candidate_commit`、`review_commit`、`merge_commit`；同一 SPEC 共享一次 `push_remote` 目标，交付不另立记录件。
-- 一个 SPEC 只派一个 `apt-spec-reviewer` session（fresh context，未参与实现），session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 停止该 session，DM 核环境/条件并保留原判词后派新 `apt-spec-reviewer` session；任一票仍非 PASS 时该 SPEC 不得完成。
+- 一个 SPEC 只派一个 `apt-spec-reviewer` session（初判 fresh context，未参与实现），session 内逐票独立 PASS/FAIL/INCONCLUSIVE。遇到非 PASS 保留原判词：DM 核环境/条件，`FAIL` 修复后优先复用原 session 重判（`same-session` + `reused_from` 另存判词），`INCONCLUSIVE` 补齐条件后续跑；原 session 已回收或上下文不可续时才派新 `apt-spec-reviewer` session（仍须 fresh context）；任一票仍非 PASS 时该 SPEC 不得完成。
 - 证据、review verdict 是控制产物，不是工作颗粒；acceptance_criteria YAML 是 AC 容器。
 
 ## 证据与续接
 
 - 证据：`{seq}.ev{NN}-{slug}-{YYMMDD}T{HHMM}`（目录或文件）。
-- Standard / Full 均含 TM 与 TE。TE 只写 TM 分配的 `docs/dev/evidence/` 子目录，并对 testplan 给 PASS/FAIL/INCONCLUSIVE；原始证据必须随 ticket 的 `evidence_commit` 入库。
+- TM 与 TE 随 `device` 附加件或 Full 安装。TE 只写 TM 分配的 `docs/dev/evidence/` 子目录，并对 testplan 给 PASS/FAIL/INCONCLUSIVE；原始证据必须随 ticket 的 `evidence_commit` 入库。
 
 - 继承关系：AC 与 SPEC 共用 `{seq}`；ticket 与 ana 的 `{seq}` 都取自所属 SPEC。调研是需求级，ana 不携带父 ticket 号。本继承关系由 A19 门真扫产物文件名校验（断链即 FAIL）。
 

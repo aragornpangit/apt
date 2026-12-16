@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
-#       [--profile lite|standard|full] [--with pde,am,ae,research]
+#       [--profile lite|standard|full] [--with pde,am,ae,research,device]
 #       [--require-artifacts|--no-artifact-check]
 # --with：在基础档位上追加正交能力。重复/空白项会归一化。
 # --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
@@ -149,7 +149,7 @@ if [ "$PROFILE" = "lite" ]; then
   done
   mkdir -p "$TARGET/apt-dir/scripts" "$TARGET/apt-dir/references"
   cp "$REPO/apt-dir/apt_contract.yaml" "$REPO/apt-dir/requirements.txt" "$TARGET/apt-dir/"
-  cp "$REPO/apt-dir/scripts/assert-guard.sh" "$TARGET/apt-dir/scripts/"
+  cp "$REPO/apt-dir/scripts/assert-guard.sh" "$REPO/apt-dir/scripts/apt-python.sh" "$TARGET/apt-dir/scripts/"
   chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
   rm -rf "$TARGET/apt-dir/references"
   mkdir -p "$TARGET/apt-dir/references"
@@ -167,12 +167,12 @@ fi
 # bin 必须随安装分发：唯一 CLI apt-dir/bin/apt 在那里，scripts/check-apt.sh 只是转发壳。
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness bin scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/tm/te/de/spec-reviewer；full = 完整角色集，另含 AM/PDE/AE 与 research/evidence。
+#   standard = dir/dm/de/spec-reviewer 四个核心角色；full = 完整角色集，另含 AM/PDE/TM/TE 与 research/evidence；--with 可附加 pde/am/ae/research/device。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
-ROLE_PY="${APT_PYTHON:-python3}"
-command -v "$ROLE_PY" >/dev/null 2>&1 || { echo "install-skills: 找不到 $ROLE_PY（解析 --with 需要 Python + PyYAML）" >&2; exit 3; }
+ROLE_PY="$(bash "$REPO/apt-dir/scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
+[ -n "$ROLE_PY" ] && "$ROLE_PY" -c 'import yaml' >/dev/null 2>&1 || { echo "install-skills: 找不到 ${ROLE_PY:-python3}（解析 --with 需要 Python + PyYAML）" >&2; exit 3; }
 ROLE_PLAN="$("$ROLE_PY" - "$REPO/apt-dir/apt_contract.yaml" "$PROFILE" "$ADDONS" <<'PYROLE'
 import sys
 import yaml
@@ -372,7 +372,7 @@ if harness_in pi-coding-agent; then
       b="$(basename "$f")"
       [ "$b" = "README.md" ] && continue
       role="${b%.md}"
-      # 按档裁剪：standard 只给 de/reviewer 装命名子代理定义。
+      # standard 含 de/reviewer；设备轨（--with device 或 full）再装 tm/te。
       role_selected "$role" || { rm -f "$PI_AGENTS_DIR/$b"; continue; }
       rm -f "$PI_AGENTS_DIR/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$PI_AGENTS_DIR/$b"; else ln -sfn "$f" "$PI_AGENTS_DIR/$b"; fi
@@ -458,13 +458,11 @@ fi
 # 供派发时 `--settings` 指定。用户级一律不写。
 perm_render() {
   local CONTRACT="$REPO/apt-dir/apt_contract.yaml"
-  local py=""
-  for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
-    command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1 && { py="$c"; break; }
-  done
+  local py
+  py="$(bash "$REPO/apt-dir/scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
   # 2026-12-04 清理：权限规则是安全边界，缺 PyYAML 静默跳过 ⇒ 安装报成功却没写 deny，
   # 属于 fail-open；改为非零退出，让调用方看到安装不完整（装到一半比假成功好排查）。
-  [ -n "$py" ] || { echo "install-skills: 权限渲染需要 python3 + PyYAML，安装中止（不写权限规则）" >&2; return 3; }
+  [ -n "$py" ] && "$py" -c 'import yaml' >/dev/null 2>&1 || { echo "install-skills: 权限渲染需要 python3 + PyYAML，安装中止（不写权限规则）" >&2; return 3; }
   "$py" - "$CONTRACT" "$TARGET" "$HARNESS" <<'PYPERM'
 import json, os, sys, yaml
 

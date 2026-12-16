@@ -31,18 +31,17 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
+# 解释器解析走单一来源 apt-python.sh（同 checks/_lib.sh 口径）。
+SELF_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if [ -f "$SELF_DIR/../scripts/apt-python.sh" ]; then
+  PY="$(bash "$SELF_DIR/../scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
+else
+  PY="${APT_PYTHON:-python3}"   # 自证夹具仓（只拷 run-negative.sh）没有 apt-python.sh
 fi
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
 command -v "${PY:-python3}" >/dev/null 2>&1 && "${PY:-python3}" -c 'import yaml' >/dev/null 2>&1 \
   || { echo "run-negative: 需要 python3 + PyYAML（apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 
-CHECKS_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+CHECKS_DIR="$SELF_DIR"
 REPO="$(cd -P "$CHECKS_DIR/../.." && pwd -P)"
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/apt-neg.XXXXXX")"
 cleanup() { [ "$KEEP" = 1 ] || rm -rf "$TMPROOT"; }
@@ -62,34 +61,31 @@ trap 'rm -rf "$PY_SHIM"; cleanup' EXIT
 # awk 对多行输入逐行处理，`env` 块里的每一行都会被各自打印出来（file 变成多行，过滤全不匹配）。
 # 记录尾部的短读（不到 \x1e 就 EOF）也要处理，故 read 带 `|| [ -n "$row" ]`。
 # 字段：file  negative  level  expect  expect_token  inject_must_change  env
-pass=0; failn=0; pending=0; blind=0
-while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
-  file="${row%%$'\x1f'*}"
-  if [ -z "$file" ]; then continue; fi
-  rest="${row#*$'\x1f'}"
-  neg="${rest%%$'\x1f'*}"
-  rest="${rest#*$'\x1f'}"
-  level="${rest%%$'\x1f'*}"
-  rest="${rest#*$'\x1f'}"
-  expect="${rest%%$'\x1f'*}"
-  rest="${rest#*$'\x1f'}"
-  tok="${rest%%$'\x1f'*}"
-  rest="${rest#*$'\x1f'}"
-  mustchange="${rest%%$'\x1f'*}"
-  genv="${rest#*$'\x1f'}"
+NEG_JOBS="${APT_NEG_JOBS:-8}"
+case "$NEG_JOBS" in ''|*[!0-9]*|0) NEG_JOBS=8 ;; esac
+
+# 单条负控：在独立子进程（或直接调用）执行，输出由调用方重定向；退出时把计数写入 $COUNT_FILE。
+# 2026-12-16 再瘦身：原先逐条串行 scp 全仓 + 两次 fp 扫描（70 条约 3m48s）；改为条目级并行
+# （每条约独立副本目录与 runner 文件），父进程按 registry 顺序回放输出，逐字确定、摘要不变。
+run_one() {
+  local file="$1" neg="$2" expect="$3" tok="$4" mustchange="$5" genv="$6" idx="$7" count_file="$8"
+  local p_pass=0 p_failn=0 p_pending=0 p_blind=0
+  local pass=0 failn=0 pending=0 blind=0
+  for _once in 1; do
   if [ -n "$ONLY" ] && [ "$file" != "$ONLY" ]; then continue; fi
   if [ "$neg" = "pending" ] || [ -z "$neg" ]; then
     printf 'PENDING  %-26s 负控未声明\n' "$file"
     pending=$((pending+1))
     continue
   fi
-  work="$TMPROOT/$file"
+  work="$TMPROOT/$idx-$file"
   mkdir -p "$work"
   # 仓库副本（排除 .git 与 node_modules 之外的重量目录，保持检查可跑）
   # E7 hermetic：副本只信受版本控制内容，显式排除会话/对话产物与缓存，防止活树里的
   # 临时报告改变负控读数（历史坑：runner 把 builds/ 落进仓内导致门假红）。
   ( cd "$REPO" && tar --exclude=.git --exclude=.worktrees --exclude=__pycache__ \
-      --exclude=.scratch --exclude='*.pyc' -cf - . ) | ( cd "$work" && tar -xf - )
+      --exclude=.scratch --exclude='*.pyc' --exclude=.mypy_cache --exclude=.pytest_cache \
+      --exclude=.ruff_cache -cf - . ) | ( cd "$work" && tar -xf - )
   # 制造违规（样本里可能直接写 `python3 -c`，用 shim 把 python3 钉到带 PyYAML 的解释器）
   # 副本根一律用 `cd -P` 取真实路径再进：普通 `cd "$work"` 读的是 PWD 缓存里的旧值，
   # 在刚 mkdir 出来的 XXXX 目录上会拼出「前一个临时目录 + 新名」的混合路径（实测：门的
@@ -145,7 +141,7 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
   # （实测 here-document delimited by EOF）。改为先生成同目录临时脚本再执行，
   # dirname 保证与门同级，条目里写 `apt-dir/checks/X` 的相对路径照旧成立。
   FORMAT="${READY:-:}" # 要注入的片段文本；下面是固定模板，片段原样落进临时脚本的中间
-  RUNNER="$TMPROOT/neg-run.sh"
+  RUNNER="$TMPROOT/neg-run-$idx.sh"
   # 只写固定模板与片段，各自独立一行；**不要**引用 registry 的 `env` 之外的任何变量做提示。
   {
     echo '#!/usr/bin/env bash'
@@ -259,6 +255,43 @@ while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
         printf 'FAIL     %-26s 期望 rc=%s，实得 rc=%s\n' "$file" "$expect" "$rc"; failn=$((failn+1))
       fi ;;
   esac
+  done
+  printf '%s %s %s %s\n' "$pass" "$failn" "$pending" "$blind" > "$count_file"
+}
+
+
+# 主循环：解析记录 → PENDING 立即输出；其余派给 run_one 并行，结果按序回放。
+pass=0; failn=0; pending=0; blind=0
+idx=0
+res_files=(); cnt_files=()
+while IFS= read -r -d $'\x1e' row || [ -n "$row" ]; do
+  file="${row%%$'\x1f'*}"
+  if [ -z "$file" ]; then continue; fi
+  rest="${row#*$'\x1f'}"
+  neg="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  level="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  expect="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  tok="${rest%%$'\x1f'*}"
+  rest="${rest#*$'\x1f'}"
+  mustchange="${rest%%$'\x1f'*}"
+  genv="${rest#*$'\x1f'}"
+  if [ -n "$ONLY" ] && [ "$file" != "$ONLY" ]; then continue; fi
+  res="$TMPROOT/res.$idx"
+  cnt="$TMPROOT/cnt.$idx"
+  if [ "$neg" = "pending" ] || [ -z "$neg" ]; then
+    printf 'PENDING  %-26s 负控未声明\n' "$file" > "$res"
+    res_files+=("$res")
+    pending=$((pending+1))
+    continue
+  fi
+  ( run_one "$file" "$neg" "$expect" "$tok" "$mustchange" "$genv" "$idx" "$cnt" ) > "$res" &
+  res_files+=("$res")
+  cnt_files+=("$cnt")
+  while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$NEG_JOBS" ]; do wait -n || true; done
+  idx=$((idx + 1))
 done < <("$PY" - "$CHECKS_DIR/registry.yaml" <<'PYNEG'
 import sys, yaml
 reg = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
@@ -274,6 +307,14 @@ print('\x1e'.join('\x1f'.join([str(e.get('file','')), str(e.get('negative','pend
     for e in reg.get('checks') or []), end='')
 PYNEG
 )
+wait
+for res in "${res_files[@]}"; do
+  i="${res##*.}"
+  cat "$res"
+  read -r a b c d < "$TMPROOT/cnt.$i" 2>/dev/null || { a=0; b=0; c=0; d=0; }
+  pass=$((pass + a)); failn=$((failn + b)); pending=$((pending + c)); blind=$((blind + d))
+done
+
 
 echo
 echo "负控结果：ok=$pass fail=$failn pending=$pending blind=$blind"

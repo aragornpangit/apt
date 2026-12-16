@@ -32,20 +32,33 @@ MATRIX="$SCRIPT_DIR/harness-matrix.sh"   # A5/A5b 共用（原脚本 220 行定�
 # 且要在 _lib.sh 自己的 PATH shim 之后跑 —— 副本里的 bare `python3` 未必带 PyYAML。
 # 解释器解析：APT_PYTHON 优先；否则挑一个真能 import yaml 的 python3，并用 PATH shim 钉住，
 # 让本目录下所有 `python3` 调用（全部 check 文件、被调脚本）都落到同一个解释器。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+# 2026-12-16 再瘦身：只做一次 `python3 -c 'import yaml'` 探测（原先探 4 次）；
+# 上层 bin/apt 已导出 APT_PYTHON 时直接沿用，不再重复搜索。
+_have_py3=0
+command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' >/dev/null 2>&1 && _have_py3=1
+if [ -n "${APT_PYTHON:-}" ]; then
+  PY="$APT_PYTHON"
+  if [ "$_have_py3" = 0 ] && command -v "$PY" >/dev/null 2>&1; then
+    _shim="$(mktemp -d "${TMPDIR:-/tmp}/apt-py.XXXXXX")"
+    ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
+  fi
+  if ! command -v "$PY" >/dev/null 2>&1 || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
+    echo "FAIL 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON 指向带 PyYAML 的解释器）"; exit 3
+  fi
+elif [ "$_have_py3" = 1 ]; then
+  PY=python3
+else
+  PY=""
   for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
     if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
   done
-fi
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
-if [ -n "$PY" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; }; then
+  if [ -z "$PY" ]; then
+    echo "FAIL 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON 指向带 PyYAML 的解释器）"; exit 3
+  fi
   _shim="$(mktemp -d "${TMPDIR:-/tmp}/apt-py.XXXXXX")"
   ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
 fi
-if ! command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APT_PYTHON:-python3}" -c 'import yaml' >/dev/null 2>&1; then
-  echo "FAIL 需要 python3 + PyYAML（python3 -m pip install -r apt-dir/requirements.txt，或设 APT_PYTHON 指向带 PyYAML 的解释器）"; exit 3
-fi
+unset _have_py3
 [ -f "$CONTRACT_YAML" ] || { echo "FAIL 结构契约不存在：$CONTRACT_YAML" >&2; exit 2; }
 
 # 维护仓判定（见上方注释）：ROOT 里有契约 repo_scripts 里**每一个**仓级脚本才叫维护仓
@@ -57,6 +70,9 @@ fi
 # 相对模式永不命中、.git 剪不掉（2026-11-25 实测把维护仓自己判成副本，A3 整门 SKIP）。
 # 契约优先取 ROOT 下的（安装后它随技能走），没有才退回 $REPO。
 REPO_MODE=0
+if [ -n "${APT_REPO_MODE:-}" ]; then
+  REPO_MODE="$APT_REPO_MODE"
+else
 _rc="$ROOT/apt-dir/apt_contract.yaml"
 [ -f "$_rc" ] || _rc="$REPO/apt-dir/apt_contract.yaml"
 _rp=0 _list=0
@@ -65,11 +81,12 @@ while IFS= read -r _p; do
   _list=1
   _f="$ROOT/$_p"
   [ -f "$_f" ] || { _rp=1; break; }
-done < <(cd "$(dirname "$_rc")" && python3 -c 'import sys,yaml
+done < <(cd "$(dirname "$_rc")" && "$PY" -c 'import sys,yaml
 c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 print("\n".join(c.get("repo_scripts") or []))' "$_rc" 2>/dev/null)
 # 清单读空（契约缺键/依赖坏）不能当成「全满足」——否则一坏就变维护仓，A3 又静默 SKIP。
 if [ "$_rp" = 0 ] && [ "$_list" = 1 ]; then REPO_MODE=1; fi
+fi
 unset _rc _p _f _rp _list
 if [ "$REPO_MODE" = 1 ]; then DOCS_DIR="$ROOT/apt-dir"; else DOCS_DIR="$ROOT/docs"; fi
 
@@ -89,9 +106,12 @@ if [ -z "$APT_ROLES" ] && [ -f "$ROOT/apt-dir/.apt-roles" ]; then
 fi
 export APT_ROLES
 
-# 本档实际安装的角色清单；显式清单 > 档位 > 契约 skills 全量。
+# 本档实际安装的角色清单；显式清单 > 档位 > 契约 skills 全量。结果缓存：同一门内多处调用只起一次 python。
+_APT_ROLES_CACHED=""
+_APT_ROLES_READY=0
 apt_installed_roles() {
-  python3 - "$CONTRACT_YAML" "$APT_PROFILE" "$APT_ROLES" <<'PYROLE'
+  if [ "$_APT_ROLES_READY" = 1 ]; then printf '%s' "$_APT_ROLES_CACHED"; return 0; fi
+  _APT_ROLES_CACHED="$(python3 - "$CONTRACT_YAML" "$APT_PROFILE" "$APT_ROLES" <<'PYROLE'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
 p = (sys.argv[2] or "").strip()
@@ -105,6 +125,9 @@ else:
     for r in ((c.get("profiles") or {}).get(p) or {}).get("roles") or []:
         print(r)
 PYROLE
+)"
+  _APT_ROLES_READY=1
+  printf '%s' "$_APT_ROLES_CACHED"
 }
 
 exec 3>&1

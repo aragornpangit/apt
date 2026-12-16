@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # 初始化被服务项目：技能落点 + 核心产物目录 + 可选收件箱，并跑一次机检（幂等）
-# 用法：bash init-project.sh [项目根目录] [--no-check] [--skip-skills]
+# 用法：bash init-project.sh [项目根目录] [--no-check] [--skip-skills] [--with-comms]
+# 2026-12-16 瘦身：收件箱/locks 是可选运行适配器，默认不建；需要时显式 --with-comms。
 set -eu
-ROOT=""; CHECK=1; INSTALL=1
+ROOT=""; CHECK=1; INSTALL=1; COMMS=0
 for a in "$@"; do
   case "$a" in
     --no-check) CHECK=0 ;;
     --skip-skills) INSTALL=0; CHECK=0 ;;
+    --with-comms) COMMS=1 ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) ROOT="$a" ;;
   esac
@@ -16,14 +18,17 @@ mkdir -p "$ROOT"
 ROOT="$(cd -P "$ROOT" && pwd -P)"
 SCRIPT_DIR="$(cd -P "$(dirname "$0")" && pwd -P)"
 
-mkdir -p "$ROOT"/docs/{pd/{acceptance,prd,spec},dev/{tickets,changes,evidence,reviews},test/{plan,report},analysisDpt,human/{human-arch,human-plan},handoff} \
-         "$ROOT"/locks
-# 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
-INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
-  "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
-[ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
-# 收件箱只给常驻角色 dir/dm/am/tm（2026-12-07 起 TM 常驻）；TE 仍是子代理，不建收件箱。
-mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,tm}
+# 2026-12-16 瘦身：只建当前在用的产物目录（去掉已退役的 prd/changes/human-*）。
+mkdir -p "$ROOT"/docs/{pd/{acceptance,spec},dev/{tickets,evidence,reviews},test/{plan,report},analysisDpt,handoff}
+if [ "$COMMS" = 1 ]; then
+  mkdir -p "$ROOT"/locks
+  # 收件箱：前缀走契约 naming.role_prefix，不在这里写死（改名后新建项目要跟新前缀走）
+  INBOX_PREFIX="$(awk '/^naming:/ { f=1; next } f && /^[a-zA-Z_]+:/ { f=0 } f && /^  role_prefix:/ { print $2 }' \
+    "$SCRIPT_DIR/../apt_contract.yaml" 2>/dev/null || true)"
+  [ -n "$INBOX_PREFIX" ] || INBOX_PREFIX="apt-"
+  # 收件箱只给常驻角色 dir/dm/am/tm；TE 仍是子代理，不建收件箱。
+  mkdir -p "$ROOT"/inbox/${INBOX_PREFIX}{dir,dm,am,tm}
+fi
 
 # 装到项目自己的技能目录；--skip-skills 只建目录，供随后显式选择其它 profile。
 if [ "$INSTALL" = 1 ]; then

@@ -74,11 +74,8 @@ if [ "$DRY" = 0 ]; then
   "$GLAB_BIN" auth status >/dev/null 2>&1 || { echo "gitlab-issue: glab 未登录项目远端，先 glab auth login" >&2; exit 3; }
 fi
 
-PY=""
-for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
-  if command -v "$c" >/dev/null 2>&1; then PY="$c"; break; fi
-done
-[ -n "$PY" ] || die "需要 python3"
+PY="$(bash "$DIR/apt-python.sh" --need plain 2>/dev/null || true)"
+[ -n "$PY" ] && command -v "$PY" >/dev/null 2>&1 || die "需要 python3"
 
 # ---- 票面解析：frontmatter 键值 + 五个必需段 + 正文（去掉 frontmatter 后的内容）----
 PARSED="$("$PY" - "$TICKET" "$CMD" "$MILESTONE" "$LABEL" <<'PYT'

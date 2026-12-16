@@ -272,15 +272,10 @@ install_all_dirs:
 artifact_dirs:
   - docs/pd/acceptance
   - docs/pd/spec
-  - docs/pd/spec
   - docs/dev/tickets
-  - docs/dev/changes
   - docs/dev/evidence
   - docs/dev/reviews
   - docs/test/plan
   - docs/test/report
   - docs/analysisDpt
   - docs/handoff
-  # 人工编写的架构说明与计划（init-project.sh 默认创建，非角色产物）
-  - docs/human/human-arch
-  - docs/human/human-plan

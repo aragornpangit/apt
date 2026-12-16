@@ -1,6 +1,6 @@
 ---
 name: apt-pde
-version: 9.3.0
+version: 9.4.0
 description: 产品工程师。何时使用：用户已确认验收判据（含需求正文）、需要用 to-spec 起草或修订 SPEC、枚举边界并逐条核对验收标准时。边界：不替用户或 DIR 裁决验收、不改业务实现、不执行 merge/push/发布/回滚。
 ---
 

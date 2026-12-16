@@ -137,10 +137,11 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
             self.assertIn("只支持", bad.stderr)
 
-    def installed_check(self, target, skills):
+    def installed_check(self, target, skills, *args):
         return run(
             "bash",
             target / "apt-dir/scripts/check-apt.sh",
+            *args,
             target,
             env={"APT_SKILLS_DIR": str(skills)},
         )
@@ -176,11 +177,12 @@ class AptRegressionTests(unittest.TestCase):
         """瘦身锁：单一 3 阶段路径、必用技能只留本职、闭包上限不得再涨。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
-        # 2026-12-07：apt-tm 升为常驻 pane 并进 standard（原测试线编排职责接回，不再压 DM）。
+        # 2026-12-16 瘦身：standard 只留核心 4 角色（dir/dm/de/spec-reviewer），TM/TE 归 device add-on。
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
-            ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"],
+            ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"],
         )
+        self.assertEqual(contract["profile_addons"].get("device"), ["apt-tm", "apt-te"])
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
         self.assertEqual(rs["apt-dm"], ["to-tickets", "implement-spec"])
@@ -188,8 +190,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(rs["apt-de"], ["implement", "tdd", "code-review"])
         self.assertEqual(rs["apt-am"], [])
         self.assertEqual(rs["apt-tm"], [], "TM 不得把 handoff 当必用技能")
-        self.assertEqual(contract["closure_budgets"]["pane_max"], 300)
-        self.assertEqual(contract["closure_budgets"]["subagent_max"], 400)
+        self.assertEqual(contract["closure_budgets"]["pane_max"], 200)
+        self.assertEqual(contract["closure_budgets"]["subagent_max"], 200)
 
     def test_skill_entries_are_small_and_have_no_forced_startup(self):
         # 角色清单从契约读，不 glob 磁盘：磁盘上未登记的 WIP 技能目录（如尚未纳入契约的
@@ -275,18 +277,19 @@ class AptRegressionTests(unittest.TestCase):
         quickstart = (REPO / "QUICKSTART.md").read_text(encoding="utf-8")
         design = (REPO / "DESIGN.md").read_text(encoding="utf-8")
         self.assertIn("standard：" + "/".join(standard.split()), readme)
-        self.assertNotIn("--with device", quickstart)
-        self.assertNotIn("--with device", design)
-        self.assertNotIn("--with device", (REPO / "apt-dir/team/05-dirs.md").read_text())
+        # 2026-12-16：device add-on 归位（TM+TE），公开入口必须写明；旧 te/tm 独立键仍不得出现。
+        self.assertIn("--with device", quickstart)
         addon_line = next(
             line for line in quickstart.splitlines()
             if line.startswith("`--with` 可组合：")
         )
-        addon_names = addon_line.split("（AM+AE）", 1)[0]
+        # 只取第一个句号前的组合声明，句末的「无 tm/te 独立键」说明不算。
+        addon_names = addon_line.split("。", 1)[0]
         self.assertEqual(
             set(re.findall(r"`([^`]+)`", addon_names)) - {"--with"},
             addons,
         )
+        self.assertIn("device", addons)
 
         naming = (REPO / "apt-dir/team/04-naming.md").read_text(encoding="utf-8")
         self.assertEqual(naming.count("| SPEC |"), 1)
@@ -377,9 +380,9 @@ class AptRegressionTests(unittest.TestCase):
                 env={"APT_INSTALL_CHECK_ARGS": "--runtime"},
             )
             self.assertEqual(std.returncode, 0, std.stdout + std.stderr)
-            for r in ("apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer", "apt-pde"):
+            for r in ("apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer", "apt-pde"):
                 self.assertTrue((skills / r / "SKILL.md").is_file(), r)
-            for r in ("apt-am", "apt-ae", "reverse-engineer-anything"):  # REA 目录已彻底移除
+            for r in ("apt-am", "apt-ae", "apt-tm", "apt-te", "reverse-engineer-anything"):
                 self.assertFalse((skills / r).exists(), r)
             self.assertEqual((target / "apt-dir/.apt-profile").read_text().strip(), "standard")
             self.assertEqual((target / "apt-dir/.apt-addons").read_text().strip(), "pde")
@@ -402,10 +405,8 @@ class AptRegressionTests(unittest.TestCase):
             # A6i PDE 侧断言按档跳过，安装应绿，不能拿旧无条件断言当红例。
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
             # apt-tm 自 2026-12-07 起属 standard 本体，回退档位时不得被清掉。
-            for r in ("apt-am", "apt-ae", "apt-pde"):
+            for r in ("apt-am", "apt-ae", "apt-pde", "apt-tm", "apt-te"):
                 self.assertFalse((skills / r).exists(), r)
-            self.assertTrue((skills / "apt-tm" / "SKILL.md").is_file())
-            self.assertTrue((skills / "apt-te" / "SKILL.md").is_file())
 
     def test_standard_profile_addons_compose_and_cleanup(self):
         """Standard 可按需叠加角色；apt-roles/apt-addons 必须反映实际安装面。"""
@@ -421,19 +422,18 @@ class AptRegressionTests(unittest.TestCase):
             ]
             added = run(*args, env=env)
             self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
-            for role in (
-                "apt-dir", "apt-dm", "apt-de",
-                "apt-tm", "apt-am", "apt-ae",
-            ):
+            for role in ("apt-dir", "apt-dm", "apt-de", "apt-am", "apt-ae"):
                 self.assertTrue((skills / role).exists(), role)
             self.assertTrue((skills / "apt-pde").exists())
+            for role in ("apt-tm", "apt-te"):
+                self.assertFalse((skills / role).exists(), role)
             self.assertEqual(
                 (target / "apt-dir/.apt-addons").read_text().replace(",", " ").split(),
                 ["pde", "research"],
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer",
+                ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer",
                  "apt-pde", "apt-am", "apt-ae"],
             )
 
@@ -444,7 +444,7 @@ class AptRegressionTests(unittest.TestCase):
                 "--harness", "codebuddy", env=env,
             )
             self.assertEqual(back.returncode, 0, back.stdout + back.stderr)
-            for role in ("apt-am", "apt-ae", "apt-pde"):
+            for role in ("apt-am", "apt-ae", "apt-pde", "apt-tm", "apt-te"):
                 self.assertFalse((skills / role).exists(), role)
             self.assertEqual(
                 (target / "apt-dir/.apt-addons").read_text().replace(",", " ").split(),
@@ -452,10 +452,8 @@ class AptRegressionTests(unittest.TestCase):
             )
             self.assertEqual(
                 (target / "apt-dir/.apt-roles").read_text().split(),
-                ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"],
+                ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"],
             )
-            self.assertTrue((skills / "apt-te" / "SKILL.md").is_file())
-            self.assertTrue((skills / "apt-tm" / "SKILL.md").is_file())
 
     def test_profile_addon_errors_are_explicit(self):
         """退役档位与未知 add-on 必须早失败，不能静默装成错误的角色面。"""
@@ -488,9 +486,9 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("evidence", contract["profiles"]["full"]["artifacts"])
         self.assertEqual(contract["skills"]["apt-te"]["subagent_of"], "apt-tm")
         self.assertEqual(contract["skills"]["apt-te"]["dispatch"], "subagent")
-        # 工单 04：TM/TE 均进 standard 本体。
+        # 2026-12-16 瘦身：standard 核心 4 角色；TM/TE 归 device add-on。
         self.assertEqual(contract["profiles"]["standard"]["roles"],
-                         ["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"])
+                         ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"])
         self.assertEqual(
             contract["profile_addons"],
             {
@@ -498,9 +496,10 @@ class AptRegressionTests(unittest.TestCase):
                 "am": ["apt-am"],
                 "ae": ["apt-ae"],
                 "research": ["apt-am", "apt-ae"],
+                "device": ["apt-tm", "apt-te"],
             },
         )
-        for retired in ("tl", "testleader", "te", "device"):
+        for retired in ("tl", "testleader", "te", "tm"):
             self.assertNotIn(retired, contract["profile_addons"])
         self.assertNotIn("testleader", contract["profile_addons"])
         for profile in ("standard", "full"):
@@ -658,7 +657,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assertFalse(delivery["author_self_check"]["writes_verdict"])
         self.assertEqual(delivery["independent_review"]["role"], "apt-spec-reviewer")
         self.assertEqual(delivery["independent_review"]["dispatcher"], "apt-dm")
-        self.assertEqual(delivery["independent_review"]["session"], "fresh_context_per_spec")
+        self.assertEqual(delivery["independent_review"]["session"], "fresh_initial_reuse_for_rework")
+        self.assertEqual(delivery["independent_review"]["rework_context"], "same_session_reuse")
         self.assertEqual(delivery["independent_review"]["verdict"], "per_ticket")
         self.assertEqual(
             set(delivery["independent_review"]["outcomes"]),
@@ -914,7 +914,8 @@ class AptRegressionTests(unittest.TestCase):
             (target / "docs/broken.md").write_text(
                 "[missing](../definitely-not-present.md)\n", encoding="utf-8"
             )
-            result = self.installed_check(target, skills)
+            # 断链断言在 90-structure.sh 的 A7；只选 A7 避免跑与该断言无关的其余门（测试提速）。
+            result = self.installed_check(target, skills, "--id", "A7")
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("断链", result.stderr)
             self.assertIn("definitely-not-present.md", result.stderr)
@@ -1336,7 +1337,7 @@ class AptRegressionTests(unittest.TestCase):
             de = skills / "apt-de"
             de.mkdir()
             (de / "SKILL.md").write_text(stripped, encoding="utf-8")
-            result = run("bash", CHECK, REPO, env={"APT_SKILLS_DIR": str(skills)})
+            result = run("bash", CHECK, "--id", "A6f", REPO, env={"APT_SKILLS_DIR": str(skills)})
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("必用声明行缺", result.stderr)
         # 工作树从未被改写；原仓检查必须保持绿灯（与 quiet 用例共享同一次基线运行）
@@ -1458,7 +1459,7 @@ class AptRegressionTests(unittest.TestCase):
             copy = Path(tmp) / "repo"
             shutil.copytree(
                 REPO, copy,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
             )
             reg = copy / "apt-dir/checks/registry.yaml"
             text = reg.read_text(encoding="utf-8")
@@ -1488,7 +1489,7 @@ class AptRegressionTests(unittest.TestCase):
             copy = Path(tmp) / "repo"
             shutil.copytree(
                 REPO, copy,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
             )
             reg = copy / "apt-dir/checks/registry.yaml"
             data = yaml.safe_load(reg.read_text(encoding="utf-8"))
@@ -1537,7 +1538,7 @@ class AptRegressionTests(unittest.TestCase):
             copy = Path(tmp) / "repo"
             shutil.copytree(
                 REPO, copy,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
             )
             contract = copy / "apt-dir/apt_contract.yaml"
             text = contract.read_text(encoding="utf-8")
@@ -1711,11 +1712,13 @@ class AptRegressionTests(unittest.TestCase):
         self.assertNotIn("apt-tm", contract.get("naming", {}).get("roles") or [], "TM 不是命名角色")
         self.assertIn("apt-tm", contract["skill_budgets"])
         self.assertIn("apt-tm", contract["profiles"]["full"]["roles"])
-        # 工单 04：TM/TE 均进 standard 本体（顺序按契约声明）。
+        # 2026-12-16 瘦身：TM/TE 归 device add-on，不再是 standard 本体。
         self.assertEqual(
-            sorted(contract["profiles"]["standard"]["roles"]),
-            sorted(["apt-dir", "apt-dm", "apt-tm", "apt-te", "apt-de", "apt-spec-reviewer"]),
+            contract["profile_addons"].get("device"),
+            ["apt-tm", "apt-te"],
         )
+        self.assertNotIn("apt-tm", contract["profiles"]["standard"]["roles"])
+        self.assertNotIn("apt-te", contract["profiles"]["standard"]["roles"])
         te = (REPO / "apt-te/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PASS", te)
         self.assertIn("FAIL", te)
@@ -1808,7 +1811,7 @@ class AptRegressionTests(unittest.TestCase):
         # root 已是 TemporaryDirectory 实际存在的目录，copytree 必须允许并入而不是重建。
         shutil.copytree(
             REPO, root,
-            ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
+            ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "tests", "results"),
             dirs_exist_ok=True,
         )
         # A3c 用例先构造能通过 A3b 的 fixture，再覆盖预算值验证棘轮。删当前文本里三处安全的同义冗余（消息 PASS 与
@@ -1880,7 +1883,7 @@ class AptRegressionTests(unittest.TestCase):
             base = Path(tmp)
             shutil.copytree(
                 REPO, base,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "tests", "results"),
                 dirs_exist_ok=True,
             )
             # 顶层汇总另取干净副本：门按「门文件所在仓」取 git 基线，顶层与
@@ -2823,7 +2826,7 @@ else:
             copy = Path(tmp) / "repo"
             shutil.copytree(
                 REPO, copy,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
             )
             results = copy / "evals/results"
             if results.exists():
@@ -2859,7 +2862,7 @@ else:
             copy = Path(tmp) / "repo"
             shutil.copytree(
                 REPO, copy,
-                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+                ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
             )
             results = copy / "evals/results"
             if results.exists():
@@ -2889,7 +2892,7 @@ else:
         copy = Path(tmp) / "repo"
         shutil.copytree(
             REPO, copy,
-            ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__"),
+            ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"),
         )
         results = copy / "evals/results"
         results.mkdir(parents=True, exist_ok=True)

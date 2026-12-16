@@ -547,14 +547,14 @@ checks:
   ids:
   - A6i
   level: block
-  desc: A6i 负控：standard 档位剔除 apt-te ⇒ 红
+  desc: A6i 负控：standard 档位剔除核心角色 apt-de ⇒ 红
   negative: 'python3 - <<''PY''
 
     import yaml
 
     p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
 
-    d[''profiles''][''standard''][''roles''] = [r for r in d[''profiles''][''standard''][''roles''] if r != ''apt-te'']
+    d[''profiles''][''standard''][''roles''] = [r for r in d[''profiles''][''standard''][''roles''] if r != ''apt-de'']
 
     open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
 
@@ -762,6 +762,8 @@ checks:
 
     sed -i ''s/kind: fresh/kind: same-session/'' "$V"
 
+    sed -i ''s/dispatcher: apt-dm/dispatcher: apt-spec-reviewer/'' "$V"
+
     sed -i ''/action: "补证据"/d'' "$V"
 
     '
@@ -769,7 +771,7 @@ checks:
   - "[A21] 无对应判词"
   - "[A21] 判词全 PASS 但门读数 rc=1"
   - "[A21] candidate_commit 与票面不一致"
-  - "[A21] reviewer_context=same-session"
+  - "[A21] reviewer_context=same-session 须由 apt-dm 派发"
   - "[A21] finding_trace 条目缺「action」"
 - file: 41-a22-review-verify.sh
   ids:

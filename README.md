@@ -8,11 +8,13 @@ Standard 默认分 3 阶段：**定义**（DIR 确认 AC，PDE 按需落 SPEC）
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/te/de/spec-reviewer
+bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/de/spec-reviewer（设备轨再加 --with device）
 bash apt-dir/scripts/install-skills.sh <项目根> --profile lite # 单 agent 小改快路径
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 完整角色集 + evidence
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
+bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with device
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # 只建目录，之后按需装
+bash apt-dir/scripts/init-project.sh <项目根> --with-comms     # 可选：建 inbox/ 与 locks/（收件箱适配器）
 ```
 
 三档与 `--with` 组合、harness/运行平台探测见 [`QUICKSTART.md`](QUICKSTART.md)。Lite 只装单 agent 技能与断言守卫；Standard/Full 的安装默认软链，`--copy` 建副本。细节见 [`apt-dir/OPS.md`](apt-dir/OPS.md)。

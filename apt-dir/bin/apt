@@ -20,7 +20,10 @@
 #   - 默认 = registry.yaml 全部条目（registry 的 fast 分流字段已随之删除）；
 #   - --runtime = 只跑契约 `check_registry.runtime_ids` 声明的开工门；
 #   - --id      = 只跑指定 id 的门，可与 --runtime 叠加（取交集）；
-#   - --full    = 在全部门之外**额外**加「单测 + 负控」两段，任一段没真跑 = 4。
+#   - --full    = 在全部门之外**额外**跑项目级验证：维护仓（ROOT 含契约 repo_scripts）
+#                 跑单测 + 负控，任一段没真跑 = 4；被服务项目跑全部门 + 项目声明的
+#                 `<root>/.apt/project-verify.sh`（若有），未声明时显式说明不判 FAIL
+#                 （项目副本没有技能仓的 tests/run_suite.py 与负控基线）。
 #
 # 本脚本是唯一实现：调度逻辑原在 checks/check-all.sh（已删），
 # scripts/apt.sh（已删）的 init/install/trace/write-scope 子命令并入此处。
@@ -104,35 +107,55 @@ export APT_CHECK_VERBOSE="$V"
 ROOT="$(cd -P "$ROOT_ARG" && pwd -P)" || exit 2
 export APT_CHECK_ROOT="$ROOT"
 
+# 技能目录解析与 checks/_lib.sh 同口径；并**导出 APT_SKILLS_DIR**：
+# copy/link 安装的项目里 checks 必须看到项目自己的技能副本（此前只算不导出，
+# _lib.sh 退回 $REPO，copy 安装的 verify 直接红 NAME/A1）。
 if [ -n "${APT_SKILLS_DIR:-}" ]; then SKILLS_DIR="$APT_SKILLS_DIR"
-elif [ -d "$ROOT/.agents/skills" ]; then SKILLS_DIR="$ROOT/.agents/skills"
-else SKILLS_DIR="$REPO"; fi
+else
+  SKILLS_DIR=""
+  # 依 harness_matrix.install_all_dirs 顺序找真正装了解角色的落点（只装 codebuddy 时
+  # 技能在 .codebuddy/skills 而非 .agents/skills）。
+  for _d in .agents/skills .claude/skills .opencode/skills .codebuddy/skills; do
+    if [ -e "$ROOT/$_d/apt-dir/SKILL.md" ]; then SKILLS_DIR="$ROOT/$_d"; break; fi
+  done
+  [ -n "$SKILLS_DIR" ] || { [ "$ROOT" = "$REPO" ] && SKILLS_DIR="$REPO" || SKILLS_DIR="$ROOT/.agents/skills"; }
+  unset _d
+fi
+export APT_SKILLS_DIR="$SKILLS_DIR"
 CONTRACT_YAML="${APT_CONTRACT_YAML:-$REPO/apt-dir/apt_contract.yaml}"
 # docs 目录判定（原 check-all.sh）：ROOT 自带 docs/team.md ⇒ ROOT/docs；
 # 否则按「ROOT 里真带契约 repo_scripts 的仓级脚本」判维护仓（副本/项目都没有）
 # ⇒ 维护仓用技能仓的 apt-dir；否则 ROOT/docs。
-# 早先写 `$ROOT = $REPO`：link 安装时经软链跑，REPO 解析到技能仓 ⇒ 真项目被当成维护仓。
+# 2026-12-16 再瘦身：一次 python 同时算「docs 目录（any 命中）」与「严格维护仓（全部命中）」，
+# 并导出 APT_REPO_MODE 给子 check 复用（原先 bin/apt 与每个 check 各起一次 python）。
+APT_REPO_MODE=0
 if [ -f "$ROOT/docs/team.md" ]; then DOCS_DIR="$ROOT/docs"
-elif command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 && [ -f "$CONTRACT_YAML" ] && \
-  "${APT_PYTHON:-python3}" -c 'import os,sys,yaml
+else
+  _repo_flags=""
+  if command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 && [ -f "$CONTRACT_YAML" ]; then
+    _repo_flags="$("${APT_PYTHON:-python3}" -c 'import os,sys,yaml
 c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-sys.exit(0 if any(os.path.isfile(os.path.join(sys.argv[2], p)) for p in (c.get("repo_scripts") or [])) else 1)' \
-  "$CONTRACT_YAML" "$ROOT"; then DOCS_DIR="$REPO/apt-dir"
-else DOCS_DIR="$ROOT/docs"; fi
-export DOCS_DIR
+rs = c.get("repo_scripts") or []
+any_hit = any(os.path.isfile(os.path.join(sys.argv[2], p)) for p in rs)
+all_hit = bool(rs) and all(os.path.isfile(os.path.join(sys.argv[2], p)) for p in rs)
+print(("1" if any_hit else "0") + " " + ("1" if all_hit else "0"))' "$CONTRACT_YAML" "$ROOT" 2>/dev/null)"
+  fi
+  set -- $_repo_flags
+  if [ "${1:-0}" = 1 ]; then DOCS_DIR="$REPO/apt-dir"; else DOCS_DIR="$ROOT/docs"; fi
+  if [ "${2:-0}" = 1 ]; then APT_REPO_MODE=1; fi
+fi
+export DOCS_DIR APT_REPO_MODE
 
 exec 3>&1
 if [ "$V" != 1 ]; then exec 1>/dev/null; fi
 
 # 依赖闸：缺 python3/PyYAML 只报一次并 rc=3（缺依赖≠判据失败；也不让每个 check 各报一遍）。
 # 解析规则同 checks/_lib.sh：APT_PYTHON 优先，否则挑一个带 PyYAML 的 python3 并用 PATH shim 钉住。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
+if [ -f "$SCRIPTS/apt-python.sh" ]; then
+  PY="$(bash "$SCRIPTS/apt-python.sh" --need yaml 2>/dev/null || true)"
+else
+  PY="${APT_PYTHON:-python3}"   # 最小夹具仓（仅拷 bin/apt）没有 apt-python.sh
 fi
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
 if [ -n "$PY" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import yaml' >/dev/null 2>&1; }; then
   _shim="$(mktemp -d "${TMPDIR:-/tmp}/apt-py.XXXXXX")"
   ln -sf "$(command -v "$PY")" "$_shim/python3" 2>/dev/null && { PATH="$_shim:$PATH"; export PATH; }
@@ -142,6 +165,8 @@ if ! command -v "${APT_PYTHON:-python3}" >/dev/null 2>&1 || ! "${APT_PYTHON:-pyt
   echo "apt $CMD: 依赖缺失（rc=3），未检查任何判据" >&2
   exit 3
 fi
+# 2026-12-16 再瘦身：解析结果导出给子 check，避免每道门重新探测 + 重新跑契约判定。
+export APT_PYTHON="$PY"
 
 # 门清单从 registry.yaml 读（单一来源 id → 文件）。
 # 表坏（条目缺 file/ids、YAML 不可解析）⇒ INCONCLUSIVE(4)，不许当成「没有门 ⇒ 全绿」。
@@ -212,38 +237,91 @@ if [ "$V" = 1 ]; then
   echo "结构契约：  $CONTRACT_YAML"
 fi
 # 按文件名排序执行（registry 顺序即门号顺序），同一文件只跑一次。
+# 并行执行各门文件（默认按 CPU 上限 8，可 APT_VERIFY_JOBS 覆盖）：
+# 输出先落各门临时文件、全部结束后按 registry 顺序回放，保持逐字确定与无交错。
+JOBS="${APT_VERIFY_JOBS:-8}"
+case "$JOBS" in ''|*[!0-9]*|0) JOBS=8 ;; esac
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/apt-verify.XXXXXX")"
+trap 'rm -rf "$TMPD"' EXIT
+idx=0
+files=()
+pids=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue
-  [ -f "$CHECKS/$f" ] || { echo "门文件缺失 $f" >&3; fail=1; continue; }
+  files+=("$f")
+  if [ ! -f "$CHECKS/$f" ]; then
+    ( : ) > "$TMPD/$idx.out"
+    ( : ) > "$TMPD/$idx.err"
+    echo "__MISSING__" > "$TMPD/$idx.rc"
+    idx=$((idx + 1)); continue
+  fi
+  while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$JOBS" ]; do wait -n || true; done
+  # 非 verbose 时门自身 stdout 契约是静默（原顺序实现继承 1>/dev/null；门内 `exec 3>&1`
+  # 会因重定向到临时文件而把自身的 HAS_FAIL 也捕获，导致与父进程结论行重复）。
+  if [ "$V" = 1 ]; then
+    ( APT_CHECK_ROOT="$ROOT" DOCS_DIR="$DOCS_DIR" bash "$CHECKS/$f" >"$TMPD/$idx.out" 2>"$TMPD/$idx.err"; echo $? > "$TMPD/$idx.rc" ) &
+  else
+    ( : ) > "$TMPD/$idx.out"
+    ( APT_CHECK_ROOT="$ROOT" DOCS_DIR="$DOCS_DIR" bash "$CHECKS/$f" >/dev/null 2>"$TMPD/$idx.err"; echo $? > "$TMPD/$idx.rc" ) &
+  fi
+  pids+=("$!")
+  idx=$((idx + 1))
+done <<< "$MAP"
+wait
+i=0
+while [ "$i" -lt "$idx" ]; do
+  f="${files[$i]}"
+  if [ -f "$TMPD/$i.rc" ] && [ "$(cat "$TMPD/$i.rc")" = "__MISSING__" ]; then
+    echo "门文件缺失 $f" >&3; fail=1; i=$((i + 1)); continue
+  fi
   ran=$((ran + 1))
-  rc=0
-  ( APT_CHECK_ROOT="$ROOT" DOCS_DIR="$DOCS_DIR" bash "$CHECKS/$f" ) || rc=$?
+  [ -f "$TMPD/$i.out" ] && cat "$TMPD/$i.out" >&3
+  [ -f "$TMPD/$i.err" ] && cat "$TMPD/$i.err" >&2
+  rc="$(cat "$TMPD/$i.rc" 2>/dev/null || echo 99)"
   case "$rc" in
-    0) : ;;                                              # 判据通过
-    1|2) fail=1 ;;                                       # 判据失败 / 用法错：确凿失败，优先
-    3|4) [ "$inconclusive" = 1 ] || inconclusive=1 ;;     # 缺依赖 / 无法判定：记下但不覆盖 FAIL
-    # 未知退出码（126 权限 / 127 命令缺失 / 139 段错误 / 门自身崩）绝不能静默当成绿：
-    # 一律按确凿失败处理，错误信息已在门自身 stderr（非 verbose 时由各门写 fd3）。
+    0) : ;;
+    1|2) fail=1 ;;
+    3|4) [ "$inconclusive" = 1 ] || inconclusive=1 ;;
     *) echo "门异常退出 rc=$rc：$f" >&3; fail=1 ;;
   esac
-done <<< "$MAP"
+  i=$((i + 1))
+done
 if [ "$ran" -eq 0 ]; then
   echo "INCONCLUSIVE：0 门执行（检查目录空或筛选后无门）" >&3; exit 4
 fi
 if [ "$FULL" = 1 ]; then
-  # 全量附加段：单测 + 负控，真跑才计入结论；任一段未跑 = INCONCLUSIVE。
-  for seg in unit negative; do
-    seg_rc=0
-    case "$seg" in
-      unit) ( cd "$REPO" && "$PY" tests/run_suite.py --all ) >&3 || seg_rc=$? ;;
-      negative) ( cd "$REPO" && bash "$CHECKS/run-negative.sh" ) >&3 || seg_rc=$? ;;
-    esac
-    case "$seg_rc" in
-      0) : ;;
-      1|2) fail=1 ;;
-      *) inconclusive=1 ;;
-    esac
-  done
+  # 全量附加段分两种布局（ROOT 是否维护仓以契约 repo_scripts 是否存在为准，同 _lib.sh）：
+  #   维护仓：单测 + 负控，真跑才计入结论；任一段未跑 = INCONCLUSIVE。
+  #   项目副本：没有技能仓单测与负控基线，改跑项目自声明的完整验证脚本；未声明时
+  #     显式说明（不是 FAIL，也不是自欺的绿）——全部门已在上方真跑。
+  IS_MAINT="${APT_REPO_MODE:-0}"
+  if [ "$IS_MAINT" = 1 ]; then
+    for seg in unit negative; do
+      seg_rc=0
+      case "$seg" in
+        unit) ( cd "$REPO" && "$PY" tests/run_suite.py --all ) >&3 || seg_rc=$? ;;
+        negative) ( cd "$REPO" && bash "$CHECKS/run-negative.sh" ) >&3 || seg_rc=$? ;;
+      esac
+      case "$seg_rc" in
+        0) : ;;
+        1|2) fail=1 ;;
+        *) inconclusive=1 ;;
+      esac
+    done
+  else
+    PV="$ROOT/.apt/project-verify.sh"
+    if [ -f "$PV" ]; then
+      seg_rc=0
+      ( cd "$ROOT" && bash "$PV" ) >&3 || seg_rc=$?
+      case "$seg_rc" in
+        0) : ;;
+        1|2) fail=1 ;;
+        *) inconclusive=1 ;;
+      esac
+    else
+      echo "SKIP --full 项目级验证：项目未声明 .apt/project-verify.sh（全部门已执行；单测/负控仅维护仓适用）" >&3
+    fi
+  fi
 fi
 # 门计数同样只在 verbose 时打印：它是「跑了几道门」的自证读数，不是结论行。
 if [ "$V" = 1 ]; then

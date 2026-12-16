@@ -42,11 +42,8 @@ if [ -f "$ROOT/apt-dir/apt_contract.yaml" ]; then
 else
   CONTRACT="${APT_CONTRACT_YAML:-$PACK/apt-dir/apt_contract.yaml}"
 fi
-PY=""
-for c in python3 /usr/bin/python3 python3.12 python3.13 python3.11; do
-  command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1 && { PY="$c"; break; }
-done
-[ -n "$PY" ] || { echo "write-scope-guard: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
+PY="$(bash "$PACK/apt-dir/scripts/apt-python.sh" --need yaml 2>/dev/null || true)"
+[ -n "$PY" ] && "$PY" -c 'import yaml' >/dev/null 2>&1 || { echo "write-scope-guard: 需要 python3 + PyYAML（apt-dir/requirements.txt）" >&2; exit 3; }
 [ -f "$CONTRACT" ] || { echo "write-scope-guard: 契约不存在：$CONTRACT" >&2; exit 3; }
 
 "$PY" - "$CONTRACT" "$ROLE" "$ROOT" "$BASE" "${EXTRAS[@]+"${EXTRAS[@]}"}" <<'PYWS'

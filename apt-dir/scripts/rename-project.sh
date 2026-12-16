@@ -47,14 +47,8 @@ if [ "$MODE" = check ]; then
   exec bash "$REPO/apt-dir/checks/23-naming.sh"
 fi
 
-# 解释器解析（同 checks/_lib.sh）：PATH 上第一个 python3 未必带 PyYAML。
-PY="${APT_PYTHON:-}"
-if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
-  for c in python3 python3.12 python3.13 python3.11 python3.10 /usr/bin/python3; do
-    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import yaml' >/dev/null 2>&1; then PY="$c"; break; fi
-  done
-fi
-[ -n "${APT_PYTHON:-}" ] && PY="$APT_PYTHON"
+# 解释器解析走单一来源 apt-python.sh。
+PY="$(bash "$DIR/apt-python.sh" --need yaml 2>/dev/null || true)"
 command -v "${PY:-python3}" >/dev/null 2>&1 && "${PY:-python3}" -c 'import yaml' >/dev/null 2>&1 \
   || { echo "rename-project: 需要 python3 + PyYAML（apt-dir/requirements.txt，或设 APT_PYTHON）" >&2; exit 3; }
 

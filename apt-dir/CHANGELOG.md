@@ -1,8 +1,16 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `9.3.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.4.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
 > 9.0.0 以前的版本记录见 [`docs/history/CHANGELOG-archive.md`](../docs/history/CHANGELOG-archive.md)。
+
+## 9.4.0 · 2026-12-16（瘦身：核心四角色 + 返工复用 + 门提速）
+
+- **档位瘦身**：`profiles.standard` 收敛为 DIR/DM/DE/apt-spec-reviewer 四个核心角色；TM/TE 移入 `profile_addons.device`（`--with device`），`research` 组合 AM+AE。A6i 档位单一断言与负控同步改用 `apt-de` 核心角色。
+- **返工复用评审 session**：初始评审仍为 fresh context；`FAIL` 修复后由 DM 复用原 session 重判（`kind: same-session` + `reused_from`，判词另存不覆盖）。A21 与 `review.schema.yaml` 仅对 `dispatcher=apt-dm` 且带 `reused_from` 的 same-session 放行；`INCONCLUSIVE` 优先续跑，原 session 不可续才派新 session。
+- **闭包与体积收紧**：`closure_budgets` 的 `pane_max`/`subagent_max` 降到 200 行；各角色 SKILL 精简并把 `01-org`/`03-comms` 等降为 on-demand；`skill_budgets` 只降不升。
+- **工程收口**：`apt verify --full` 走维护者全量门、消费项目默认子集；门并行执行并修复重复 `HAS_FAIL`；A4 脚本分层与 A5 harness 矩阵改为单次解析（`apt verify` 15.7s→6s）；`init-project.sh` 默认只建有效产物目录，`inbox/` 与 `locks/` 改为 `--with-comms` 可选；`harness_matrix.yaml` artifact_dirs 去重清理。文档、测试与安装脚本注释同步。
+- **再瘦身（重复/瓶颈路径合并）**：Python 解释器探测收敛到 `apt-python.sh`（删 12 处内联 `for c in python3` 循环，`bin/apt` 探测结果以 `APT_PYTHON` 传给子门、`_lib.sh` 只探一次并缓存已装角色）；`90-structure`/`10-a6b`/`08-a5b`/`16-a6i`/`33-a14` 各合并重复 YAML 解析；`30-a11` 全历史由 ~500 次 git 子进程改为 4 次范围查询（1.9s→0.5s）；`07-a5` 内联 headless 校验（去掉每家 2 个子进程）；`run-negative.sh` 条目级并行 + 排除缓存目录（3m48s→11s，70/70）；测试 copytree 排除 `.mypy_cache`/`.pytest_cache`/`.ruff_cache`；删孤儿 `ops/README.md`，`team/08-expression.md` 并入 `team.md`，`07b-dispatch.md`/`07-discipline.md` 去重指向 `06-workflow.md`。
 
 ## 9.3.0 · 2026-12-16（BREAKING：独立评审角色 apt-spec-reviewer）
 
@@ -54,7 +62,3 @@
 - **软件轨验证面唯一来源是 SPEC**：新建 `apt-dir/templates/spec.md`（固定 `## 需求` / `## 验证面` / `## 方案` / `## 判据` 四节顺序），`## 验证面` 只放一个 `verification` yaml 围栏块（键名沿用 test-plan.schema 的 `readiness_*`，不再要求 `spec`/`spec_sha256` 自引用）。A14 分轨：software 轨查 SPEC 的需求/验证面结构、逐 AC 判定面与无 `MISSING`，**不再要求 testplan**；device 轨仍要 testplan 的 `device_matrix`/`experiment_protocol`/用例表，其 `readiness` 节改为可选，但存在时 AC 集合必须与 SPEC `verification.surfaces` 完全一致（防两处漂移）。test-plan.schema 顶层 `required` 去 `readiness`。
 - **A16 放宽 `OUT_OF_SCOPE`**：SPEC 可提到 CONFIRMED 之外但 AC 文件中标 `OUT_OF_SCOPE` 的 id；既非 CONFIRMED 也非 OUT_OF_SCOPE 仍红（新增负控证明放宽不是放空）。
 - 负控从 49 增至 52（A14 三条：software 缺 AC 判定面 / device 缺协议 / readiness 与 SPEC 集合漂移；A16 一条：非 CONFIRMED 非 OUT_OF_SCOPE）；顺带清 registry A14 样本的重复目录与陈旧 `prd:` 键。版本 8.0.0 → 8.1.0（10 处）。
-
-## 8.0.0 · 2026-12-10（BREAKING：删除 PRD 交付件，需求正文并入 SPEC）
-
-- **删除一种产物类型：`docs/pd/prd/`、`prd{seq}` 命名、`prd_owner` / `prd_approver`、`prd_reference_key`、`prd_ac` 判定面、change-order 的 `base_prd_sha256` / `new_prd_sha256` 全部移除**（用户裁定「删除交付件 PRD，需求文档和技术规格契约落到 SPEC」）。旧 PRD 的迁移办法：把其「目标 / 用户场景 / 范围外 / 开放问题」四节搬进同 seq SPEC 新增的 `## 需求` 节（位于 `## 背景` 之后、`## 方案` 之前），需求修订通过 SPEC 升 `V{N}` 表达；AC（用户逐条 CONFIRMED 的裁决原子）保持独立，不并入 SPEC；change-order 不再记录 prd sha，只记 `base/new` 的 `acceptance_criteria` 与 `spec`。`tckBundle` id 由 `{prd-seq}.tckBundle{NN}` 改 `{seq}.tckBundle{NN}`。契约、schema/模板、A6i/A13/A14/A15/A16/A18/A19、角色 SKILL、团队文档、README/QUICKSTART/DESIGN/evals 全部同步；A16 语义改为「CONFIRMED AC ↔ SPEC 覆盖 + ticket 引用存在性」三断言；A15 顺带清理 `MERGED/CLOSED/HOLD/SUPERSEDED/NOT-REPRODUCED` 等幽灵状态词（对齐 ticket.schema 的 `REVIEW/REOPEN/BLOCKED/DONE` 与实施中的 `IN-PROGRESS`）。版本 7.12.0 → 8.0.0（10 处）。

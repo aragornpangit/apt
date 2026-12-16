@@ -50,12 +50,29 @@ if [ -z "$INTRO" ]; then
   exit 0
 fi
 
-# 先把「承担提交」收集成一张表：说明里既有 evals/results/ 路径，又有 A11-COVERED: <sha...>。
-# 一行可点名多个 sha（空格或逗号分隔），也允许一个提交写多行 A11-COVERED。
-covered=""
-while IFS= read -r sha; do
+# 2026-12-16 再瘦身（第二轮）：全历史只起一次 git log 取 (sha, short, subject, body)，
+# 相关提交集合用 path/-G 范围查询一次拿齐（原先每个提交 2 次 git show + 1 次 git log -1，
+# 实测 166 个提交 ≈ 506 次 git 子进程、1.9s）。记录以 NUL 分隔、字段以 \x1f 分隔
+# （正文可含换行，不能用行分隔）。
+declare -A SHORT_OF_ARR=() SUBJ_OF_ARR=() MSG_OF_ARR=()
+SHAS=""
+while IFS= read -r -d '' _rec; do
+  _rec="${_rec%$'\n'}"
+  [ -n "$_rec" ] || continue
+  _sha="${_rec%%$'\x1f'*}"; _rest="${_rec#*$'\x1f'}"
+  _short="${_rest%%$'\x1f'*}"; _rest="${_rest#*$'\x1f'}"
+  _subj="${_rest%%$'\x1f'*}"; _rest="${_rest#*$'\x1f'}"
+  _body="$_rest"
+  [ -n "$_sha" ] || continue
+  SHAS="${SHAS}${SHAS:+$'\n'}${_sha}"
+  SHORT_OF_ARR["$_sha"]="$_short"
+  SUBJ_OF_ARR["$_sha"]="$_subj"
+  MSG_OF_ARR["$_sha"]="$_body"
+done < <(git log -z --format='%H%x1f%h%x1f%s%x1f%b' "$INTRO"..HEAD)
+# 说明里带 evals/results/ 路径的提交，收集其 A11-COVERED 声明的 sha 列表（不逐提交起 git）。
+covered="$(while IFS= read -r sha; do
   [ -n "$sha" ] || continue
-  msg="$(git log -1 --format=%B "$sha")"
+  msg="${MSG_OF_ARR[$sha]:-}"
   case "$msg" in
     *evals/results/*) ;;
     *) continue ;;
@@ -66,9 +83,7 @@ while IFS= read -r sha; do
   printf '%s\n' "$msg" \
     | sed -n 's/^[[:space:]]*A11-COVERED:[[:space:]]*//p' \
     | grep -oE '[0-9a-f]{7,40}' || true
-done < <(git log --format=%H "$INTRO"..HEAD) > /tmp/.a11-covered.$$ 2>/dev/null || true
-covered="$(cat /tmp/.a11-covered.$$ 2>/dev/null || true)"
-rm -f /tmp/.a11-covered.$$
+done <<< "$SHAS" | sed '/^$/d')"
 
 # 从提交说明里抽出留档路径（只看 evals/results/ 下的 .md；去重）。
 record_paths() { # record_paths <msg>
@@ -91,7 +106,7 @@ has_complete_record() { # has_complete_record <msg>
 is_covered() {
   # 精确匹配 short sha（≥7 位）或 full sha；避免前缀误命中。
   _sha="$1"
-  _short="$(git rev-parse --short "$_sha")"
+  _short="${SHORT_OF_ARR[$_sha]:-}"
   printf '%s\n' "$covered" | while IFS= read -r c; do
     [ -n "$c" ] || continue
     if [ "$c" = "$_sha" ] || [ "$c" = "$_short" ]; then echo hit; break; fi
@@ -102,31 +117,34 @@ is_covered() {
   done | grep -q hit
 }
 
+# 逐提交检查：只有改了角色 SKILL.md 或改了契约 role_permissions 段的提交才需要留档。
+# 两个集合各用一次范围查询（与旧逐提交 git show -G 同判据；实测提交集合完全一致）。
+declare -A CAND=()
+while IFS= read -r _s; do [ -n "$_s" ] && CAND["$_s"]=1; done \
+  < <(git log --format=%H "$INTRO"..HEAD -- 'apt-*/SKILL.md')
+while IFS= read -r _s; do [ -n "$_s" ] && CAND["$_s"]=1; done \
+  < <(git log -G'role_permissions' --format=%H "$INTRO"..HEAD -- apt-dir/apt_contract.yaml)
+
 # 逐提交检查：改动相关文件 && 提交说明缺 evals/results/ && 未被后续提交点名承担 ⇒ FAIL。
-# -G'role_permissions' 只看 diff 中真正出现该键的提交（不是整文件包含），避免误报。
 missing=""
 while IFS= read -r sha; do
   [ -n "$sha" ] || continue
-  touched="$(git show --format= --name-only "$sha" -- 'apt-*/SKILL.md')"
-  rp="$(git show --format= -G'role_permissions' --name-only "$sha" -- apt-dir/apt_contract.yaml)"
-  if [ -z "$touched" ] && [ -z "$rp" ]; then
-    continue
-  fi
-  msg="$(git log -1 --format=%B "$sha")"
+  [ -n "${CAND[$sha]:-}" ] || continue
+  msg="${MSG_OF_ARR[$sha]:-}"
   # 留档引用必须真落地且完整（-incomplete 不算）。写成什么样的路径都算数，才算旧口径的病。
   has_complete_record "$msg" && continue
   # 自身没写留档，但被后续提交显式点名承担 ⇒ 放过（不改写已 push 历史）。
   if is_covered "$sha"; then
     continue
   fi
-  short="$(git rev-parse --short "$sha")"
-  subj="$(git log -1 --format=%s "$sha")"
+  short="${SHORT_OF_ARR[$sha]:-}"
+  subj="${SUBJ_OF_ARR[$sha]:-}"
   why="无留档引用"
   if [ -n "$(record_paths "$msg")" ]; then
     why="引用的留档不存在或不完整（-incomplete）"
   fi
   missing="${missing}${short} ${subj}（${why}）"$'\n'
-done < <(git log --format=%H "$INTRO"..HEAD)
+done <<< "$SHAS"
 
 if [ -n "$missing" ]; then
   bad "A11 行为评测留档：以下提交改了契约 role_permissions 或角色 SKILL.md，但没有可用留档（缺引用 / 文件不存在 / 只有 -incomplete 不完整留档）"
