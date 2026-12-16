@@ -1,6 +1,6 @@
 ---
 name: apt-de
-version: 9.1.0
+version: 9.2.0
 description: 开发工程师。何时使用：在派发指定的 worktree 功能分支上按需求与工单实施、code review、commit 并收尾单个子代理时。边界：不碰 GitLab、不 merge/push/发布/回滚，不改共享分支。
 ---
 
@@ -29,4 +29,4 @@ DM 派发的 ticket/SPEC 判据、worktree 绝对路径与分支、文件边界�
 - 不 merge、不 push、不发布、不回滚（四权只属 apt-dm），不判票/AC。共享设备写须授权；测试结束（含失败/超时/放弃）必须退出自己启动的实例并回报命令、结果、设备状态。
 - Android 前置按 `team/00-runtime-boundary.md` 第 4 节确认，缺失标 `[SKILL_UNAVAILABLE]`；除环境探测外不跑初始化脚本，脚本用 `APT_SCRIPTS` 绝对路径。
 - 工具映射见 `references/CHECKLIST.md`（IR-1a~1g → review-verify.sh / check-apt.sh）；项目配置优先。
-- 必用 `implement`、`tdd`（点名表 `apt-dir/ops/optional-skills.md`，调用见 `apt-dir/team/07b-dispatch.md`）：`implement` 单票闭环，`tdd` 下位必用，不得跳过红绿；不可用标 `[SKILL_UNAVAILABLE]` 并直读 `SKILL.md`。
+- 必用 `implement`、`tdd`、`code-review`（点名表 `apt-dir/ops/optional-skills.md`，调用见 `apt-dir/team/07b-dispatch.md`）：`implement` 单票闭环，`tdd` 下位必用，不得跳过红绿；不可用标 `[SKILL_UNAVAILABLE]` 并直读 `SKILL.md`。

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
-#       [--profile standard|full] [--with pde,am,ae,tm,te,research,device]
+#       [--profile lite|standard|full] [--with pde,am,ae,research]
 #       [--require-artifacts|--no-artifact-check]
 # --with：在基础档位上追加正交能力。重复/空白项会归一化。
 # --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
@@ -54,8 +54,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$PROFILE" in
-  standard|full) ;;
-  *) echo "bad profile: $PROFILE（want standard|full）" >&2; exit 2 ;;
+  lite|standard|full) ;;
+  *) echo "bad profile: $PROFILE（want lite|standard|full）" >&2; exit 2 ;;
 esac
 ADDONS="$(printf '%s' "$ADDONS" | tr ',' ' ' | tr -s '[:space:]' ' ' | sed 's/^ *//;s/ *$//')"
 # --harness 名单的**唯一**判定口（2026-12-11 修 P1-1）：此前四处 `case " $HARNESS " in
@@ -81,7 +81,7 @@ if [ "$USER_MODE" = 1 ]; then
   fi
   TARGET="$HOME"
 else
-  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--profile standard|full] [--with ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
+  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--profile lite|standard|full] [--with ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
 fi
 
 REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
@@ -101,7 +101,7 @@ if [ "$USER_MODE" = 1 ] || [ "$TARGET" = "$HOME" ]; then
 fi
 
 # billion-context 是启动链的一部分：客户端 endpoint 流量必须由 bili 启动的本地代理承载。
-# 两个档位安装后都能启动；测试用 BILI_BIN 指向确定性 fixture。
+# 三个档位安装后都能启动；测试用 BILI_BIN 指向确定性 fixture。
 BC="$REPO/apt-dir/scripts/billion-context.sh"
 [ -x "$BC" ] || { echo "install-skills: 缺 billion-context.sh（无法校验启动代理）" >&2; exit 3; }
 bash "$BC" install || { echo "install-skills: billion-context/bili 启动链检查失败" >&2; exit 3; }
@@ -130,10 +130,44 @@ for d in $out; do
 done
 [ -n "$DIRS" ] || { echo "no skill dir resolved for --harness '$HARNESS'" >&2; exit 2; }
 
+# ---- Lite 档（2026-12-15）：单 agent 快速档 ------------------------------------
+# 只装 apt-lite 一个技能 + assert-guard + 规范基线；不装角色、checks、team/ops、bin。
+# 不跑 check-apt：Lite 没有契约门禁流程，验证靠项目测试 + assert-guard。
+if [ "$PROFILE" = "lite" ]; then
+  [ -z "$ADDONS" ] || { echo "install-skills: --profile lite 不接受 --with（收到 $ADDONS）" >&2; exit 2; }
+  lite_rel=""
+  for rel in $DIRS; do
+    mkdir -p "$TARGET/$rel"
+    rm -rf "$TARGET/$rel/apt-lite"
+    if [ "$MODE" = "copy" ]; then
+      cp -r "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
+    else
+      ln -sfn "$REPO/apt-lite" "$TARGET/$rel/apt-lite"
+    fi
+    [ -n "$lite_rel" ] || lite_rel="$rel"
+    echo "lite skill -> $TARGET/$rel/apt-lite ($MODE)"
+  done
+  mkdir -p "$TARGET/apt-dir/scripts" "$TARGET/apt-dir/references"
+  cp "$REPO/apt-dir/apt_contract.yaml" "$REPO/apt-dir/requirements.txt" "$TARGET/apt-dir/"
+  cp "$REPO/apt-dir/scripts/assert-guard.sh" "$TARGET/apt-dir/scripts/"
+  chmod +x "$TARGET/apt-dir/scripts/"*.sh 2>/dev/null || true
+  rm -rf "$TARGET/apt-dir/references"
+  mkdir -p "$TARGET/apt-dir/references"
+  cp -r "$REPO/apt-de/references/." "$TARGET/apt-dir/references/"
+  cat <<EOF
+apt-lite ready: $TARGET
+  skill    : $TARGET/$lite_rel/apt-lite
+  assert   : $TARGET/apt-dir/scripts/assert-guard.sh
+  baseline : $TARGET/apt-dir/references
+下一步：读 apt-lite/SKILL.md，按「澄清 → 实现 → 验证提交」三步走。
+EOF
+  exit 0
+fi
+
 # bin 必须随安装分发：唯一 CLI apt-dir/bin/apt 在那里，scripts/check-apt.sh 只是转发壳。
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness bin scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/tm/de/reviewer（2026-12-07 起 TM 常驻并进 standard）；full = 完整角色集，含 TE/evidence。
+#   standard = dir/dm/tm/te/de；full = 完整角色集，另含 AM/PDE/AE 与 research/evidence。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
@@ -218,6 +252,8 @@ LEGACY_SKILLS="$(awk '
 for rel in $DIRS; do
   mkdir -p "$TARGET/$rel"
   for s in $LEGACY_SKILLS; do rm -rf "$TARGET/$rel/$s"; done
+  # Lite 档不是角色（不进契约 skills），切到 standard/full 时单独清掉。
+  rm -rf "$TARGET/$rel/apt-lite"
   # 换档清理：契约登记、但本档不装的角色技能目录必须删掉（否则 full→standard 会残留）。
   for s in $ALL_ROLES; do
     case "$SKILLS_SP" in *" $s "*) ;; *) rm -rf "$TARGET/$rel/$s" ;; esac

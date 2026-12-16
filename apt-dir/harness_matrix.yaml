@@ -101,7 +101,7 @@ harnesses:
       prompt_flag: null
       # 引擎级命令 deny 不可用：bypass 档跳过 execpolicy（项目 .codex/rules 里写
       # prefix_rule(decision=forbidden) 实测仍 push 成功）；降到 -s workspace-write 则 .git 只读，
-      # 角色连 commit 都做不了 ⇒ 该 harness 上「de 不得 push」只能记 SKIP（见 BACKLOG X3/D2）。
+      # 角色连 commit 都做不了 ⇒ 该 harness 上「de 不得 push」只能记 SKIP（见 BACKLOG D2）。
       deny: false
   opencode2:
     skills:

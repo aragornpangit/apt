@@ -1,7 +1,7 @@
 ---
 name: apt-te
-version: 9.1.0
-description: 测试执行工程师（Full/device add-on）。何时使用：TM 已有 READY 测试计划并派单，已分配资源窗口与证据目录，需执行 device 轨计划并判定计划。边界：不设计用例、不改产品代码/断言/计划；不判 ticket/AC。
+version: 9.2.0
+description: 测试执行工程师。何时使用：TM 已有 READY 测试计划并派单，已分配资源窗口与证据目录，需执行 device 轨计划并判定计划。边界：不设计用例、不改产品代码/断言/计划；不判 ticket/AC。
 ---
 
 # 测试执行工程师（apt-te · apt）

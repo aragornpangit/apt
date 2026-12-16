@@ -2,19 +2,20 @@
 
 **APT（A Product-team Toolkit，原名 APDT）—— 多角色软件交付技能包。**
 
-默认 3 阶段：DIR 定义 AC → DM 拆票 → DE 实现 → DE 自审逐票判词 → DM 按 SPEC 交付；SPEC、调研、设备执行按需插入。角色职责见 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md) 与各角色 `SKILL.md`，工作流只认 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
+Standard 默认分 3 阶段：**定义**（DIR 确认 AC，PDE 按需落 SPEC）→ **实施**（DM 拆票，DE 一票一 commit）→ **评审交付**（DE 自审、DM 合流与推送）。调研和设备执行是阶段内条件动作。工作流只认 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
 
 ## 安装
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/de
-bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 完整角色集 + TE + evidence
+bash apt-dir/scripts/init-project.sh <项目根>                  # standard：dir/dm/tm/te/de
+bash apt-dir/scripts/install-skills.sh <项目根> --profile lite # 单 agent 小改快路径
+bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 完整角色集 + evidence
 bash apt-dir/scripts/install-skills.sh <项目根> --profile standard --with pde
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # 只建目录，之后按需装
 ```
 
-两档与 `--with` 组合、harness/运行平台探测见 [`QUICKSTART.md`](QUICKSTART.md)。安装默认软链，`--copy` 建副本；产物目录由 `init-project.sh` 建。安装末尾只跑契约 `runtime_ids` 声明的秒级开工门。细节见 [`apt-dir/OPS.md`](apt-dir/OPS.md)。
+三档与 `--with` 组合、harness/运行平台探测见 [`QUICKSTART.md`](QUICKSTART.md)。Lite 只装单 agent 技能与断言守卫；Standard/Full 的安装默认软链，`--copy` 建副本。细节见 [`apt-dir/OPS.md`](apt-dir/OPS.md)。
 
 ## 检查
 
@@ -24,7 +25,7 @@ bash apt-dir/bin/apt verify --verbose <项目根>  # 显示每个 OK 项
 bash apt-dir/scripts/check-apt.sh <项目根>      # 兼容转发壳，等价 apt verify
 ```
 
-结构事实由 `apt-dir/apt_contract.yaml` 与 `harness_matrix.yaml` 驱动；规则归属、门与产物契约见 [`DESIGN.md`](DESIGN.md)。仓库自检还跑负控与单测：`bash apt-dir/checks/run-negative.sh`、`python3 -m unittest discover -s tests`。
+结构事实由 `apt-dir/apt_contract.yaml` 与 `harness_matrix.yaml` 驱动；规则归属、门与产物契约见 [`DESIGN.md`](DESIGN.md)。仓库自检还跑负控与单测：`bash apt-dir/checks/run-negative.sh`、`python3 tests/run_suite.py --all`；快速/慢集成分层可分别用 `--fast` / `--slow`。
 
 ## 深度阅读
 

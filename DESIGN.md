@@ -23,13 +23,13 @@
 
 形态由「是否持有跨任务状态」决定：DIR 持授权、DM 持 merge/push 权与集成 worktree、AM 持调研线编排、TM 持测试线编排（且需派 TE），故常驻 pane；PDE / DE / AE / TE 是单任务子代理（含未参与实现的 DE 自审 session），派发即生、只回报派发者、结束即回收。完整拓扑、派发边与写权表见 [`team/01-org.md`](apt-dir/team/01-org.md)，派发机制见 [`team/07b-dispatch.md`](apt-dir/team/07b-dispatch.md)。
 
-两档把默认面收窄为 `standard`（DIR / DM / TM / DE，DE 自审从 DE 角色池另派 fresh session），`profile_addons` 允许叠加 `pde/am/ae/te/research/device`；Full 是完整角色集。档位是安装选择，不是流程节点。执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
+三个档位共用同一套安装选择，不占流程节点：`lite` 只装单 agent 技能与断言守卫；`standard`（DIR / DM / TM / TE / DE）是默认面，`profile_addons` 允许叠加 `pde/am/ae/research`；`full` 是完整角色集。Standard/Full 的执行路径只有一条：`定义 → 实施 → 评审交付` 3 阶段，调研、readiness、设备执行都是阶段内条件动作。
 
 工作颗粒固定为 `{seq}.ac{NN}` / SPEC / ticket：AC 是验收原子，SPEC 是产品目标也是集成、全量测试、合流、push 与回滚的粒度，ticket 是实现判词颗粒。同一 SPEC 下全部 ticket 构成评审集合，由未参与实现的 DE 自审 session 逐票判词；交付粒度是 SPEC，不是单票。角色主责颗粒与判词口径见 [`team/01-org.md`](apt-dir/team/01-org.md) 与角色 `SKILL.md`。
 
 ## 3. 产物契约
 
-产物类型以 `apt-dir/artifacts/*.schema.yaml` 与契约 `naming_contract` / `workflow_contract` 为准；权威写者与必备证据块见 [`team/01-org.md`](apt-dir/team/01-org.md) 的写权表。schema 字段分三类：**标识**（seq / version / 上级引用）、**内容**（业务字段）、**证据**（`cmd` / `exit` / `sha`）。门按 schema 校验必填并重放证据块一次；重放失败即产物无效。产物位置按项目约定（见 `team/05-dirs.md`），schema 只管形状不管路径。
+产物类型以 `apt-dir/artifacts/*.schema.yaml` 与契约 `naming_contract` / `workflow_contract` 为准；权威写者与必备证据块见 [`team/01-org.md`](apt-dir/team/01-org.md) 的写权表。schema 字段分三类：**标识**（seq / version / 上级引用）、**内容**（业务字段）、**证据**（`cmd` / `exit` / `sha`）。已落地的门按对应 schema 校验必填并重放可执行证据；尚未落地的产物类型按 `harness/BACKLOG.md` D1 记为结构化校验债务。产物位置按项目约定（见 `team/05-dirs.md`），schema 只管形状不管路径。
 
 ## 4. 门架构
 

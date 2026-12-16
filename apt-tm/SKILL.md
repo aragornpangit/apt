@@ -1,6 +1,6 @@
 ---
 name: apt-tm
-version: 9.1.0
+version: 9.2.0
 description: 测试计划工程师（TM，常驻）。何时使用：首张 DE 派工前把 AC 转成可执行验证面；开发线 DONE 后编排 TE 执行并收口证据与报告。
 ---
 
@@ -37,4 +37,4 @@ DIR 指派、SPEC 正文的验收判据与 `## 验证面`、审查过的 readine
 - 只写 `docs/test/plan`、`docs/test/report`；不改产品代码、SPEC、工单或测试断言。
 - 不执行测试、不判 testplan 结果、不判票、不判合并或发布、不闭环 AC：merge/push/回滚/发布只归 `apt-dm`，逐票判词归 `apt-de`，AC 裁决归 DIR。
 - 设备窗口由本角色按资源占用编排分配；同一设备同一时刻只允许一个 TE。TE 只进各自集成 worktree，不让其自建或销毁 worktree。判定面缺失先立注入面/观测面票，不把「设备上没有该状态」写成已验证；环境起不来写 `[UNK]`，不得把没跑当通过。
-- 必用 `handoff` 交接测试策略与证据收口（产物落 `docs/handoff/`）；技能不可用标 `[SKILL_UNAVAILABLE]` 回报，不静默降级。原始证据须在票完成时由证据 commit 入库，工作区未跟踪文件不算完成证据；脚本用 `$APT_SCRIPTS` 绝对路径。
+- 本角色无必用第三方技能。只有用户在上一会话结束前显式执行同角色 `/handoff` 时，才用 `handoff` 落 `docs/handoff/`，供下一次 TM session 续接；技能不可用标 `[SKILL_UNAVAILABLE]` 回报。原始证据须在票完成时由证据 commit 入库，工作区未跟踪文件不算完成证据；脚本用 `$APT_SCRIPTS` 绝对路径。

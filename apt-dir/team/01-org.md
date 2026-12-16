@@ -19,7 +19,7 @@
 │     ├─ apt-ae{1..N}     [subagent]   实施期一次性取证，由 DM 收口
 ```
 
-档位以契约 `profiles` 为准：Standard 默认 `dir / dm / tm / te / de`，其余按需；Full 展开调研与 TE 执行并含 evidence。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
+档位以契约 `profiles` 为准：Lite 只含单 agent 技能；Standard 默认 `dir / dm / tm / te / de`，其余按需；Full 追加 AM/PDE/AE 与 evidence。Standard/Full 均含 TE。被派发角色只能走 harness 原生 subagent 或命名 agent，不可用标 `[UNK]`，不得降级为 pane；常驻角色容量不足派生同角色 helper（扩容器，不是派发通道），细则见 [`../ops/helper.md`](../ops/helper.md)。
 
 ## 派发边
 

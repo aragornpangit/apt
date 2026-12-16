@@ -53,7 +53,7 @@ evidence、review verdict 是控制产物，不是工作颗粒；acceptance_crit
 
 - SPEC：已批准 SPEC（含需求正文）/调研引用、Proposal 取舍、方案、可测判据、测试接缝、`smoke`（**选填**：一条可执行集成命令 + 期望退出码，DM 在合流后、push 前执行；不写则记 `smoke: none` 并在 SPEC 里说明理由，由 DM 在 ③ 合流后重跑门时**显式接受**并写进交付回报（终审触发时由终审 session 接受）——「没写」不等于「不需要」）、范围外、依赖。
 - ticket：目标、输入、判据、判定面、文件边界、依赖、状态、验证、`gitlab_issue`；状态取值 `REVIEW` / `REOPEN` / `DONE` / `BLOCKED`（均由 `apt-dir/artifacts/ticket.schema.yaml` 的 `status_values` 强制）；`REVIEW` 记 `candidate_commit` / `review_commit` / `evidence_commit`，`REOPEN` 记失败候选 `candidate_commit` + `reopen_reason`（指回判词），`BLOCKED` 记 `reopen_reason`（阻塞源），`DONE` 补 `merge_commit` / `push_remote`；硬件另记设备与退出证据。
-- 验证计划：`seq`、`track`、`status`、SPEC 与 sha256、逐 AC 判定面、纵向交付链、SPEC sha256、WIP；device 轨再加设备矩阵与实验协议。
+- 验证计划：`seq`、`track`、`status`、SPEC 与 sha256、逐 AC 判定面、纵向交付链、WIP；device 轨再加设备矩阵。采集策略按 `apt-dir/policy.md` 因场景选择，不是必填协议。
 
 字段可按项目模板调整；格式完整不能替代内容可验证。
 

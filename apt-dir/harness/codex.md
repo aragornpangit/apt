@@ -7,53 +7,40 @@
 - 角色技能不提供 `/apt-*` 补全：`/` 菜单只有 `/skills` 选择器，技能目录通过 prompt 注入模型（`codex debug prompt-input` 可核对），由模型按任务自行调用。
 - 支持首轮 prompt 的平台可在启动时传入角色技能与任务。
 
-## 多 subagent（0.177.1 实测）
+## 多 subagent（2026-12-15 当前实测）
 
-**结论：apt 的常驻角色在 codex 上不靠 `spawn_agent`。** 当前主要承载是 `opencode2` / `pi` / `codex` 三家；codex 若要真的开出多 subagent，必须同时满足两件事：
+**结论：Codex + `unv-ty` + `deepseek-v4.1-flash-1017` 可以完成原生 `spawn_agent` 闭环。** 2026-12-15 在该组合上实测，子代理能够收到任务正文、执行工作并回报；因此 apt 不再把第三方网关 subagent 标为结构性不可用，X3 已收口。
 
-1. **配置已就位**（本机 2026-12-14 实查 `~/.codex/config.toml`）：
-   ```toml
-   [features]
-   multi_agent_v2 = true
+同一会话还观察到一种可恢复的投递现象：首次 `spawn_agent` 后子代理偶尔只显示空任务壳；对同一 agent 发送 follow-up 后任务正文送达，子代理完成审查并正常返回。处置是重发一次 follow-up，不把它判成通道不可用；若 follow-up 仍无正文，再按 `[SUBAGENT_UNAVAILABLE]` 降级并保留现场。
 
-   [agents]
-   default_subagent_model = "deepseek-v4.1-flash-1017"
-   default_subagent_reasoning_effort = "medium"
-   ```
-   子 agent 用的模型由 `[agents] default_subagent_model` 决定，与主会话模型可以不同。写错键名会直接 `unknown configuration field` 退出 —— `-c` 只认真实存在的字段，例如 `include_apply_patch_tool`、`tools.apply_patch_tool_type` 这类想象出来的键都是错的。`[profiles.x]` 表在 0.177.1 **已废弃**，只能 `<name>.config.toml` + `--profile`。
-2. **提示里显式要求派生**：`multi_agent_v2 = true` 只是「允许」，codex **不会主动 spawn**。子代理注入的 developer 消息里有一条 `<multi_agent_mode>` 明写「不要主动派生子代理，除非用户或项目 AGENTS.md/技能明确要求」。所以必须像下面这样把要求写进提示：
-   ```bash
-   codex exec "Spawn 3 subagents named a1/a2/a3 in parallel, each answers a distinct word, then report all three."
-   ```
+当前配置（本机 `~/.codex/config.toml`）：
 
-### 但第三方网关下必废（X3，根因已定位）
+```toml
+model_provider = "unv-ty"
 
-**提示写对了也拿不到回报。** 2026-12-14 用 0.177.1 + `unv-ty` 网关复测：`spawn_agent` 确实开出子线程（`agent_path: /root/probe1`，子线程 rollout 与父会话同名落盘），`wait` 也正常返回，但子代理**收不到任务正文**。
+[features]
+multi_agent_v2 = true
 
-一手证据（子线程 rollout 的 ordinal 10）：
+[agents]
+default_subagent_model = "deepseek-v4.1-flash-1017"
+default_subagent_reasoning_effort = "medium"
 ```
-Message Type: NEW_TASK
-Task name: /root/probe1
-Sender: /root
-Payload:
+
+原生派发仍要求提示或项目规则明确授权派生；`multi_agent_v2 = true` 只表示能力开启，Codex 不会仅凭配置主动 spawn。角色任务按契约派发，子代理只向派发者回报。
+
+### 历史失败（2026-12-14，已被当前实现推翻）
+
+2026-12-14 用当时配置复测时，`spawn_agent` 能创建子线程，但任务正文进入 `encrypted_content`，子代理只看到空 `Payload:`。该读数只保留为历史回归背景，不再作为当前能力判定。升级 Codex、provider 或模型后，应重新跑一次最小载荷派发→执行→`wait_agent`→核对回报；通过即按原生通道使用。
+
+### 隔离式兜底
+
+`codex exec` 仍可用于需要独立进程、独立上下文的单次任务：
+
+```bash
+codex exec --dangerously-bypass-approvals-and-sandbox -C <worktree> '<prompt>'
 ```
-正文走的是紧随其后的一个 `type: "encrypted_content"` 块（152 字节密文），**明文段里没有任务内容**。子代理因此只看到一个空的 `Payload:`，回 `What would you like me to work on in /tmp/x3probe?`。同一份 rollout 里，父会话侧的任务正文同样只存在于 `reasoning` 的密文块。
 
-⇒ 这是**通道能力**问题，不是提示词问题：加密载荷只有官方 ChatGPT 后端能解开，任何第三方 `base_url` 都拿不到明文。可验证的排除项：
-
-- `-c features.multi_agent_v2.encrypt_messages=false` / `.plaintext_messages` / `.disable_encryption` —— 三个都 `unknown configuration field`，没有这个开关。
-- `wire_api = "chat"` —— 已不支持，`Error loading config.toml: wire_api = "chat" is no longer supported ... set wire_api = "responses"`。
-- 换 `model_catalog.json` 里 `multi_agent_version: v1` 的老模型 —— 网关侧直接 503（`No available channel for model deepseek-v3.2`），测不到。
-
-**因此 apt 的口径**：第三方网关 = `spawn_agent` 结构性不可用，记 `[SUBAGENT_UNAVAILABLE]` 并由本 pane 代行，别再调 `-c`；换回官方后端才值得重测。
-
-### 兜底三档（按优先级）
-
-1. **`codex exec` 一次性进程** —— 实测可用：`codex exec --dangerously-bypass-approvals-and-sandbox -C <worktree> '<prompt>'` 能执行命令并把 stdout 带回（最小探针 `echo SUB_OK` 1.6s 返回），技能按项目 `.agents/skills/` 正常加载；`--json` 取结构化事件、`-o <file>` 取末条消息、`--ephemeral` 不落会话文件。**边界**：独立进程，不共享主会话上下文，不受 `[agents] max_concurrent_threads_per_session` 管控；只能承担**互不依赖、需要进程隔离**的单元，不能当「在主会话里开子代理」用。前提是派发方**显式声明这是 X3 兜底**，输出按「外部进程的独立结论」归档，不冒充子代理回报。
-2. **主 pane 自代** —— 记 `[SUBAGENT_UNAVAILABLE]`，零新增机制，代价是并行度归零。
-3. **换 harness 承载该角色** —— claude（`Agent` + `.claude/agents/<role>.md`）、codebuddy（`Agent` + `.codebuddy/agents/<role>.md`）、pi（`subagent` + `.pi/agents/<role>.md`）三家均已实测跑通闭环。
-
-收口判据：X3 主判据（原生 `spawn_agent` 闭环且**载荷明文送达**）在官方后端上通过后，第 1 档降为「可选并行手段」。详见 [`BACKLOG.md`](BACKLOG.md) X3。
+它不共享主会话上下文，不冒充原生子代理回报；只在任务需要进程隔离或原生通道实测失败时使用。主 pane 自代与非 Codex harness 承载仍可作为故障降级。
 
 ## 沙箱与 herdr
 

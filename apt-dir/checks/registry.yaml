@@ -83,6 +83,13 @@ checks:
   expect_token: 技能超预算 apt-dir
 - file: 90-structure.sh
   ids:
+  - A3b
+  level: block
+  desc: A3b 负控：lite_skill.budget 压到 1 ⇒ 红（2026-12-15 加）
+  negative: 'sed -i ''s/^  budget: 2200/  budget: 1/'' apt-dir/apt_contract.yaml'
+  expect_token: 技能超预算 apt-lite
+- file: 90-structure.sh
+  ids:
   - A3c
   level: block
   desc: A3c 预算棘轮（skill_budgets 涨价须 AUTHORIZED-BY 授权，降不设限）

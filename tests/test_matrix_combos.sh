@@ -26,7 +26,13 @@ done
 [ -n "$TSV" ] || TSV="/tmp/apt-matrix-$(date +%Y%m%d-%H%M%S).tsv"
 
 ROLES="$(cd "$S/../.." && pwd -P)"
-ROLE_DIRS="$(cd "$ROLES" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
+CONTRACT="${APT_CONTRACT_YAML:-$ROLES/apt-dir/apt_contract.yaml}"
+ROLE_DIRS="$(python3 - "$CONTRACT" <<'PY'
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
+print(" ".join((c.get("skills") or {}).keys()))
+PY
+)"
 HARNESSES="$(bash "$S/harness-matrix.sh" list | tr '\n' ' ')"
 RUNTIMES="herdr orca"
 

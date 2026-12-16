@@ -184,9 +184,10 @@ class AptRegressionTests(unittest.TestCase):
         rs = contract["third_party_skills"]["role_skills"]
         self.assertEqual(rs["apt-dir"], ["grilling"])
         self.assertEqual(rs["apt-dm"], ["to-tickets", "implement-spec"])
-        # 2026-12-09：DE 主技能改为 implement（完整单票闭环），tdd 仍为下位必用技能
-        self.assertEqual(rs["apt-de"], ["implement", "tdd"])
+        # 2026-12-15：implement 会调用 code-review，pi 白名单必须显式授予，不能只靠可读路径。
+        self.assertEqual(rs["apt-de"], ["implement", "tdd", "code-review"])
         self.assertEqual(rs["apt-am"], [])
+        self.assertEqual(rs["apt-tm"], [], "TM 不得把 handoff 当必用技能")
         self.assertEqual(contract["closure_budgets"]["pane_max"], 300)
         self.assertEqual(contract["closure_budgets"]["subagent_max"], 400)
 
@@ -259,6 +260,75 @@ class AptRegressionTests(unittest.TestCase):
         line = next(ln for ln in tpl.splitlines() if ln.strip().startswith("skills:"))
         actual = [x.strip() for x in line.split(":", 1)[1].split(",") if x.strip()]
         self.assertEqual([x.strip() for x in example.group(1).split(",")], actual)
+        self.assertIn("code-review", actual)
+
+    def test_canonical_docs_follow_contract_surfaces(self):
+        """公开入口与正典必须跟随契约，不保留已退役的 add-on/旧命名口径。"""
+        contract = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        standard = " ".join(role.removeprefix("apt-")
+                             for role in contract["profiles"]["standard"]["roles"])
+        addons = set(contract["profile_addons"])
+
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        quickstart = (REPO / "QUICKSTART.md").read_text(encoding="utf-8")
+        design = (REPO / "DESIGN.md").read_text(encoding="utf-8")
+        self.assertIn("standard：" + "/".join(standard.split()), readme)
+        self.assertNotIn("--with device", quickstart)
+        self.assertNotIn("--with device", design)
+        self.assertNotIn("--with device", (REPO / "apt-dir/team/05-dirs.md").read_text())
+        addon_line = next(
+            line for line in quickstart.splitlines()
+            if line.startswith("`--with` 可组合：")
+        )
+        addon_names = addon_line.split("（AM+AE）", 1)[0]
+        self.assertEqual(
+            set(re.findall(r"`([^`]+)`", addon_names)) - {"--with"},
+            addons,
+        )
+
+        naming = (REPO / "apt-dir/team/04-naming.md").read_text(encoding="utf-8")
+        self.assertEqual(naming.count("| SPEC |"), 1)
+        self.assertNotIn("{seq}.ac{NN}-{slug}-{YYMMDD}T{HHMM}-V{N}.md", naming)
+        self.assertNotIn("SPEC 名使用 `{seq}.ac{NN}`", naming)
+        self.assertNotIn("ana 继承父 ticket", naming)
+        self.assertNotIn("SPEC 与 SPEC", naming)
+
+        dirs = (REPO / "apt-dir/team/05-dirs.md").read_text(encoding="utf-8")
+        self.assertNotIn("产品需求（DIR 写入）", dirs)
+        self.assertIn("技术规格（PDE 写入）", dirs)
+        workflow = (REPO / "apt-dir/team/06-workflow.md").read_text(encoding="utf-8")
+        self.assertNotIn("实验协议", workflow)
+        discipline = (REPO / "apt-dir/team/07-discipline.md").read_text(encoding="utf-8")
+        self.assertNotIn("DIR 已批的 readiness", discipline)
+        self.assertNotIn("SPEC 级终审 → merge", discipline)
+        quick_delivery = next(
+            line for line in quickstart.splitlines()
+            if line.startswith("3. **评审与交付**")
+        )
+        self.assertIn("条件", quick_delivery)
+
+    def test_codex_third_party_subagent_status_records_current_probe(self):
+        """2026-12-15 实测：unv-ty + deepseek-v4.1-flash-1017 可完成 subagent 闭环。"""
+        backlog = (REPO / "apt-dir/harness/BACKLOG.md").read_text(encoding="utf-8")
+        codex = (REPO / "apt-dir/harness/codex.md").read_text(encoding="utf-8")
+        for body in (backlog, codex):
+            self.assertIn("2026-12-15", body)
+            self.assertIn("unv-ty", body)
+            self.assertIn("deepseek-v4.1-flash-1017", body)
+            self.assertIn("subagent", body)
+        self.assertIn("可以完成原生 `spawn_agent` 闭环", codex)
+        self.assertIn("**DONE（2026-12-15）**", backlog)
+        self.assertNotIn("第三方网关 = `spawn_agent` 结构性不可用", codex)
+
+    def test_changelog_keeps_current_history_small(self):
+        """当前 CHANGELOG 只保留近期版本，旧版本进入归档。"""
+        changelog = REPO / "apt-dir/CHANGELOG.md"
+        archive = REPO / "docs/history/CHANGELOG-archive.md"
+        self.assertLessEqual(len(changelog.read_text(encoding="utf-8").splitlines()), 80)
+        self.assertTrue(archive.is_file())
+        self.assertIn("CHANGELOG-archive.md", changelog.read_text(encoding="utf-8"))
 
     def test_link_install_needs_no_fixed_project_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -391,13 +461,13 @@ class AptRegressionTests(unittest.TestCase):
         """退役档位与未知 add-on 必须早失败，不能静默装成错误的角色面。"""
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "proj"
-            for retired in ("lite", "lab"):
+            for retired in ("lab",):
                 bad = run(
                     "bash", INSTALL, target, "--profile", retired,
                     "--harness", "codebuddy",
                 )
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
-                self.assertIn("want standard|full", bad.stderr)
+                self.assertIn("want lite|standard|full", bad.stderr)
 
             unknown = run(
                 "bash", INSTALL, target, "--profile", "standard",
@@ -409,7 +479,7 @@ class AptRegressionTests(unittest.TestCase):
     def test_profiles_are_declared(self):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
         self.assertEqual(contract["profiles"]["default"], "standard")
-        self.assertEqual(set(contract["profiles"]), {"default", "standard", "full"})
+        self.assertEqual(set(contract["profiles"]), {"default", "lite", "standard", "full"})
         self.assertEqual(
             contract["profiles"]["full"]["roles"],
             ["apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
@@ -436,7 +506,7 @@ class AptRegressionTests(unittest.TestCase):
         for profile in ("standard", "full"):
             self.assertEqual(contract["profiles"][profile]["issue_tracking"], "optional")
             self.assertEqual(contract["profiles"][profile]["handoff"], "on_demand")
-        self.assertNotIn("lite_skill", contract)
+        self.assertEqual(contract["lite_skill"]["name"], "apt-lite")
 
     def test_ticket_schema_requires_terminal_fields_only_after_review(self):
         """REVIEW 不得要求尚未发生的 merge/push；DONE 才要求终态字段。"""
@@ -564,7 +634,8 @@ class AptRegressionTests(unittest.TestCase):
             {"standard": {"phases": ["define", "build", "review_deliver"]}},
         )
         self.assertNotIn("review_task", flow)
-        self.assertEqual(units["apt-dir"]["primary"], ["{seq}.spc-*"])
+        self.assertEqual(units["apt-dir"]["primary"], ["{seq}.ac{NN}"])
+        self.assertNotIn("批 SPEC", contract["hermes_index"]["apt-dir"])
         self.assertEqual(units["apt-dm"]["primary"], ["{seq}.tck{NN}"])
         self.assertEqual(units["apt-dm"]["delivery_unit"], "spec")
         self.assertEqual(units["apt-de"]["primary"], ["{seq}.tck{NN}"])
@@ -654,7 +725,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertIn("环境", body, str(path))
 
     def test_deprecated_tck_bundle_names_absent_from_live_tree(self):
-        """旧交付单元名只允许留在负向检查与测试里。"""
+        """旧交付单元名只允许留在负向检查、测试与历史归档里。"""
         deprecated = (
             "tckBundle", "ticket-batch", "tickets-one-go", "onego",
             "tck-onego", "tckbuddle", "tckbundle", "票据批次",
@@ -668,7 +739,8 @@ class AptRegressionTests(unittest.TestCase):
         for path in REPO.rglob("*"):
             if not path.is_file() or path.suffix not in suffixes:
                 continue
-            if path in allowed or "attic" in path.parts or ".worktrees" in path.parts or ".git" in path.parts:
+            if path in allowed or "attic" in path.parts or "history" in path.parts \
+                    or ".worktrees" in path.parts or ".git" in path.parts:
                 continue
             # Claude Code 自建 worktree 落在 `.claude/` 下，不是项目发布内容；
             # 否则另一会话的 worktree 里保留的历史术语会让本树单测假红。
@@ -677,6 +749,48 @@ class AptRegressionTests(unittest.TestCase):
             body = path.read_text(encoding="utf-8", errors="ignore")
             for old in deprecated:
                 self.assertNotIn(old, body, f"{path}: deprecated term {old}")
+
+    def test_lite_profile_installs_only_single_agent_surface(self):
+        """Lite 是单 agent 快速档：只装 apt-lite + assert-guard + 规范基线。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "lite-project"
+            raw = run("bash", INSTALL, target, "--profile", "lite", "--harness", "codebuddy")
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            skills = target / ".codebuddy/skills"
+            self.assertTrue((skills / "apt-lite/SKILL.md").is_file())
+            self.assertFalse((skills / "apt-dm").exists())
+            self.assertFalse((target / "apt-dir/checks").exists())
+            self.assertFalse((target / "apt-dir/bin").exists())
+            self.assertTrue((target / "apt-dir/scripts/assert-guard.sh").is_file())
+            self.assertTrue((target / "apt-dir/requirements.txt").is_file())
+            self.assertTrue((target / "apt-dir/references/python.md").is_file())
+            text = (skills / "apt-lite/SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("assert-guard.sh", text)
+
+    def test_lite_profile_rejects_with_addons(self):
+        """Lite 没有角色组合：--with 必须被拒（exit 2），不静默忽略。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = run("bash", INSTALL, Path(tmp) / "p", "--profile", "lite", "--with", "pde")
+            self.assertEqual(raw.returncode, 2, raw.stdout + raw.stderr)
+
+    def test_lite_profile_is_declared_in_contract(self):
+        """Lite 是档位而不是角色：技能面单列，安装命令必须可执行。"""
+        contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
+        self.assertEqual(contract["profiles"]["lite"]["roles"], [])
+        self.assertEqual(contract["profiles"]["lite"]["skills"], ["apt-lite"])
+        self.assertEqual(contract["lite_skill"]["name"], "apt-lite")
+        self.assertEqual(contract["lite_skill"]["budget"], 2200)
+        self.assertIn("<project-root>", contract["lite_skill"]["install"])
+        # 预算不进 skill_budgets：apt-lite 不是角色，否则 A3c 会把它当角色涨价。
+        self.assertNotIn("apt-lite", contract["skill_budgets"])
+        self.assertIn("apt-lite/SKILL.md", contract["version_sources"])
+        self.assertNotIn("apt-lite", contract.get("skills") or {})
+
+    def test_public_cli_advertises_lite_install(self):
+        """公开 help 与实际安装器必须接受同一档位集合。"""
+        result = run("bash", REPO / "apt-dir/bin/apt", "help", "install")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("--profile lite|standard|full", result.stdout)
 
     def test_rea_fully_decoupled_from_apt_ae(self):
         """2026-12-14 用户裁定：apt-ae 彻底解耦 REA。
@@ -1194,16 +1308,14 @@ class AptRegressionTests(unittest.TestCase):
         contract["third_party_skills"]["role_skills"]
         source = REPO / "apt-de/SKILL.md"
         backup = source.read_text(encoding="utf-8")
-        # 把必用声明里的 tdd 换成一个未声明技能（保留别处提及）。
-        # 声明行可能是单技能（`- 必用 `tdd`（`）或多技能（`- 必用 `implement`、`tdd`（`），
-        # 只替换声明子句里的 `tdd` token；正文其余提及保留，验证 A6f 只认「必用」声明子句。
-        stripped = backup.replace(
-            "- 必用 `implement`、`tdd`（",
-            "- 必用 `implement`、`grilling`（",
-        ).replace(
-            "- 必用 `tdd`（",
-            "- 必用 `grilling`（",
-        )
+        # 把必用声明里的首个 tdd token 换成一个未声明技能（保留正文别处提及）。
+        # 不锁技能列表顺序：契约新增必用技能时，样本仍只验证 A6f 读取「必用」声明子句。
+        lines = backup.splitlines(keepends=True)
+        for idx, line in enumerate(lines):
+            if line.startswith("- 必用") and "`tdd`" in line:
+                lines[idx] = line.replace("`tdd`", "`grilling`", 1)
+                break
+        stripped = "".join(lines)
         self.assertNotEqual(stripped, backup, "测试前提不成立：声明行未匹配")
         # 不修改工作树里的受跟踪文件：在临时技能目录里放一份被改坏的 apt-de，
         # 其余角色用软链。并发跑测试时不会互相看到中间态，也不会因中断留下半成品。
@@ -1323,7 +1435,8 @@ class AptRegressionTests(unittest.TestCase):
         self.assertTrue(ci.is_file(), "缺 .gitlab-ci.yml")
         text = ci.read_text(encoding="utf-8")
         self.assertIn("check-apt.sh", text)
-        self.assertIn("unittest discover", text)
+        self.assertIn("tests/run_suite.py --fast", text)
+        self.assertIn("tests/run_suite.py --slow", text)
         # 负控也必须由 CI 执行：2026-11-22 修 A1 样本写死 7.0.3 时发现，
         # 负控从 P1 起就没有任何 job 调用，门抓不到违规也无人知道。
         self.assertIn("run-negative.sh", text)
@@ -1587,7 +1700,7 @@ class AptRegressionTests(unittest.TestCase):
             self.assertTrue((REPO / role / "SKILL.md").is_file(), "%s 内置技能应落盘" % role)
             self.assertIn(role, contract["profiles"]["full"]["roles"])
         # 04 前把 TM 当旧角色逐字段删除的断言方向已失效：契约把 TM/TE 全登记为内置。
-        self.assertIn("apt-tm", contract["third_party_skills"]["role_skills"])
+        self.assertEqual(contract["third_party_skills"]["role_skills"].get("apt-tm"), [])
         self.assertIn("apt-tm", contract.get("role_permissions") or {})
         self.assertNotIn("apt-tm", contract.get("role_tools") or {}, "TM 是常驻 pane，不申请执行工具")
         self.assertNotIn("apt-tm", contract.get("naming", {}).get("roles") or [], "TM 不是命名角色")
@@ -1603,11 +1716,30 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("FAIL", te)
         self.assertIn("INCONCLUSIVE", te)
         self.assertIn("不改产品代码", te)
+        self.assertNotIn("device add-on", te)
+        self.assertNotIn("Full/device", te)
+        self.assertNotIn("Standard/Full", te)
         # 2026-12-07：TE 的派发者是 TM；写回 "仅由 apt-dm 派发" 即与 test_execution.dispatcher 冲突。
         self.assertIn("仅由 `apt-tm`", te)
         self.assertNotIn("仅由 `apt-dm` 派发", te)
         self.assertNotIn("test_contract", contract.get("workflow_contract") or {})
         self.assertEqual(contract["skills"]["apt-te"]["subagent_of"], "apt-tm")
+        for rel in (
+            "apt-dir/harness/pi-coding-agent-agents/apt-te.md",
+            "apt-dir/harness/claudecode-agents/apt-te.md",
+            "apt-dir/harness/codebuddy-agents/apt-te.md",
+        ):
+            template = (REPO / rel).read_text(encoding="utf-8")
+            self.assertNotIn("device add-on", template, rel)
+            self.assertNotIn("Full 内置", template, rel)
+            self.assertNotIn("Standard 与 Full", template, rel)
+        tm = (REPO / "apt-tm/SKILL.md").read_text(encoding="utf-8")
+        handoff = (REPO / "apt-dir/team/03-comms.md").read_text(encoding="utf-8")
+        optional = (REPO / "apt-dir/ops/optional-skills.md").read_text(encoding="utf-8")
+        self.assertNotIn("必用 `handoff`", tm)
+        self.assertIn("用户", handoff)
+        self.assertIn("同一角色", handoff)
+        self.assertIn("无必用", optional)
         self.assertEqual(contract["skills"]["apt-tm"]["kind"], "pane")
         self.assertEqual(contract["skills"]["apt-te"]["dispatch"], "subagent")
         install = (REPO / "apt-dir/scripts/install-skills.sh").read_text()
@@ -1674,11 +1806,10 @@ class AptRegressionTests(unittest.TestCase):
             ignore=shutil.ignore_patterns(".git", ".worktrees", "__pycache__", "tests", "results"),
             dirs_exist_ok=True,
         )
-        # 生产 apt-de/SKILL.md 大于 A3b 静态门限 3000 B；这是仓库当前的既有不一致，
-        # 与本例的 A3c 预算棘轮无关。删当前文本里三处安全的同义冗余（消息 PASS 与
+        # A3c 用例先构造能通过 A3b 的 fixture，再覆盖预算值验证棘轮。删当前文本里三处安全的同义冗余（消息 PASS 与
         # 自审文件判词重复、职责 2 的「不改判据凑绿」与总述重复、工具映射句尾的
-        # 「项目配置优先」），把 fixture 副本压到 <=3000 B；既不改生产 SKILL.md、
-        # 也不削弱 A3c 对涨价授权的断言。
+        # 「项目配置优先」），按契约当前预算校验 fixture；既不改生产 SKILL.md、
+        # 也不写死已过期的静态上限。
         # 2026-12-14：原先第一条删的是「开头地点状语重复 worktree」，该冗余已在生产
         # SKILL.md 修掉（改为「在派发的 worktree 内按 DM 的 SPEC 判据实施」），故换一条。
         fixture_de = root / "apt-de/SKILL.md"
@@ -1687,11 +1818,16 @@ class AptRegressionTests(unittest.TestCase):
             "消息/commit message 的 PASS 不算证据。",
             "DE 不改判据凑绿。",
             "项目配置优先。",
+            "并直读 `SKILL.md`。",
         ):
             self.assertIn(redundant, fixture_text)
             fixture_text = fixture_text.replace(redundant, "", 1)
         fixture_de.write_text(fixture_text, encoding="utf-8")
-        self.assertLessEqual(len(fixture_de.read_bytes()), 3000)
+        contract_data = yaml.safe_load(
+            (REPO / "apt-dir/apt_contract.yaml").read_text(encoding="utf-8")
+        )
+        de_budget = contract_data["skill_budgets"]["apt-de"]
+        self.assertLessEqual(len(fixture_de.read_bytes()), de_budget)
 
         contract_path = root / "apt-dir/apt_contract.yaml"
         contract = yaml.safe_load(contract_path.read_text(encoding="utf-8"))
@@ -2110,7 +2246,9 @@ else:
             root = Path(tmp)
             state, log, env = self._fake_orca(root)
             state.write_text(json.dumps({"terminals": [], "sessions": {}}))
-            env = dict(env, APT_PLATFORM="orca")
+            # 固定被测 harness：否则在 Codex 会话里 harness-detect 会选中 first_prompt=true，
+            # 只发一条合并 prompt，与本用例要验证的非 first_prompt 两条投递路径不符。
+            env = dict(env, APT_PLATFORM="orca", APT_HARNESS="codebuddy")
             spawn = REPO / "apt-dir/scripts/spawn-helper.sh"
             confirm = REPO / "apt-dir/scripts/helper-report.sh"
             close = REPO / "apt-dir/scripts/close-helper.sh"

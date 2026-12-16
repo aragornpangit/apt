@@ -378,6 +378,21 @@ while IFS=$'\t' read -r skill budget; do
     bad "[STRUCTURE] 技能超预算 $skill ($size > $budget B)"
   fi
 done < <(python3 -c 'import os,yaml;[print(k+"\t"+str(v)) for k,v in yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")).get("skill_budgets",{}).items()]')
+# Lite 档预算（2026-12-15）：apt-lite 不是角色，预算登记在 lite_skill.budget，
+# 不进 skill_budgets（否则 A3c 棘轮把它当角色涨价）；由本门直接控上限。
+while IFS=$'\t' read -r lskill lbudget lrel; do
+  [ -n "$lskill" ] || continue
+  # lite 不是 Standard/Full 角色；只有 lite 档或维护仓全量模式才要求该技能落盘。
+  [ -z "${APT_PROFILE:-}" ] || [ "$APT_PROFILE" = "lite" ] || continue
+  lf="$SKILLS_DIR/$lrel/SKILL.md"
+  [ -f "$lf" ] || { bad "[STRUCTURE] lite 技能缺失 $lskill（$lf）"; continue; }
+  lsize="$(wc -c < "$lf")"
+  if [ "$lsize" -le "$lbudget" ]; then
+    ok "技能预算 $lskill ($lsize <= $lbudget B，lite)"
+  else
+    bad "[STRUCTURE] 技能超预算 $lskill ($lsize > $lbudget B，lite)"
+  fi
+done < <(python3 -c 'import os,yaml;c=yaml.safe_load(open(os.environ["APT_CONTRACT_YAML"],encoding="utf-8")) or {};l=c.get("lite_skill") or {};print(str(l.get("name",""))+"\t"+str(l.get("budget",0))+"\t"+str(l.get("path","")))')
 }
 
 a3c_check() {

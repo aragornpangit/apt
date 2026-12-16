@@ -5,15 +5,12 @@
 开发线按**两级分权 ＋ 独立评审 gate**：一个开发单元一个 worktree，由 DM 建/收。建开发 worktree 必须显式 `--base`（同轮各票共用集成分支或 DIR 指定起点，契约 `dev_worktree`；缺省不回落 HEAD）——否则并行票的基线各自游走，评审对象与被合对象不再同一个 diff。DE 不自建或切换 worktree。脚本提供隔离路径而非沙箱，越界仍靠自检与评审核对。
 
 1. `apt-de`（工程师）：按 tdd 三律（先红、最小实现、绿后自审）在自己 worktree 的功能分支上实施、测试、自审并 commit，只列自己获授权的路径；不 merge、不 push、不改共享分支。功能分支上的 commit 不进主干，是后续评审的不可变对象。
-2. `apt-dm`（经理）：收到 SPEC / 需求 / bug 后按风险决定实施方式：设备、性能、注入或实验需求走 DIR 已批的 readiness（TM 产出）；DM 不派 TM
-   过 A14；软件轨不产 readiness：验证面唯一来源是 SPEC 的 `## 验证面` yaml 块，由 A14 校验。随后用 `to-tickets` 拆票并批量派 `apt-de`。同一 SPEC 下
-   2–3 个互不依赖、文件不重叠的微票可交给同一 DE，但每票独立 commit 与证据，均进入同一 SPEC 的评审集合。
-   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后将同一 SPEC 下的全部 ticket 交给
-   **未参与该 SPEC 任一票实现**的 DE 自审 session；每票独立 PASS/FAIL/INCONCLUSIVE，ticket 评审始终必需，跨票架构/共享契约/
-   高风险 SPEC 再加 SPEC 级终审。每个 SPEC 在其 integration 分支上走 SPEC 级终审 → merge → **合流后重跑门** → 一次 push
-   （以合流后的树重跑，不用合流前的读数给合流后的树签收）；ticket 在此之前保持 `REVIEW`。DM 不直接实施、不代 commit、不代替独立评审；AC 的最终闭环裁决
-   仍归 DIR。
-3. `apt-te`（受限执行者）：Full 内置，Standard 用 `device` add-on（已有 READY plan 时也可只加 `te`）；按 tm READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
+2. `apt-dm`（经理）：按 [`06-workflow.md`](06-workflow.md) 的 3 阶段和条件分支实施；DM 不派 TM。用 `to-tickets`
+   拆票并批量派 `apt-de`，同轮 2–3 个无依赖、文件不重叠的微票可同 DE，但仍一票一 commit、一票一证据。
+   实施期需调研时派 `apt-ae`，由 DM 汇总并管理生命周期。DE 完工后，把同一 SPEC 的全部票交给未参与实现的
+   DE 自审 session 逐票判定；非 PASS 时保留原判词，DM 核环境后派新 session。收尾只认 `06-workflow.md`
+   的条件终审、merge、合流后重跑门和一次 push。
+3. `apt-te`（受限执行者）：按 TM READY 计划与 TM 分配的资源与证据目录执行测试，只写证据目录并对 testplan 给 PASS/FAIL/INCONCLUSIVE；不设计用例、不改产品代码/断言、不判 ticket/AC。它不形成 TE 再派发层级。
 
 `git add` 只写本 worktree 的 index，不跨 worktree 传递；分支是仓库共享 ref，worktree 只签出其中一条 —— 传递靠功能分支上的 commit，不靠暂存区。提交前检查工作区状态，不用宽泛暂存覆盖他人改动。冲突需逐文件理解两侧改动，不能只因一侧更新就整份覆盖。清理工作区、分支或进程前确认所有权和未完成工作，不使用模糊匹配杀死进程。
 

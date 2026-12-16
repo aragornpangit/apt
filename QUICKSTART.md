@@ -1,4 +1,4 @@
-# apt 快速上手：Standard 默认 / Full 完整
+# apt 快速上手：Lite / Standard / Full
 
 默认 Standard 薄路径：定义 → 实施 → 评审交付。SPEC、调研、issue、handoff、board 都按需启用。档位见 [`README.md`](README.md)；工作流正典见 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
 
@@ -7,6 +7,7 @@
 ```bash
 npm install -g billion-context --prefix=~/.local
 bash apt-dir/scripts/init-project.sh <项目根>                  # Standard（默认）
+bash apt-dir/scripts/install-skills.sh <项目根> --profile lite # 单 agent、小改动
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # Full：先建目录
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 或 --profile standard --with pde
 bash apt-dir/scripts/install-skills.sh --user --harness all    # 可选：用户级发现根
@@ -16,7 +17,7 @@ bash apt-dir/scripts/install-skills.sh --user --harness all    # 可选：用户
 
 1. **定义**：DIR 确认目标、范围外与 AC；小改动把 AC 写进 ticket，完整需求先落 `docs/pd/acceptance/` 交用户确认。
 2. **实施**：DM 用 `to-tickets` 拆票、建 worktree；DE 一票一 commit；同一 SPEC 下全部票构成评审集合。
-3. **评审与交付**：DM 派未参与实现的 DE 自审逐票判词；全票 PASS 后按 SPEC 走四段次序：SPEC 级终审（另派 fresh DE session）→ merge → 合流后重跑门（`apt verify --full`）→ push。
+3. **评审与交付**：DM 派未参与实现的 DE 自审逐票判词；全票 PASS 后执行 merge → 合流后重跑门（`apt verify --full`）→ push。命中契约 `final_review.triggers` 时，在 merge 前条件增加一次 SPEC 级终审。
 
 
 ## 3. 查
@@ -33,11 +34,12 @@ bash apt-dir/scripts/check-apt.sh .       # 兼容入口（等价 apt verify）�
 
 | 需要 | 选择 |
 |---|---|
+| 单人、小改动（≤5 文件），不需要多角色流程 | Lite |
 | 多票、跨模块、需要独立复核 | Standard（默认） |
 | SPEC、调研、PDE 草案 | Standard `--with pde` 或 `--with research` |
-| 设备/性能执行与长时采集 | Standard `--with device` 或 Full |
+| 设备/性能执行与长时采集 | Standard（已含 TM/TE）或 Full |
 
-`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TE）/ `te`（仅项目已有 READY plan）。TM 已在 Standard 本体，无 `tm` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
+`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）。TM/TE 已在 Standard 本体，无 `tm` / `te` / `device` add-on。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
 
 ## 5. 读什么
 

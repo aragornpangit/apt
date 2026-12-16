@@ -8,17 +8,16 @@
 没有既有约定时，可采用以下可选布局：
 
 ```text
-docs/pd/spec/       产品需求（DIR 写入）
 docs/pd/acceptance/ AC 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
 docs/pd/spec/      技术规格（PDE 写入）
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
-docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；tm 写入；`{seq}.tp{NN}-…-V{N}.yaml`）
-docs/test/report/ 测试报告（tm 写入；`{seq}.tr{NN}`）
-docs/dev/evidence/ Full/`--with device`（已有 READY plan 时也可用 `te`）TE 与设备采集证据（TM 分配、TE 写入指定子目录）
+docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；apt-tm 写入；`{seq}.tp{NN}-…-V{N}.yaml`）
+docs/test/report/ 测试报告（apt-tm 写入；`{seq}.tr{NN}`）
+docs/dev/evidence/ TE 与设备采集证据（TM 分配、TE 写入指定子目录；TM/TE 均属 Standard）
 docs/analysisDpt/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/human/human-arch/  人工编写的架构说明
 docs/human/human-plan/  人工编写的计划
-docs/handoff/      角色续接件（**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
+docs/handoff/      角色续接件（用户在会话结束前显式触发 `handoff`；仅**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）
                    ＋ 验收处置表（条件件：`{seq}-disposition-*.tsv`；直通 PASS 不生成。DM 单写，DIR 裁决、DE 自审核证据）
                    ※ 跨角色**通信**不走这里：走 `inbox/` + 门铃（ops/comms.md）或平台原生回报通道。
 inbox/<role>/      启用收件箱适配器后的运行时消息

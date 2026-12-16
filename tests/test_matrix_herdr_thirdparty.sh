@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -n "$TSV" ] || TSV="${TMPDIR:-/tmp}/apt-herdr-18-$(date +%Y%m%d-%H%M%S).tsv"
+[ -n "$TSV" ] || TSV="${TMPDIR:-/tmp}/apt-herdr-roles-$(date +%Y%m%d-%H%M%S).tsv"
 
 PY="${APT_PYTHON:-}"
 if [ -z "$PY" ] || ! "$PY" -c 'import yaml' >/dev/null 2>&1; then
@@ -56,15 +56,12 @@ if [ ! -d "$TP_SRC" ]; then
   exit 0
 fi
 
-# full 档覆盖当前完整角色集，含 TE。
-ROLES="$(cd "$REPO" && ls -d apt-*/ 2>/dev/null | sed 's#/$##' | tr '\n' ' ')"
-[ -n "$ROLES" ] || { echo "读不到角色目录（$REPO/apt-*/）" >&2; exit 3; }
-
 # 契约侧事实：角色 → 必用技能；explicit_only；vendored
 CONTRACT_TSV="$("$PY" - "$CONTRACT" <<'PY'
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}
 t = c.get('third_party_skills') or {}
+print('roles\t-\t%s' % ','.join((c.get('skills') or {}).keys()))
 for role, skills in (t.get('role_skills') or {}).items():
     print('role\t%s\t%s' % (role, ','.join(skills or [])))
 print('names\t-\t%s' % ','.join(t.get('names') or []))
@@ -77,6 +74,8 @@ PY
 )"
 [ -n "$CONTRACT_TSV" ] || { echo "契约 third_party_skills 解析失败" >&2; exit 3; }
 ks() { printf '%s\n' "$CONTRACT_TSV" | awk -F'\t' -v k="$1" -v r="$2" '$1==k && ($2==r || r=="-"){print $3}'; }
+ROLES="$(ks roles - | tr ',' ' ')"
+[ -n "$ROLES" ] || { echo "契约 skills 为空，读不到角色集合" >&2; exit 3; }
 
 # herdr 可达性 + pane→harness 真事实（⑤）
 herdr_ok=0; timeout 20 herdr pane list >/dev/null 2>&1 && herdr_ok=1

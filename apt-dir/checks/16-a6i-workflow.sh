@@ -34,7 +34,7 @@ def text(role):
     except OSError:
         return ""
 
-# 2026-11-26：TM 移出；2026-12-05：TE 恢复为 testplan 执行者；Full 内置，Standard 可经 te/device add-on 获得。
+# 2026-11-26：TM 移出；2026-12-05：TE 恢复为 testplan 执行者；Standard/Full 均内置。
 roles = {r: text(r) for r in ("apt-dir", "apt-am", "apt-ae", "apt-pde", "apt-dm",
                               "apt-de", "apt-tm", "apt-te")}
 am, ae, director, pde, dm = (roles[k] for k in ("apt-am", "apt-ae", "apt-dir", "apt-pde", "apt-dm"))
@@ -61,7 +61,7 @@ checks = []
 # 契约声明每个产物目录的唯一写者；写者必须在自己的 SKILL.md 里点名该目录
 # （角色知道自己的产物落在哪，是可执行性的一部分）。
 # **不**反向断言「其他角色不许提到该目录」—— 交接时引用上游产物路径是合法的
-# （DIR 批 SPEC、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
+# （DIR 签收用户批准的需求正文、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
 owners = flow.get("artifact_owners") or {}
 for artifact, owner in owners.items():
     if owner not in installed:
@@ -434,7 +434,7 @@ checks += [
          "any_ticket_not_pass", "accepted_risk_or_scope_change",
          "deferred_or_must_now", "audit_trail_requested"}),
     ("角色主责颗粒 DIR", (work_units.get("apt-dir") or {}).get("primary") ==
-     ["{seq}.spc-*"]
+     ["{seq}.ac{NN}"]
      and (work_units.get("apt-dir") or {}).get("approval") is None),
     ("角色主责颗粒 DM", (work_units.get("apt-dm") or {}).get("primary") ==
      ["{seq}.tck{NN}"]

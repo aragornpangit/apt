@@ -327,11 +327,10 @@ apt_skill_prompt() {
   ref="$(apt_skill_ref "$h" "$name")"
   tree_mode="$(apt_tool_mode "$h")"
   if [ "$h" = "codex" ] && [ "$tree_mode" = "herdr" ]; then
-    # 2026-12-14 实测更正：codex 0.177.1 + `[features] multi_agent_v2 = true` **有** spawn_agent/
-    # send_message/wait_agent 三件套，旧文案「默认无子代理编排工具」已不成立；真正的问题在通道：
-    # 第三方网关把 agent 间载荷放进 `encrypted_content`，子代理收不到正文（BACKLOG X3）。
-    # 故文案改成「能开、但可能空载荷」的事实陈述，并把兜底顺序指到 harness/codex.md，不在 prompt 里写死禁令。
-    printf '请立即使用技能 `%s`（%s）。若当前 harness 提供 spawn_agent / send_message / wait_agent（codex 0.177 起默认提供），只能在本 pane 现有人员架构内使用；子代理收不到任务正文时按 `apt-dir/harness/codex.md` 的多 subagent 一节处置，不擅自用 exec 起进程冒充子代理。完全读取并执行技能；角色为 `%s`。%s' \
+    # 2026-12-15：unv-ty + deepseek-v4.1-flash-1017 已验证 spawn_agent / send_message /
+    # wait_agent 原生闭环（BACKLOG X3 DONE）。启动文案直接启用原生通道；失败时由
+    # harness/codex.md 的当前探测与降级规则处置。
+    printf '请立即使用技能 `%s`（%s）。当前 harness 提供 spawn_agent / send_message / wait_agent 时，按契约使用原生 subagent，且只能在本 pane 现有人员架构内派发；原生通道失败时按 `apt-dir/harness/codex.md` 的多 subagent 一节处置，不擅自用 exec 起进程冒充子代理。完全读取并执行技能；角色为 `%s`。%s' \
       "$ref" "$name" "$label" "$extra"
     return 0
   fi

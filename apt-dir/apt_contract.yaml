@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.1.0
-date: "2026-12-14"
+version: 9.2.0
+date: "2026-12-15"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -23,7 +23,7 @@ exit_codes:
 # 短索引（≤60 字符）：给下游「索引型」消费方（如 Hermes 的技能列表按 60 字符截断）用。
 # 正典语义在 SKILL.md 的 description（含「何时使用」触发句），不要为了短索引去削正典。
 hermes_index:
-  apt-dir: 需求入口与总协调者。澄清需求、确认 AC、批 SPEC、派任务、跨域裁决。
+  apt-dir: 需求入口与总协调者。澄清需求、确认 AC、派任务、跨域裁决。
   apt-dm: 开发经理。拆工单、派实现/评审/AE 调研、按授权 merge/push。
   apt-de: 开发工程师。implement 内跑 code-review 自审、留 rc/产物，按票判据实证。
   apt-am: 分析经理。拆调研任务、并行派 AE、复核证据并汇总 Proposal 报告。
@@ -99,7 +99,7 @@ harness_permission_files:
   codex:
     project_settings: null
     role_settings_dir: null
-    note: 沙箱与审批是 CLI/profile 级，本机未见项目级权限载具
+    note: 沙箱与审批是 CLI/profile 级，本机未见项目级权限载具；unv-ty + deepseek-v4.1-flash-1017 已于 2026-12-15 验证原生 subagent 闭环
   opencode2:
     project_settings: opencode.json
     role_settings_dir: null
@@ -313,6 +313,7 @@ version_sources:
   - apt-ae/SKILL.md
   - apt-tm/SKILL.md
   - apt-te/SKILL.md
+  - apt-lite/SKILL.md
 
 # 项目命名（唯一来源）：项目名、角色名前缀、角色集合、旧名白名单。
 # 2026-11-22 项目改名时由散落在散文里的名字收拢到这里 —— 改名/换品牌只改这一段，
@@ -331,6 +332,7 @@ naming:
   legacy_allowlist:
     - README.md
     - apt-dir/CHANGELOG.md
+    - docs/history/CHANGELOG-archive.md
     - apt-dir/checks/registry.yaml
     # 2026-12-10：迁移脚本把历史 PRD 命名迁到新格式，其夹具必须造旧名；非现行产物。
     - apt-dir/scripts/migrate-naming.sh
@@ -431,9 +433,29 @@ profiles:
     research: on_demand
     handoff: on_demand
     gates: [all, negative, evals]
+  lite:
+    roles: []
+    skills: [apt-lite]
+    artifacts: []
+    issue_tracking: off
+    research: off
+    handoff: off
+    gates: [assert-guard]
+
+# Lite 档（2026-12-15）：单 agent 快速档。它不是角色，不进 skills / role_skills，
+# 也不参与角色编排；只共用 assert-guard（规范基线随安装铺到 apt-dir/references）。
+lite_skill:
+  name: apt-lite
+  path: apt-lite
+  # 预算登记在这里而不是 skill_budgets：apt-lite 不是角色，进 skill_budgets 会被 A3c
+  # 当作「角色预算涨价」要求 AUTHORIZED-BY。上限由 A3b 直接校验。
+  budget: 2200
+  shared_scripts: [assert-guard.sh]
+  baseline_dir: apt-dir/references
+  install: "install-skills.sh <project-root> --profile lite"
 
 # 正交能力（2026-12-06）：基础档位之上按需组合，install-skills.sh --with 读取。
-# research/device 是便捷组合；单角色能力默认只装该角色，不把其它职责一起带进来。
+# research 是便捷组合；单角色能力默认只装该角色，不把其它职责一起带进来。
 # TM/TE 已在 standard 本体，不再有独立 te/device 装配档。
 profile_addons:
   pde: [apt-pde]
@@ -472,19 +494,18 @@ third_party_skills:
   # 下列技能名 + 分平台调用方式 + [SKILL_UNAVAILABLE] 降级，缺一即 FAIL。
   role_skills:
     # 2026-12-01 瘦身：必用层只保留「缺了就做不了本职」的技能。
-    # grill-me / grill-with-docs / handoff 仍安装、仍可点名，但不再作为 DIR/DM/AM 开工前置；
+    # grill-me / grill-with-docs / handoff 仍安装、仍可由用户点名，但不再作为任何角色开工前置；
     # `grilling` 保留，因为它是 grill-* 的转发目标，也是 DIR 直接压力访谈的入口。
     apt-dir: [grilling]
     apt-pde: [to-spec]
     apt-dm: [to-tickets, implement-spec]
-    # 2026-12-09：DE 单票闭环主技能改为 implement（上游 implement 自己调 tdd + code-review +
-    # 定期验证 + commit）；tdd 仍保留为必用下位技能 —— implement 的「where possible」不能由
-    # DE 自行放宽成「不可能」，红绿循环是硬纪律。
-    apt-de: [implement, tdd]
+    # 2026-12-15：implement 正文会显式调用 tdd 与 code-review。pi 子代理不继承技能清单，
+    # 因此三者都必须是角色必用技能，才能由契约生成完整白名单。
+    apt-de: [implement, tdd, code-review]
     # 2026-12-14：REA 已彻底解耦，apt-ae 必用层只剩 research（渠道取证/一手来源/证据分级）。
     apt-ae: [research]
     apt-am: []
-    apt-tm: [handoff]
+    apt-tm: []
 
   # 优先级 1「产物适配」（A 方案：约束写进派发 prompt / 角色 SKILL.md，不做 wrapper 副本）。
   # 这四个上游技能默认把产物发布到外部 issue tracker / .scratch / ADR，与 apt 目录约定冲突。
@@ -634,7 +655,7 @@ workflow_contract:
   # DE 以同一 SPEC 的票集合为自审范围，却必须逐 ticket 留独立判词与 rc/产物；DM 不代写判词。
   role_work_units:
     apt-dir:
-      primary: ["{seq}.spc-*"]
+      primary: ["{seq}.ac{NN}"]
     apt-dm:
       primary: ["{seq}.tck{NN}"]
       delivery_unit: spec
@@ -699,8 +720,8 @@ workflow_contract:
       triggers: [cross_ticket_architecture, shared_contract, high_risk]
 
   # 产物归属：每个产物目录的**唯一权威写者**。机检据此做**正向**结构断言：写者必须点名该目录。
-  # 反向断言（其他角色不许提到）刻意不做——交接时引用上游产物路径是合法的（DIR 批 SPEC、
-  # DM 收 SPEC 路径），反向断言会把正常交接判成越权。这比匹配固定中文句子稳：措辞会变，归属不会。
+  # 反向断言（其他角色不许提到）刻意不做——交接时引用上游产物路径是合法的
+  # （DIR 签收用户批准的需求正文、DM 收 SPEC 路径），反向断言会把正常交接判成越权。
   # 例外：docs/handoff 与 docs/dev/evidence 是共享**物理目录**，不是共享文件权威。
   # 每类文件仍按 team/05-dirs.md 与 workflow_contract 指定唯一写者（如 disposition 仅 DM 落盘）。
   # 显式列在 shared_artifact_dirs，避免目录本身被误判为「无主」。
