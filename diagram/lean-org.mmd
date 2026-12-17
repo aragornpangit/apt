@@ -1,0 +1,23 @@
+flowchart TB
+  U["用户"] --> DIR["apt-dir · pane<br/>需求入口 / AC 最终裁决<br/>无 PDE：to-spec 直接落 SPEC"]
+
+  subgraph PANE["常驻 pane（4）"]
+    DIR
+    DM["apt-dm · pane<br/>拆票 / worktree / 集成 / merge·push"]
+    AM["apt-am · pane<br/>调研报告唯一写者<br/>无 AE：亲自按渠道矩阵取证留痕"]
+    TM["apt-tm · pane<br/>readiness / 测试计划与报告<br/>无 TE：直接执行采集写 evidence"]
+  end
+
+  subgraph SUB["subagent（2）"]
+    DE["apt-de{1..N}<br/>一票一 DE / 一票一 commit<br/>code-review 作者自检"]
+    RV["apt-spec-reviewer{1..N}<br/>fresh context 独立评审<br/>逐票 PASS / FAIL / INCONCLUSIVE"]
+  end
+
+  DIR -->|"派发"| DM
+  DIR -->|"派发（按需调研）"| AM
+  DIR -->|"派发（device 轨）"| TM
+  DM -->|"派发"| DE
+  DM -->|"派发"| RV
+  DM <-.->|"只读 / 结论直连"| TM
+  DE <-.->|"只读 / 结论直连"| RV
+  DE <-.->|"只读 / 结论直连"| TM

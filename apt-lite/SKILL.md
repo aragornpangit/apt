@@ -1,6 +1,6 @@
 ---
 name: apt-lite
-version: 9.4.0
+version: 9.7.0
 description: 单 agent 快速档。何时使用：单人、小改动（≤5 文件）直接实现并验证，不需要多角色与流程时。边界：不做 SPEC/工单/交接件/多角色编排；不默认 push。
 ---
 
@@ -23,7 +23,7 @@ description: 单 agent 快速档。何时使用：单人、小改动（≤5 文�
 
 - 不建 SPEC/ticket/issue/handoff/board，不派子代理，不起 pane。
 - 不 merge/push 他人分支，不覆盖他人改动，不改断言迁就实现。
-- 超过 5 文件、跨模块、公共 API/数据迁移：升级到 Standard（DIR/DM/DE/apt-spec-reviewer；设备轨加 `--with device`）。
+- 超过 5 文件、跨模块、公共 API/数据迁移：升级到 Lean（默认：DIR/DM/AM/DE/TM/apt-spec-reviewer）或 Standard（DIR/DM/DE/apt-spec-reviewer；设备轨加 `--with device`）。
 
 ## 失败处置
 

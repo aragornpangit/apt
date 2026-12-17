@@ -1,0 +1,35 @@
+flowchart TB
+  subgraph P1["① 定义 define"]
+    D1["DIR 用 grilling 收束需求<br/>AC 落 docs/pd/acceptance/ 交用户确认"] --> Q1{"需要技术取证？"}
+    Q1 -->|"是：DIR 派 AM"| AM["AM 拆取证单元并行派 AE<br/>AE 逐渠道扫描留痕只交证据件<br/>AM 复核汇总，写唯一 {seq}.ana{NN} 含 Proposal"] --> SPEC
+    Q1 -->|"否"| SPEC["DIR 派 apt-pde<br/>用 to-spec 落 SPEC<br/>落盘即完成、不再审批"]
+    SPEC --> FRZ["定义阶段冻结判据与口径<br/>SPEC 的 ## 验收判据 写 criteria_freeze<br/>frozen_at / by: apt-dir / 逐 AC 口径定义"]
+    FRZ --> TRK{"device 轨？"}
+    TRK -->|"否：纯软件轨"| P2
+    TRK -->|"是：DIR 派 TM"| RDY["TM 写 readiness V1 + A14<br/>docs/test/plan/{seq}.tp{NN}"] --> P2
+  end
+
+  subgraph P2["② 实施 build"]
+    P2["DM to-tickets 拆票 / implement-spec 编排<br/>DM 按显式 --base 建 worktree"] --> P2B["DE implement + tdd + code-review 作者自检<br/>一票一 commit"]
+    P2B -.->|"部分票完成"| SMOKE["可选：DM 跑 per-SPEC 早期冒烟<br/>SPEC smoke:（不替代合流后门）"]
+    P2B --> P3
+    SMOKE --> P3
+  end
+
+  subgraph P3["③ 评审与交付 review_deliver"]
+    P3["DM 派 apt-spec-reviewer（fresh，未参与实现）<br/>逐票判 PASS / FAIL / INCONCLUSIVE<br/>判词写 docs/dev/reviews/"] --> ALL{"全票 PASS？"}
+    ALL -->|"否"| RW["返工回路<br/>FAIL：DE 置 REOPEN 修复回 REVIEW<br/>INCONCLUSIVE：DM 核环境 / 证据后续跑<br/>DM 优先复用原 reviewer session 重判"]
+    RW --> BRK{"同票 FAIL+INCONCLUSIVE<br/>累计满 2 轮？"}
+    BRK -->|"否"| P3
+    BRK -->|"是"| BLK["熔断：票置 BLOCKED<br/>升级 DIR 裁决"]
+    ALL -->|"是"| TR2{"device 轨？"}
+    TR2 -->|"是：TM 派 TE 执行"| LOOP["取证回路（门 A23）<br/>① 判据冻结对齐 SPEC（frozen_at / spec_version）<br/>② 授权窗口：DIR 一次授权覆盖 3 轮连拍<br/>③ 每轮开跑前 preflight（device-preflight.sh）<br/>④ 判词只引用钉版量具（sha256 + golden fixture 自证）<br/>⑤ 轮次台账 + 效率预算核销（rounds / wall_minutes / rulings / artifacts）"] --> BRK2{"同判定面同理由<br/>累计满 3 轮？"}
+    BRK2 -->|"否"| Q3
+    BRK2 -->|"是"| ESC["取证熔断：停止重跑<br/>升级 DIR 四选一<br/>改判据 / 改方案 / 接受风险 / 挂账"] --> Q3
+    TR2 -->|"否：纯软件轨"| Q3{"命中 final_review.triggers？"}
+    Q3 -->|"是：条件终审"| FR["SPEC 级终审<br/>fresh apt-spec-reviewer 查全量 diff + AC 覆盖"] --> MERGE
+    Q3 -->|"否：跳过"| MERGE["② merge<br/>SPEC integration 分支一次合并"]
+    MERGE --> GATE["③ 合流后重跑门<br/>apt verify --full + SPEC smoke:"]
+    GATE --> PUSH["④ push（仅 GitLab，一次）<br/>票统一 DONE"]
+    PUSH --> AC["DIR 逐条签收 {seq}.ac{NN}<br/>纯软件轨：判词齐全 + 合流后门通过<br/>device 轨：另凭 TM 测试报告"]
+  end

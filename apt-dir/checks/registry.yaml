@@ -33,7 +33,7 @@ checks:
 
     # ③ 正交开关取值（issue_tracking/research/handoff 也只被声明、无人消费）
 
-    sed -i ''0,/research: optional/s//research: sometimes/'' apt-dir/apt_contract.yaml
+    python3 -c "import pathlib;p=pathlib.Path(''apt-dir/apt_contract.yaml'');t=p.read_text();i=t.index(''  standard:'');j=t.index(''research: optional'',i);p.write_text(t[:j]+''research: sometimes''+t[j+len(''research: optional''):])" 
 
     # ④ 纪律参数交叉校验（resource_locks / reproducibility 此前只在纪律文档里以散文存在）
 
@@ -657,7 +657,7 @@ checks:
   ids:
   - A6i
   level: block
-  desc: A6i 负控：SPEC 写者改成 apt-dir ⇒ 红
+  desc: A6i 负控：SPEC 写者 spec_owner 改成 apt-dir ⇒ 红
   negative: 'python3 - <<''PY''
 
     import yaml
@@ -667,7 +667,67 @@ checks:
     PY
 
     '
-  expect_token: SPEC 归 PDE 且 DIR 不代拟
+  expect_token: SPEC 写者按档明确
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：返工熔断 max_rounds 改成 0 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''));d[''workflow_contract''][''spec_delivery''][''independent_review''][''rework_breaker''][''max_rounds'']=0;open(p,''w'',encoding=''utf-8'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: SPEC 返工回环熔断
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：early_smoke.allowed 改成 false ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''));d[''workflow_contract''][''spec_delivery''][''integration''][''early_smoke''][''allowed'']=False;open(p,''w'',encoding=''utf-8'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: SPEC 早期集成冒烟
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：software_track_ac_signoff.requires_tm_report 改成 true ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''));d[''workflow_contract''][''software_track_ac_signoff''][''requires_tm_report'']=True;open(p,''w'',encoding=''utf-8'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 纯软件轨 DIR 签收不需 TM 报告
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：删掉 apt-de↔apt-spec-reviewer 消息边 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''));d[''workflow_contract''][''direct_message_edges''][''edges'']=[e for e in d[''workflow_contract''][''direct_message_edges''][''edges''] if not (e.get(''from'')==''apt-de'' and e.get(''to'')==''apt-spec-reviewer'')];open(p,''w'',encoding=''utf-8'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 跨线只读/结论消息边
 - file: 16-a6i-workflow.sh
   ids:
   - A6i
@@ -847,3 +907,128 @@ checks:
 
     '
   expect_token: "[A22] 判词 INCONCLUSIVE/FAIL 但结论 PASS"
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：lean 档位重新塞入 apt-te ⇒ 红（新档删 PDE/AE/TE）
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d[''profiles''][''lean''][''roles''].append(''apt-te'')
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: 档位单一_lean六角色
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：默认档位改回 standard ⇒ 红（默认必须是 lean）
+  negative: 'sed -i ''s/^  default: lean/  default: standard/'' apt-dir/apt_contract.yaml'
+  expect_token: 档位默认_lean
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：lean 档 AM 去掉「亲自」取证表述 ⇒ 红（无 AE 时 AM 自扫）
+  negative: sed -i 's/亲自/自行/g' apt-am/SKILL.md
+  expect_token: lean AM 亲自取证
+  env: export APT_PROFILE=lean APT_ROLES='apt-dir apt-dm apt-am apt-de apt-tm apt-spec-reviewer'
+- file: 16-a6i-workflow.sh
+  ids:
+  - A6i
+  level: block
+  desc: A6i 负控：lean 档 TM 去掉直接采集证据目录表述 ⇒ 红（无 TE 时 TM 自执行）
+  negative: sed -i 's/直接采集/直接执行/g' apt-tm/SKILL.md
+  expect_token: lean TM 直接采集
+  env: export APT_PROFILE=lean APT_ROLES='apt-dir apt-dm apt-am apt-de apt-tm apt-spec-reviewer'
+- file: 90-structure.sh
+  ids:
+  - A2b
+  level: block
+  desc: A2b 负控：lean 档 artifacts 混入 full 没有的项 ⇒ 红
+  negative: 'python3 - <<''PY''
+
+    import yaml
+
+    p=''apt-dir/apt_contract.yaml''; d=yaml.safe_load(open(p,encoding=''utf-8''))
+
+    d[''profiles''][''lean''][''artifacts''].append(''bogus'')
+
+    open(p,''w'').write(yaml.safe_dump(d,allow_unicode=True,sort_keys=False))
+
+    PY
+
+    '
+  expect_token: profiles.lean.artifacts 有 full 档不含的项
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：契约 round_breaker.max_rounds 改成 9 而纪律文档仍写 3 轮 ⇒ 红（文档与契约漂移）
+  negative: 'sed -i ''s/max_rounds: 3/max_rounds: 9/'' apt-dir/apt_contract.yaml'
+  expect_token: 文档与契约漂移
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：device testplan 同一理由 4 轮非 PASS 且无 escalation ⇒ 红（取证轮次超限未升级）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows:\n      - {id: W1, granted_by: apt-dir, rounds: [1, 2, 3]}\n      - {id: W2, granted_by: apt-dir, rounds: [4]}\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds:\n    - {round: 1, at: 2026-12-16, verdict: FAIL, reason: loss_frames=3, evidence: ev1, window: W1, minutes: 10}\n    - {round: 2, at: 2026-12-16, verdict: FAIL, reason: loss_frames=3, evidence: ev2, window: W1, minutes: 10}\n    - {round: 3, at: 2026-12-17, verdict: FAIL, reason: loss_frames=3, evidence: ev3, window: W1, minutes: 10}\n    - {round: 4, at: 2026-12-17, verdict: FAIL, reason: loss_frames=3, evidence: ev4, window: W2, minutes: 10}\nPLAN\n"
+  expect_token: 取证轮次超限未升级
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：量具钉版 sha256 与磁盘脚本不一致 ⇒ 红（改脚本必须重跑自证并更新台账）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows: []\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds: []\nPLAN\n"
+  expect_token: 钉版 sha256 与磁盘不一致
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：预算 rounds=2 却跑了 3 轮（理由各不相同、未触发熔断）且无 escalation ⇒ 红（效率预算超支未升级）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows:\n      - {id: W1, granted_by: apt-dir, rounds: [1, 2, 3]}\n      - {id: W2, granted_by: apt-dir, rounds: [4]}\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 2, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds:\n    - {round: 1, at: 2026-12-16, verdict: FAIL, reason: 臂定义未满足, evidence: ev1, window: W1, minutes: 10}\n    - {round: 2, at: 2026-12-16, verdict: FAIL, reason: 样本口径不一致, evidence: ev2, window: W1, minutes: 10}\n    - {round: 3, at: 2026-12-17, verdict: FAIL, reason: 阈值口径争议, evidence: ev3, window: W1, minutes: 10}\nPLAN\n"
+  expect_token: 效率预算超支未升级
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：声明 budget.rounds=9 比熔断上限 3 更松 ⇒ 红（预算不得比熔断更松）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows: []\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 9, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds: []\nPLAN\n"
+  expect_token: 预算不得比熔断更松
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: 'A23 负控：SPEC 的 ## 验收判据 缺 criteria_freeze ⇒ 红（口径必须在定义阶段由 DIR 冻结）'
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\n\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows: []\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds: []\nPLAN\n"
+  expect_token: 定义阶段
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：缺 rulings 裁决台账 ⇒ 红（没有台账就没有可核销的裁决次数）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows: []\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rounds: []\nPLAN\n"
+  expect_token: 缺 rulings
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 负控：preflight.command 指向不存在的脚本 ⇒ 红（预检必须真能跑）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/missing-preflight.sh, last_rc: 0}\n  authorization:\n    windows: []\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds: []\nPLAN\n"
+  expect_token: preflight.command 指向的脚本不存在
+- file: 42-a23-evidence-loop.sh
+  ids:
+  - A23
+  level: block
+  desc: A23 绿样本：SPEC 已冻结口径、量具已钉版自证、预检脚本存在、2 轮未超预算、窗口已授权 ⇒ 绿（防过度收紧）
+  negative: "rm -rf docs/pd docs/test\nmkdir -p docs/test/plan docs/pd/spec tools scripts fixtures\nprintf 'echo collect\\n' > tools/collect.sh\nprintf 'golden\\n' > fixtures/golden.log\nprintf '#!/usr/bin/env bash\\nexit 0\\n' > scripts/preflight.sh\nSHA=$(sha256sum tools/collect.sh | cut -d' ' -f1)\ncat > docs/pd/spec/016.spc-demo-261217T0000-V1.md <<'SPEC'\n# SPEC\n\n## 需求溯源（grill）\ngrill: none\n未决: 无\nreason: 负控夹具\n\n## 需求\n目标\n\n## 验收判据\n\n```yaml\nitems:\n  - {id: \"016.ac40\", scope: IN_SCOPE, status: CONFIRMED, source: grill, claim: c}\ncriteria_freeze:\n  frozen_at: \"2026-12-10\"\n  by: apt-dir\n  definitions:\n    - {ac: \"016.ac40\", definition: \"臂定义=25 拍；样本口径=每拍一行；口径类型=名义；阈值=loss_frames<=0\"}\n```\n\n## 验证面\n\n```yaml\nverification:\n  track: device\n  created_by: apt-pde\n  surfaces:\n    - {spec_ac: \"016.ac40\", surface: device, command: run, evidence: ev, owner: apt-te, state: READY}\n  delivery_chain: []\n  wip_policy: {}\n```\n\n## 方案\nx\nSPEC\ncat > docs/test/plan/016.tp01-device-261217T0000-V1.yaml <<PLAN\nseq: \"016\"\nstatus: READY\nversion: V1\ntrack: device\nplan:\n  cases: []\ndevice_matrix:\n  - {device: d, owner: apt-te}\nevidence_loop:\n  criteria_freeze: {frozen_at: 2026-12-10, spec_version: V1}\n  instrument:\n    script: tools/collect.sh\n    sha256: $SHA\n    selfcheck: {fixture: fixtures/golden.log, rc: 0}\n  preflight: {command: scripts/preflight.sh, last_rc: 0}\n  authorization:\n    windows:\n      - {id: W1, granted_by: apt-dir, rounds: [1, 2, 3]}\n      - {id: W2, granted_by: apt-dir, rounds: [4]}\n  risk_first: {target_acs: [\"016.ac40\"], verdict: feasible}\n  budget: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}\n  rulings: []\n  rounds:\n    - {round: 1, at: 2026-12-16, verdict: FAIL, reason: loss_frames=3, evidence: ev1, window: W1, minutes: 10}\n    - {round: 2, at: 2026-12-17, verdict: FAIL, reason: loss_frames=3, evidence: ev2, window: W1, minutes: 10}\nPLAN\n"
+  expect: 0
+  expect_token: A23 取证回路

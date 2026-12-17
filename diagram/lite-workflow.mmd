@@ -1,0 +1,8 @@
+flowchart LR
+  subgraph WF["Lite 档工作流 · 单 agent"]
+    A["① 分析<br/>直接读需求、定位改动"] --> B["② 实现<br/>单 agent 修改代码"]
+    B --> C["③ 验证<br/>本地测试与检查"]
+    C --> D["④ 断言守卫<br/>assert-guard"]
+    D --> E["交付"]
+  end
+  E -.->|"需要评审 / 多角色协作时"| UP["升级 Lean（默认）或 Standard"]

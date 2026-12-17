@@ -1,0 +1,7 @@
+flowchart TB
+  subgraph LITE["Lite 档 · 单 agent（--profile lite）"]
+    U["用户"] --> A["单 agent<br/>apt-lite 技能<br/>无角色派发 / 无收件箱"]
+    A --> G["门禁：断言守卫 assert-guard"]
+    A --> O["交付：直接改代码 + 本地验证"]
+  end
+  A -.->|"需要多角色交付时升级"| UP["--profile lean（默认）<br/>或 --profile standard"]

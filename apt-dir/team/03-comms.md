@@ -4,11 +4,11 @@
 
 ## 单线回报
 
-直接子代理只通过派发者提供的原生返回通道向**派发者**回报结果、证据与未决项；跨域问题由共同协调者收口。角色间互连、越级与跨部门直连一律禁止（唯一例外是 [`../ops/comms.md`](../ops/comms.md)「允许方向」表列出的边，含 2026-12-14 放开的 `apt-dm ↔ apt-tm`），该禁令与拓扑、角色组合和是否启用收件箱无关。阻塞与能力缺失沿同一方向回报，回报包含目标、结论、产物、证据和未决项。
+直接子代理只通过派发者提供的原生返回通道向**派发者**回报结果、证据与未决项；跨域问题由共同协调者收口。角色间互连、越级与跨部门直连一律禁止（唯一例外是 [`../ops/comms.md`](../ops/comms.md)「允许方向」表列出的跨线只读/结论消息边：`apt-dm ↔ apt-tm`、`apt-de ↔ apt-tm`、`apt-de ↔ apt-spec-reviewer`；`direct_message_edges` 仅放开消息边，派发边与写权不变），该禁令与拓扑、角色组合和是否启用收件箱无关。阻塞与能力缺失沿同一方向回报，回报包含目标、结论、产物、证据和未决项。
 
 **观测通道沿汇报线逐层持有**：下级 pane / terminal 句柄与实时屏幕只归其直接派发者（`apt-dir` → `apt-dm` / `apt-am` / `apt-tm`；`apt-dm` → `apt-de` / `apt-spec-reviewer` / 其派出的 `apt-ae`；`apt-tm` → `apt-te`；`apt-am` → `apt-ae`），不得索取、转交或越级读取。上级核验只用可复核产物（commit SHA、diff、测试输出、日志路径）；集成 ref 只经工单 commit/push 交接，不开放任何原生、收件箱或 Orca 横向直连。
 
-现有裁定的消息边：DM 可直接派 AE 做一次性取证（派生者汇总、管生命周期，该线 AE 由 DM 收口，不走 AM 报告）；测试线整条归产品侧（DIR 派 TM，TM 向 DIR 回报并自主派 TE）；2026-12-14 用户裁定放开 `direct_dm_tm_allowed` —— **DM ↔ TM 有消息边**，测试结论与 readiness 缺口可直达 DM，不强制经 DIR 中转（派发边不变：DM 仍不派 TM、TM 仍由 DIR 派）。历史锚点见 [`../ops/comms.md`](../ops/comms.md)。
+现有裁定的消息边：DM 可直接派 AE 做一次性取证（派生者汇总、管生命周期，该线 AE 由 DM 收口，不走 AM 报告）；测试线整条归产品侧（DIR 派 TM，TM 向 DIR 回报并自主派 TE）；2026-12-14 用户裁定放开 `direct_dm_tm_allowed` —— **DM ↔ TM 有消息边**，测试结论与 readiness 缺口可直达 DM，不强制经 DIR 中转；2026-12-16 推广 `direct_message_edges` 至跨线只读/结论边：`apt-de ↔ apt-tm`（DE 直问测试结论/环境读数）与 `apt-de ↔ apt-spec-reviewer`（判词证据澄清，评审员只读/结论不派活），均不改变派发边：DM 仍不派 TM、TM 仍由 DIR 派、reviewer 仍只由 DM 派。历史锚点见 [`../ops/comms.md`](../ops/comms.md)。
 
 ## 回执三步
 

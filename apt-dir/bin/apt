@@ -5,7 +5,7 @@
 #   apt verify [--full] [--runtime] [--id ID[,ID...]] [--verbose] [root]
 #   apt check  [--runtime] [--id ID[,ID...]] [--verbose] [root]   # = verify 的兼容别名
 #   apt init <root> [--skip-skills] [--no-check]
-#   apt install <root> [--profile lite|standard|full] [--with ADDON[,ADDON...]]
+#   apt install <root> [--profile lite|lean|standard|full] [--with ADDON[,ADDON...]]
 #                      [--harness H] [--copy] [--user] [--require-artifacts|--no-artifact-check]
 #   apt trace <ticket>            # 尚未实现（DESIGN §7 / BACKLOG D3），明确 rc=2
 #   apt write-scope --role <role> [--root DIR] [--base <ref>] [--extra <path>]...

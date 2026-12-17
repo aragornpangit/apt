@@ -156,13 +156,13 @@ dm_pane="$(ensure_pane_tab apt-dm)"
 [ -n "$dm_pane" ] || { echo "ERROR: apt-dm pane 解析失败" >&2; exit 4; }
 ensure_started "$dm_pane" apt-dm apt-dm
 
-# 3) apt-am pane（Standard 档不需要：调研走 add-on，故 --harness 装 standard 时可不建）
+# 3) apt-am pane（Lean 默认启用；Standard 档不需要：调研走 add-on，故 --harness 装 standard 时可不建）
 am_pane="$(ensure_pane_tab apt-am)"
 [ -n "$am_pane" ] || { echo "ERROR: apt-am pane 解析失败" >&2; exit 4; }
 ensure_started "$am_pane" apt-am apt-am
 
 # 4) apt-tm pane：2026-12-07 用户裁定「DIR 派 TM、TM 自主派 TE」，TM 必须是 pane
-#    否则 TE 会变成「子代理的子代理」。Standard 与 Full 都常驻。
+#    否则 TE 会变成「子代理的子代理」。Lean/Full 常驻；Standard 仅 device add-on 时启用。
 tp_pane="$(ensure_pane_tab apt-tm)"
 [ -n "$tp_pane" ] || { echo "ERROR: apt-tm pane 解析失败" >&2; exit 4; }
 ensure_started "$tp_pane" apt-tm apt-tm

@@ -9,11 +9,11 @@
 
 ```text
 docs/pd/acceptance/ AC 前置验收标准（DIR 起草、用户确认；`{seq}.acc-…`）
-docs/pd/spec/      技术规格（PDE 写入）
+docs/pd/spec/      技术规格（PDE 写入）；Lean/Standard 默认档无 PDE 时 DIR 用 to-spec 直接落盘
 docs/dev/tickets/  开发工单（DM 写入；`{seq}.tck{NN}-…`）
 docs/test/plan/   测试计划（一份 YAML 两节：`readiness` 判定面 + `plan` 用例表；apt-tm 写入；`{seq}.tp{NN}-…-V{N}.yaml`）
 docs/test/report/ 测试报告（apt-tm 写入；`{seq}.tr{NN}`）
-docs/dev/evidence/ TE 与设备采集证据（TM 分配、TE 写入指定子目录；TM/TE 随 device 附加件或 Full 安装）
+docs/dev/evidence/ TE 与设备采集证据（TM 分配、TE 写入指定子目录；lean 无 TE 时 TM 直接写入；TM/TE 随 device 附加件或 Full 安装）
 docs/dev/reviews/ 逐票独立评审判词（apt-spec-reviewer 写入；`{seq}.tck{NN}.review-…`）
 docs/analysisDpt/      调研报告（`{seq}.ana{NN}-…`，AM 写入）与 Proposal
 docs/handoff/      角色续接件（用户在会话结束前显式触发 `handoff`；仅**同角色**跨 session 用：做到哪、下一步、未决项；模板见 03-comms.md）

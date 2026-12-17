@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph LITEWF["Lite 档工作流"]
+    L1["单 agent 直接分析 / 实现 / 验证"] --> L2["断言守卫 assert-guard"] --> L3["交付"]
+  end
+
+  subgraph STDWF["Standard / Full 三阶段工作流"]
+    P1["① 定义 define<br/>DIR 用 grilling 收束需求<br/>小改：AC 写 ticket<br/>完整：DIR 用 to-spec 落 SPEC<br/>（装 --with pde 时交 apt-pde）<br/>落盘即完成、不再审批"]
+    P2["② 实施 build<br/>DM: to-tickets 拆票 / implement-spec 编排<br/>DM 按显式 --base 建 worktree<br/>DE: implement + tdd + code-review 作者自检<br/>一票一 commit"]
+    P3["③ 评审 review_deliver<br/>apt-spec-reviewer 逐票判定<br/>PASS / FAIL / INCONCLUSIVE"]
+    Q1{"全部 PASS?"}
+    RW["返工回路<br/>FAIL: 票置 REOPEN + reopen_reason<br/>→ 修复 → 回 REVIEW<br/>→ DM 复用原 reviewer session 重判<br/>INCONCLUSIVE: 核环境/证据后续跑"]
+    Q2{"同票 FAIL+INCONCLUSIVE<br/>累计满 2 轮?"}
+    BRK["熔断：票置 BLOCKED<br/>升级 DIR 裁决"]
+    SMOKE["可选：per-SPEC 早期集成冒烟<br/>DM 跑 SPEC smoke: 提前暴露跨票冲突<br/>不替代合流后门"]
+    Q3{"命中 final_review.triggers?<br/>cross_ticket_architecture<br/>shared_contract / high_risk"}
+    FR["① SPEC 级终审<br/>fresh apt-spec-reviewer 查全量 diff + AC 覆盖"]
+    M["② merge（SPEC integration 分支一次合并）"]
+    G["③ 合流后重跑门<br/>apt verify --full + SPEC smoke:<br/>消费仓另跑 .apt/project-verify.sh"]
+    PUSH["④ push（仅 gitlab，一次）<br/>票统一 DONE"]
+    AC["DIR 逐条签收 {seq}.ac{NN}"]
+
+    P1 --> P2 --> P3 --> Q1
+    Q1 -->|"否"| RW --> Q2
+    Q2 -->|"否：继续返工"| P3
+    Q2 -->|"是"| BRK
+    P2 -.->|"部分票完成"| SMOKE
+    Q1 -->|"是"| Q3
+    Q3 -->|"是"| FR --> M
+    Q3 -->|"否：跳过"| M
+    M --> G --> PUSH --> AC
+  end
+
+  subgraph TRACK["验证轨分支"]
+    SW["纯软件轨（默认）<br/>验证面唯一来源：SPEC ## 验证面<br/>AC 签收证据：逐票判词齐全 + 合流后门通过<br/>不需要 TM 报告，DIR 直接签收"]
+    DEV["device 轨（--with device / Full）<br/>DIR 派 TM → readiness → TM 派 TE 执行<br/>TM 写测试报告<br/>DIR 凭 TM 报告 + 逐票判词签收 AC"]
+    LOOP["取证回路（门 A23）<br/>定义阶段冻结：SPEC ## 验收判据 写 criteria_freeze<br/>授权窗口：一次授权覆盖 3 轮连拍<br/>每轮 preflight（device-preflight.sh）<br/>钉版量具：sha256 + golden fixture 自证<br/>轮次台账 + 效率预算核销<br/>同理由满 3 轮 ⇒ 取证熔断，升级 DIR 四选一"]
+  end
+
+  STDWF -.->|"软件轨"| SW
+  STDWF -.->|"device 轨"| DEV

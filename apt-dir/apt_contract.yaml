@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.4.0
-date: "2026-12-16"
+version: 9.7.0
+date: "2026-12-17"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -201,7 +201,8 @@ harness_deny_map:
 # 正典=本段：允许写入根（前缀语义，非 glob）。TE 的证据目录与设备窗口都由 TM 分配，派单时用
 # `write-scope-guard.sh --extra` 追加，不改本段。
 role_write_scopes:
-  apt-tm: [docs/test/plan, docs/test/report]
+  # 2026-12-16 lean 档（无 TE）：TM 兼任设备采集，证据目录同样归 TM 写。
+  apt-tm: [docs/test/plan, docs/test/report, docs/dev/evidence]
   apt-te: [docs/dev/evidence]
   # 2026-12-14 补：此前只有 TM/TE 有写作用域，DE/PDE/DM/AM/DIR 的产物目录只靠纪律，
   # write-scope-guard 对它们直接报「未声明」⇒ 等于没有 diff 级判据。
@@ -212,14 +213,14 @@ role_write_scopes:
   apt-pde: [docs/pd/spec]
   apt-dm: [docs/dev/tickets, docs/handoff]
   apt-am: [docs/analysisDpt]
-  apt-dir: [docs/pd/acceptance]
+  # 2026-12-16：Standard 无 PDE 时 DIR 用 to-spec 直接落 SPEC。
+  apt-dir: [docs/pd/acceptance, docs/pd/spec]
 # 被拒路径（引擎可表达的排除面）。只拒 APT 自有、明确不属于该角色的产物目录；
 # **不拒产品代码路径**——项目结构未知，凭空写 `src/**` 会误伤，且无实际约束力。
 role_write_denies:
   apt-tm:
     - docs/pd/**
     - docs/dev/tickets/**
-    - docs/dev/evidence/**
     - docs/analysisDpt/**
     - docs/handoff/**
   apt-te:
@@ -297,7 +298,7 @@ role_permissions:
     - rule: 只做调研编排与汇总，不改产品代码
       enforced_by: none
   apt-tm:
-    - rule: 只做验证规划与执行编排，不执行设备采集、不判 testplan 结果
+    - rule: 有 apt-te 时只做验证规划与执行编排，不执行设备采集、不判 testplan 结果；lean 档无 apt-te 时兼任采集执行
       enforced_by: cbc_flags
       check: "path_deny_renders: .apt/role-settings"
       gap: "弱强制。常驻 pane 的 deny 放在每角色 .apt/role-settings/apt-tm.json，只在以 `--settings` 指该文件的会话里生效；bash 重定向（`> docs/pd/x`）绕过 Edit deny 不被拦，靠 write-scope-guard.sh 收尾复核。A14 仍只校验 readiness 结构与映射。"
@@ -430,11 +431,23 @@ skill_budgets:
   apt-te: 2600
   apt-spec-reviewer: 3100
 
-# 交付档位：Standard 是默认薄路径；Full 是完整角色集，含 AM/PDE/AE 与 evidence。
+# 交付档位（2026-12-16 四档）：Lean 是默认面（六角色，删除 PDE/AE/TE，职责分别并入
+# DIR/AM/TM：DIR 用 to-spec 落 SPEC、AM 无 AE 时亲自按渠道矩阵取证、TM 无 TE 时直接执行采集）；
+# Standard 是四核心薄路径；Full 是完整角色集，含 PDE/AE/TE 与 evidence；Lite 是单 agent 技能。
 # install-skills.sh 按本段 roles 裁剪技能落点，换档会清理上一档残留。
-# Standard = 四个核心角色；TM/TE 经 --with device 叠加，其余正交能力按需 --with；issue/handoff 始终按需，不是 Full 的隐含前置。
+# TM/TE 在 Standard 经 --with device 叠加；issue/handoff 始终按需，不是 Full 的隐含前置。
 profiles:
-  default: standard
+  default: lean
+  lean:
+    # 默认档：保留 dir/dm/am/de/tm/spec-reviewer 六个角色；删除 pde/ae/te。
+    # 职责并入：DIR 落 SPEC（无 PDE）、AM 亲自扫描渠道（无 AE）、TM 直接执行采集（无 TE）。
+    # lean 档不接受会重新引入 pde/ae/te 的 --with add-on，防止换档时静默回潮。
+    roles: [apt-dir, apt-dm, apt-am, apt-de, apt-tm, apt-spec-reviewer]
+    artifacts: [spec, ticket, review, research, evidence]
+    issue_tracking: optional
+    research: optional
+    handoff: on_demand
+    gates: [check, assert-guard]
   standard:
     # 2026-12-16 瘦身：standard 只保留 4 个核心角色（需求/拆票/实施/独立评审）；
     # TM/TE 移出标准本体，设备轨经 `--with device` 叠加（原先 TM/TE 常驻带来的串行往返被去掉）。
@@ -517,7 +530,8 @@ third_party_skills:
     # 2026-12-01 瘦身：必用层只保留「缺了就做不了本职」的技能。
     # grill-me / grill-with-docs / handoff 仍安装、仍可由用户点名，但不再作为任何角色开工前置；
     # `grilling` 保留，因为它是 grill-* 的转发目标，也是 DIR 直接压力访谈的入口。
-    apt-dir: [grilling]
+    # 2026-12-16：Standard 不装 PDE 时 DIR 直接落 SPEC，故 to-spec 进 DIR 必用层。
+    apt-dir: [grilling, to-spec]
     apt-pde: [to-spec]
     apt-dm: [to-tickets, implement-spec]
     # 2026-12-15：implement 正文会显式调用 tdd 与 code-review。pi 子代理不继承技能清单，
@@ -623,9 +637,17 @@ workflow_contract:
     terminus: "发布后再进入下一轮"
 
   spec_owner: apt-pde
+  # 2026-12-16：Standard 默认不装 apt-pde，SPEC 写者按档明确 —— full/装了 PDE 时归 PDE；
+  # Standard 默认由 DIR 用 to-spec 直接落盘（落盘即完成，不存在二次审批）。
+  standard_spec_owner: apt-dir
+  # 纯软件轨签收：不需要 TM 测试报告；DIR 依据逐票判词、合流后重跑门与 smoke 读数签收 AC。
+  software_track_ac_signoff:
+    requires_tm_report: false
+    evidence: [spec_reviewer_verdict_complete, post_merge_gate_pass]
   tm: apt-tm
   tl_dispatcher: apt-dir    # 2026-12-07 用户裁定：测试线整条归产品侧 DIR 派
   verification_readiness_gate: 33-a14-verification-readiness.sh
+  evidence_loop_gate: 42-a23-evidence-loop.sh
   test_execution:
     role: apt-te
     dispatcher: apt-tm
@@ -652,6 +674,15 @@ workflow_contract:
   # 2026-12-14 用户裁定：DM ↔ TM 消息边放开（测试结论不再强制经 DIR 中转）。
   # 只放开**消息边**：DM 仍不派 TM、TM 仍由 DIR 派（派发边见 test_execution.dispatcher_owner）。
   direct_dm_tm_allowed: true
+  # 2026-12-16 用户裁定：把 direct_dm_tm_allowed 的思路推广到跨线只读/结论边 ——
+  # DE ↔ TM、DE ↔ apt-spec-reviewer 可直连消息（只读/结论），派发边与写权不变。
+  direct_message_edges:
+    model: read_only_or_conclusion
+    dispatch_edges_unchanged: true
+    edges:
+      - {from: apt-dm, to: apt-tm, bidirectional: true, kind: conclusion}
+      - {from: apt-de, to: apt-tm, bidirectional: true, kind: read_only_or_conclusion}
+      - {from: apt-de, to: apt-spec-reviewer, bidirectional: true, kind: read_only_or_conclusion}
   development_owner: apt-dm
   worktree_creator: apt-dm       # 开发 ticket worktree
   te_worktree_creator: apt-tm   # 集成验证 worktree（2026-12-07 用户裁定：TM 自主派 TE，TM 归 DIR）
@@ -729,10 +760,25 @@ workflow_contract:
       dm_writes_verdict: false
       de_changes_criteria: false
       rerun: critical_or_low_cost
+      # 2026-12-16：返工回路熔断 —— 同一票连续非 PASS 达到上限即停止再派，票置 BLOCKED，
+      # 上报 DIR 裁决（改 SPEC/判据、拆票或人工介入），不再无界 ping-pong。
+      rework_breaker:
+        max_rounds: 2
+        counted_outcomes: [FAIL, INCONCLUSIVE]
+        on_exceed: escalate_to_dir
+        ticket_state: BLOCKED
     integration:
       branch: integration
       full_suite: once_per_spec
       exact_merged_tree: true
+      # 2026-12-16：允许 per-SPEC 早期集成冒烟 —— SPEC 写了 smoke 时，DM 可在票尚未全 PASS
+      # 时先在 integration 分支跑该命令，提前暴露跨票冲突；不替代合流后重跑门。
+      early_smoke:
+        allowed: true
+        scope: per_spec
+        command_source: spec.smoke
+        owner: apt-dm
+        replaces_post_merge_gate: false
       cache: success_only
       cache_key: [tree_sha, command, tool_versions, config_hash]
       cache_excludes: [failure, override, inconclusive, tool_drift, config_drift]
@@ -897,6 +943,97 @@ reproducibility:
     equivalent: "源码树+工具链+依赖指纹+产物成员清单+行为读数一致"
   declared_by: spec
 
+# 取证回路（2026-12-17，BCR/PRD-016 复盘：15 天未收口，ac40 同一判定面取证 10 轮、判词理由始终
+# 是同一句 loss_frames=3，AC 改到 V17、SPEC 改到 V11）。
+# 病根不是「测不出来」，而是三件事同时发生：判据在取证开始后仍被改写（标尺边测边改）、
+# 量具（采集/分析脚本）带 bug 上阵且边飞边修、同一理由无熔断地反复重跑并逐轮重新裁决。
+# 本段是这些约束的机器事实源；散文正典在 team/07-discipline.md「取证回路」，门是 A23。
+evidence_loop:
+  # ① 判据冻结：首轮取证前冻结判据与口径（臂定义 / 样本口径 / 名义 vs 实测 / 阈值）。
+  # 2026-12-17 追加：**冻结点前移到定义阶段**——口径由 DIR 在 SPEC 的 `## 验收判据`
+  # yaml 块里以 `criteria_freeze` 声明（谁冻的、什么时候冻的、每条 AC 的口径定义），
+  # 执行阶段（testplan）只能引用、不得另立一套；SPEC 冻结必须早于 testplan 冻结。
+  criteria_freeze:
+    freeze_point: before_first_evidence_round
+    declared_in: spec                      # 定义阶段声明处：SPEC 的 `## 验收判据` yaml 块
+    spec_required_keys: [frozen_at, by, definitions]
+    definition_required_keys: [ac, definition]
+    spec_freeze_before_plan_freeze: true
+    post_freeze_change: spec_version_bump   # 冻结后改判据必须升 SPEC 版本
+    invalidates_prior_readings: true        # 变更即作废此前读数，旧读数不得拼新口径
+    requires: [spec_version_bump, rerun_scope, baseline_note]
+  # ② 量具自证：判词所依据的采集/分析脚本先过已知夹具回归锁，并按 sha256 钉版。
+  # paths_must_exist：声明的脚本与 golden fixture 必须在项目里真实存在
+  # （只声明不落盘 = 预检/自证从来没跑过）；`$APT_SCRIPTS/xxx` 解析到技能仓脚本目录。
+  instrument:
+    selfcheck: golden_fixture
+    pin: sha256
+    raw_integrity: [line_count, time_window, filter_counts]
+    fast_lane: instrument_only_change       # 只改量具、不改判据与产品码 ⇒ 轻量通道
+    paths_must_exist: [script, selfcheck.fixture]
+  # ③ 轮次熔断：同一判定面同一理由的非 PASS 取证累计到上限即停，转 DIR 四选一。
+  round_breaker:
+    max_rounds: 3
+    counted_outcomes: [FAIL, INCONCLUSIVE]
+    same_reason: true
+    on_exceed: escalate_to_dir
+    options: [change_criteria, change_approach, accept_risk, defer]
+  # ③ 轮次熔断：同一判定面同一理由的非 PASS 取证累计到上限即停，转 DIR 四选一。
+  round_breaker:
+    max_rounds: 3
+    counted_outcomes: [FAIL, INCONCLUSIVE]
+    same_reason: true
+    on_exceed: escalate_to_dir
+    options: [change_criteria, change_approach, accept_risk, defer]
+  # ④ 授权窗口：一次授权覆盖多轮连拍，窗口内不逐轮重新裁决；每轮开跑前先预检。
+  authorization_window:
+    unit: window
+    rounds_per_window: 3
+    per_round_reauthorization: false
+    preflight_required: true
+    preflight_checks: [single_adb_server, device_online, no_phantom_empty, clock_sync]
+    preflight_paths_must_exist: [command]
+  # ⑤ 风险优先证伪：能力上限类 AC（丢帧 / 时延 / 分辨率 / 帧闭合记账）先在 walking-skeleton 证伪。
+  risk_first:
+    first_stage: walking-skeleton
+    target: capability_ceiling_acs
+    budget_windows: 1
+    on_falsified: back_to_define
+  # ⑥ 预算：裁决次数与产物版本都要有上限，否则流程本身成为最大工作量。
+  # 2026-12-17：裁决台账从「可选」转「必填」——没有台账就没有可核销的裁决次数，
+  # 预算声明会退化成装饰。台账每条记 at / by（必须是 apt-dir）/ topic。
+  ruling_budget:
+    max_per_spec: 8
+    on_exceed: escalate_to_dir
+    ledger_required: true
+    ruling_required_keys: [at, by, topic]
+  artifact_budget:
+    version_bump_only_on_semantic_change: true
+    no_duplicate_facts: true
+  # ⑦ 效率预算（2026-12-17）：把「流程乘数」变成可核销的数字。
+  # 15 天的真正成本不是真跑（每轮 ~90s），而是每轮背后的授权、裁决与文档产出；
+  # 没有预算就等于允许无限乘。预算由 testplan 声明、A23 按台账核销，超支即升级 DIR。
+  # 判据：轮次 / 墙钟分钟 / 裁决次数 / 证据件数四项都要声明且为正整数；
+  # 轮次预算不得比熔断更松（否则声明一个永远不触发的预算等于没声明）；
+  # 超支且最新一轮不是 PASS ⇒ 必须有 escalation（超支但已收口为 PASS 不罚）。
+  efficiency_budget:
+    required: true
+    keys: [rounds, wall_minutes, rulings, artifacts]
+    defaults: {rounds: 3, wall_minutes: 60, rulings: 4, artifacts: 6}
+    rounds_cap_from: round_breaker.max_rounds
+    on_exceed: escalate_to_dir
+  # 轮次台账每条必填键（minutes 用于核销墙钟预算；window 用于核销授权窗口）。
+  round_required_keys: [round, at, verdict, reason, evidence, window, minutes]
+  # device 轨 testplan 必须声明的 evidence_loop 子键（A23 消费）。
+  # 刻意不放进 A14 的 test-plan.schema track_required：那道门的负控与单测按「顶层必填键」自证，
+  # 再塞一套机制会让两处判据互相漂移；A23 独立读本段。
+  plan_required_keys: [criteria_freeze, instrument, preflight, authorization, rounds, risk_first, budget, rulings]
+  # ⑦ 存量迁移：device 轨老计划缺 evidence_loop 时用脚手架补骨架（占位符一律被 A23 拒，
+  # 逼人真填而不是复制占位）。脚手架只补形状，不补事实。
+  migration:
+    scaffold: evidence-loop-scaffold.sh
+    rejected_placeholders: [TODO, TBD, 待填, N/A, n/a, none, null]
+
 # 安全边界文档：不可信内容不作指令、网络结论不作验收证据、自动档授权前提。
 security_doc: team/11-security.md
 
@@ -987,6 +1124,12 @@ optional_scripts:
   - write-scope-guard.sh
   # 断言守卫（diff 级判据；项目 CI 挂它，包内自证见 tests/test_assert_guard.sh）
   - assert-guard.sh
+  # 取证回路的项目侧参考实现（2026-12-17）：预检与量具自证不再是「项目自己想办法」，
+  # 技能仓直接给可执行实现；testplan 的 preflight.command / instrument.selfcheck 指向它们。
+  - device-preflight.sh
+  - instrument-selfcheck.sh
+  # 存量 device 轨 testplan 补 evidence_loop 骨架（占位符一律被 A23 拒，逼人真填）
+  - evidence-loop-scaffold.sh
   # 换模型接力（2026-11-21 吸收 agy /swarm 的额度弹性；改配置不改运行中进程）
   - switch-model.sh
   # 哨兵：静默卡住的兜底（2026-11-21 吸收 agy /swarm 的 @monitor）
@@ -1100,6 +1243,6 @@ check_registry:
   # 被排除的只有两类：① 维护仓专属（REPO_MODE 感知，如 A3 产物目录 / A3b 维护件 / A3c 预算棘轮 /
   # A6d 仓级脚本 / A11 行为评测留档）；② 负控与闭包这类由 CI 或显式调用承担的重活（negative 单独跑）。
   # 本列表的每个 id 必须真实存在于 registry（A2b 机检），写错不会静默少跑。
-  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A6m, A8, A10, A12, A13, A14, A17, A18, A19, CLOSURE]
+  runtime_ids: [A1, A2, A2b, A4, A6, A6f, A6i, A6m, A8, A10, A12, A13, A14, A17, A18, A19, A23, CLOSURE]
 
 forbidden_scripts: [probe-cap.sh, dispatch-ledger.sh, fanout.sh, install-hooks.sh, dl-pane.sh, 34-a15-change-control.sh, 35-a16-acceptance-criteria.sh]

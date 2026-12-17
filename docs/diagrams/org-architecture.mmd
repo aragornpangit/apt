@@ -1,0 +1,44 @@
+flowchart TB
+  subgraph LITE["Lite 档（单 agent）"]
+    LITE1["apt-lite<br/>单 agent 技能<br/>无角色派发 / 无收件箱<br/>门禁 assert-guard"]
+  end
+
+  subgraph STD["Standard 档（默认核心 4 角色）"]
+    DIR["apt-dir · pane<br/>需求入口 / AC 最终裁决 / 需求正文签收<br/>Standard 默认用 to-spec 直接落 SPEC"]
+    DM["apt-dm · pane<br/>拆票 / worktree / 集成 / merge·push"]
+    DE["apt-de · subagent<br/>一票一 DE · 一票一 commit<br/>作者自检"]
+    RV["apt-spec-reviewer · subagent<br/>初判 fresh context<br/>返工重判复用原 session"]
+
+    DIR -->|"派发"| DM
+    DM -->|"派发"| DE
+    DM -->|"派发"| RV
+    DE <-.->|"只读/结论直连"| RV
+  end
+
+  subgraph ADV["Standard --with 附加件（按需叠加）"]
+    direction TB
+    PDE["--with pde<br/>apt-pde · subagent<br/>落 SPEC（to-spec）"]
+    AM["--with am<br/>apt-am · pane<br/>调研报告唯一写者"]
+    AE["--with ae<br/>apt-ae · subagent<br/>证据件 {seq}.ev{NN}"]
+    TM["--with device<br/>apt-tm · pane<br/>readiness / 设备窗口 / 测试报告"]
+    TE["--with device<br/>apt-te · subagent<br/>testplan 执行与三态"]
+    AM -->|"派发"| AE
+    TM -->|"派发"| TE
+  end
+
+  subgraph FULL["Full 档（完整 9 角色）"]
+    F1["apt-dir"]
+    F2["apt-dm / apt-am / apt-pde / apt-tm"]
+    F3["apt-de / apt-spec-reviewer / apt-ae / apt-te"]
+    F1 -->|"派发"| F2 -->|"派发"| F3
+  end
+
+  DIR -.->|"派发（pde）"| PDE
+  DIR -.->|"派发（am）"| AM
+  DIR -.->|"派发（device）"| TM
+  DIR -.->|"派发（research 线经 AM）"| AE
+  DM -.->|"实施期派发（ae）"| AE
+  DM <-.->|"只读/结论"| TM
+  DE <-.->|"只读/结论"| TM
+  STD -.->|"叠加 --with 后并入"| ADV
+  STD -.->|"或全角色开启"| FULL

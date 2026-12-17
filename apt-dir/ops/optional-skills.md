@@ -11,10 +11,10 @@
 | `apt-spec-reviewer` | 无必用（`handoff` 仅用户显式触发） | 按 SPEC 逐票独立评审、核验证据与门读数并写 `docs/dev/reviews/` 权威判词（`PASS/FAIL/INCONCLUSIVE`） |
 | `apt-ae` | `research` | 按渠道一手取证、证据分级；领域工具按任务选择，不可用时标 `[SKILL_UNAVAILABLE]` 并采用可验证替代方法 |
 | `apt-tm` | 无必用（`handoff` 仅在用户显式触发同角色跨 session 时使用） | readiness matrix、设备矩阵、纵向交付链、测试计划与报告 |
-| `apt-te` | 无第三方必用（TM/TE 随 device 附加件或 Full 安装） | 按 READY 计划执行，给 testplan `PASS/FAIL/INCONCLUSIVE` 判词 |
+| `apt-te` | 无第三方必用（TM/TE 随 device 附加件或 Full 安装；lean 档删除 TE，由 TM 直接执行采集） | 按 READY 计划执行，给 testplan `PASS/FAIL/INCONCLUSIVE` 判词 |
 | `apt-am` | 无必用（`handoff` 仅用户显式触发） | 拆调研任务、复核与汇总整合；同角色跨 session 续接 |
 
-角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；上游无 `to-prd`，SPEC 由 `apt-pde` 用 `to-spec` 落盘（DIR 不代拟）。
+角色→技能的机器可读映射在契约 `third_party_skills.role_skills`（A6f 正向机检从此读，不写死在脚本里）。技能名与上游 mattpocock/skills 目录名一致；上游无 `to-prd`，SPEC 由 `apt-pde` 用 `to-spec` 落盘；Lean/Standard 默认档（未装 PDE）由 DIR 用 `to-spec` 直接落盘（`standard_spec_owner`）；lean 无 AE 时 AM 亲自扫描渠道。
 
 ## 仓内 vendored 技能
 

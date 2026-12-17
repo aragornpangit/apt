@@ -479,7 +479,7 @@ apt_tool_mode() {
 # 只有常驻角色有 inbox；pde/de/ae/reviewer/te 是子代理，由派发者用原生 subagent 起，不经收件箱。
 # 这份白名单曾在 send-msg / msg-take / msg-done / spawn-helper / helper-report /
 # close-helper 六个脚本里各写一遍 —— lib 头部那句「同一判据只有一份实现」就是为这种分叉写的。
-# 2026-11-26 用户裁定（DIR 373）：原测试线收件箱撤销；TE 作为 Full 内置或 Standard add-on 执行子代理存在，仍无收件箱。
+# 2026-11-26 用户裁定（DIR 373）：原测试线收件箱撤销；TE 作为 Full/device add-on 执行子代理存在（lean 无 TE，由 TM 直接执行），仍无收件箱。
 # 2026-12-07 用户裁定：apt-tm 改常驻 pane（TM），重新持有收件箱；TE 仍无收件箱。
 APT_INBOX_ROLES="${APT_INBOX_ROLES:-apt-dir apt-dm apt-am apt-tm}"
 
@@ -533,6 +533,10 @@ apt_role_base() {
     # 2026-12-07：apt-tm 常驻 pane（TM），重新进入收件箱/门铃解析。
     # 顺序无关（正则锚定基底），但必须排在通用分支之前。
     apt-tm|apt-tm-*) printf 'apt-tm' ;;
+    # 2026-12-16：DE 与独立评审员仅参与跨线只读/结论消息边（派发边不变），
+    # 不是常驻 pane、不建收件箱；由 send-msg.sh 的 dir_ok 限定具体方向。
+    apt-de|apt-de-*) printf 'apt-de' ;;
+    apt-spec-reviewer|apt-spec-reviewer-*) printf 'apt-spec-reviewer' ;;
     *) return 1 ;;
   esac
 }

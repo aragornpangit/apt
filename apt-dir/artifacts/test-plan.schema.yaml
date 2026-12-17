@@ -63,3 +63,24 @@ case_required:
   - expected
   - evidence
   - criterion
+# 第 3 节：取证回路（device 轨必填）。**唯一消费者是 A23（42-a23-evidence-loop.sh）**，
+# 必填子键来自契约 evidence_loop.plan_required_keys，不是本文件的 track_required ——
+# A14 的负控与单测按「顶层必填键」自证，再塞一套机制会让两处判据互相漂移。
+# 形状说明见 apt-dir/templates/test-plan.yaml 与 team/07-discipline.md「取证回路」。
+evidence_loop_shape:
+  consumer: apt-dir/checks/42-a23-evidence-loop.sh
+  required_keys_source: contract.evidence_loop.plan_required_keys
+  spec_side:            # 定义阶段冻结：SPEC 的 `## 验收判据` yaml 块
+    criteria_freeze: [frozen_at, by, definitions]
+    definition: [ac, definition]
+  criteria_freeze: [frozen_at, spec_version]
+  instrument: [script, sha256, selfcheck]
+  preflight: [command, last_rc]
+  authorization: [windows]
+  risk_first: [target_acs, verdict]
+  budget: [rounds, wall_minutes, rulings, artifacts]
+  rounds: [round, at, verdict, reason, evidence, window, minutes]
+  rulings: [at, by, topic]
+  optional: [criteria_change, escalation]
+  paths_must_exist: [instrument.script, instrument.selfcheck.fixture, preflight.command]
+  migration_scaffold: apt-dir/scripts/evidence-loop-scaffold.sh

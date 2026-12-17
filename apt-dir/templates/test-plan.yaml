@@ -58,3 +58,54 @@ plan:
 #     os: replace-me
 #     role: primary
 #     capability_evidence: docs/dev/evidence/016.ev01-capability/
+
+# 第 3 节：取证回路（device 轨必填，A23 校验；A14 不读本节）。
+# 来自 PRD-016 的教训：判据边测边改、量具带病上阵、同一理由无熔断地重跑。
+# 细则见 apt-dir/team/07-discipline.md「取证回路」与契约 evidence_loop。
+evidence_loop:
+  # ① 首轮取证前冻结判据与口径（臂定义 / 样本口径 / 名义 vs 实测 / 阈值）。
+  criteria_freeze:
+    frozen_at: "2026-12-17"          # ISO 日期，必须早于首轮取证
+    spec_version: V1
+  # ② 量具先过 golden fixture 自证，再按 sha256 钉版（与磁盘不一致即红）。
+  instrument:
+    script: tools/collect.sh
+    sha256: "replace-me-64-hex"
+    selfcheck:
+      fixture: fixtures/golden.log
+      rc: 0
+  # ④ 每轮开跑前预检：单一 adb server / 设备在线 / 假空 / 时钟。
+  preflight:
+    command: scripts/preflight.sh
+    last_rc: 0
+  # ④ DIR 一次授权覆盖一个窗口（3 轮连拍），窗口内不逐轮裁决；开跑后每轮必须归属某窗口。
+  authorization:
+    windows: []
+  # ⑤ 能力上限类 AC 先在 walking-skeleton 证伪；infeasible 必须回定义阶段。
+  risk_first:
+    target_acs: ["016.ac01"]
+    verdict: pending                 # feasible | infeasible | pending
+  # ⑦ 效率预算：四项必填正整数；轮次预算不得比熔断（3）更松；
+  # 超支且最新一轮不是 PASS ⇒ 必须 escalation；已收口为 PASS 不追责。
+  budget:
+    rounds: 3
+    wall_minutes: 60
+    rulings: 4
+    artifacts: 6
+  # ③ 轮次台账：round / at / verdict / reason / evidence / window / minutes 缺一即红。
+  rounds: []
+  # ⑥ 裁决台账（必填）：每条 at / by: apt-dir / topic；计入 budget.rulings 与契约 ruling_budget。
+  rulings: []
+  # 冻结后改判据：升 SPEC 版本 + 重采范围 + 基线变化 + 作废此前读数。
+  # criteria_change:
+  #   at: "2026-12-18"
+  #   spec_version_bump: V2
+  #   rerun_scope: "016.ac01 全部臂"
+  #   baseline_note: "名义口径改实测口径"
+  #   invalidated_rounds: [1, 2]
+  # 同理由累计满 3 轮必须升级 DIR 四选一，升级后不得按原理由继续取证。
+  # escalation:
+  #   at: "2026-12-19"
+  #   by: apt-dir
+  #   decision: accept_risk          # change_criteria | change_approach | accept_risk | defer
+  #   note: "replace-me"

@@ -1,8 +1,35 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `9.4.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.7.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
 > 9.0.0 以前的版本记录见 [`docs/history/CHANGELOG-archive.md`](../docs/history/CHANGELOG-archive.md)。
+
+## 9.7.0 · 2026-12-17（取证回路：判据冻结 / 量具自证 / 轮次熔断 / 授权窗口 / 风险优先证伪）
+
+来自 BCR/PRD-016 的复盘：15 天未收口，仓库一手读数是 AC 改到 V17、SPEC 改到 V11、同一判定面（ac40）取证 10 轮而判词理由始终是同一句 `loss_frames=3`、131 行量具脚本改动走了 6 道裁决 + 3 轮真跑、docs 与产品代码的文件改动比约 100:1。病根不是「测不出来」，而是判据边测边改、量具带病上阵、同一理由无熔断地重跑并逐轮重新裁决。
+
+- **契约新增 `evidence_loop` 段**（机器事实源）：`criteria_freeze`（`freeze_point: before_first_evidence_round` / `post_freeze_change: spec_version_bump` / `invalidates_prior_readings: true` / `requires: [spec_version_bump, rerun_scope, baseline_note]`）、`instrument`（`selfcheck: golden_fixture` / `pin: sha256` / `raw_integrity` / `fast_lane: instrument_only_change`）、`round_breaker`（`max_rounds: 3`、计 `FAIL`+`INCONCLUSIVE`、`same_reason`、`on_exceed: escalate_to_dir`、四选一 `options`）、`authorization_window`（`rounds_per_window: 3`、`per_round_reauthorization: false`、`preflight_required: true`）、`risk_first`（walking-skeleton 先证伪能力上限类 AC，`on_falsified: back_to_define`）、`efficiency_budget`（轮次 / 墙钟分钟 / 裁决次数 / 证据件数四项必填，默认 3 / 60 / 4 / 6，`rounds_cap_from: round_breaker.max_rounds`，`on_exceed: escalate_to_dir`）、`round_required_keys`（含 `minutes`，供核销墙钟预算）、`ruling_budget`（`max_per_spec: 8`）、`artifact_budget`（版本号只在语义变更时递增、同一事实不重复落盘）、`plan_required_keys`。
+- **新门 A23 `checks/42-a23-evidence-loop.sh`**（进 `check_registry.runtime_ids`，`workflow_contract.evidence_loop_gate` 由 A2b 绑定）：结构面查契约取值、文档与契约同值（`累计 3 轮` / `覆盖 3 轮` / `预算 3 轮` / `60 分钟` / `golden fixture` / `sha256` / `定义阶段` / `裁决台账` 等 token 漂移即红）与角色承接；产物面逐份校验 device 轨 testplan 的 `evidence_loop` 节——**定义阶段冻结**（SPEC `## 验收判据` 的 `criteria_freeze` 缺失、`by` 非 apt-dir、`definitions` 为空、SPEC 冻结晚于 testplan 冻结、`spec_version` 与 SPEC 文件版本不一致）、判据冻结晚于首轮取证、判据变更未作废旧读数、量具钉版 `sha256` 与磁盘不一致（真算哈希）、缺 golden fixture 自证、**量具脚本 / golden fixture / 预检脚本路径不存在**、预检未过却开跑、授权窗口超限或轮次未归属窗口、同理由累计满 3 轮未升级、升级后仍按原理由继续取证、**缺裁决台账**、**效率预算超支未升级**（轮次 / 墙钟 / 裁决 / 证据件数按台账核销，超支但最新一轮已 PASS 不罚）、**预算比熔断或契约上限更松**、占位符（`TODO` 等）未填，一律 FAIL；无 device 轨 testplan 则 SKIP。
+- **项目侧参考实现（新增 3 个可选脚本）**：`device-preflight.sh`（单一 adb server / 设备在线 / 假空 / 时钟四项预检）、`instrument-selfcheck.sh`（在 golden fixture 上跑量具并打印可直接贴进 testplan 的 `selfcheck` 行）、`evidence-loop-scaffold.sh`（存量 device 轨 testplan 补 `evidence_loop` 骨架；`--check` 只体检、`--emit-tools` 复制前两个脚本；占位符一律被 A23 拒，逼人真填；golden fixture 不代建）。
+- **修盲负控（`run-negative.sh` 不 hermetic）**：`bin/apt --full` 会 `export APT_REPO_MODE=1`，`_lib.sh` 见值即信任、不再按 repo_scripts 现算，于是 A3 这类「样本自己在 env 片段里把副本改成项目模式」的负控被压成 SKIP——门照样红但永远打不出声明 token（blind=1，改动前后一直存在）。运行器现在在跑样本前把 `APT_REPO_MODE` 一并清空；`tests/test_negative_runner_hermetic.py` 钉住该行为。
+- **正典同步**：`team/07-discipline.md` 新增「取证回路」七条（含定义阶段冻结、效率预算、裁决台账）；`team/06-workflow.md` 的 device 轨补「冻结 → 授权窗口 → preflight → 钉版量具 → 取证熔断升级」固定次序；`apt-dir`/`apt-te` 的 SKILL.md 各补一句承接（`skill_budgets` 是只降不升的棘轮，TM 的承接改由 A23 产物面兜住，不塞关键词）；`templates/test-plan.yaml` 与 `artifacts/test-plan.schema.yaml` 增第 3 节形状说明（标注唯一消费者是 A23，不动 A14 的 `track_required`）。
+- **自证**：registry 增 9 条 A23 负控（契约与文档漂移 / 轮次超限未升级 / 钉版 sha 漂移 / 预算超支未升级 / 预算比熔断更松 / SPEC 缺定义阶段冻结 / 缺裁决台账 / 预检脚本不存在 / 绿样本防过度收紧），`tests/test_a23_evidence_loop.py` 31 个用例覆盖绿样本与各类红形状。
+- **BREAKING（消费项目侧）**：device 轨 testplan 必须新增 `evidence_loop` 节（判据冻结 / 量具自证 / 预检 / 授权窗口 / 轮次台账 / 效率预算 / 裁决台账），且 SPEC 必须带 `criteria_freeze`、量具与预检脚本必须真实存在，否则 A23 判红；已装项目用 `evidence-loop-scaffold.sh` 迁移。
+
+## 9.6.0 · 2026-12-16（新增默认档 lean：删除 TE/PDE/AE，职责并入 DIR/AM/TM）
+
+- **新档位 `profiles.lean` 并设为 `default`**：6 角色 `apt-dir`/`apt-dm`/`apt-am`/`apt-de`/`apt-tm`/`apt-spec-reviewer`；保留 `lite`/`lean`/`standard`/`full` 四档，`artifacts` 为 `full` 子集；`install-skills.sh` 与 `apt install` 接受 `--profile lean` 且默认使用 `lean`，并拒绝会把 `apt-pde`/`apt-ae`/`apt-te` 重新引入的 add-on（`pde`/`ae`/`research`/`device`，rc 2）。
+- **职责并入**：无 PDE 时 DIR 用 `to-spec` 落 SPEC（沿用 `standard_spec_owner: apt-dir`）；无 AE 时 AM 亲自按渠道矩阵扫描取证留痕；无 TE 时 TM 直接执行设备采集并写 `docs/dev/evidence`（`role_write_scopes.apt-tm` 增该目录，对应 deny 移除）。
+- **门与测试**：A6i 增 `档位默认_lean`/`档位单一_lean六角色`/`lean AM 亲自取证`/`lean TM 直接采集`，A2b 校验 `lean` 的 gates/artifacts/正交开关；registry 增 5 条负控（共 79 条）；`test_apt.py` 更新默认档期望并新增 lean 安装/拒绝 add-on 用例；README/QUICKSTART/DESIGN/team 文档同步四档口径。
+
+## 9.5.0 · 2026-12-16（工作流堵点治理：熔断 / Standard SPEC 写者 / 早期冒烟 / 跨线只读边 / 纯软件签收）
+
+- **返工熔断**：契约 `spec_delivery.independent_review.rework_breaker`（`max_rounds: 2`，计 `FAIL`+`INCONCLUSIVE`，`on_exceed: escalate_to_dir`，票置 `BLOCKED`），同一票累计 2 轮非 PASS 不再无界往返；`06-workflow.md`、`07 or dispatch`、`apt-dm`/`apt-de`/`apt-spec-reviewer` 与 A6i 门同步。
+- **Standard SPEC 写者明确**：契约 `workflow_contract.standard_spec_owner: apt-dir`；Standard 默认档（无 PDE）由 DIR 用 `to-spec` 直接落盘（`role_skills.apt-dir` 增 `to-spec`，`role_write_scopes.apt-dir` 增 `docs/pd/spec`）；装 `apt-pde` 时仍归 `apt-pde`。DIR 落盘即完成、不再审批。
+- **per-SPEC 早期集成冒烟**：契约 `spec_delivery.integration.early_smoke`（`allowed: true`、`scope: per_spec`、`owner: apt-dm`、`command_source: spec.smoke`、`replaces_post_merge_gate: false`）；部分票完成即可跑 SPEC `smoke:` 提前暴露跨票冲突，不替代合流后门。
+- **跨线只读/结论消息边**：契约 `workflow_contract.direct_message_edges`（`model: read_only_or_conclusion`、`dispatch_edges_unchanged: true`）把 `direct_dm_tm_allowed` 推广到 `apt-de ↔ apt-tm`、`apt-de ↔ apt-spec-reviewer`；`send-msg.sh` `dir_ok()` 与 `lib-apt.sh` `apt_role_base()` 支持子代理基本名；派发边、写权与四权不变。A6b 增正/负 `dir_case`；测试补正向放通与负向拒绝。
+- **纯软件轨 AC 签收**：契约 `workflow_contract.software_track_ac_signoff`（`requires_tm_report: false`，证据 = `spec_reviewer_verdict_complete` + `post_merge_gate_pass`）；`06-workflow.md` 主链明确 device 轨才需 TM 测试报告，纯软件轨 DIR 直接签收 AC。
+- 版本 9.4.0 → 9.5.0（全部 `version_sources` 11 处）；A6i 增 4 条断言与 `SPEC 写者按档明确` 负控更新；新断言配负控（熔断关闭 / 早期冒烟关闭 / 跨线边缺失 / 软件签收需 TM 报告）。
 
 ## 9.4.0 · 2026-12-16（瘦身：核心四角色 + 返工复用 + 门提速）
 
@@ -29,29 +56,6 @@
 
 - **新增 Lite 档（单 agent 快速档）**：`profiles.lite` 的 `roles` 为空，技能面单列为 `skills: [apt-lite]`；`lite_skill` 声明完整安装命令、预算 2200 B、`assert-guard` 与规范基线。Lite 只装单 agent 技能、断言守卫和 `requirements.txt`，不装角色/checks/bin/team/ops，也不跑 check-apt；`--with` 在 lite 档下被拒。`apt-lite` 不是角色，故预算登记在 `lite_skill.budget`，A3c 不把它当角色涨价。
 - **收口 Lite/流程/矩阵矛盾并拆分慢测试**：CLI help、README、QUICKSTART、DESIGN 统一三档；herdr 矩阵从契约 `skills` 取角色，不再把 `apt-lite` 目录当角色；TE 正文不再复述档位。DIR 主责改为 AC，SPEC 仍由 PDE 单写；终审保持条件步骤，readiness 不再写 DIR 审批。Python 回归拆成 `--fast` / `--slow`，旧 CHANGELOG 移入 `docs/history/CHANGELOG-archive.md`。
-
-## 9.1.0 · 2026-12-14（BREAKING：apt-ae 彻底解耦 REA）
-
-- 用户裁定：删除 apt-ae 对 REA（reverse-engineer-anything / `mcp:rea`）的全部依赖，使 toolkit 在第三方网关与未注册 MCP 的机器上也能稳定使用。此前 rea 先被降为可选通道（模板不硬选），但本机实测仍因 `pi-subagents` 对「选中的 MCP 工具名不存在」直接拒绝启动子代理，且分析后端 ghidra/ida/kuna 长期不可用，保留价值低、破坏性高。
-- 契约：`third_party_skills.role_skills.apt-ae` 只留 `research`；`vendored` 清空；`mcp_channels` / `mcp_channels_optional` 删除 rea；`pi_coding_agent_extra_skills.apt-ae` 删除；`rea_source_url` 删除；A6c `pi_coding_agent_invariants.apt-ae` 的「只归 AE」判据替换为「一手来源 / 只向派发者回报」。
-- 磁盘：`reverse-engineer-anything/`（SKILL.md + 8 份 references + LICENSE）删除；`THIRD_PARTY_NOTICES.md` 同步移除条目。
-- 安装链：`install-third-party-skills.sh` 删除 REA 的 clone/link/check/bootstrap 全链（`REA_ROOT` / `LEGACY_REA_ROOT` / `REA_LINK` / `ensure_rea_link` / `APT_REA_SOURCE_URL`）；`install-skills.sh` 的 vendored 分发段保留为通用逻辑（契约空表即不铺）。
-- 角色与模板：`apt-ae/SKILL.md`、`apt-am/SKILL.md`、三套 harness 的 apt-ae 子代理模板、`team/07b-dispatch.md`、`ops/optional-skills.md`、四个 harness 文档删除 REA 引用；pi 模板白名单从 `apt-ae, research, reverse-engineer-anything` 收窄为 `apt-ae, research`。
-- 门与测试：A6m 从「三处对齐」升级为「通用对齐 + 禁止 REA 回流」护栏（契约 / 磁盘 / 模板四处），负控改为「把 `mcp_channels` 改回 rea 必须红」；A6f 负控样本去掉 rea；`test_vendored_skills_align_contract_disk_and_installer` 换成 `test_rea_fully_decoupled_from_apt_ae`（五面锁：契约 / 磁盘 / 角色正文 / 模板白名单 / 安装落点）；matrix 与 bootstrap 用例删除 REA 专用断言；`orca-fix-cli-impl.sh` 删除 rea-agents 路径来源。
-- 迁移：无需用户操作；升级后 `apt install` 不再铺该目录，用户级 `~/.agents/skills/reverse-engineer-anything` 若仍存在属宿主安装态，A6m 会点名但不自动删（避免越权删用户文件）。
-- **用户裁定：放开 `direct_dm_tm_allowed`（同轮追加）**：DM ↔ TM 消息边放开，测试结论与 readiness 缺口可直达 DM，不再强制经 DIR 中转；**只放开消息边，派发边不变**（DM 仍不派 TM、TM 仍由 DIR 派）。落点：`send-msg.sh` 的 `dir_ok()`（DM↔TM 双向）、A6b 四条 `dir_case` 由 2 改 0、`tests/test_apt.py` 方向用例改为断言放通（并补 AM↔TM 仍拒）、契约 `workflow_contract.direct_dm_tm_allowed: true` + 规则文本、`ops/comms.md` 方向表新增一行、`team/03-comms.md` 总禁令加例外、`team/01-org.md` 派发边说明、`apt-dm/SKILL.md` 禁令去掉「不直连」。A6i 新增 `DM↔TM 消息边已放开` 断言。
-- **用户裁定：SPEC 写权统一为 PDE 单一落盘（同轮追加）**：SPEC 整份（`## 需求` 需求正文 + `## 验收判据` + `## 验证面` + 技术契约）由 PDE 用 `to-spec` 单一落盘；DIR 只用 grilling 收束需求输入并逐条确认 AC，不写 SPEC 正文、不二次审批；需求正文最终批准权仍在用户。落点：`team/01-org.md` 写者表两行并一行、拓扑与主链措辞、`apt-dir/SKILL.md` description/职责/输出、`team/07-discipline.md` 第 6 条、`apt-pde/SKILL.md` 标「单一写者」。契约 `spec_owner: apt-pde` 原本已正确，未改。
-- **P1 流程去冗余（同轮追加）**：① **SPEC 级终审条件化**——契约 `final_review` 本就 `default: none`，但 `06-workflow.md` / `07b-dispatch.md` / `apt-dm` 写成固定一步，矛盾且多跑一趟；现统一为「仅命中 `cross_ticket_architecture` / `shared_contract` / `high_risk` 才执行」。② **返工「DM 置态」下放**——原四步回路里 DM 要读判词正文代写 `reopen_reason`；现改为三步：DM 只派 DE 修复（附判词路径），票面 `REOPEN` + `reopen_reason` 由 DE 落，票回 `REVIEW` 后 DM 才派新 DE 自审 session。同步 `07-discipline.md`、`ticket.schema.yaml` 注释、`01-org.md` 工单写者口径、`apt-de`/`apt-dm` 正文。③ **INCONCLUSIVE 优先原 session 续跑**——补齐条件后先让原 DE 自审 session 重判，原 session 已回收/上下文不可续才派新 session。④ `smoke: none` 的接受者由「终审 session」改为「DM 在合流后重跑门时显式接受」（终审默认不跑，原口径会落空）。
-- **P2 权限面补齐（同轮追加）**：① `role_write_scopes` 补 `apt-de`（reviews + tickets，产品代码范围由派单 `--extra <票面 touches>` 传入）/ `apt-pde` / `apt-dm` / `apt-am` / `apt-dir`——此前只有 TM/TE 有写作用域，其余角色跑 `write-scope-guard.sh` 直接报「未声明」，等于没有 diff 级判据；`07b-dispatch.md` DE 模板补收尾跑 guard 的义务。② `enforcement_scope` 此前是 dead key（全仓只有安装器注释提到），A6i 新增 `权限面落项目级` 断言并补负控样本（改成 `user` 必须红）。③ 安装器在选中 `pi-coding-agent` 时显式提示权限面为弱强制（`harness_deny_map.pi-coding-agent=null`，命令 deny 无引擎级执行者、路径 deny 仅 `--settings` 会话生效且 bash 重定向可绕过）。
-- 读数：`apt verify` ALL_PASS；`run-negative` ok=69 fail=0 blind=0；`check-closure` CLOSURE_ALL_PASS；`test_matrix_herdr_thirdparty.sh` PASS=8 SKIP=8 FAIL=0。
-
-## 9.0.0 · 2026-12-10（BREAKING：TL 改名 + TL/TE 收窄到 device 轨）
-
-- **角色 id `apt-testleader` → `apt-tl`**：目录以 `git mv` 改名，`skills:` / `naming.roles` / `version_sources` / `role_write_scopes` / `role_write_denies` / `role_permissions` / `skill_budgets` / `third_party_skills.role_skills` / `workflow_contract`（`tl`、`tl_dispatcher`、`test_execution.{dispatcher,dispatcher_owner,plan_owner,resource_owner,report_writer,recycle_owner}`、`te_worktree_creator`、`artifact_owners`）/ `verification_readiness.designer` 全部改指 `apt-tl`；`naming.legacy_role_names` 追加 `testleader`，安装器据此清掉旧目录（**不留别名、不留软链、不建兼容目录**，角色 id 只有 `apt-tl` 一个来源）。同步 `send-msg.sh` 方向白名单与 `apt_role_base`、`lib-apt.sh` 的 `APT_INBOX_ROLES`、`setup-team.sh` 第四个 pane、`init-project.sh` 收件箱、A6i/A6b 断言与 `ops/comms.md`、`team/*`、`apt-*/SKILL.md`、README/QUICKSTART/DESIGN。
-- **`profile_addons.testleader` 删除，只保留 `device: [apt-tl, apt-te]`**：软轨不该有「只要 TL」装法（TL 自 2026-12-07 起已在 Standard 本体）。A6i 新增 `档位单一_TL仅随device` 断言；registry 新增负控「TL 重新单独成档 ⇒ 红」。
-- **`test_execution.included_in_profile: full → device`**：TE 的装法由 Full 改为 device 轨，与 `profile_addons.device` 对齐。
-- **TL 计划收窄到 device 轨**：`verification_readiness.tracks` 由 `[software, device]` 收敛为 `[device]`，删除 `default_track: software`；`apt-tl/SKILL.md` 第 1–2 步改为「本角色只在 device 轨产出 testplan，software 轨验证面由 SPEC 承担」。A14 分轨校验逻辑不动。
-- 版本 8.1.0 → 9.0.0（10 处）。负控 56 → 59（新增三条：NAME 旧角色短名残留、A6i `profile_addons.tl` 复活、A6i `profile_addons.testleader` 复活）。
 
 ## 8.1.0 · 2026-12-10（阶段单一化 + 验证面并入 SPEC）
 

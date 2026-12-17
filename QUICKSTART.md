@@ -1,12 +1,12 @@
-# apt 快速上手：Lite / Standard / Full
+# apt 快速上手：Lite / Lean / Standard / Full
 
-默认 Standard 薄路径：定义 → 实施 → 评审交付。SPEC、调研、issue、handoff、board 都按需启用。档位见 [`README.md`](README.md)；工作流正典见 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
+默认 Lean 薄路径（6 角色，删除 PDE/AE/TE：DIR 落 SPEC、AM 自扫渠道、TM 自执行采集）：定义 → 实施 → 评审交付。SPEC 默认由 DIR 直接落盘（装 `--with pde` 时交 PDE）；调研、issue、handoff、board 按需启用。档位见 [`README.md`](README.md)；工作流正典见 [`apt-dir/team/06-workflow.md`](apt-dir/team/06-workflow.md)。
 
 ## 1. 装
 
 ```bash
 npm install -g billion-context --prefix=~/.local
-bash apt-dir/scripts/init-project.sh <项目根>                  # Standard（默认）
+bash apt-dir/scripts/init-project.sh <项目根>                  # Lean（默认）：dir/dm/am/de/tm/spec-reviewer
 bash apt-dir/scripts/install-skills.sh <项目根> --profile lite # 单 agent、小改动
 bash apt-dir/scripts/init-project.sh <项目根> --skip-skills    # Full：先建目录
 bash apt-dir/scripts/install-skills.sh <项目根> --profile full # 或 --profile standard --with pde
@@ -36,11 +36,12 @@ bash apt-dir/scripts/check-apt.sh .       # 兼容入口（等价 apt verify）�
 | 需要 | 选择 |
 |---|---|
 | 单人、小改动（≤5 文件），不需要多角色流程 | Lite |
-| 多票、跨模块、需要独立复核 | Standard（默认） |
-| SPEC、调研、PDE 草案 | Standard `--with pde` 或 `--with research` |
+| 默认多角色交付（含调研与测试执行） | Lean（默认，6 角色，无 PDE/AE/TE） |
+| 多票、跨模块、需要独立复核但不想常驻 AM/TM | Standard（4 核心） |
+| SPEC 由 PDE 落盘、调研、PDE 草案 | Standard `--with pde` 或 `--with research` |
 | 设备/性能执行与长时采集 | Standard `--with device`（TM/TE）或 Full |
 
-`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TM+TE）。无 `tm` / `te` 独立 add-on；Standard 只含 DIR/DM/DE/apt-spec-reviewer 四个核心角色。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
+`--with` 可组合：`pde` / `am` / `ae` / `research`（AM+AE）/ `device`（TM+TE）。无 `tm` / `te` 独立 add-on；Standard 只含 DIR/DM/DE/apt-spec-reviewer 四个核心角色；Lean 为默认六角色（dir/dm/am/de/tm/spec-reviewer），删除 PDE/AE/TE，职责并入 DIR/AM/TM，拒绝会重新引入这三个角色的 add-on（改用 `--profile standard/full`）。角色职责与判词只在各 `SKILL.md` 与 [`apt-dir/team/01-org.md`](apt-dir/team/01-org.md)。
 
 ## 5. 读什么
 

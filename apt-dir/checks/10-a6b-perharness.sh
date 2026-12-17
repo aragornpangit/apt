@@ -197,6 +197,18 @@ if [ -f "$SEND" ]; then
   dir_case apt-dm          apt-tm 0
   dir_case apt-tm apt-dm          0
   dir_case apt-am          apt-tm 2
+  # 2026-12-16 direct_message_edges 推广：DE↔TM、DE↔apt-spec-reviewer 跨线只读/结论直连；
+  # 派发边不变（DE 不派活、reviewer 仍只由 DM 派、TM 仍由 DIR 派），其余跨线仍拒。
+  dir_case apt-tm              apt-de              0
+  dir_case apt-de              apt-tm              0
+  dir_case apt-spec-reviewer   apt-de              0
+  dir_case apt-de              apt-spec-reviewer  0
+  dir_case apt-de              apt-dm              2
+  dir_case apt-dm              apt-spec-reviewer   2
+  dir_case apt-spec-reviewer   apt-tm              2
+  dir_case apt-de              apt-dir             2
+  dir_case apt-am              apt-de              2
+  dir_case apt-de              apt-de              2
 else
   bad "缺 send-msg.sh，方向矩阵无法自测"
 fi

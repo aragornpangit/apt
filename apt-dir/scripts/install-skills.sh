@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 apt 技能装到目标项目（默认软链，--copy 则复制）
 # 用法：bash install-skills.sh <project-root> [--copy] [--user] [--harness all|...]
-#       [--profile lite|standard|full] [--with pde,am,ae,research,device]
+#       [--profile lite|lean|standard|full] [--with pde,am,ae,research,device]
 #       [--require-artifacts|--no-artifact-check]
 # --with：在基础档位上追加正交能力。重复/空白项会归一化。
 # --user：目标固定为 $HOME；技能按矩阵的 dir_user/dir_user_extra 落到各 harness 用户发现根，
@@ -34,7 +34,7 @@ set -eu
 TARGET=""
 MODE=link
 HARNESS="all"
-PROFILE="standard"
+PROFILE="lean"
 ADDONS=""
 CHECK_ARTIFACTS="${APT_CHECK_ARTIFACTS:-auto}"
 USER_MODE=0
@@ -54,8 +54,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$PROFILE" in
-  lite|standard|full) ;;
-  *) echo "bad profile: $PROFILE（want lite|standard|full）" >&2; exit 2 ;;
+  lite|lean|standard|full) ;;
+  *) echo "bad profile: $PROFILE（want lite|lean|standard|full）" >&2; exit 2 ;;
 esac
 ADDONS="$(printf '%s' "$ADDONS" | tr ',' ' ' | tr -s '[:space:]' ' ' | sed 's/^ *//;s/ *$//')"
 # --harness 名单的**唯一**判定口（2026-12-11 修 P1-1）：此前四处 `case " $HARNESS " in
@@ -81,7 +81,7 @@ if [ "$USER_MODE" = 1 ]; then
   fi
   TARGET="$HOME"
 else
-  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--profile lite|standard|full] [--with ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
+  [ -n "$TARGET" ] || { echo "usage: install-skills.sh <project-root> [--copy] [--user] [--harness ...] [--profile lite|lean|standard|full] [--with ...] [--require-artifacts|--no-artifact-check]" >&2; exit 2; }
 fi
 
 REPO="$(cd -P "$(dirname "$0")/../.." && pwd -P)"
@@ -167,7 +167,8 @@ fi
 # bin 必须随安装分发：唯一 CLI apt-dir/bin/apt 在那里，scripts/check-apt.sh 只是转发壳。
 CORE_ITEMS="SKILL.md team.md OPS.md apt_contract.yaml harness_matrix.yaml requirements.txt team ops harness bin scripts hooks checks artifacts"
 # 装哪些角色技能由契约 profiles.<档>.roles 决定：
-#   standard = dir/dm/de/spec-reviewer 四个核心角色；full = 完整角色集，另含 AM/PDE/TM/TE 与 research/evidence；--with 可附加 pde/am/ae/research/device。
+#   lean = dir/dm/am/de/tm/spec-reviewer 六角色（默认，删除 PDE/AE/TE）；standard = dir/dm/de/spec-reviewer 四个核心角色；
+#   full = 完整角色集，另含 AM/PDE/TM/TE 与 research/evidence；--with 可附加 pde/am/ae/research/device（lean 拒绝引入已删除角色的 add-on）。
 # 角色清单是单一来源，脚本不写死。
 # 角色集合 = 基础档 roles ∪ --with 选中的 profile_addons roles。
 # 用结构化 YAML 解析，避免空格/引号/列表写法变化把组合安装静默装错。
@@ -190,6 +191,12 @@ unknown = [x for x in selected if x not in addons]
 if unknown:
     print("ERROR\tunknown addon: " + ",".join(unknown))
     raise SystemExit
+if profile == "lean":
+    removed = {"apt-pde", "apt-ae", "apt-te"}
+    rejected = [x for x in selected if removed & set(addons.get(x) or [])]
+    if rejected:
+        print("ERROR\tlean addon not allowed: " + ",".join(dict.fromkeys(rejected)))
+        raise SystemExit
 roles = []
 for role in base:
     if role not in roles:
@@ -206,6 +213,7 @@ PYROLE
 )" || exit 3
 case "$ROLE_PLAN" in
   ERROR$'\t'unknown\ addon:*) echo "install-skills: $ROLE_PLAN" >&2; exit 2 ;;
+  ERROR$'\t'lean\ addon\ not\ allowed:*) echo "install-skills: $ROLE_PLAN（lean 档已删除 PDE/AE/TE，改用 --profile standard/full）" >&2; exit 2 ;;
   ERROR$'\t'*) echo "install-skills: 解析契约失败：$ROLE_PLAN" >&2; exit 3 ;;
 esac
 SKILLS=""
@@ -254,7 +262,7 @@ for rel in $DIRS; do
   for s in $LEGACY_SKILLS; do rm -rf "$TARGET/$rel/$s"; done
   # Lite 档不是角色（不进契约 skills），切到 standard/full 时单独清掉。
   rm -rf "$TARGET/$rel/apt-lite"
-  # 换档清理：契约登记、但本档不装的角色技能目录必须删掉（否则 full→standard 会残留）。
+  # 换档清理：契约登记、但本档不装的角色技能目录必须删掉（否则 full→lean/standard 会残留）。
   for s in $ALL_ROLES; do
     case "$SKILLS_SP" in *" $s "*) ;; *) rm -rf "$TARGET/$rel/$s" ;; esac
   done
@@ -372,7 +380,7 @@ if harness_in pi-coding-agent; then
       b="$(basename "$f")"
       [ "$b" = "README.md" ] && continue
       role="${b%.md}"
-      # standard 含 de/reviewer；设备轨（--with device 或 full）再装 tm/te。
+      # 按档装配：lean/standard 含 de/reviewer（lean 另含 am/tm）；设备轨 --with device 或 full 再装 te。
       role_selected "$role" || { rm -f "$PI_AGENTS_DIR/$b"; continue; }
       rm -f "$PI_AGENTS_DIR/$b"
       if [ "$MODE" = "copy" ]; then cp "$f" "$PI_AGENTS_DIR/$b"; else ln -sfn "$f" "$PI_AGENTS_DIR/$b"; fi

@@ -80,8 +80,14 @@ for artifact, owner in owners.items():
 
 # ---- ② 覆盖断言：职责关键词 ----
 checks += [
-    ("SPEC 归 PDE 且 DIR 不代拟", flow.get("spec_owner") == "apt-pde"
-     and "亲自起草" not in director and "spec_owner" in flow),
+    # 2026-12-16：Standard 默认不装 PDE，SPEC 写者按档明确 —— full/装了 PDE 归
+    # apt-pde；Standard 默认由 DIR 用 to-spec 直接落盘（不再代拟/二次审批）。
+    ("SPEC 写者按档明确", flow.get("spec_owner") == "apt-pde"
+     and flow.get("standard_spec_owner") == "apt-dir"
+     and "亲自起草" not in director and "spec_owner" in flow
+     and "standard_spec_owner" in flow),
+    ("Standard DIR 可落 SPEC", "to-spec" in director and "apt-pde" in director
+     and "SPEC" in director),
     # DIR 侧无条件；PDE 侧按档裁剪：standard 不装 apt-pde，空串不能把安装判红；
     # full 装了 apt-pde 时仍真断言其正文含「验收判据」（删该词即红）。
     ("验收判据内嵌 SPEC", "验收判据" in director and ("验收判据" in pde if "apt-pde" in installed else True)),
@@ -128,6 +134,26 @@ checks.append(("档位单一_核心四角色与device附加",
                not any(k in _addons for k in ("tl", "testleader", "te"))
                and _std == {"apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"}
                and list(_addons.get("device") or []) == ["apt-tm", "apt-te"]))
+# Lean（2026-12-16 默认档）：6 角色 = dir/dm/am/de/tm/spec-reviewer；删除 PDE/AE/TE，
+# 职责分别并入 DIR（落 SPEC）/AM（无 AE 时亲自取证）/TM（无 TE 时直接采集）。
+_prof = contract.get("profiles") or {}
+_lean = set((_prof.get("lean") or {}).get("roles") or [])
+checks += [
+    ("档位默认_lean", _prof.get("default") == "lean"),
+    ("档位单一_lean六角色",
+     _lean == {"apt-dir", "apt-dm", "apt-am", "apt-de", "apt-tm", "apt-spec-reviewer"}
+     and not ({"apt-pde", "apt-ae", "apt-te"} & _lean)),
+]
+if "apt-am" in installed and "apt-ae" not in installed:
+    checks.append(("lean AM 亲自取证",
+                   "亲自" in am and "渠道" in am and research_dir in am
+                   and all(t in am for t in (kw.get("reuse_tiers") or []))))
+if "apt-tm" in installed and "apt-te" not in installed:
+    _tm = roles["apt-tm"]
+    checks.append(("lean TM 直接采集",
+                   "直接采集" in _tm and "docs/dev/evidence" in _tm
+                   and "docs/dev/evidence" in
+                   ((contract.get("role_write_scopes") or {}).get("apt-tm") or [])))
 _te_skill = (contract.get("skills") or {}).get("apt-te") or {}
 checks.append(("TE 从属 TM",
                _te_skill.get("subagent_of") == "apt-tm"
@@ -494,6 +520,40 @@ checks += [
     # 关键词集合判定（原固定句子「不得以 … subagent 替代」改为禁词+对象同现）。
     ("helper 不得以同角色 subagent 替代",
      "subagent" in dm and covered(dm, "no_subagent_helper")),
+]
+
+# ---- 2026-12-16 工作流改进断言（按优先级建议落地）----
+_sd = flow.get("spec_delivery") or {}
+_rv = _sd.get("independent_review") or {}
+_rb = _rv.get("rework_breaker") or {}
+_in = _sd.get("integration") or {}
+_es = _in.get("early_smoke") or {}
+_sw = flow.get("software_track_ac_signoff") or {}
+_dm_edges = flow.get("direct_message_edges") or {}
+_pairs = {(e.get("from"), e.get("to")) for e in (_dm_edges.get("edges") or [])
+          if isinstance(e, dict)}
+checks += [
+    ("SPEC 返工回环熔断", _rb.get("max_rounds") == 2
+     and set(_rb.get("counted_outcomes") or []) == {"FAIL", "INCONCLUSIVE"}
+     and _rb.get("on_exceed") == "escalate_to_dir"
+     and _rb.get("ticket_state") == "BLOCKED"
+     and "熔断" in wf and "熔断" in dm and "熔断" in roles["apt-spec-reviewer"]),
+    ("SPEC 早期集成冒烟", _es.get("allowed") is True
+     and _es.get("scope") == "per_spec"
+     and _es.get("command_source") == "spec.smoke"
+     and _es.get("owner") == "apt-dm"
+     and _es.get("replaces_post_merge_gate") is False
+     and "早期" in wf and "早期" in dm),
+    ("纯软件轨 DIR 签收不需 TM 报告",
+     _sw.get("requires_tm_report") is False
+     and set(_sw.get("evidence") or []) == {
+         "spec_reviewer_verdict_complete", "post_merge_gate_pass"}
+     and "不需要 TM" in director),
+    ("跨线只读/结论消息边",
+     _dm_edges.get("model") == "read_only_or_conclusion"
+     and _dm_edges.get("dispatch_edges_unchanged") is True
+     and {("apt-dm", "apt-tm"), ("apt-de", "apt-tm"),
+          ("apt-de", "apt-spec-reviewer")} <= _pairs),
 ]
 
 for name, passed in checks:

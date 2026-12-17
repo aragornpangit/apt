@@ -10,8 +10,10 @@
 #   herdr 门铃的**唯一通道**是 `herdr agent prompt`（2026-12-14 用户裁定）；送达判据是拿到
 #   `agent_prompted`，拿不到即 exit 5 并声明「未送达」，消息留在盘上。不退回 pane send-text、
 #   不做退避重试、不静默降级。
-#   from ∈ apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper|monitor；to ∈ apt-dir|apt-dm|apt-am|apt-tm
-#   （helper 无自己的 inbox、不接受输入框内容）
+#   from ∈ apt-dir|apt-dm|apt-am|apt-tm|apt-de|apt-spec-reviewer|{角色}-helper|monitor
+#   to ∈ apt-dir|apt-dm|apt-am|apt-tm|apt-de|apt-spec-reviewer
+#   （子代理角色 apt-de / apt-spec-reviewer 的直连边仅是跨线只读/结论消息边，
+#     不改变派发边；helper 无自己的 inbox、不接受输入框内容）
 #   monitor=哨兵专用发方（monitor-tick.sh 的 ROLE_BACKLOG 落箱）：单向写箱、不按门铃，方向码 monitor2<角色>#   角色合法之外，方向也必须在白名单内（见 dir_ok）；非法方向 exit 2，不落盘、不按门铃
 #   --check-dir：只跑角色与方向校验，合法即打印 OK 并 rc=0（机检用，无副作用）
 #   helper 发出的单向汇报只写箱、不按门铃（本体扫箱收取）
@@ -56,9 +58,14 @@ role_base() { apt_role_base "${1:-}"; }   # 唯一实现在 lib-apt.sh（不再�
 #   apt-dir ↔ apt-tm（2026-12-07 用户裁定：测试线整条归产品侧，DIR 派 TM、TM 回报 DIR）
 #   apt-dm ↔ apt-tm（2026-12-14 用户裁定：direct_dm_tm_allowed 放开 —— 测试结论与
 #     readiness 缺口可直达 DM，不再强制经 DIR 中转；**派发边不变**：DM 仍不派 TM、TM 仍由 DIR 派）
+#   apt-de ↔ apt-tm（2026-12-16 用户裁定：跨线只读/结论消息边 —— DE 可直接向 TM 问
+#     测试环境/readiness 结论、TM 可直接回测试结论/缺口给 DE，不改变派发边）
+#   apt-de ↔ apt-spec-reviewer（2026-12-16 用户裁定：跨线只读/结论消息边 —— DE 可读判词、
+#     reviewer 可回评审结论/阻断项，不改变派发边与判词权威）
 #   {角色}-helper → 本体（单向汇报：无门铃、无回程）
-# 拒绝：越级（apt-dir→apt-de / apt-ae / apt-de 等执行层、执行层→apt-dir）、
-#       跨部门（apt-dm↔apt-am、apt-am↔apt-tm）、同角色自投。
+# 拒绝：越级（apt-dir→apt-de / apt-ae 等执行层、执行层→apt-dir）、
+#       跨部门（apt-dm↔apt-am、apt-am↔apt-tm、apt-am↔apt-de / apt-spec-reviewer）、
+#       同角色自投。
 dir_ok() {
   local to="$1" from="$2" tb fb
   tb="$(role_base "$to")"
@@ -74,6 +81,15 @@ dir_ok() {
       if [ "$fb" = "$tb" ]; then return 0; fi
       return 1 ;;
   esac
+  case "$tb" in
+    apt-de|apt-spec-reviewer)
+      # 子代理角色仅参与跨线只读/结论消息边（派发者不变）：DE ↔ TM、DE ↔ reviewer。
+      case "$fb" in
+        apt-de) case "$tb" in apt-tm|apt-spec-reviewer) return 0 ;; esac ;;
+        apt-spec-reviewer) case "$tb" in apt-de) return 0 ;; esac ;;
+        apt-tm) case "$tb" in apt-de) return 0 ;; esac ;;
+      esac ;;
+  esac
   case "$fb" in
     apt-dir)
       case "$tb" in apt-dm|apt-am|apt-tm) return 0 ;; esac ;;
@@ -81,10 +97,15 @@ dir_ok() {
       # 2026-12-14 用户裁定：direct_dm_tm_allowed 放开，DM 可直连 TM（派发边不变）。
       case "$tb" in apt-dir|apt-tm) return 0 ;; esac ;;
     apt-tm)
-      # TM 的派发者与回报对象仍是 DIR；2026-12-14 起另可直连 DM（消息边，非派发边）。
-      case "$tb" in apt-dir|apt-dm) return 0 ;; esac ;;
+      # TM 的派发者与回报对象仍是 DIR；2026-12-14 起另可直连 DM（消息边，非派发边）；
+      # 2026-12-16 起另可直连 DE（跨线只读/结论消息边）。
+      case "$tb" in apt-dir|apt-dm|apt-de) return 0 ;; esac ;;
     apt-am)
       if [ "$tb" = "apt-dir" ]; then return 0; fi ;;
+    apt-de)
+      case "$tb" in apt-tm|apt-spec-reviewer) return 0 ;; esac ;;
+    apt-spec-reviewer)
+      case "$tb" in apt-de) return 0 ;; esac ;;
   esac
   return 1
 }
@@ -93,13 +114,13 @@ case "$TO" in
   *-helper)
     echo "helper 不接受输入框内容、无自己的 inbox（任务随 spawn-helper 一次性下发，成果由 helper 单向汇报主体）：$TO 不能作收方" >&2; exit 2 ;;
 esac
-[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am|apt-tm，可带 -后缀)" >&2; exit 2; }
+[ -n "$(role_base "$TO")" ] || { echo "bad role: $TO (want apt-dir|apt-dm|apt-am|apt-tm|apt-de|apt-spec-reviewer，可带 -后缀)" >&2; exit 2; }
 case "$FROM" in
   monitor|*-helper) ;;
-  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-tm|{角色}-helper|monitor)" >&2; exit 2; } ;;esac
+  *) [ -n "$(role_base "$FROM")" ] || { echo "bad role: $FROM (want apt-dir|apt-dm|apt-am|apt-tm|apt-de|apt-spec-reviewer|{角色}-helper|monitor)" >&2; exit 2; } ;;esac
 # 方向：角色合法还不够 —— 队长互连 / 越级 / 跨部门一律拒绝（ops/comms.md 的允许方向表）
 if ! dir_ok "$TO" "$FROM"; then
-  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am|apt-tm；apt-dm→apt-dir|apt-tm；apt-tm→apt-dir|apt-dm；apt-am→apt-dir；{角色}-helper→本体）" >&2
+  echo "bad direction: ${FROM} -> ${TO}（允许：apt-dir→apt-dm|apt-am|apt-tm；apt-dm→apt-dir|apt-tm；apt-tm→apt-dir|apt-dm|apt-de；apt-am→apt-dir；apt-de↔apt-tm|apt-spec-reviewer；apt-spec-reviewer→apt-de；{角色}-helper→本体）" >&2
   exit 2
 fi
 [ -n "$WT_OPT" ] || {

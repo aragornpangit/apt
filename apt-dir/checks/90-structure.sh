@@ -195,7 +195,7 @@ for _e in (reg.get("checks") or []):
 ids = c.get("check_registry") or {}
 
 # ① 门名引用：契约点名的门必须在磁盘上且已登记（门名漂移会静默通过，正是装饰字段的成因）。
-for key in ("verification_readiness_gate",):
+for key in ("verification_readiness_gate", "evidence_loop_gate"):
     name = str(flow.get(key) or "")
     if not name:
         print("FAIL\t%s 未声明" % key)
@@ -242,7 +242,7 @@ entrypoints = {
 repo_level = {"evals"}
 profiles = c.get("profiles") or {}
 full_artifacts = list((profiles.get("full") or {}).get("artifacts") or [])
-for pname in ("standard", "full"):
+for pname in ("standard", "lean", "full"):
     prof = profiles.get(pname) or {}
     gates = [str(g) for g in (prof.get("gates") or [])]
     if not gates:
@@ -274,12 +274,12 @@ for pname in ("standard", "full"):
     arts = [str(a) for a in (prof.get("artifacts") or [])]
     if not arts:
         print("FAIL\tprofiles.%s.artifacts 为空" % pname)
-    elif pname == "standard":
+    elif pname in ("standard", "lean"):
         extra = [a for a in arts if a not in full_artifacts]
         if extra:
-            print("FAIL\tprofiles.standard.artifacts 有 full 档不含的项：%s" % ",".join(extra))
+            print("FAIL\tprofiles.%s.artifacts 有 full 档不含的项：%s" % (pname, ",".join(extra)))
         else:
-            print("OK\tprofiles.standard.artifacts 是 full 的子集（%d 项）" % len(arts))
+            print("OK\tprofiles.%s.artifacts 是 full 的子集（%d 项）" % (pname, len(arts)))
     # ④ 正交能力开关：issue_tracking / research / handoff 此前也无消费者，改成取值受控的声明。
     #    允许值有限集合，写错（如 "on-demand" / true / 空）静默无效，正是装饰字段的病根。
     for opt, allowed in (("issue_tracking", {"optional", "required", "off"}),

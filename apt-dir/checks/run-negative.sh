@@ -154,7 +154,13 @@ run_one() {
     echo 'APT_CHECK_ROOT=""'
     echo 'APT_CONTRACT_YAML=""'
     echo 'APT_RATCHET_BASE_YAML=""'
-    echo 'export APT_SKILLS_DIR APT_CHECK_ROOT APT_CONTRACT_YAML APT_RATCHET_BASE_YAML'
+    # 2026-12-17 修（盲负控根因）：APT_REPO_MODE 同样必须清空。
+    # bin/apt --full 会 `export APT_REPO_MODE=1`，而 _lib.sh 见值即信任、不再按 repo_scripts 现算；
+    # 于是「样本自己在 env 片段里把副本改成项目模式（如 A3 删 repo_scripts）」的负控被压成 SKIP ——
+    # 门照样红（别的断言红），但永远打不出声明的 token ⇒ 计入 blind。实测：带 APT_REPO_MODE=1
+    # 跑 90-structure.sh 时 ok=12 fail=1 blind=1，清空后 ok=13 blind=0。
+    echo 'APT_REPO_MODE=""'
+    echo 'export APT_SKILLS_DIR APT_CHECK_ROOT APT_CONTRACT_YAML APT_RATCHET_BASE_YAML APT_REPO_MODE'
     # 片段失败必须立刻停：**非交互 bash 里 `A && B` 失败只跳过 B，不会中止脚本**，下一行照样执行。
     # 实测：片段里 `mv` 失败（或在同一副本上跑第二遍）后，门拿着空 env 照跑 —— 注入没生效、
     # 门正常绿，负控就假绿了。两种「括起来」都抓不到：
@@ -180,6 +186,7 @@ run_one() {
     echo ': "${APT_CHECK_ROOT:=}"'
     echo ': "${APT_CONTRACT_YAML:=}"'
     echo ': "${APT_RATCHET_BASE_YAML:=}"'
+    echo ': "${APT_REPO_MODE:=}"'
     echo 'for _v in $(compgen -v | grep -E "^(APT_|BILI_BIN$)"); do export "$_v"; done'
     echo 'unset _v'
     printf 'APT_CHECK_VERBOSE=%s exec /usr/bin/bash "apt-dir/checks/%s"\n' "$v" "$file"

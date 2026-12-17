@@ -176,15 +176,19 @@ class AptRegressionTests(unittest.TestCase):
     def test_thin_kit_defaults_are_locked(self):
         """瘦身锁：单一 3 阶段路径、必用技能只留本职、闭包上限不得再涨。"""
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
-        self.assertEqual(contract["profiles"]["default"], "standard")
-        # 2026-12-16 瘦身：standard 只留核心 4 角色（dir/dm/de/spec-reviewer），TM/TE 归 device add-on。
+        self.assertEqual(contract["profiles"]["default"], "lean")
+        # 2026-12-16 lean 默认档：6 角色（无 PDE/AE/TE）；standard 只留核心 4 角色。
+        self.assertEqual(
+            contract["profiles"]["lean"]["roles"],
+            ["apt-dir", "apt-dm", "apt-am", "apt-de", "apt-tm", "apt-spec-reviewer"],
+        )
         self.assertEqual(
             contract["profiles"]["standard"]["roles"],
             ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"],
         )
         self.assertEqual(contract["profile_addons"].get("device"), ["apt-tm", "apt-te"])
         rs = contract["third_party_skills"]["role_skills"]
-        self.assertEqual(rs["apt-dir"], ["grilling"])
+        self.assertEqual(rs["apt-dir"], ["grilling", "to-spec"])
         self.assertEqual(rs["apt-dm"], ["to-tickets", "implement-spec"])
         # 2026-12-15：implement 会调用 code-review，pi 白名单必须显式授予，不能只靠可读路径。
         self.assertEqual(rs["apt-de"], ["implement", "tdd", "code-review"])
@@ -465,7 +469,7 @@ class AptRegressionTests(unittest.TestCase):
                     "--harness", "codebuddy",
                 )
                 self.assertEqual(bad.returncode, 2, bad.stdout + bad.stderr)
-                self.assertIn("want lite|standard|full", bad.stderr)
+                self.assertIn("want lite|lean|standard|full", bad.stderr)
 
             unknown = run(
                 "bash", INSTALL, target, "--profile", "standard",
@@ -474,10 +478,40 @@ class AptRegressionTests(unittest.TestCase):
             self.assertEqual(unknown.returncode, 2, unknown.stdout + unknown.stderr)
             self.assertIn("unknown addon: does-not-exist", unknown.stderr)
 
+    def test_lean_profile_defaults_and_rejects_reintroduced_roles(self):
+        """默认 lean 档装 6 角色（无 PDE/AE/TE），并拒绝会回潮这三个角色的 --with。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "proj"
+            skills = target / ".codebuddy/skills"
+            env = {"APT_INSTALL_CHECK_ARGS": "--runtime"}
+            raw = run("bash", INSTALL, target, "--harness", "codebuddy", env=env)
+            self.assertEqual(raw.returncode, 0, raw.stdout + raw.stderr)
+            expected = ["apt-dir", "apt-dm", "apt-am", "apt-de", "apt-tm",
+                        "apt-spec-reviewer"]
+            self.assertEqual(
+                (target / "apt-dir/.apt-profile").read_text().strip(), "lean")
+            self.assertEqual(
+                (target / "apt-dir/.apt-roles").read_text().split(), expected)
+            for role in expected:
+                self.assertTrue((skills / role / "SKILL.md").is_file(), role)
+            for role in ("apt-pde", "apt-ae", "apt-te"):
+                self.assertFalse((skills / role).exists(), role)
+            for addon in ("pde", "ae", "research", "device"):
+                bad = run("bash", INSTALL, target, "--harness", "codebuddy",
+                          "--profile", "lean", "--with", addon, env=env)
+                self.assertEqual(bad.returncode, 2, addon + ": " + bad.stdout + bad.stderr)
+                self.assertIn("lean addon not allowed", bad.stderr, addon)
+            # 显式 --profile lean 与默认一致；--profile standard 仍可组合 pde。
+            explicit = run("bash", INSTALL, target, "--harness", "codebuddy",
+                           "--profile", "lean", "--with", "am", env=env)
+            self.assertEqual(explicit.returncode, 0, explicit.stdout + explicit.stderr)
+            self.assertEqual(
+                (target / "apt-dir/.apt-roles").read_text().split(), expected)
+
     def test_profiles_are_declared(self):
         contract = yaml.safe_load((REPO / "apt-dir/apt_contract.yaml").read_text())
-        self.assertEqual(contract["profiles"]["default"], "standard")
-        self.assertEqual(set(contract["profiles"]), {"default", "lite", "standard", "full"})
+        self.assertEqual(contract["profiles"]["default"], "lean")
+        self.assertEqual(set(contract["profiles"]), {"default", "lite", "lean", "standard", "full"})
         self.assertEqual(
             contract["profiles"]["full"]["roles"],
             ["apt-dir", "apt-dm", "apt-am", "apt-pde", "apt-de", "apt-ae",
@@ -486,7 +520,10 @@ class AptRegressionTests(unittest.TestCase):
         self.assertIn("evidence", contract["profiles"]["full"]["artifacts"])
         self.assertEqual(contract["skills"]["apt-te"]["subagent_of"], "apt-tm")
         self.assertEqual(contract["skills"]["apt-te"]["dispatch"], "subagent")
-        # 2026-12-16 瘦身：standard 核心 4 角色；TM/TE 归 device add-on。
+        # 2026-12-16 瘦身：lean 默认 6 角色（删 PDE/AE/TE）；standard 核心 4 角色。
+        self.assertEqual(contract["profiles"]["lean"]["roles"],
+                         ["apt-dir", "apt-dm", "apt-am", "apt-de", "apt-tm",
+                          "apt-spec-reviewer"])
         self.assertEqual(contract["profiles"]["standard"]["roles"],
                          ["apt-dir", "apt-dm", "apt-de", "apt-spec-reviewer"])
         self.assertEqual(
@@ -502,7 +539,7 @@ class AptRegressionTests(unittest.TestCase):
         for retired in ("tl", "testleader", "te", "tm"):
             self.assertNotIn(retired, contract["profile_addons"])
         self.assertNotIn("testleader", contract["profile_addons"])
-        for profile in ("standard", "full"):
+        for profile in ("lean", "standard", "full"):
             self.assertEqual(contract["profiles"][profile]["issue_tracking"], "optional")
             self.assertEqual(contract["profiles"][profile]["handoff"], "on_demand")
         self.assertEqual(contract["lite_skill"]["name"], "apt-lite")
@@ -666,6 +703,17 @@ class AptRegressionTests(unittest.TestCase):
         )
         self.assertEqual(delivery["integration"]["branch"], "integration")
         self.assertEqual(delivery["integration"]["full_suite"], "once_per_spec")
+        rb = delivery["independent_review"]["rework_breaker"]
+        self.assertEqual(rb["max_rounds"], 2)
+        self.assertEqual(set(rb["counted_outcomes"]), {"FAIL", "INCONCLUSIVE"})
+        self.assertEqual(rb["on_exceed"], "escalate_to_dir")
+        self.assertEqual(rb["ticket_state"], "BLOCKED")
+        es = delivery["integration"]["early_smoke"]
+        self.assertIs(es["allowed"], True)
+        self.assertEqual(es["scope"], "per_spec")
+        self.assertEqual(es["owner"], "apt-dm")
+        self.assertEqual(es["command_source"], "spec.smoke")
+        self.assertIs(es["replaces_post_merge_gate"], False)
         self.assertEqual(delivery["integration"]["cache"], "success_only")
         self.assertEqual(
             delivery["integration"]["cache_key"],
@@ -795,7 +843,7 @@ class AptRegressionTests(unittest.TestCase):
         """公开 help 与实际安装器必须接受同一档位集合。"""
         result = run("bash", REPO / "apt-dir/bin/apt", "help", "install")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("--profile lite|standard|full", result.stdout)
+        self.assertIn("--profile lite|lean|standard|full", result.stdout)
 
     def test_rea_fully_decoupled_from_apt_ae(self):
         """2026-12-14 用户裁定：apt-ae 彻底解耦 REA。
@@ -985,6 +1033,20 @@ class AptRegressionTests(unittest.TestCase):
                 bad = run("bash", SEND, to, frm, "report", body,
                           "--worktree", f"path:{root}", "--check-dir", cwd=root)
                 self.assertEqual(bad.returncode, 2, f"{frm}->{to} " + bad.stdout + bad.stderr)
+            # 2026-12-16 direct_message_edges 推广：DE↔TM、DE↔apt-spec-reviewer 只读/结论直连。
+            for to, frm in (("apt-tm", "apt-de"), ("apt-de", "apt-tm"),
+                            ("apt-spec-reviewer", "apt-de"), ("apt-de", "apt-spec-reviewer")):
+                ok = run("bash", SEND, to, frm, "report", body,
+                         "--worktree", f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(ok.returncode, 0, f"{frm}->{to} " + ok.stdout + ok.stderr)
+                self.assertEqual(ok.stdout.strip(), "OK")
+            # 派发边与写权不变：其余跨线仍拒。
+            for to, frm in (("apt-dm", "apt-de"), ("apt-spec-reviewer", "apt-dm"),
+                            ("apt-tm", "apt-spec-reviewer"), ("apt-dir", "apt-de"),
+                            ("apt-de", "apt-am"), ("apt-de", "apt-de")):
+                bad = run("bash", SEND, to, frm, "report", body,
+                          "--worktree", f"path:{root}", "--check-dir", cwd=root)
+                self.assertEqual(bad.returncode, 2, f"{frm}->{to} " + bad.stdout + bad.stderr)
 
     def _runtime_detect(self, env):
         return subprocess.run(
@@ -1149,7 +1211,7 @@ class AptRegressionTests(unittest.TestCase):
 
             before = local_hooks(REPO).stdout
             self._restore_repo_hooks_path(before)
-            # launch 固定装 standard 档；返工后 A6i 对未装的 apt-pde 按档跳过，
+            # launch 固定装默认 lean 档；A6i 按档跳过未装的 PDE/AE/TE 侧断言，
             # 安装应绿，hooks 安装器必须照常接 --root。
             result = run("bash", LAUNCH, root, "--skip-team",
                          env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
@@ -1588,6 +1650,18 @@ class AptRegressionTests(unittest.TestCase):
         self.assertEqual(flow["research_report_heading"], "Proposal")
         self.assertNotIn("acceptance_criteria_owner", flow)
         self.assertEqual(flow["spec_owner"], "apt-pde")
+        self.assertEqual(flow["standard_spec_owner"], "apt-dir")
+        sw = flow["software_track_ac_signoff"]
+        self.assertIs(sw["requires_tm_report"], False)
+        self.assertEqual(set(sw["evidence"]), {
+            "spec_reviewer_verdict_complete", "post_merge_gate_pass"})
+        edges = flow["direct_message_edges"]
+        self.assertEqual(edges["model"], "read_only_or_conclusion")
+        self.assertIs(edges["dispatch_edges_unchanged"], True)
+        pairs = {(e["from"], e["to"]) for e in edges["edges"]}
+        self.assertTrue({("apt-dm", "apt-tm"), ("apt-de", "apt-tm"),
+                         ("apt-de", "apt-spec-reviewer")} <= pairs)
+        self.assertIn("to-spec", contract["third_party_skills"]["role_skills"]["apt-dir"])
         self.assertEqual(flow["tm"], "apt-tm")
         self.assertEqual(flow["verification_readiness_gate"], "33-a14-verification-readiness.sh")
         te = flow["test_execution"]
@@ -2549,8 +2623,8 @@ else:
             # 只验角色级 deny 落点：init 不装技能；install 补 pde 让当前 A6i 可绿。
             init = run("bash", INIT, target, "--no-check", "--skip-skills")
             self.assertEqual(init.returncode, 0, init.stdout + init.stderr)
-            inst = run("bash", INSTALL, target, "--harness", "all", "--with", "pde",
-                       env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
+            inst = run("bash", INSTALL, target, "--harness", "all", "--profile", "standard",
+                       "--with", "pde", env={"APT_INSTALL_CHECK_ARGS": "--runtime"})
             self.assertEqual(inst.returncode, 0, inst.stdout + inst.stderr)
             for role in ("apt-te", "apt-tm"):
                 deny = json.loads((target / ".apt/role-settings" / (role + ".json")).read_text())
@@ -2597,7 +2671,8 @@ else:
             # 会因「验收判据内嵌 SPEC」与本用例无关而失败，因此走 runtime 面检查。
             env = {"HOME": str(home), "APT_INSTALL_CHECK_ARGS": "--runtime"}
             made = run("bash", str(INSTALL), "--user", "--harness", "pi-coding-agent",
-                       "--no-artifact-check", "--with", "pde", env=env)
+                       "--profile", "standard", "--no-artifact-check", "--with", "pde",
+                       env=env)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             user_agents = home / ".pi/agent/agents"
             self.assertTrue((user_agents / "apt-de.md").is_symlink(), made.stdout)
