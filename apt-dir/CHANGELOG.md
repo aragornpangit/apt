@@ -1,8 +1,14 @@
 # apt 团队契约 · 变更记录
 
-> 当前版本 `9.7.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
+> 当前版本 `9.8.0`。历史明细已随维护件清理，不随安装分发；收口项按版本追加于下。
 
 > 9.0.0 以前的版本记录见 [`docs/history/CHANGELOG-archive.md`](../docs/history/CHANGELOG-archive.md)。
+
+## 9.8.0 · 2026-12-27（四个常驻角色默认运行平台定为 herdr）
+
+- **默认运行平台**：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm` 默认运行平台明确为 **herdr**（2026-12-27 用户令）。契约新增 `default_runtime: herdr` 与 `default_runtime_roles`；`harness_matrix.yaml` 的 `runtimes.herdr` 增 `default_for_resident: true`。
+- **边界不变**：`runtime-detect.sh` 仍只按环境事实探测（bare run 无标记输出 `none`、双命中输出 `unknown` rc=1 fail-closed、显式 `APT_PLATFORM` 优先）；改的是四个常驻角色的**部署默认面**，不改两轴探测语义。判不出仍报告派发者，显式指定或环境事实为 Orca 时按 Orca 规则执行。
+- **承接落点**：`team/00-runtime-boundary.md` §1/§2、`team/02-runtime.md` 第 1 步、`team/10-pane-role.md` 与 4 个常驻角色 `SKILL.md` 同步写明（`skill_budgets` 不涨价，预算棘轮不变）；`team/02-runtime.md` 与 4 角色 SKILL 保持版本 `9.8.0` 同号。
 
 ## 9.7.0 · 2026-12-17（取证回路：判据冻结 / 量具自证 / 轮次熔断 / 授权窗口 / 风险优先证伪）
 

@@ -2,7 +2,7 @@
 
 角色技能不绑定运行平台，协作通道固定为 harness 原生 subagent（被派发角色没有 pane 备选）。加载后先完成第 1 步的两轴环境探测；只有任务需要平台特定的技能调用、子代理或多 pane 编排时，才加载对应适配器。
 
-1. 加载后探测两轴：`$APT_SCRIPTS/harness-detect.sh` 判定当前 harness（清单以 `harness_matrix.yaml` 的 `harnesses:` 为准，不在此写死），`$APT_SCRIPTS/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。
+1. 加载后探测两轴：`$APT_SCRIPTS/harness-detect.sh` 判定当前 harness（清单以 `harness_matrix.yaml` 的 `harnesses:` 为准，不在此写死），`$APT_SCRIPTS/runtime-detect.sh` 判定 harness 运行平台（herdr / orca / none）；无法识别时报告派发者，不猜默认值。四个常驻角色（dir/dm/am/tm）的默认运行平台为 **herdr**（契约 `default_runtime`；bare run 探测为 `none` 时常驻部署默认仍按 herdr，显式指定或环境事实为 Orca 时从其指定）。
    - **两个脚本都用绝对路径跑**（`$APT_SCRIPTS/harness-detect.sh`）。相对路径 `apt-dir/scripts/...` 只在项目根成立：DE 的工作目录是 `<主工作树>/.worktrees/<ticket>`（独立 checkout，里面没有 `apt-dir/`），相对路径必然「没有那个文件或目录」。
    - `$APT_SCRIPTS` 的来源二选一：派发 prompt 里 `worktree.sh add` 输出的 `APT_SCRIPTS=`；或自行跑 `bash <任意能定位到的>/apt-paths.sh`（输出 `APT_ROOT` / `APT_SCRIPTS` / `APT_SKILLS`）。
    - 判为 herdr / orca 时，身份、寻址与 pane 规则**只按** [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节执行（稳定角色标签、不以 tab 为判据、每次现查不缓存）；helper 分身（`{角色}-helper`，非角色）见 [`../ops/helper.md`](../ops/helper.md)。平台命令细节按需读：herdr 见 [`../ops/runtime.md`](../ops/runtime.md)，Orca 见 [`../harness/orca.md`](../harness/orca.md)；两者都按「回执三步」复核提交。

@@ -9,6 +9,11 @@
   （herdr / orca / none）。成员一律以 `apt-dir/harness_matrix.yaml` 的 `harnesses:` / `runtimes:` /
   `ades:` 为准，**不在文档里写死数量**。除这两次探测外不运行任何初始化脚本。
 - 判不出就**报告派发者**并标 `[UNK]`：不猜默认值、不降级。
+- **常驻角色默认运行平台＝herdr**（2026-12-27 用户令；契约 `default_runtime: herdr`、
+  `default_runtime_roles`）：`apt-dir` / `apt-dm` / `apt-am` / `apt-tm` 默认部署在 herdr pane，
+  建 pane/部署（`setup-team.sh`）、身份寻址（pane `label`）与门铃（`herdr agent prompt`）默认走 herdr。
+  `runtime-detect.sh` 本身仍只报环境事实（bare run 无标记输出 `none`）；常驻角色部署默认取 herdr，
+  显式 `APT_PLATFORM` 或环境事实判为 Orca 时按 Orca 规则执行，双命中 `unknown` 仍 fail-closed。
 - **两个脚本一律用绝对路径**。相对路径 `apt-dir/scripts/...` 只在项目根成立；DE / apt-spec-reviewer 的
   工作目录是 `<主工作树>/.worktrees/<ticket>` 或评审 worktree（独立 checkout，没有 `apt-dir/`），相对路径必失效。
 - `$APT_SCRIPTS` 来源二选一：派发 prompt 里 `worktree.sh add` 打印的 `APT_SCRIPTS=`；或自行跑
@@ -16,7 +21,7 @@
 
 ## 2. 谁能起进程、谁不能
 
-- **常驻角色**（dir / dm / am / tm）：一个角色一个 pane，以稳定角色标签识别（herdr `label`、Orca
+- **常驻角色**（dir / dm / am / tm，默认运行平台 herdr）：一个角色一个 pane，以稳定角色标签识别（herdr `label`、Orca
   `paneTitle`；Orca 会话身份另看 `orcaSessionId`），**不以 tab 为判据**；判为 herdr / orca 时把 pane
   级名字改为本角色名。每次发送前对当前平台**实时现查当次地址**（herdr `pane_id`、Orca terminal
   `handle`），仅本次有效、不缓存，命中不唯一即停。

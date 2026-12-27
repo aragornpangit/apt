@@ -1,6 +1,6 @@
 # 可选：pane 角色公共动作（herdr / Orca）
 
-只有角色部署在 pane（herdr 或 Orca）时使用本页。身份、寻址与 pane 规则以 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节为准，本页只写 pane 侧动作。
+只有角色部署在 pane（默认 herdr，显式指定时也可为 Orca）时使用本页。身份、寻址与 pane 规则以 [`00-runtime-boundary.md`](00-runtime-boundary.md) 第 2 节为准，本页只写 pane 侧动作。
 
 - 平台身份层细节见 [`../harness/orca.md`](../harness/orca.md) 与 [`../ops/runtime.md`](../ops/runtime.md)；本页不重复寻址规则。
 - 启动后把 **pane 标题**改为本角色名：四个常驻 pane 的标题必须精确为 `apt-dir` / `apt-dm` / `apt-am` / `apt-tm`（当前角色前缀；带旧前缀视为命名残留，须人工改正）。一个常驻角色一个 pane，子代理不改父 pane 标题。Lean（默认）四个 pane 全启（AM 兼 AE、TM 兼 TE）；Standard 档不必起 `apt-am`（调研走 add-on）；`apt-tm` 随 device 附加件或 Full 安装，启用 device 轨时常驻。

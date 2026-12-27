@@ -1,6 +1,6 @@
 ---
 name: apt-spec-reviewer
-version: 9.7.0
+version: 9.8.0
 description: 独立规格评审员。何时使用：DM 派发对同一 SPEC 全部 ticket 逐票独立评审并给三态判词时；初判 fresh context，返工重判可复用原 session。边界：不改代码/判据/工单/SPEC，不 merge/push/发布/回滚，不判 AC。
 ---
 

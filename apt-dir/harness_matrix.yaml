@@ -223,6 +223,8 @@ runtimes:
   herdr:
     kind: pane-runtime
     status: active
+    # 默认运行平台：apt-dir / apt-dm / apt-am / apt-tm 默认常驻 herdr（apt_contract.default_runtime）。
+    default_for_resident: true
     comms: "herdr CLI + unix socket；apt_herdr_* 经 HERDR_SOCKET_PATH / HERDR_ENV 自愈"
     doorbell: "herdr agent prompt（唯一通道；拿不到 agent_prompted 即 rc=5 报未送达，不做敲键盘降级）"
     scripts_bound: "send-msg.sh / setup-team.sh / lib-apt.sh apt_herdr_*（msg-done.sh 只操作文件，不绑 herdr）"

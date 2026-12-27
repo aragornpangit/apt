@@ -2,8 +2,8 @@
 # 只放会漂移的结构性事实：技能、版本源、可选目录、操作手册、脚本和预算。
 # 通用协作原则见 team.md；不使用固定措辞作为内容正确性的断言。
 
-version: 9.7.0
-date: "2026-12-17"
+version: 9.8.0
+date: "2026-12-27"
 
 # 脚本退出码契约——**作用域＝门禁类脚本**（checks/*.sh、scripts/check-*.sh、
 # run-negative.sh）。运行适配器（board-append / monitor-* / send-msg / switch-model / orca-* / hook-run 等）
@@ -417,6 +417,11 @@ harness_docs:
 # herdr（矩阵 runtimes:）的适配文档在 ops/runtime.md，归 ops_docs；此处只登记 harness/ 下的 ADE 适配器。
 platform_docs:
   - orca.md
+
+# 四个常驻角色的默认运行平台（2026-12-27 用户令）：默认按 herdr 部署 pane、寻址与门铃。
+# 仅规定常驻部署默认面；runtime-detect.sh 仍按环境事实探测（bare run 输出 none、双命中 unknown 不猜）。
+default_runtime: herdr
+default_runtime_roles: [apt-dir, apt-dm, apt-am, apt-tm]
 
 # 技能预算：每个角色 SKILL.md 的字节上限（机检 A3b 控上限，A3c 控棘轮）。
 # 2026-12-01 瘦身：预算整体下调，用上限逼后续不再膨胀；涨价仍须 AUTHORIZED-BY。

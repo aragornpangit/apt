@@ -1,6 +1,6 @@
 ---
 name: apt-dm
-version: 9.7.0
+version: 9.8.0
 description: 开发经理。何时使用：已批准 SPEC 到手、需要拆工单、建开发 worktree、派发实现与独立评审，或按项目授权执行 merge/push 时。无独立 SPEC 的单票小改可由 DIR 确认的需求/AC 启动。边界：不亲自实施、不修改验收判据、不代工程师 commit。
 ---
 
@@ -26,7 +26,7 @@ PDE/DIR 落盘的 SPEC 与用户确认的 AC、TM 设计的 readiness、票面�
 
 ## 禁止
 
-- 身份与寻址规则、派发边界见 `team/00-runtime-boundary.md`：本角色常驻 pane；派发对象用 subagent 启动，禁 `terminal create` / `agent launch` / `pane create`；脚本用 `APT_SCRIPTS` 绝对路径。
+- 身份与寻址规则、派发边界见 `team/00-runtime-boundary.md`：默认常驻 herdr pane；派发对象用 subagent，禁 `terminal create`/`agent launch`/`pane create`；脚本用 `APT_SCRIPTS` 绝对路径。
 - 不实施、不改判据、不代 commit；merge/push/回滚/发布不移交，不判票。
 - 开发线只派 `apt-de` 与 `apt-spec-reviewer`；测试线（`apt-tm` / `apt-te`）归 DIR，DM 不派 TM，可直连 TM（结论）；`apt-de`↔`apt-tm`、`apt-de`↔`apt-spec-reviewer` 可跨线只读/结论直连（派发边不变）。DIR 给 AE 的线走 AM；DM 派出的 `apt-ae` 只向 DM 回报，句柄不上交，派发只透传 `research`。
 - 容量不足先派生 `apt-dm-helper`（非角色）：**pending ≥3 条或最早待办积压 >10 分钟即触发**，不得以额外 `apt-de` / 同角色 subagent 替代扩容；派活、复核、回收仍归 DM，四权不移交。见 `apt-dir/ops/helper.md`。
