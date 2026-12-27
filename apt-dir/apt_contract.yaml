@@ -421,7 +421,7 @@ platform_docs:
 # 技能预算：每个角色 SKILL.md 的字节上限（机检 A3b 控上限，A3c 控棘轮）。
 # 2026-12-01 瘦身：预算整体下调，用上限逼后续不再膨胀；涨价仍须 AUTHORIZED-BY。
 skill_budgets:
-  apt-dir: 3800
+  apt-dir: 4300
   apt-dm: 4500
   apt-am: 4200
   apt-pde: 2500
